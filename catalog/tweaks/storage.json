@@ -4,7 +4,7 @@
     "module": "cleanup",
     "group": "Storage",
     "name": "Turn off Storage Sense",
-    "description": "Windows stops deleting temporary files and old Recycle Bin items on its own. Spruce's Cleanup does this on request instead.",
+    "description": "Windows stops deleting temporary files and old Recycle Bin items on its own. Cleanup in Clean My Windows does this on request instead.",
     "risk": "moderate",
     "kind": "toggle",
     "needsAdmin": false,

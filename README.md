@@ -1,8 +1,8 @@
-# Clean My Windows (ship name: Spruce)
+# Clean My Windows
 
 A Windows care app with CleanMyMac's look, flow and sound, a December holiday theme, and the features of Windows11-Optimizer-Debloater and Winhance.
 
-**Status (2026-12-07):** the plan is written and a click-through mockup works. No app code yet.
+**Status (2026-12-07):** the WinUI 3 app, its SYSTEM helper and a click-through prototype are built. CI publishes the app, runs the test suites and captures a screenshot tour on Windows. Code names stay `Spruce.*` (projects, namespaces, `Spruce.exe`); the product name people see is **Clean My Windows**.
 
 | Start here | |
 |---|---|

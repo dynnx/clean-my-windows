@@ -62,7 +62,7 @@ internal static class MaintenanceActions
             {
                 progress.Report(new OperationProgress(0, "restorePoint", "Creating a restore point"));
                 bool created;
-                try { created = await sys.RestorePoints.CreateAsync($"Spruce: before {action.Label.ToLowerInvariant()}", ct).ConfigureAwait(false); }
+                try { created = await sys.RestorePoints.CreateAsync($"Clean My Windows: before {action.Label.ToLowerInvariant()}", ct).ConfigureAwait(false); }
                 catch (Exception e) when (e is not OperationCanceledException) { created = false; }
                 if (!created)
                     throw new HelperException(IpcErrorCode.RestorePointFailed,

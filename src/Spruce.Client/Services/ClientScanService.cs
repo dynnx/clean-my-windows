@@ -62,7 +62,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         var bin = snap.Entries.FirstOrDefault(e => e.Rule.Handler == JunkHandler.RecycleBin);
         var binSub = bin is { Ready: true } ? $"{Format.Plural(bin.FileCount, "item")} you deleted" : "Already empty";
         var sub = total > 0 ? "Review what will be cleaned, or clean it now." : "Nothing worth cleaning right now.";
-        if (snap.HelperError is not null) sub += " System files weren't checked: Spruce's helper isn't running.";
+        if (snap.HelperError is not null) sub += " System files weren't checked: the Clean My Windows helper isn't running.";
         else if (appNotes.Count > 0 && total > 0) sub += " Close open apps to clean their caches too.";
         return new M.ModuleScanResult(M.ModuleId.Cleanup,
             total > 0 ? $"{Format.Bytes(total)} of junk found" : "Your PC is already clean",
@@ -108,7 +108,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         var junk = cats.Where(c => c.CardKey == CardCleanup).SelectMany(c => c.Items).Where(i => i.Selected).Sum(i => i.SizeBytes ?? 0);
         var largeBytes = large?.TotalBytes ?? 0;
 
-        return new M.ModuleScanResult(M.ModuleId.Smart, "Your scan is complete", "Here's what Spruce found. Press Run to take care of it.",
+        return new M.ModuleScanResult(M.ModuleId.Smart, "Your scan is complete", "Here's what Clean My Windows found. Press Run to take care of it.",
         [
             new(CardCleanup, "Cleanup", junk, "bytes", null, "of junk to clean"),
             DefenderCard(CardProtection, "Protection", defender),

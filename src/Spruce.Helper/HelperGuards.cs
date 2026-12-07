@@ -15,7 +15,7 @@ internal sealed class System32OnlyRunner(IProcessRunner inner, string? system32 
     public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct)
     {
         if (!IsAllowed(fileName))
-            throw new InvalidOperationException($"The Spruce helper only runs Windows' own programs from System32, not {Path.GetFileName(fileName)}.");
+            throw new InvalidOperationException($"The Clean My Windows helper only runs Windows' own programs from System32, not {Path.GetFileName(fileName)}.");
         return inner.RunAsync(fileName, args, timeout, ct);
     }
 
@@ -37,7 +37,7 @@ internal sealed class System32OnlyRunner(IProcessRunner inner, string? system32 
 /// </summary>
 internal sealed class NotInServiceAppx : IAppxPackages
 {
-    public const string Reason = "Store apps belong to your account; the Spruce helper (which runs as SYSTEM) can't see or remove them.";
+    public const string Reason = "Store apps belong to your account; the Clean My Windows helper (which runs as SYSTEM) can't see or remove them.";
     public IReadOnlyList<AppxPackage> ListInstalled() => throw new InvalidOperationException(Reason);
     public void Remove(string name, bool alsoDeprovision) => throw new InvalidOperationException(Reason);
     public Task<bool> ReinstallAsync(string name, CancellationToken ct) => throw new InvalidOperationException(Reason);

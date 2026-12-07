@@ -78,7 +78,7 @@ internal sealed class LocalTweaks
         switch (r.Outcome)
         {
             case RunOutcome.Refused:
-                throw new InvalidOperationException(r.Message ?? "Spruce refused that change.");
+                throw new InvalidOperationException(r.Message ?? "Clean My Windows refused that change.");
             case RunOutcome.RestorePointFailed:
                 if (rp.Error is HelperUnavailableException unavailable) throw unavailable;
                 throw new RestorePointFailedException(

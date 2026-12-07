@@ -30,7 +30,7 @@ builder.Services.AddSingleton(sp =>
 #if DEBUG
         log.LogWarning("Install folder {Root} is writable by ordinary users. Acceptable only on a dev machine.", HelperPaths.InstallRoot);
 #else
-        throw new InvalidOperationException($"Install folder {HelperPaths.InstallRoot} is writable by ordinary users. Reinstall Spruce under Program Files.");
+        throw new InvalidOperationException($"Install folder {HelperPaths.InstallRoot} is writable by ordinary users. Reinstall Clean My Windows under Program Files.");
 #endif
     }
     // The folders above it count too: whoever can rename one of them can swap the whole install folder for their own.
@@ -39,7 +39,7 @@ builder.Services.AddSingleton(sp =>
 #if DEBUG
         log.LogWarning("{Folder}, above the install folder, can be renamed or replaced by ordinary users. Acceptable only on a dev machine.", weak);
 #else
-        throw new InvalidOperationException($"{weak}, above the install folder, can be renamed or replaced by ordinary users. Reinstall Spruce under Program Files.");
+        throw new InvalidOperationException($"{weak}, above the install folder, can be renamed or replaced by ordinary users. Reinstall Clean My Windows under Program Files.");
 #endif
     }
     return new HelperState(HelperState.LoadCatalog(HelperPaths.CatalogRoot, log), new UndoJournal(HelperPaths.JournalDir), version);

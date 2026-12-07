@@ -25,7 +25,7 @@ internal static class DevHelper
 
     public static void Warn(string what)
     {
-        var line = $"[Spruce] *** {EnvironmentVariable}=1 (Debug build): {what} The SpruceHelper service-process check is OFF; never ship this. ***";
+        var line = $"[Clean My Windows] *** {EnvironmentVariable}=1 (Debug build): {what} The SpruceHelper service-process check is OFF; never ship this. ***";
         Console.Error.WriteLine(line);
         System.Diagnostics.Trace.TraceWarning(line);
     }

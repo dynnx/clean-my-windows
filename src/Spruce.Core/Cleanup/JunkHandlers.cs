@@ -84,7 +84,7 @@ public sealed partial class ComponentStoreHandler(IProcessRunner runner, IFileSy
     {
         var res = await runner.RunAsync(Dism, ["/online", "/cleanup-image", "/analyzecomponentstore"], AnalyzeTimeout, ct).ConfigureAwait(false);
         if (res.ExitCode != 0)
-            return new HandlerEstimate(JunkStatus.Unavailable, 0, 0, "Needs administrator rights (the Spruce helper).");
+            return new HandlerEstimate(JunkStatus.Unavailable, 0, 0, "Needs administrator rights (the Clean My Windows helper).");
         var size = ParseReclaimable(res.StdOut);
         var recommended = RecommendedRegex().Match(res.StdOut) is { Success: true } m
             ? m.Groups[1].Value.StartsWith('Y') || m.Groups[1].Value.StartsWith('y')

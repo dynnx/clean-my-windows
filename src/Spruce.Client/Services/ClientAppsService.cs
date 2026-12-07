@@ -223,7 +223,7 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
     public async Task<M.OperationResult> ReinstallBuiltInAsync(string id, CancellationToken ct)
     {
         var entry = rt.Catalog.BuiltInApps().FirstOrDefault(b => b.Tweak.Id == id);
-        if (entry.Tweak is null) throw new InvalidOperationException("Spruce doesn't know that app.");
+        if (entry.Tweak is null) throw new InvalidOperationException("Clean My Windows doesn't know that app.");
         if (!await rt.System.Core.Appx.ReinstallAsync(entry.Package, ct).ConfigureAwait(false))
             throw new InvalidOperationException("The Microsoft Store couldn't reinstall it. Check the internet connection, or get it from the Microsoft Store app.");
         return new M.OperationResult(1, 0);

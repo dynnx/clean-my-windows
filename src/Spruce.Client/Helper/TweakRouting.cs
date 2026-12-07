@@ -43,7 +43,7 @@ internal static class TweakRouting
     /// the current state: "). A split tweak's helper outcome fails with exactly this for its Store-app steps; those
     /// steps are the ones that run here instead. A drift test in Spruce.Client.Tests checks the helper still says it.</summary>
     internal const string HelperAppxRefusal =
-        "Store apps belong to your account; the Spruce helper (which runs as SYSTEM) can't see or remove them.";
+        "Store apps belong to your account; the Clean My Windows helper (which runs as SYSTEM) can't see or remove them.";
 
     /// <summary>True when the helper's error for a split tweak names nothing but its Store-app steps, so the helper's
     /// part (registry, services) went through. Anything else, or a message cut short, counts as a real failure.</summary>

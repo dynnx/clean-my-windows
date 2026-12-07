@@ -131,21 +131,21 @@ public sealed class HelperConnection : IHelperConnection
 public static class HelperErrors
 {
     public const string UnavailableText =
-        "Spruce's helper isn't running, so Spruce can't make changes right now. Reinstall Spruce or start the \"Spruce Helper\" service.";
+        "The Clean My Windows helper isn't running, so Clean My Windows can't make changes right now. Reinstall Clean My Windows or start the \"Clean My Windows Helper\" service.";
 
     public static HelperUnavailableException Unavailable(Exception inner) => new(UnavailableText, inner);
 
     public static InvalidOperationException ToUser(HelperException e) => e.Code switch
     {
-        IpcErrorCode.Busy => new InvalidOperationException("Spruce is already making another change. Try again when it finishes.", e),
+        IpcErrorCode.Busy => new InvalidOperationException("Clean My Windows is already making another change. Try again when it finishes.", e),
         IpcErrorCode.RestorePointFailed => new RestorePointFailedException(
             "Windows couldn't make a restore point, so nothing was changed. Turn on System Protection for your system drive and try again.", e),
         IpcErrorCode.Expired => new InvalidOperationException("These results are too old to act on. Scan again first.", e),
-        IpcErrorCode.RateLimited or IpcErrorCode.TooManyInFlight => new InvalidOperationException("Spruce is busy. Try again in a moment.", e),
-        IpcErrorCode.VersionMismatch => new HelperUnavailableException("Spruce's helper is a different version. Reinstall Spruce to fix this.", e),
+        IpcErrorCode.RateLimited or IpcErrorCode.TooManyInFlight => new InvalidOperationException("Clean My Windows is busy. Try again in a moment.", e),
+        IpcErrorCode.VersionMismatch => new HelperUnavailableException("The Clean My Windows helper is a different version. Reinstall Clean My Windows to fix this.", e),
         IpcErrorCode.Unauthorized or IpcErrorCode.Disconnected or IpcErrorCode.HelloRequired => Unavailable(e),
-        IpcErrorCode.Unsupported => new InvalidOperationException("This version of Spruce's helper can't do that yet.", e),
-        IpcErrorCode.Internal => new InvalidOperationException("Something went wrong in Spruce's helper. Nothing more was changed.", e),
+        IpcErrorCode.Unsupported => new InvalidOperationException("This version of the Clean My Windows helper can't do that yet.", e),
+        IpcErrorCode.Internal => new InvalidOperationException("Something went wrong in the Clean My Windows helper. Nothing more was changed.", e),
         _ => new InvalidOperationException(string.IsNullOrWhiteSpace(e.Message) ? "That didn't work." : e.Message, e),
     };
 }

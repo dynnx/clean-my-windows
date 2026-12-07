@@ -105,7 +105,7 @@ internal sealed class PipeServerHost(
         if (!verdict.Allowed)
         {
             AuditRejection(verdict.Identity, verdict.Reason);
-            await HelperSession.RejectAsync(pipe, IpcErrorCode.Unauthorized, "This program may not use the Spruce helper.", ct).ConfigureAwait(false);
+            await HelperSession.RejectAsync(pipe, IpcErrorCode.Unauthorized, "This program may not use the Clean My Windows helper.", ct).ConfigureAwait(false);
             return;
         }
 
@@ -114,7 +114,7 @@ internal sealed class PipeServerHost(
         {
             _perAccount.AddOrUpdate(account, 0, (_, n) => n - 1);
             AuditRejection(verdict.Identity, "too many connections from this account");
-            await HelperSession.RejectAsync(pipe, IpcErrorCode.Busy, "Spruce is already connected too many times. Close other Spruce windows and try again.", ct).ConfigureAwait(false);
+            await HelperSession.RejectAsync(pipe, IpcErrorCode.Busy, "Clean My Windows is already connected too many times. Close other Clean My Windows windows and try again.", ct).ConfigureAwait(false);
             return;
         }
         try

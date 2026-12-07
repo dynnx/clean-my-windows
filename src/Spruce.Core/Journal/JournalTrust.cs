@@ -16,7 +16,7 @@ namespace Spruce.Core.Journal;
 public static class JournalTrust
 {
     public const string Mismatch =
-        "This history entry doesn't match Spruce's catalogue (it may have been changed outside Spruce, or it is from an older catalogue), so it was not used.";
+        "This history entry doesn't match the Clean My Windows catalogue (it may have been changed outside Clean My Windows, or it is from an older catalogue), so it was not used.";
 
     /// <summary>A refusal function for <see cref="UndoJournal.EntryRefusal"/>: <paramref name="tweak"/> gives the
     /// catalogue's definition of a tweak id as this journal runs it (null = not run from here).</summary>

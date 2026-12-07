@@ -29,7 +29,7 @@ public static partial class NamedPipeTransport
                 // (NETWORK) logon such as SSH or WinRM, or a service or batch account that is neither signed in at the
                 // console/Remote Desktop (INTERACTIVE) nor an elevated administrator. See docs/HELPER.md §4.
                 throw new HelperException(IpcErrorCode.Unauthorized,
-                    "Windows refused this account access to the Spruce helper. It only serves people signed in at this PC " +
+                    "Windows refused this account access to the Clean My Windows helper. It only serves people signed in at this PC " +
                     "(at the console or over Remote Desktop) and elevated administrators; remote shells such as SSH are refused.");
             }
             if (requirePrivilegedServer && OperatingSystem.IsWindows() && !IsOwnedBySystemOrAdmins(pipe))
@@ -37,7 +37,7 @@ public static partial class NamedPipeTransport
             // Owner alone isn't enough: any administrator's process could create the pipe while the service is stopped.
             // The process serving it must be the running SpruceHelper service itself.
             if (requirePrivilegedServer && OperatingSystem.IsWindows() && !IsServedByHelperService(pipe))
-                throw new HelperException(IpcErrorCode.Unauthorized, "The helper pipe is not served by the Spruce helper service. Refusing to use it.");
+                throw new HelperException(IpcErrorCode.Unauthorized, "The helper pipe is not served by the Clean My Windows helper service. Refusing to use it.");
             return pipe;
         }
         catch

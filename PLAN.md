@@ -22,7 +22,7 @@ The brief said to decide everything without asking, so each decision is written 
 | # | Decision | Why |
 |---|---|---|
 | D1 | **Copy CleanMyMac's layout, flow, pacing, motion and sound design as closely as possible. Draw our own art, record our own sounds, use our own name and logo.** | Layout and "feel" can't be owned. MacPaw's illustrations, sound files, icons, the CleanMyMac name and its logo are copyrighted or trademarked. Shipping them would get the app taken down and the account sued. A 1:1 of *the experience* with our own assets gives the same result safely. |
-| D2 | Working title **Clean My Windows**. Ship under the name **Spruce — PC care for Windows**. | "CleanMy…" is close to MacPaw's CleanMyMac trademark, and Microsoft's trademark rules forbid "Windows" in a product name (only "for Windows" is allowed). A spruce is a Christmas tree, and "spruce up" means to clean up. It fits the holiday theme the owner asked for. Rename freely. |
+| D2 | The product name is **Clean My Windows** (owner, 2026-12-07; it replaces the earlier ship name "Spruce"). Code names stay `Spruce.*`. | Risk noted for the owner: "CleanMy…" is close to MacPaw's CleanMyMac trademark, and Microsoft's trademark rules allow "Windows" only as "for Windows", so the Microsoft Store may refuse this name and MacPaw could object. The owner chose it anyway. |
 | D3 | **Use vukilis's tweaks as the starting data (MIT). Use no Winhance code at all.** | vukilis is MIT: we can reuse the JSON with a copyright notice. Winhance is PolyForm Shield, which forbids using it in a product that competes with it. We still cover the same ground (its setting list is in `references/winhance/INVENTORY.md`), but each tweak is rewritten from Microsoft's own documentation. |
 | D4 | **Stack: WinUI 3 + C# / .NET 10 + Windows App SDK.** Composition API for motion, Win2D for snow and particles, Lottie for animated art, XAudio2 for sound. | CleanMyMac's feel depends on smooth 60–120 fps motion, gradients, blur and layered sound. WinUI 3 is Microsoft's own native stack for exactly that. Winhance runs on WinUI 3 too, which shows the system work fits it well. AeroLog's Rust/GPUI was considered: it is weaker at blur and animated art and has no Lottie. Tauri was ruled out: the owner said no Tauri for native apps. |
 | D5 | **Two processes:** the UI runs as the normal user; a small **elevated helper** (a Windows service installed once) does the admin work over a named pipe. | No admin prompt every time the app opens (CleanMyMac works the same way with its privileged helper). The helper accepts only a fixed list of actions, never free-form commands. |
@@ -108,7 +108,7 @@ Spruce.sln
 
 These don't block the plan; each has a default answer.
 
-- Name: **Spruce** is the default. Search for trademark conflicts before buying a domain.
+- Name: **Clean My Windows** (owner's choice). Search for trademark conflicts before buying a domain; see D2.
 - Price: the D10 defaults stand.
 - Sound: original sounds, made in-house to the brief in DESIGN.md §6, or commissioned from a sound designer for about $500–1,500.
 

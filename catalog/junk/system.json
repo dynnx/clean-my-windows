@@ -34,7 +34,7 @@
     "id": "junk.recycle-bin",
     "name": "Recycle Bin",
     "group": "System junk",
-    "description": "Everything in the Recycle Bin on all drives, including files Spruce moved there from Clutter, Space Lens and app leftovers. Emptying it can't be undone.",
+    "description": "Everything in the Recycle Bin on all drives, including files Clean My Windows moved there from Clutter, Space Lens and app leftovers. Emptying it can't be undone.",
     "risk": "moderate",
     "handler": "recycleBin",
     "defaultSelected": false,

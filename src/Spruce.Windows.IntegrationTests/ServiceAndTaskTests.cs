@@ -42,7 +42,7 @@ public sealed class ServiceAndTaskTests(ITestOutputHelper output)
         }
 
         var startup = _services.GetStartup(name);
-        output.WriteLine($"{name}: SCM {scmMode}/{scmStatus}, Spruce {startup?.ToString() ?? "null"}");
+        output.WriteLine($"{name}: SCM {scmMode}/{scmStatus}, Clean My Windows {startup?.ToString() ?? "null"}");
         switch (scmMode)
         {
             case ServiceStartMode.Automatic:
@@ -93,7 +93,7 @@ public sealed class ServiceAndTaskTests(ITestOutputHelper output)
         {
             var spruce = tasks.IsEnabled(path);
             var scheduler = TaskSchedulerSays(path);
-            output.WriteLine($"{path}: Spruce {spruce?.ToString() ?? "null"}, Task Scheduler {scheduler?.ToString() ?? "absent"}");
+            output.WriteLine($"{path}: Clean My Windows {spruce?.ToString() ?? "null"}, Task Scheduler {scheduler?.ToString() ?? "absent"}");
             Assert.Equal(scheduler, spruce);
             if (spruce is not null) checkedCount++;
         }

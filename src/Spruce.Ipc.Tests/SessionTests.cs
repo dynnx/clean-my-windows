@@ -340,7 +340,7 @@ public class SessionTests
     public async Task Rejected_client_gets_one_unauthorized_error()
     {
         var (client, server) = DuplexStream.CreatePair();
-        await HelperSession.RejectAsync(server, IpcErrorCode.Unauthorized, "Not a Spruce app.", default);
+        await HelperSession.RejectAsync(server, IpcErrorCode.Unauthorized, "Not a Clean My Windows app.", default);
         await server.DisposeAsync();
 
         var helper = new HelperClient(client);

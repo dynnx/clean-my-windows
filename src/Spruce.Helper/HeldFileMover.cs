@@ -154,17 +154,17 @@ internal static partial class HeldFileMover
     public static PutBack Restore(string heldPath, string originalPath)
     {
         if (!HoldingRules.OnSameDrive(heldPath, originalPath))
-            return PutBack.Fail("This file is held on another drive than the one it came from, so Spruce can't put it back with its own permissions. It stays held.");
+            return PutBack.Fail("This file is held on another drive than the one it came from, so Clean My Windows can't put it back with its own permissions. It stays held.");
 
         switch (Probe(originalPath))
         {
             case true: return PutBack.Occupied();
-            case null: return PutBack.Fail("Spruce couldn't check the original place.");
+            case null: return PutBack.Fail("Clean My Windows couldn't check the original place.");
         }
 
         var parent = HoldingRules.ParentOf(originalPath);
         var heldParent = HoldingRules.ParentOf(heldPath);
-        if (parent is null || heldParent is null) return PutBack.Fail("The original place is not a folder Spruce can put files in.");
+        if (parent is null || heldParent is null) return PutBack.Fail("The original place is not a folder Clean My Windows can put files in.");
         var leaf = originalPath[(originalPath.LastIndexOf('\\') + 1)..];
         var heldLeaf = heldPath[(heldPath.LastIndexOf('\\') + 1)..];
 
@@ -188,7 +188,7 @@ internal static partial class HeldFileMover
             if (SameObjectAs(source, originalPath)) return PutBack.Done;
             // It landed somewhere other than the original path: take it straight back into the hold.
             RenameRelative(source, holdFolder, heldLeaf);
-            return PutBack.Fail("The way back changed while Spruce was moving the file, so it stays held.");
+            return PutBack.Fail("The way back changed while Clean My Windows was moving the file, so it stays held.");
         }
         finally
         {
@@ -212,7 +212,7 @@ internal static partial class HeldFileMover
     {
         var root = folder[..3]; // "C:\"
         var rootHandle = OpenFolderByPath(root);
-        if (rootHandle is null) return PutBack.Fail("Spruce couldn't open the drive the file came from.");
+        if (rootHandle is null) return PutBack.Fail("Clean My Windows couldn't open the drive the file came from.");
         chain.Add(rootHandle);
 
         var current = root.TrimEnd('\\');
@@ -226,16 +226,16 @@ internal static partial class HeldFileMover
                 // the name makes this collide; the folder is then opened (not followed) and checked like any other.
                 status = OpenChildFolder(chain[^1], name, FILE_CREATE, out h);
                 if (status == STATUS_OBJECT_NAME_COLLISION) status = OpenChildFolder(chain[^1], name, FILE_OPEN, out h);
-                if (status < 0) return PutBack.Fail("Spruce couldn't recreate the original folder.");
+                if (status < 0) return PutBack.Fail("Clean My Windows couldn't recreate the original folder.");
             }
             else if (status < 0)
             {
-                return PutBack.Fail("A folder on the way back is a link, a file or has changed, so Spruce left the file held.");
+                return PutBack.Fail("A folder on the way back is a link, a file or has changed, so Clean My Windows left the file held.");
             }
             if (!IsPlainFolderAt(h!, current))
             {
                 h!.Dispose();
-                return PutBack.Fail("A folder on the way back is a link or has changed, so Spruce left the file held.");
+                return PutBack.Fail("A folder on the way back is a link or has changed, so Clean My Windows left the file held.");
             }
             chain.Add(h!);
         }

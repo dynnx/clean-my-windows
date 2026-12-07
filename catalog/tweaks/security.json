@@ -65,7 +65,7 @@
     "module": "protection",
     "group": "Security",
     "name": "Turn off BitLocker on the system drive",
-    "description": "Decrypts the system drive in the background and stops Windows from encrypting it again on its own. Spruce can't turn BitLocker back on for you: do that in Settings, which saves a new recovery key.",
+    "description": "Decrypts the system drive in the background and stops Windows from encrypting it again on its own. Clean My Windows can't turn BitLocker back on for you: do that in Settings, which saves a new recovery key.",
     "risk": "expert",
     "kind": "action",
     "source": {

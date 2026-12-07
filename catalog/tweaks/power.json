@@ -63,7 +63,7 @@
     "module": "performance",
     "group": "Power",
     "name": "Hibernate instead of staying in standby (laptops)",
-    "description": "Turns hibernation on and sets sleep to one hour, so a closed laptop stops draining its battery in Modern Standby. It can't be undone in Spruce: to change the times back, use Settings > System > Power & battery.",
+    "description": "Turns hibernation on and sets sleep to one hour, so a closed laptop stops draining its battery in Modern Standby. It can't be undone in Clean My Windows: to change the times back, use Settings > System > Power & battery.",
     "risk": "moderate",
     "kind": "action",
     "os": {

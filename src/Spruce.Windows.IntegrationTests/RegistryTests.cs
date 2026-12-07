@@ -31,7 +31,7 @@ public sealed class RegistryTests : IDisposable
         { "dwordHigh", RegValueKind.DWord, 0xFFFFFFFEu, RegistryValueKind.DWord },
         { "qword", RegValueKind.QWord, 0x0123456789ABCDEFul, RegistryValueKind.QWord },
         { "qwordHigh", RegValueKind.QWord, ulong.MaxValue, RegistryValueKind.QWord },
-        { "string", RegValueKind.String, "Spruce ✓ ünïcode", RegistryValueKind.String },
+        { "string", RegValueKind.String, "Clean My Windows ✓ ünïcode", RegistryValueKind.String },
         { "empty", RegValueKind.String, "", RegistryValueKind.String },
         { "expand", RegValueKind.ExpandString, @"%SystemRoot%\System32", RegistryValueKind.ExpandString },
         { "multi", RegValueKind.MultiString, new[] { "one", "two", "", "four" }, RegistryValueKind.MultiString },

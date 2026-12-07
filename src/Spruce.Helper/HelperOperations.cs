@@ -126,7 +126,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
             return new RestorePointResult(false, true, when);
 
         ctx.Progress.Report(new OperationProgress(null, "creating", "Creating a restore point"));
-        if (!await rp.CreateAsync("Spruce: before changes", ctx.CancellationToken).ConfigureAwait(false))
+        if (!await rp.CreateAsync("Clean My Windows: before changes", ctx.CancellationToken).ConfigureAwait(false))
             throw new HelperException(IpcErrorCode.RestorePointFailed, "Windows could not create a restore point. System Protection may be off.");
         return new RestorePointResult(true, false, rp.LastCreatedUtc() ?? state.Time.GetUtcNow());
     }

@@ -118,6 +118,10 @@ public sealed class HelperClient : IAsyncDisposable
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException)
         {
+            // The helper may have sent a connection-level error (e.g. Unauthorized) and closed the pipe before our write.
+            // Let the read loop take that frame in first, so the caller gets the helper's reason, not a bare "closed".
+            try { await _readLoop.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); }
+            catch (Exception) { /* timed out or faulted: fall back to whatever Fault says */ }
             FailPending(id, Disconnected());
         }
 

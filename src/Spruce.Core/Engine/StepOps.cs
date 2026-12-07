@@ -210,7 +210,7 @@ internal static class StepOps
         // No record that Spruce set this. Under a policy path the value is most likely the organisation's own (Group
         // Policy, Intune, an MDM "education" profile): deleting it or writing an OFF value would undo their setting.
         if (!spruceChangedIt && step is RegistryStep or RegistryKeyStep && IsManagedPath(step is RegistryStep rp ? rp.Path : ((RegistryKeyStep)step).Path))
-            throw new InvalidOperationException("Spruce didn't make this setting, and it is a policy (often set by your organisation through "
+            throw new InvalidOperationException("Clean My Windows didn't make this setting, and it is a policy (often set by your organisation through "
                 + "Group Policy or device management), so it was left as it is.");
 
         switch (step)
@@ -285,7 +285,7 @@ internal static class StepOps
         var res = await sys.Processes.RunAsync(exe, args, TimeSpan.FromSeconds(Math.Max(1, timeoutSeconds)), CancellationToken.None).ConfigureAwait(false);
         if (res.TimedOut)
             throw new CommandInterruptedException($"{Path.GetFileName(exe.Replace('\\', '/'))} ran past its {Math.Max(1, timeoutSeconds)} s limit and was stopped part-way, "
-                + "so Spruce can't tell what it changed. Use the restore point made before the run if something looks wrong.");
+                + "so Clean My Windows can't tell what it changed. Use the restore point made before the run if something looks wrong.");
         if (res.ExitCode != 0)
         {
             var msg = string.IsNullOrWhiteSpace(res.StdErr) ? res.StdOut : res.StdErr;
@@ -295,7 +295,7 @@ internal static class StepOps
             // some of its work (New-Item then icacls; Enable-WindowsOptionalFeature -All enabling parents, then failing),
             // so its outcome is unknown, like a timeout: undo and OFF never take it for "nothing to reverse".
             if (res.ExitCode == RefusedExitCode) throw new InvalidOperationException(text);
-            throw new CommandInterruptedException(text + ". It may have done part of its work, so Spruce can't tell what it changed.");
+            throw new CommandInterruptedException(text + ". It may have done part of its work, so Clean My Windows can't tell what it changed.");
         }
     }
 
@@ -445,7 +445,7 @@ internal static class StepOps
                 if (ok == false) break; // the command failed, so there is nothing to reverse
                 if (ok is null)
                     throw new InvalidOperationException($"{Path.GetFileName(c.File.Replace('\\', '/'))} didn't finish cleanly (it was stopped, or failed part-way), "
-                        + "so Spruce can't tell whether it changed anything. It was not reversed blindly; use the restore point made before the run.");
+                        + "so Clean My Windows can't tell whether it changed anything. It was not reversed blindly; use the restore point made before the run.");
                 if (c.ReverseArgs is null)
                     throw new InvalidOperationException($"{c.File} {string.Join(' ', c.RanArgs)} can't be reversed. Use the restore point made before it ran.");
                 await RunCommandAsync(sys, c.File, c.ReverseArgs, c.TimeoutSeconds, ct).ConfigureAwait(false);

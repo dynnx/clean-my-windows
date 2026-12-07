@@ -28,7 +28,7 @@ public sealed class WinRestorePoints : IRestorePoints
         if (before is { } last && freq > 0 && DateTimeOffset.UtcNow - last < TimeSpan.FromMinutes(freq))
             return false; // Windows would skip it; the engine can reuse the recent point
 
-        var desc = string.IsNullOrWhiteSpace(description) ? "Spruce" : description.Trim();
+        var desc = string.IsNullOrWhiteSpace(description) ? "Clean My Windows" : description.Trim();
         if (desc.Length > 63) desc = desc[..63]; // the restore point description field holds 64 characters
 
         uint rv;

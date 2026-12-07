@@ -20,7 +20,7 @@ namespace Spruce.Client.State;
 /// </summary>
 public sealed class HoldingStore(string root, Func<string, string?>? restoreRefusal = null)
 {
-    private readonly Func<string, string?> _restoreRefusal = restoreRefusal ?? (_ => "Spruce can't check where this file goes.");
+    private readonly Func<string, string?> _restoreRefusal = restoreRefusal ?? (_ => "Clean My Windows can't check where this file goes.");
     private readonly PurgeClock _clock = new(Path.Combine(root, "purge-clock.json"));
 
     public const string ManifestName = "spruce-hold.json";
@@ -120,7 +120,7 @@ public sealed class HoldingStore(string root, Func<string, string?>? restoreRefu
     {
         if (id.IndexOfAny(['\\', '/', ':']) >= 0 || id is "." or "..") throw new InvalidOperationException("That cleanup is no longer held.");
         var dir = Path.Combine(root, id);
-        var files = HeldFiles(dir) ?? throw new InvalidOperationException("Spruce couldn't read that held cleanup just now. Try again in a moment.");
+        var files = HeldFiles(dir) ?? throw new InvalidOperationException("Clean My Windows couldn't read that held cleanup just now. Try again in a moment.");
         if (!File.Exists(Path.Combine(dir, ManifestName)) && files.Count == 0) throw new InvalidOperationException("That cleanup is no longer held.");
         var manifest = JsonFile.Read<Manifest?>(Path.Combine(dir, ManifestName), () => null);
         var recorded = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

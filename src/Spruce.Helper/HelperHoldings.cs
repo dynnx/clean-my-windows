@@ -130,13 +130,13 @@ internal sealed class HelperHoldings(string holdingRoot, TimeProvider time, Func
         // the hold mirrors, never into Spruce's own data or install folders.
         if (!HoldingRules.IsPlainLocalPath(item.Original) || !HoldingRules.IsSafeRelative(item.Held)
             || !HoldingRules.HeldMatchesOriginal(item.Held, item.Original))
-            return PutBack.Fail("Spruce can't tell where this file came from.");
+            return PutBack.Fail("Clean My Windows can't tell where this file came from.");
         if (HoldingRules.IsSameOrUnder(item.Original, HelperPaths.DataRoot) || HoldingRules.IsSameOrUnder(item.Original, HelperPaths.InstallRoot))
-            return PutBack.Fail("Spruce doesn't put files into its own folders.");
+            return PutBack.Fail("Clean My Windows doesn't put files into its own folders.");
         if (!_mayRestoreTo(item.Original))
-            return PutBack.Fail("Spruce only puts files back into the folders its cleanup rules clean.");
+            return PutBack.Fail("Clean My Windows only puts files back into the folders its cleanup rules clean.");
         var held = Path.Join(runDir, item.Held);
-        if (!HoldingRules.IsSameOrUnder(held, runDir)) return PutBack.Fail("Spruce can't tell where this file came from.");
+        if (!HoldingRules.IsSameOrUnder(held, runDir)) return PutBack.Fail("Clean My Windows can't tell where this file came from.");
         try
         {
             return _move(held, item.Original);

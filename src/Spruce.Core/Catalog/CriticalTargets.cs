@@ -29,7 +29,7 @@ public static partial class CriticalTargets
         @"\Microsoft\Windows\Windows Defender\",
     ];
 
-    public const string Refused = "Spruce never changes this part of Windows (it is needed to start, sign in, stay online, stay protected or update).";
+    public const string Refused = "Clean My Windows never changes this part of Windows (it is needed to start, sign in, stay online, stay protected or update).";
 
     public static string? ServiceRefusal(string name, ServiceStartup? startup, bool stop) =>
         Services.Contains(name.Trim()) && (stop || startup is not (null or ServiceStartup.Automatic or ServiceStartup.AutomaticDelayed))

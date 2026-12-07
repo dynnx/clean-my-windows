@@ -172,7 +172,7 @@ public sealed class TweakEngine
             else
             {
                 bool created;
-                try { created = await _sys.RestorePoints.CreateAsync($"Spruce: {options.Title}", ct).ConfigureAwait(false); }
+                try { created = await _sys.RestorePoints.CreateAsync($"Clean My Windows: {options.Title}", ct).ConfigureAwait(false); }
                 catch (Exception e) when (e is not OperationCanceledException) { created = false; }
                 rp = created ? RestorePointUse.Created : RestorePointUse.Failed;
                 if (!created && !options.ContinueWithoutRestorePoint)
@@ -391,7 +391,7 @@ public sealed class TweakEngine
         if (!runsCommands) return;
         var last = _sys.RestorePoints.LastCreatedUtc();
         if (last is { } l && _clock.GetUtcNow() - l < RestorePointReuseWindow && _clock.GetUtcNow() >= l) return;
-        try { await _sys.RestorePoints.CreateAsync("Spruce: before undo", ct).ConfigureAwait(false); }
+        try { await _sys.RestorePoints.CreateAsync("Clean My Windows: before undo", ct).ConfigureAwait(false); }
         catch (Exception e) when (e is not OperationCanceledException) { }
     }
 }

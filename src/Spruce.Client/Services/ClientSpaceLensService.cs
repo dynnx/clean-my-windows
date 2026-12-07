@@ -31,7 +31,7 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
 
     public Task<M.SpaceNode> ScanAsync(string root, IProgress<M.ScanProgress>? progress, CancellationToken ct) => Task.Run(() =>
     {
-        var norm = WinPath.Normalize(rt.System.Core.Files.ExpandEnvironment(root)) ?? throw new InvalidOperationException("That isn't a folder Spruce can map.");
+        var norm = WinPath.Normalize(rt.System.Core.Files.ExpandEnvironment(root)) ?? throw new InvalidOperationException("That isn't a folder Clean My Windows can map.");
         long used = 0;
         try
         {
@@ -73,7 +73,7 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
             ids.Add(ListedPaths.Prefix + n);
         }
         if (ids.Count == 0)
-            throw new InvalidOperationException(refused.Count > 0 ? $"Spruce won't remove that: {refused[0]}." : "Nothing to remove.");
+            throw new InvalidOperationException(refused.Count > 0 ? $"Clean My Windows won't remove that: {refused[0]}." : "Nothing to remove.");
         return ClientClutterService.Recycle(rt, rt.LensListed, ids, ct);
     }, ct);
 
@@ -94,7 +94,7 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
         }
         foreach (var keep in new[] { "%APPDATA%", "%LOCALAPPDATA%" }.Select(E).OfType<string>())
             if (WinPath.AreSame(normalized, keep) || WinPath.IsStrictlyUnder(keep, normalized)) return "apps keep their settings there";
-        if (E(@"%LOCALAPPDATA%\Spruce") is { } own && WinPath.IsSameOrUnder(normalized, own)) return "Spruce keeps its own data there";
+        if (E(@"%LOCALAPPDATA%\Spruce") is { } own && WinPath.IsSameOrUnder(normalized, own)) return "Clean My Windows keeps its own data there";
         return null;
     }
 }

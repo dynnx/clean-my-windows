@@ -79,7 +79,7 @@ public sealed class HelperPolicyTests
         Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.JunkScanRefusal([windowsTemp], Standard));
         Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.JunkCleanRefusal([windowsTemp], Standard));
         // Per-user rules are never the helper's, whoever asks.
-        Assert.Contains("cleaned by Spruce itself", HelperPolicy.JunkScanRefusal([userTemp], ElevatedAdmin));
+        Assert.Contains("cleaned by Clean My Windows itself", HelperPolicy.JunkScanRefusal([userTemp], ElevatedAdmin));
 
         Assert.Null(HelperPolicy.JunkScanRefusal([windowsTemp, windowsOld], UnelevatedAdmin)); // reading is fine
         Assert.Null(HelperPolicy.JunkCleanRefusal([windowsTemp], UnelevatedAdmin));

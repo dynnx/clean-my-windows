@@ -9,9 +9,9 @@ namespace Spruce.Helper;
 internal static class HelperPolicy
 {
     public const string NeedsAdmin = "Only an administrator can change this, because it affects every account on this PC. Sign in with an administrator account and try again.";
-    public const string UserContext = "This setting has to run as you, not as the Spruce helper, and isn't available yet.";
-    public const string NeedsElevationMachine = "This changes Windows for every account (and some of it can't be undone), so it needs you to confirm as an administrator. Run Spruce as administrator and try again.";
-    public const string NeedsElevation = "Expert changes turn off Windows protection, so they need you to confirm as an administrator. Run Spruce as administrator and try again.";
+    public const string UserContext = "This setting has to run as you, not as the Clean My Windows helper, and isn't available yet.";
+    public const string NeedsElevationMachine = "This changes Windows for every account (and some of it can't be undone), so it needs you to confirm as an administrator. Run Clean My Windows as administrator and try again.";
+    public const string NeedsElevation = "Expert changes turn off Windows protection, so they need you to confirm as an administrator. Run Clean My Windows as administrator and try again.";
 
     /// <summary>Only HKCU registry steps outside the policy keys: lands in the caller's own hive and nobody else's, and
     /// only where the caller could write anyway. A standard user can't write their own policy keys (an administrator or
@@ -42,7 +42,7 @@ internal static class HelperPolicy
     /// only, as the catalog's needsAdmin says. Per-user rules would expand to SYSTEM's profile here; the UI cleans those.</summary>
     public static string? JunkScanRefusal(IReadOnlyList<JunkRule> rules, ClientIdentity caller)
     {
-        if (rules.FirstOrDefault(x => !x.NeedsAdmin) is { } userRule) return $"\"{userRule.Id}\" is cleaned by Spruce itself, not the helper.";
+        if (rules.FirstOrDefault(x => !x.NeedsAdmin) is { } userRule) return $"\"{userRule.Id}\" is cleaned by Clean My Windows itself, not the helper.";
         return caller.IsAdmin ? null : NeedsAdmin;
     }
 

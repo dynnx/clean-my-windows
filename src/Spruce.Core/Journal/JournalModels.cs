@@ -29,7 +29,7 @@ public sealed record RegValueData(RegValueKind Kind, ulong? Number = null, strin
         RegValueKind.Binary => new(v.Kind, Base64: Convert.ToBase64String((byte[])v.Data)),
         // REG_NONE, REG_LINK, REG_RESOURCE_LIST…: written back as REG_BINARY they would change type, so they are never
         // recorded, and the step that would have to record one fails before it changes anything.
-        RegValueKind.Other => throw new NotSupportedException("It holds a registry value of a type Spruce can't record exactly, so it was left as it is."),
+        RegValueKind.Other => throw new NotSupportedException("It holds a registry value of a type Clean My Windows can't record exactly, so it was left as it is."),
         _ => throw new ArgumentOutOfRangeException(nameof(v)),
     };
 
