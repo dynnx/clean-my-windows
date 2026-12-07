@@ -237,7 +237,7 @@ public static class StartupFailure
 {
     public static void Show(Exception e)
     {
-        var w = new Window { Title = "Spruce" };
+        var w = new Window { Title = Loc.T("AppName") };
         var text = new TextBlock
         {
             Text = Loc.T("StartupFailed") + Environment.NewLine + Environment.NewLine + e.Message,

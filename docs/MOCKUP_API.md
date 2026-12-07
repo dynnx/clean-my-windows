@@ -18,8 +18,11 @@ Load order in index.html: `app.css`, `art.js`, `core.js`, `extras.js`, `screens/
 ## `window.S` (core.js)
 
 ```js
-S.modules            // [{id, name, group, icon /*inline svg path string, 24x24, stroke=currentColor*/, colors:{normal:[c1,c2,c3], holiday:[c1,c2,c3]}}]
-                     // ids: smart, cleanup, protection, performance, applications, clutter, lens, tweaks  (order = sidebar order)
+S.modules            // [{id, name, group:'main'|'bottom', icon /*inline svg path string, 24x24, stroke=currentColor*/,
+                     //   pal:{normal:{top,left,corner,deep,glow,btn1,btn2,tile1,tile2}, holiday:{...}},
+                     //   colors:{normal:[deep,left,top], holiday:[...]} /*3-stop summary for older screens*/}]
+                     // ids: smart, cleanup, protection, performance, applications, clutter, lens, tweaks  (order = sidebar order;
+                     // 'bottom' (Tweaks) sits after the flexible gap, above Recommendations)
 S.register(id, def)  // def described below
 S.go(id, sub?)       // navigate; URL hash = '#'+id (sub-views are in-page state, not hash)
 S.current            // current module id
@@ -118,13 +121,16 @@ Everything above is implemented under the exact names. These extras are also ava
 - `S.ui.toast` extra option: `ms` (default 4600).
 - `S.toolbar(root, items)`: items `{id, label, icon?, active?, onClick(id)}`; returned element has `set(id)`.
 
-**Two-column landing and the moving illustration (2026-12-07)**
-- The landing state follows the 2024 reference layout: the illustration sits large on the left (about 52% of the content), and a column on the right holds a big light title, one short sentence and three feature rows (40 px tinted icon tile + bold label). The round button (glossy module colour) sits at the bottom centre, partly under the window edge. Scanning, results, running and done keep the single centred column: the art glides to the top centre and shrinks, the landing column fades out, and the button rises fully into view as Stop / Run.
-- Landing copy lives in `S.landingCopy[artId] = {sub, hsub /*holiday sentence*/, feats:[[icon, label]]}` (core.js). The title is the flow's `title`. A screen can override it with `S.flow(root, {landing:{...}})`. The flow's `chips` now render as one quiet line of facts under the feature rows.
-- Landing extras (segmented controls, drive pickers, fact lines) go into `flow.extra` (the `.fl-extra` slot at the bottom of the landing column). Protection and Space Lens use it.
-- The illustration reacts to the pointer anywhere over the flow: 3D tilt (perspective 900 px, up to 12°, small translate), a specular sheen that follows the pointer (masked by the art's own silhouette), and depth parallax. A spring in requestAnimationFrame drives it and stops when settled; leaving the area springs it back. A press on the art squashes it and plays `S.sfx.squish()`. All of it is off under reduced motion (touch pointers are ignored).
-- Depth layers (art.js): every module picture is built from top-level `<g class="al-l" data-d="…">` groups: `far` (-1.15, softly out of focus props), `bk` (-0.42, ground shadow), `mid` (0, the main body), `fr` (0.95, props in front), `nr` (1.75, near props). The flow moves each group into its own stacked `<svg class="fl-ly">` (defs stay in the first one; ids are document-wide), and shifts it by `--d × pointer` so moving the mouse never repaints the SVG filters. Used anywhere else, the groups are plain `<g>` and change nothing.
-- `S.artMini(id)` → a 40 × 40 glossy 3D module icon (shown at 30 px in the sidebar rows). The sidebar has no group titles any more: one flush list of 48 px rows with 8 px gaps, Recommendations and Settings pinned at the bottom.
+**CleanMyMac 2024 landing, 1:1 (2026-12-07, second pass)**
+- Window 1100 × 720 (`S.WIN`), title bar 48 px, sidebar 232 px; content 868 × 672. When the page is about the window's size (or `?fill=1`; `?fill=0` turns it off) `body.fill` scales the window to fill the page.
+- Backdrop: one field behind the sidebar and the content, built from the module's nine-colour palette (`S.pal(id?)` → `{top,left,corner,deep,glow,btn1,btn2,tile1,tile2}`, holiday-aware; `S.mixHex(a, b, t)`). Recipe and numbers in DESIGN.md §3; the App's `Backdrop.cs` uses the same. CSS variables `--p-top … --p-tile2` carry the palette for screens.
+- Landing: art min(40% W, 52% H) centred at (25% W, 45% H); the text column from 51% W: the module name in regular weight (40/46), one sentence (16/22, 72% white, max 315 px) and three feature rows (25 px lavender tile + 14 px semibold label). The round button is a 116 px solid sphere 28 px above the bottom edge, cut off by it, with a warm/cool light around it. The flow's `chips` are no longer shown anywhere; put anything a screen must show on the landing into `flow.extra`.
+- Landing copy lives in `S.landingCopy[artId] = {title, sub, hsub /*holiday sentence*/, feats:[[icon, label]]}` (core.js). A screen can override it with `S.flow(root, {landing:{...}})`. An empty `feats` hides the rows.
+- Landing extras (segmented controls, drive pickers) go into `flow.extra` (the `.fl-extra` slot at the bottom of the landing column). Protection and Space Lens use it.
+- Sidebar: no header, no group titles, no tiles: 44 px rows 10 apart, a 23 px white icon and a 14 px medium name; the selected pill is white 11% → 7.5% with a 1 px white 15% rim. Tweaks and a Recommendations row (count badge, popover to the right) sit at the bottom. Settings, sound and the holiday menu are round 30 px buttons in the title bar (`#settingsBtn`, `#muteBtn`, `#holBtn`), next to a muted "Demo data" note.
+- Rendered 3D art (Blender lane): `S.art3d = {land:[keys], side:[keys]}` lists the files present in `mockup/art3d` (`<key>.webp`, `<key>-holiday.webp`, `sidebar-<key>.webp`); `S.art3dSrc(key, holiday)` → path or null. Listed by hand because a page opened from disk cannot test for a file without logging an error. Keys not listed fall back to the SVG art and the line glyphs.
+- The illustration reacts to the pointer anywhere over the flow: 3D tilt (perspective 900 px, up to 12°, small translate), a specular sheen that follows the pointer, and depth parallax. Off under reduced motion (touch pointers are ignored).
+- Depth layers (art.js): every module picture is built from top-level `<g class="al-l" data-d="…">` groups: `far`, `bk`, `mid`, `fr`, `nr`. The flow moves each group into its own stacked `<svg class="fl-ly">` and shifts it by `--d × pointer`.
 - Holiday: module pictures carry fairy lights (`.al-bulb` twinkles in CSS, off under reduced motion) next to the existing snow caps, Santa hat, holly and scarf.
 
 **New helpers**
@@ -132,8 +138,8 @@ Everything above is implemented under the exact names. These extras are also ava
 - `S.ui.popover(anchor, contentEl, {side, align, cls, onClose})` → `{el, close()}`: generic anchored glass popover.
 - `S.css(text)` adds a `<style>` tag (for screen-specific styles).
 - `S.emit(evt, data)`; events also include `'state'` (`{key, value}` on every `S.set`) and `'boot'`.
-- `S.module(id)`, `S.colors(id?)` → current 3-stop palette (holiday-aware), `S.shade(hex, f)`.
-- `S.mark({hat?})` → the Spruce tree mark SVG (Santa hat in holiday).
+- `S.module(id)`, `S.colors(id?)` → current 3-stop palette (holiday-aware), `S.pal(id?)` → the full palette, `S.shade(hex, f)`.
+- `S.mark({hat?})` → the app's tree mark SVG (Santa hat in holiday; tray and notifications).
 - `S.fmt.mid(str, n)` middle-trims a path; `S.fmt.pct(f)`.
 - `S.countTo(el, from, to, ms, decimals?, suffix?)` → Promise; animated number.
 - `S.snowcap(el, 'flat')` puts a growing snow cap on any positioned element (holiday only; puffs on hover). `S.snowcaps.fill()` grows every cap fully (for screenshots). `S.confetti()` bursts snowflakes and stars.

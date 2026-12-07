@@ -21,10 +21,10 @@ public sealed partial class OnboardingViewModel : ObservableObject
 
     public IReadOnlyList<OnboardingPage> Pages { get; } =
     [
-        new("welcome", "Welcome to Spruce", "Keep your PC clean, safe and quick. Spruce shows you everything before it changes anything.", "smart", "Continue"),
-        new("safety", "Every change can be undone", "Spruce makes a restore point before each run and keeps a record of every change in Settings → Undo history.", "protection", "Continue"),
+        new("welcome", "Welcome to Clean My Windows", "Keep your PC clean, safe and quick. Clean My Windows shows you everything before it changes anything.", "smart", "Continue"),
+        new("safety", "Every change can be undone", "Clean My Windows makes a restore point before each run and keeps a record of every change in Settings → Undo history.", "protection", "Continue"),
         new("helper", "One permission, once", "A small helper does the admin work, so you are not asked for permission every time. It runs only a fixed list of actions.", "performance", "Continue"),
-        new("sound", "Sounds and motion", "Spruce plays short, quiet sounds on each step. You can turn sound, snow and motion off in Settings.", "cleanup", "Get started"),
+        new("sound", "Sounds and motion", "Clean My Windows plays short, quiet sounds on each step. You can turn sound, snow and motion off in Settings.", "cleanup", "Get started"),
     ];
 
     [ObservableProperty]

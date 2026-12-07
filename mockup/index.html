@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spruce: PC care for Windows (prototype)</title>
-<meta name="claude:search" content="A click-through prototype of a Windows PC care app in the style of CleanMyMac. Each module opens on a large illustrated scene that tilts in 3D as the mouse moves, beside a title, three feature rows and a round Scan button; scanning, results, review and done screens follow. A December theme adds snow, fairy lights and sleigh-bell sounds. All data is demo data.">
-<meta name="description" content="A click-through prototype of Spruce, a Windows PC care app. Pick a module in the sidebar, press the round Scan button, review what was found and run the clean. Includes a December holiday theme with snow, lights and sleigh-bell sounds, a tray menu with live tiles, onboarding and settings. All data is demo data.">
+<title>Clean My Windows: PC care for Windows (prototype)</title>
+<meta name="claude:search" content="A click-through prototype of Clean My Windows, a Windows PC care app in the style of CleanMyMac. Each module opens on a large illustrated scene that tilts in 3D as the mouse moves, beside a title, three feature rows and a round Scan button; scanning, results, review and done screens follow. A December theme adds snow, fairy lights and sleigh-bell sounds. All data is demo data.">
+<meta name="description" content="A click-through prototype of Clean My Windows, a PC care app. Pick a module in the sidebar, press the round Scan button, review what was found and run the clean. Includes a December holiday theme with snow, lights and sleigh-bell sounds, a tray menu with live tiles, onboarding and settings. All data is demo data.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317A866'/%3E%3Cpath d='M16 5l6 8h-3l5 7h-4l4 5H8l4-5H8l5-7h-3z' fill='%23fff'/%3E%3Crect x='14.5' y='25' width='3' height='3' rx='1' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -14,7 +14,7 @@
   <div class="desk-wall" aria-hidden="true"></div>
 
   <div id="stage" class="stage">
-    <div id="win" class="win" role="application" aria-label="Spruce">
+    <div id="win" class="win" role="application" aria-label="Clean My Windows">
       <!-- colour field: two layers cross-fade, two drifting light fields, grain, vignette -->
       <div class="bg" aria-hidden="true">
         <div class="bg-layer" id="bgA"></div>
@@ -26,26 +26,11 @@
         <canvas class="snow-back" id="snowBack"></canvas>
       </div>
 
-      <!-- sidebar (acrylic over the module colour) -->
+      <!-- sidebar: the same gradient shows through; one list, a flexible gap, then Tweaks and Recommendations -->
       <nav class="side" id="side" aria-label="Modules">
         <div class="side-cap" data-snowcap="ledge"></div>
         <div class="side-nav" id="sideNav" role="tablist" aria-orientation="vertical">
           <div class="side-pill" id="sidePill" aria-hidden="true"></div>
-        </div>
-        <div class="side-foot">
-          <button class="reco" id="recoBtn" type="button" aria-haspopup="true">
-            <span class="reco-ico" aria-hidden="true"></span>
-            <span class="reco-txt"><b>Recommendations</b><span id="recoCount">3 suggestions</span></span>
-            <svg class="reco-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
-          </button>
-          <div class="side-tools">
-            <button class="side-btn" id="settingsBtn" type="button" title="Settings">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8z M19.4 13.5l1.6 1.2-1.8 3.1-1.9-.7a7.4 7.4 0 0 1-1.9 1.1l-.3 2h-3.6l-.3-2a7.4 7.4 0 0 1-1.9-1.1l-1.9.7-1.8-3.1 1.6-1.2a7.6 7.6 0 0 1 0-3l-1.6-1.2 1.8-3.1 1.9.7a7.4 7.4 0 0 1 1.9-1.1l.3-2h3.6l.3 2a7.4 7.4 0 0 1 1.9 1.1l1.9-.7 1.8 3.1-1.6 1.2a7.6 7.6 0 0 1 0 3z"/></svg>
-              <span>Settings</span>
-            </button>
-            <button class="side-ico" id="muteBtn" type="button" title="Sound" aria-pressed="true"></button>
-            <button class="side-ico" id="holBtn" type="button" title="Holiday theme"></button>
-          </div>
         </div>
       </nav>
 
@@ -62,12 +47,13 @@
 
       <!-- title bar -->
       <header class="titlebar" id="titlebar">
-        <div class="tb-app">
-          <span class="tb-mark" id="tbMark" aria-hidden="true"></span>
-          <span class="tb-name">Spruce</span>
-          <span class="tb-chip" title="Everything shown is made-up sample data. Add ?clean=1 to the address to hide this label.">Demo data</span>
-        </div>
         <div class="tb-drag"></div>
+        <span class="tb-demo" title="Everything shown is made-up sample data. Add ?clean=1 to the address to hide this note.">Demo data</span>
+        <div class="tb-util">
+          <button class="tb-btn" id="holBtn" type="button" title="Holiday theme"></button>
+          <button class="tb-btn" id="muteBtn" type="button" title="Sound" aria-pressed="true"></button>
+          <button class="tb-btn" id="settingsBtn" type="button" title="Settings"></button>
+        </div>
         <div class="caps" aria-hidden="true">
           <button type="button" tabindex="-1" class="cap-min" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
           <button type="button" tabindex="-1" class="cap-max" title="Maximize"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1.5"/></svg></button>
@@ -90,11 +76,11 @@
       <span class="tk-app" title="File Explorer"><i class="tk-folder"></i></span>
       <span class="tk-app" title="Browser"><i class="tk-browser"></i></span>
       <span class="tk-app" title="Terminal"><i class="tk-term"></i></span>
-      <span class="tk-app on" id="tkSpruce" title="Spruce"><i class="tk-spruce" id="tkSpruceIco"></i></span>
+      <span class="tk-app on" id="tkSpruce" title="Clean My Windows"><i class="tk-spruce" id="tkSpruceIco"></i></span>
     </div>
     <div class="tk-tray">
       <span class="tk-chev" title="Show hidden icons"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></span>
-      <button type="button" class="tk-trayico" id="trayBtn" title="Spruce"><span id="trayIco"></span></button>
+      <button type="button" class="tk-trayico" id="trayBtn" title="Clean My Windows"><span id="trayIco"></span></button>
       <span class="tk-sys" title="Network, sound, battery">
         <svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0 M5.5 12.2a9.6 9.6 0 0 1 13 0 M8.6 15.4a5 5 0 0 1 6.8 0 M12 18.6h.01"/></svg>
         <svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z M15.5 9a4.4 4.4 0 0 1 0 6 M18 6.6a8 8 0 0 1 0 10.8"/></svg>

@@ -100,12 +100,12 @@ public sealed class ScheduleSettingsViewModel : ObservableObject
     }
 
     /// <summary>What a scheduled check does today (the start-up reminder only).</summary>
-    public const string ReminderSentence = "Spruce will tell you the check is due and wait; nothing is cleaned until you review it.";
+    public const string ReminderSentence = "Clean My Windows will tell you the check is due and wait; nothing is cleaned until you review it.";
 
     public string DueTitle => "Scheduled care";
 
     public string DueMessage => (Frequency == ScheduleFrequency.Monthly ? "Your monthly" : "Your weekly")
-        + " Smart Care check is due. Open Spruce to scan; nothing is cleaned until you review it.";
+        + " Smart Care check is due. Open Clean My Windows to scan; nothing is cleaned until you review it.";
 
     /// <summary>
     /// Start-up check: true when a scheduled time passed since the last check (show <see cref="DueTitle"/> /

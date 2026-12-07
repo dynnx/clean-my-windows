@@ -11,55 +11,56 @@ using Microsoft.UI.Xaml.Shapes;
 using Spruce.App.Infrastructure;
 using Spruce.Presentation.Infrastructure;
 using Windows.Foundation;
+using Windows.UI;
 
 namespace Spruce.App.Controls;
 
 /// <summary>
-/// The one big round button (DESIGN.md §1.4, §2): a 132 px glossy circle tinted by the module colour, a 1 px white
-/// rim, a breathing ring at rest and a ring that fills clockwise while busy. Press squashes it to 0.94 and springs
-/// back. It is a real Button underneath (keyboard, Narrator, Command/CanExecute).
+/// The one big round button (DESIGN.md §1.4, §2), as in CleanMyMac 2024 and mockup app.css .orb: a 132 px solid
+/// module-colour sphere (dark centre, bright rim light from <see cref="ModulePalette.Button1"/>, a thin pale rim), a
+/// soft warm/cool light around it (orange lower left, blue upper right, the module colour in the middle) and a faint
+/// ring that breathes at rest; a ring fills clockwise while busy. Press squashes it to 0.94 and springs back. It is a
+/// real Button underneath (keyboard, Narrator, Command/CanExecute).
 /// </summary>
 public sealed partial class ScanButton : UserControl
 {
-    private const double Box = 200;
+    /// <summary>The control's box: the 156 px ring area plus room for the light around it (mockup inset -58px).</summary>
+    public const double Box = 280;
+    /// <summary>The ring area (mockup .fl-orbwrap): what the column layout reserves.</summary>
+    public const double Wrap = 156;
     private const double Core = 132;
-    private const double RingRadius = 80;
+    private const double RingRadius = 76;
+    private const double Halo = 148;
 
     private readonly Button _button = new();
     private readonly Grid _face = new() { Width = Core, Height = Core };
-    private readonly Ellipse _body = new() { Width = Core, Height = Core };
-    private readonly Ellipse _gloss = new() { Width = Core * 0.62, Height = Core * 0.34, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0) };
-    private readonly Ellipse _breath = new() { Width = 152, Height = 152, Stroke = Ui.White(0.9), StrokeThickness = 1.5, IsHitTestVisible = false };
-    private readonly Ellipse _halo = new() { Width = 176, Height = 176, Stroke = Ui.White(0.18), StrokeThickness = 1, IsHitTestVisible = false };
-    private readonly Ellipse _track = new() { Width = RingRadius * 2, Height = RingRadius * 2, Stroke = Ui.White(0.18), StrokeThickness = 4, IsHitTestVisible = false };
-    private readonly Path _arc = new() { Stroke = Ui.White(0.95), StrokeThickness = 4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false };
-    private readonly TextBlock _label = new() { FontSize = 19, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(1), HorizontalAlignment = HorizontalAlignment.Center, FontFamily = Ui.Display };
-    private readonly TextBlock _sub = new() { FontSize = 12.5, Foreground = Ui.White(0.85), HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed };
+    private readonly Ellipse _body = new() { Width = Core, Height = Core, StrokeThickness = 1.5 };
+    private readonly Grid _light = new() { Width = Wrap + 116, Height = Wrap + 116, IsHitTestVisible = false };
+    private readonly Ellipse _breath = new() { Width = Halo, Height = Halo, Stroke = Ui.White(0.66), StrokeThickness = 1, IsHitTestVisible = false };
+    private readonly Ellipse _rim = new() { Width = Wrap, Height = Wrap, Stroke = Ui.White(0.10), StrokeThickness = 1, IsHitTestVisible = false };
+    private readonly Ellipse _track = new() { Width = RingRadius * 2, Height = RingRadius * 2, Stroke = Ui.White(0.14), StrokeThickness = 4.5, IsHitTestVisible = false };
+    private readonly Path _arc = new() { Stroke = Ui.White(0.98), StrokeThickness = 4.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false };
+    private readonly TextBlock _label = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(1), HorizontalAlignment = HorizontalAlignment.Center, FontFamily = Ui.Display };
+    private readonly TextBlock _sub = new() { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(0.78), HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed };
     private readonly Grid _capHost = new() { Width = Core, Height = Core, IsHitTestVisible = false };
+    private Brush _rimBrush = Ui.White(0.8);
     private bool _busy;
+    private bool _landing;
     private double _progress;
 
     public ScanButton()
     {
         var root = new Grid { Width = Box, Height = Box };
-        root.Children.Add(_halo);
+        root.Children.Add(_light);
+        root.Children.Add(_rim);
         root.Children.Add(_breath);
         root.Children.Add(_track);
         var arcCanvas = new Canvas { Width = Box, Height = Box, IsHitTestVisible = false };
         arcCanvas.Children.Add(_arc);
         root.Children.Add(arcCanvas);
 
-        _body.Stroke = Ui.White(0.4);
-        _body.StrokeThickness = 1;
-        _gloss.Fill = new LinearGradientBrush
-        {
-            StartPoint = new Point(0.5, 0),
-            EndPoint = new Point(0.5, 1),
-            GradientStops = { new GradientStop { Color = Ui.WithAlpha(Colors.White, 0.42), Offset = 0 }, new GradientStop { Color = Ui.WithAlpha(Colors.White, 0), Offset = 1 } },
-        };
         _face.Children.Add(_body);
-        _face.Children.Add(_gloss);
-        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
+        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         labels.Children.Add(_label);
         labels.Children.Add(_sub);
         _face.Children.Add(labels);
@@ -73,14 +74,14 @@ public sealed partial class ScanButton : UserControl
         _button.BorderThickness = new Thickness(0);
         Ui.Style(_button, Ui.Transparent, Ui.Transparent, Ui.Transparent, Ui.White(1), Ui.Transparent);
         _button.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Motion.Squash(_face, Core / 2, Core / 2)), true);
-        _button.PointerEntered += (_, _) => _body.Stroke = Ui.White(0.6);
-        _button.PointerExited += (_, _) => _body.Stroke = Ui.White(0.4);
+        _button.PointerEntered += (_, _) => _body.Stroke = Ui.White(1);
+        _button.PointerExited += (_, _) => _body.Stroke = _rimBrush;
         root.Children.Add(_button);
 
         Content = root;
         HorizontalAlignment = HorizontalAlignment.Center;
         Loaded += (_, _) => UpdateRing();
-        SetPalette(ModulePalette.Of("#3B1E8F", "#C2378B"));
+        SetPalette(ModuleCatalog.Get(Spruce.Presentation.Models.ModuleId.Smart).Normal);
         SetProgress(0);
         Label = "Scan";
     }
@@ -115,7 +116,21 @@ public sealed partial class ScanButton : UserControl
     public bool IsBusy
     {
         get => _busy;
-        set { if (_busy == value) return; _busy = value; UpdateRing(); }
+        set { if (_busy == value) return; _busy = value; _label.FontSize = value ? 16 : 17; UpdateRing(); }
+    }
+
+    /// <summary>On the landing the light around the button is stronger, the breathing ring fainter and the static
+    /// rim hidden (mockup .flow[data-state=landing] .fl-orbwrap::before / .halo / .ring-track).</summary>
+    public bool IsLanding
+    {
+        get => _landing;
+        set
+        {
+            _landing = value;
+            _light.Opacity = value ? 0.8 : 0.55;
+            _breath.Stroke = Ui.White(value ? 0.33 : 0.66);
+            _rim.Visibility = Ui.Show(!value);
+        }
     }
 
     public void SetProgress(double fraction)
@@ -124,24 +139,48 @@ public sealed partial class ScanButton : UserControl
         _arc.Data = ArcGeometry(Box / 2, Box / 2, RingRadius, _progress);
     }
 
-    /// <summary>Tints the button with the module palette: a lighter top, the palette's middle and end at the bottom.</summary>
+    /// <summary>Paints the button with the module palette (mockup .orb): radial-gradient(118% 118% at 50% 68%,
+    /// Button2 0–20%, the mix 50%, Button1 84%), a 1.5 px rim of Tile1 lifted 30% toward white, and the light around it.</summary>
     public void SetPalette(ModulePalette palette)
     {
-        var mid = Ui.Hex(palette.Mid);
-        var to = Ui.Hex(palette.To);
-        var top = Ui.Mix(to, Colors.White, 0.28);
-        _body.Fill = new LinearGradientBrush
+        Color b1 = Ui.Hex(palette.Button1), b2 = Ui.Hex(palette.Button2);
+        _body.Fill = new RadialGradientBrush
         {
-            StartPoint = new Point(0.5, 0),
-            EndPoint = new Point(0.5, 1),
+            MappingMode = BrushMappingMode.RelativeToBoundingBox,
+            Center = new Point(0.5, 0.68),
+            GradientOrigin = new Point(0.5, 0.68),
+            RadiusX = 1.18,
+            RadiusY = 1.18,
             GradientStops =
             {
-                new GradientStop { Color = Ui.WithAlpha(top, 0.95), Offset = 0 },
-                new GradientStop { Color = Ui.WithAlpha(Ui.Mix(mid, to, 0.6), 0.95), Offset = 0.62 },
-                new GradientStop { Color = Ui.WithAlpha(Ui.Mix(mid, Colors.Black, 0.12), 0.95), Offset = 1 },
+                new GradientStop { Color = b2, Offset = 0 },
+                new GradientStop { Color = b2, Offset = 0.20 },
+                new GradientStop { Color = Ui.Mix(b2, b1, 0.5), Offset = 0.50 },
+                new GradientStop { Color = b1, Offset = 0.84 },
             },
         };
+        _rimBrush = new SolidColorBrush(Ui.Mix(Ui.Hex(palette.Tile1), Colors.White, 0.3));
+        _body.Stroke = _rimBrush;
+
+        _light.Children.Clear();
+        _light.Children.Add(new Rectangle { Fill = Light(Color.FromArgb(255, 255, 128, 64), 0.42, 0.27, 0.64, 0.36, 0.34) });
+        _light.Children.Add(new Rectangle { Fill = Light(Color.FromArgb(255, 70, 110, 255), 0.46, 0.74, 0.34, 0.34, 0.34) });
+        _light.Children.Add(new Rectangle { Fill = Light(b1, 0.40, 0.5, 0.5, 0.5, 0.5) });
     }
+
+    private static RadialGradientBrush Light(Color c, double alpha, double cx, double cy, double rx, double ry) => new()
+    {
+        MappingMode = BrushMappingMode.RelativeToBoundingBox,
+        Center = new Point(cx, cy),
+        GradientOrigin = new Point(cx, cy),
+        RadiusX = rx,
+        RadiusY = ry,
+        GradientStops =
+        {
+            new GradientStop { Color = Ui.WithAlpha(c, alpha), Offset = 0 },
+            new GradientStop { Color = Ui.WithAlpha(c, 0), Offset = 1 },
+        },
+    };
 
     public void RefreshMotion() => UpdateRing();
 
@@ -151,7 +190,7 @@ public sealed partial class ScanButton : UserControl
         _arc.Visibility = Ui.Show(_busy);
         if (!IsLoaded) return;
         if (_busy) Motion.StopBreathe(_breath);
-        else Motion.Breathe(_breath, 152);
+        else Motion.Breathe(_breath, Halo);
     }
 
     /// <summary>A clockwise arc from 12 o'clock covering <paramref name="fraction"/> of the circle.</summary>

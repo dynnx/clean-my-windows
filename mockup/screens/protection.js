@@ -259,7 +259,7 @@ function mountMalware() {
   const opts = {
     art: 'protection',
     title: 'Malware removal',
-    sub: 'Microsoft Defender scans this PC. Spruce shows what it finds.',
+    sub: 'Microsoft Defender scans this PC. Clean My Windows shows what it finds.',
     scan: scanCfg,
     results: () => ({
       title: 'No threats found', sub: `Defender checked <b>${S.fmt.num(scanned)}</b> items. Your definitions are a day old.`,
@@ -293,14 +293,9 @@ function mountMalware() {
   applyMode();
   flow = S.flow(host, opts);
   flow.el.classList.add('protection-flow');
-  const chips = S.h(`<div class="protection-chips">
-    <span class="protection-chip"><i></i><span>Real-time protection <b>On</b></span></span>
-    <span class="protection-chip"><i class="amb"></i><span>Definitions <b>1.421.318.0</b>, yesterday 8:02 PM</span></span>
-    <span class="protection-chip">${S.icon('clock')}<span>Last quick scan <b>3 days ago</b></span></span>
-    <span class="protection-chip">${S.icon('lock')}<span>Firewall <b>On</b></span></span></div>`);
   const md = S.h('<div class="protection-mode"></div>');
   md.appendChild(S.ui.segmented([{ value: 'quick', label: 'Quick scan, about 3 min' }, { value: 'full', label: 'Full scan, about 50 min' }], mode, v => { mode = v; applyMode(); }));
-  (flow.extra || flow.el).append(md, chips);
+  (flow.extra || flow.el).append(md);
   const cnt = S.h(`<div class="protection-count"><span><b class="pc-n">0</b>Items scanned</span><span><b>0</b>Threats</span><span><b class="pc-t">0:00</b>Elapsed</span></div>`);
   flow.el.appendChild(cnt);
   /* Defender components under the result cards */
@@ -436,11 +431,6 @@ function mountPrivacy() {
     onDone: () => { pcats = privacy(); }
   });
   flow.el.classList.add('protection-flow');
-  const chips = S.h(`<div class="protection-chips">
-    <span class="protection-chip">${S.icon('sliders')}<span><b>35</b> Windows settings</span></span>
-    <span class="protection-chip">${S.icon('globe')}<span><b>4</b> browsers, <b>7</b> profiles</span></span>
-    <span class="protection-chip">${S.icon('undo')}<span>Every change can be undone</span></span></div>`);
-  (flow.extra || flow.el).appendChild(chips);
   const note = S.h(`<div class="protection-note"><span class="protection-ni">${S.icon('eye')}</span><span><b>Recall is on</b>It has saved 3.1 GB of screen snapshots since October.</span></div>`);
   note.appendChild(S.ui.button('Review', { kind: 'secondary', size: 's', onClick: () => openReview('ai') }));
   flow.el.appendChild(note);

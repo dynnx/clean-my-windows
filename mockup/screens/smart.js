@@ -59,7 +59,7 @@ function perf() {
   return [
     { id: 'startup', name: 'Startup items', icon: 'startup', note: '24 items add about 21 s to sign-in', items: st },
     { id: 'background', name: 'Background apps', icon: 'cpu', note: 'Store apps allowed to run when closed', items: bg },
-    { id: 'maint', name: 'Maintenance tasks', icon: 'gear', note: 'One-off jobs Spruce runs for you', items: mt }
+    { id: 'maint', name: 'Maintenance tasks', icon: 'gear', note: 'One-off jobs Clean My Windows runs for you', items: mt }
   ];
 }
 

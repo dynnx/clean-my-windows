@@ -3,10 +3,21 @@ using Spruce.Presentation.Models;
 
 namespace Spruce.Presentation.Infrastructure;
 
-/// <summary>Three gradient stops as "#RRGGBB", top-left → bottom-right. Mid is the even mix of From and To.</summary>
-public sealed record ModulePalette(string From, string Mid, string To)
+/// <summary>
+/// One module's colours, in the structure of the CleanMyMac 2024 Smart Care backdrop (sampled from the reference): one
+/// continuous field behind the sidebar and the content, bright and saturated at the top centre (<see cref="Top"/>), a
+/// slightly bluer base down the left (<see cref="Left"/>), a darker top-left corner (<see cref="Corner"/>), falling off
+/// fast toward a very deep tone at the bottom right (<see cref="Deep"/>). <see cref="Glow"/> is the soft light behind
+/// the art, <see cref="Button1"/>/<see cref="Button2"/> the Scan button's rim light and centre, <see cref="Tile1"/>/
+/// <see cref="Tile2"/> the feature tiles' top and bottom. All "#RRGGBB". The prototype (mockup/core.js PAL) has the
+/// same values; keep the two in step.
+/// </summary>
+public sealed record ModulePalette(string Top, string Left, string Deep, string Corner, string Glow, string Button1, string Button2, string Tile1, string Tile2)
 {
-    public static ModulePalette Of(string from, string to) => new(from, Mix(from, to, 0.5), to);
+    /// <summary>The three main stops of the field, bright → base → deep.</summary>
+    public string From => Top;
+    public string Mid => Left;
+    public string To => Deep;
 
     public IReadOnlyList<string> Stops => [From, Mid, To];
 
@@ -45,37 +56,46 @@ public sealed record ModuleDescriptor(
 
     /// <summary>Landing sentence; the holiday copy ends "…ready for the holidays." (DESIGN.md §7.1).</summary>
     public string SubFor(bool holiday) =>
-        holiday && Id == ModuleId.Smart ? "Scan your PC and get it ready for the holidays." : Sub;
+        holiday && Id == ModuleId.Smart ? "Quick care that gets your PC ready for the holidays." : Sub;
 }
 
 public static class ModuleCatalog
 {
+    // Title = the module name (CleanMyMac 2024 landing); Sub = one plain sentence. Palettes: see ModulePalette.
     public static readonly IReadOnlyList<ModuleDescriptor> All =
     [
         new(ModuleId.Smart, "Smart Care", "", "smart", "smart",
-            "Welcome to Spruce", "Scan your PC for junk, threats, slowdowns and updates in one go.", "Scan", "Run",
-            ModulePalette.Of("#3B1E8F", "#C2378B"), ModulePalette.Of("#0F3D2E", "#B3122E")),
+            "Smart Care", "Quick care that covers the essentials of your PC.", "Scan", "Run",
+            new("#612091", "#4A1B8A", "#10033D", "#260E58", "#8A3FC0", "#BE2EDA", "#5C1886", "#B98AF4", "#7440D2"),
+            new("#8E2335", "#871E3F", "#0A2A1F", "#0C2A20", "#BD4256", "#D64232", "#831B28", "#F18DAB", "#CE4479")),
         new(ModuleId.Cleanup, "Cleanup", "Care", "cleanup", "cleanup",
-            "Cleanup", "Clear system junk, caches, update leftovers and logs.", "Scan", "Clean",
-            ModulePalette.Of("#0B6E4F", "#35C27E"), ModulePalette.Of("#0B4A36", "#2E9C6A")),
+            "Cleanup", "Clear out the junk that Windows and your apps leave behind.", "Scan", "Clean",
+            new("#238E5C", "#1E8746", "#043C0E", "#105624", "#42BD84", "#32D6B4", "#1B8357", "#8DF1B5", "#44CE6F"),
+            new("#287B51", "#23753F", "#08330E", "#144A21", "#46A576", "#36BD9D", "#20714C", "#7BE4A2", "#40BC63")),
         new(ModuleId.Protection, "Protection", "Care", "protection", "protection",
-            "Protection", "Check for threats with Microsoft Defender and tighten privacy settings.", "Scan", "Protect",
-            ModulePalette.Of("#7A1230", "#F0525E"), ModulePalette.Of("#5E0B1D", "#D7263D")),
+            "Protection", "Check for malware with Microsoft Defender and tighten privacy settings.", "Scan", "Protect",
+            new("#91203A", "#8A1B46", "#3D0325", "#580E32", "#C03F5C", "#DA332E", "#86182D", "#F48AB1", "#D24082"),
+            new("#801F2C", "#7A1B36", "#36041C", "#4E0E27", "#AA3C4A", "#C63C28", "#761821", "#ED6B8D", "#C43366")),
         new(ModuleId.Performance, "Performance", "Care", "performance", "performance",
-            "Performance", "Trim startup items, run maintenance and pick a speed preset.", "Scan", "Run",
-            ModulePalette.Of("#1A2A8C", "#7B5CFF"), ModulePalette.Of("#0D1B4C", "#3D63DD")),
+            "Performance", "Keep your PC quick, from sign-in to shutdown.", "Scan", "Run",
+            new("#202091", "#1B2C8A", "#03173D", "#0E2158", "#403FC0", "#5B2EDA", "#1D1886", "#8A98F4", "#4060D2"),
+            new("#1F3C80", "#1B467A", "#042436", "#0E314E", "#3C5CAA", "#282EC6", "#183076", "#6BA3ED", "#337EC4")),
         new(ModuleId.Applications, "Applications", "Care", "applications", "applications",
-            "Applications", "Uninstall apps completely, update them, and remove built-in extras.", "Scan", "Review",
-            ModulePalette.Of("#0B4F9C", "#27B4E8"), ModulePalette.Of("#123A63", "#5AB6E6")),
+            "Applications", "Remove apps completely and keep the rest up to date.", "Scan", "Review",
+            new("#205891", "#1B638A", "#03343D", "#0E4658", "#3F7FC0", "#2E57DA", "#184A86", "#8ACDF4", "#40A9D2"),
+            new("#265D82", "#22657B", "#073436", "#13454E", "#4583AD", "#3365C8", "#1F5077", "#82CDE9", "#40ACC4")),
         new(ModuleId.Clutter, "My Clutter", "Care", "clutter", "clutter",
-            "My Clutter", "Find large and old files, duplicates, similar photos and forgotten downloads.", "Scan", "Review",
-            ModulePalette.Of("#0E5A6B", "#3FD1C1"), ModulePalette.Of("#103F44", "#58C9B9")),
+            "My Clutter", "Find large, old and duplicate files you no longer need.", "Scan", "Review",
+            new("#238E8E", "#1E8777", "#043C28", "#105645", "#42BCBD", "#32ABD6", "#1B7F83", "#8DF1E4", "#44CEB0"),
+            new("#2A766C", "#25705A", "#09301D", "#154734", "#479E93", "#39A5B5", "#226C66", "#78E0C4", "#42B58C")),
         new(ModuleId.Lens, "Space Lens", "Tools", "lens", "lens",
-            "Space Lens", "See what fills your disk, folder by folder.", "Scan", "Review",
-            ModulePalette.Of("#8A3B0B", "#F5A524"), ModulePalette.Of("#6B2A06", "#E8A33D")),
+            "Space Lens", "See what takes up your disk, folder by folder.", "Scan", "Review",
+            new("#985522", "#913D1C", "#400803", "#5C1D0F", "#C37E49", "#DCAA39", "#8D5019", "#F6B79B", "#D5694B"),
+            new("#845424", "#7E401F", "#370D06", "#502111", "#B07A42", "#CCA72E", "#7A4F1C", "#ECA77F", "#C8643D")),
         new(ModuleId.Tweaks, "Tweaks", "Tools", "tweaks", "tweaks",
-            "Tweaks", "Taskbar, Start, Explorer and the rest of Windows, the way you like it.", "Scan", "Apply",
-            ModulePalette.Of("#2B2F3A", "#5B6578"), ModulePalette.Of("#22262E", "#4A5160")),
+            "Tweaks", "Set up Windows the way you like it. Every change can be undone.", "Scan", "Apply",
+            new("#535866", "#4D5560", "#1D2326", "#2F363C", "#7C8190", "#7E7E98", "#4A4E5C", "#C1C7D0", "#858F9B"),
+            new("#515660", "#4B525A", "#1C2124", "#2E3438", "#767C89", "#787A90", "#474C57", "#B8BEC6", "#7F8A93")),
     ];
 
     public static ModuleDescriptor Get(ModuleId id) => All[(int)id];

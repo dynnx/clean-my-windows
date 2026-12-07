@@ -6,138 +6,157 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Spruce.App.Controls;
 using Spruce.App.Infrastructure;
 using Spruce.Presentation.Models;
 using Spruce.Presentation.ViewModels;
+using Windows.Foundation;
 
 namespace Spruce.App.Shell;
 
 /// <summary>
-/// The slim sidebar (DESIGN.md §1.8, §2; CleanMyMac 2024): 232 px, in-app acrylic over the module colour, a little
-/// darker than the page, one 46 px row per module with a 28 px glossy colour icon and a 15 px name, no group titles;
-/// the selected row is a rounded pill with a soft lighter fill and a faint rim.
-/// Bottom: Recommendations, Settings, and quick sound / snow switches.
+/// The sidebar (DESIGN.md §1.8, §2; CleanMyMac 2024 Smart Care; mockup app.css .side): 232 px, no panel of its own
+/// (the window gradient runs through it, with a near-clear shade and a 1 px white 7% line on its right edge), no
+/// header. One 44 px row per module 10 px apart: a 23 px white icon (the rendered image in assets\art\sidebar when
+/// there is one, else the white line glyph) and a 14 px medium name. The selected row is a 12 px rounded pill, white
+/// 11% → 7.5% left to right with a 1 px white 15% rim. Tweaks and Recommendations (with its count) sit at the
+/// bottom. Settings, sound and snow live in the title bar (<see cref="TitleBarTools"/>).
 /// </summary>
 public sealed partial class Sidebar : UserControl
 {
+    public const double RowHeight = 44;
+    private static readonly string SideArtDir = System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "art", "sidebar");
+
     private readonly ShellViewModel _shell;
     private readonly Binder _binder = new();
-    private readonly AcrylicBrush _acrylic = new() { TintOpacity = 0.42, TintLuminosityOpacity = 0.22, FallbackColor = Ui.Hex("#2A1E55") };
 
     public Sidebar(ShellViewModel shell)
     {
         _shell = shell;
-        var root = Ui.Rows(Ui.Px(52), Ui.Star(), Ui.Auto, Ui.Auto);
-        root.Padding = new Thickness(12, 0, 12, 12);
+        var root = Ui.Rows(Ui.Auto, Ui.Star(), Ui.Auto);
+        root.Padding = new Thickness(11, 51, 13, 12);
 
-        // Header: mark, name, demo chip. Sits inside the drag region (not interactive).
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 4, 0, 0) };
-        header.Children.Add(new MarkView(22));
-        header.Children.Add(new TextBlock { Text = "Spruce", FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(1), VerticalAlignment = VerticalAlignment.Center });
-        if (shell.IsDemo)
-        {
-            header.Children.Add(new Border
-            {
-                BorderBrush = Ui.White(0.35),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(9),
-                Padding = new Thickness(8, 1, 8, 2),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = Ui.Text(Loc.T("DemoData"), 11.5, 0.9, semibold: true),
-            });
-        }
-        root.Children.Add(header.At(0));
-
-        // Module rows only, no group titles (CleanMyMac 2024): a tall row, a glossy colour icon, the name.
-        var list = new StackPanel { Spacing = 4, Margin = new Thickness(0, 8, 0, 0) };
+        var main = new StackPanel { Spacing = 10 };
+        var bottom = new StackPanel { Spacing = 10, Margin = new Thickness(0, 10, 0, 0) };
         int index = 0;
-        foreach (var m in shell.Modules) list.Children.Add(Row(m, ++index));
-        root.Children.Add(Ui.Scroll(list).At(1));
-
-        root.Children.Add(RecommendationsCard().At(2));
-        root.Children.Add(Footer().At(3));
-
-        Content = new Border { Background = _acrylic, Child = root, BorderBrush = Ui.White(0.08), BorderThickness = new Thickness(0, 0, 1, 0) };
-        Width = 232;
-
-        _binder.On(shell, nameof(ShellViewModel.CurrentPalette), () =>
+        foreach (var m in shell.Modules)
         {
-            _acrylic.TintColor = Ui.Mix(Ui.Hex(shell.CurrentPalette.From), Colors.Black, 0.18);
-            _acrylic.FallbackColor = Ui.Mix(Ui.Hex(shell.CurrentPalette.From), Colors.Black, 0.25);
-        });
+            var row = Row(m, ++index);
+            (m.Id == ModuleId.Tweaks ? bottom : main).Children.Add(row);
+        }
+        bottom.Children.Add(RecommendationsRow());
+        root.Children.Add(Ui.Scroll(main).At(0));
+        root.Children.Add(bottom.At(2));
+
+        Content = new Border
+        {
+            Background = new SolidColorBrush(Ui.Hex("#080018", 0.04)),
+            BorderBrush = Ui.White(0.07),
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            Child = root,
+        };
+        Width = 232;
     }
+
+    /// <summary>The row's icon: the rendered white image for <paramref name="key"/> when the art set has it, else the glyph.</summary>
+    private static FrameworkElement SideIcon(string key, string glyphKey)
+    {
+        var file = System.IO.Path.Combine(SideArtDir, key + ".png");
+        if (File.Exists(file))
+            return new Image { Width = 23, Height = 23, Stretch = Stretch.Uniform, Source = new BitmapImage(new Uri(file)) { DecodePixelWidth = 64 } };
+        var glyph = Icons.Create(glyphKey, 23, Ui.White(0.9), 1.7);
+        glyph.HorizontalAlignment = HorizontalAlignment.Center;
+        glyph.VerticalAlignment = VerticalAlignment.Center;
+        return glyph;
+    }
+
+    private static Grid RowContent(string iconKey, string glyphKey, UIElement label, UIElement? trailing, double iconGap = 15)
+    {
+        var icon = new Grid { Width = 23, Height = 23, VerticalAlignment = VerticalAlignment.Center };
+        icon.Children.Add(SideIcon(iconKey, glyphKey));
+        var g = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
+        g.Height = RowHeight;
+        g.Padding = new Thickness(16, 0, 8, 0);
+        g.Children.Add(icon.At(0, 0));
+        if (label is FrameworkElement fe) fe.Margin = new Thickness(iconGap, 0, 0, 0);
+        g.Children.Add(((FrameworkElement)label).At(0, 1));
+        if (trailing is FrameworkElement t) g.Children.Add(t.At(0, 2));
+        return g;
+    }
+
+    private static TextBlock Label(string text) => new()
+    {
+        Text = text,
+        FontSize = 14,
+        FontWeight = FontWeights.Medium,
+        Foreground = Ui.White(1),
+        VerticalAlignment = VerticalAlignment.Center,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+    };
+
+    /// <summary>"Recommendations" plus its badge only just fit the row: a 12 px icon gap, 5 px before the badge and
+    /// slightly tighter tracking (mockup .side-reco).</summary>
+    private static TextBlock RecoLabel()
+    {
+        var t = Label(Loc.T("Recommendations"));
+        t.CharacterSpacing = -12;
+        return t;
+    }
+
+    /// <summary>The selected pill: white 11% → 7.5% left to right.</summary>
+    private static LinearGradientBrush PillFill() => new()
+    {
+        StartPoint = new Point(0, 0.5),
+        EndPoint = new Point(1, 0.5),
+        GradientStops =
+        {
+            new GradientStop { Color = Ui.WithAlpha(Colors.White, 0.11), Offset = 0 },
+            new GradientStop { Color = Ui.WithAlpha(Colors.White, 0.075), Offset = 1 },
+        },
+    };
 
     private Button Row(ModuleItemViewModel m, int number)
     {
-        var name = new TextBlock { Text = m.Name, FontSize = 15, Foreground = Ui.White(0.95), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        var badge = Ui.Text("", 12.5, 0.7);
-        badge.VerticalAlignment = VerticalAlignment.Center;
-        var tile = new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
-        var g = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
-        g.ColumnSpacing = 12;
-        g.Height = 46;
-        g.Padding = new Thickness(9, 0, 12, 0);
-        g.Children.Add(tile.At(0, 0));
-        g.Children.Add(name.At(0, 1));
-        g.Children.Add(badge.At(0, 2));
-        var b = Ui.Plain(g, _shell.SelectModuleCommand, m.Id, 12);
+        var meta = Ui.Text("", 11.5, 0.5);
+        meta.FontWeight = FontWeights.Medium;
+        meta.VerticalAlignment = VerticalAlignment.Center;
+        var b = Ui.Plain(RowContent(m.IconKey, m.IconKey, Label(m.Name), meta), _shell.SelectModuleCommand, m.Id, 12);
+        b.BorderThickness = new Thickness(1);
         AutomationProperties.SetName(b, m.Name);
         AutomationProperties.SetAcceleratorKey(b, "Control+" + number);
         ToolTipService.SetToolTip(b, $"{m.Name}  (Ctrl+{number})");
-        _binder.On(m, nameof(ModuleItemViewModel.Palette), () =>
-        {
-            tile.Children.Clear();
-            tile.Children.Add(Ui.GlossTile(m.IconKey, 28, m.Palette, 16, 8));
-        });
         _binder.On(m, [nameof(ModuleItemViewModel.IsSelected), nameof(ModuleItemViewModel.Badge)], () =>
         {
             var on = m.IsSelected;
-            name.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
-            // Selected: a rounded pill with a soft lighter fill and a faint 1 px rim.
-            Ui.Style(b, on ? Ui.White(0.16) : Ui.Transparent, on ? Ui.White(0.2) : Ui.White(0.07), Ui.White(0.12), Ui.White(1), on ? Ui.White(0.16) : Ui.Transparent);
-            b.BorderThickness = new Thickness(1);
-            badge.Text = m.Badge > 0 ? m.Badge.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
+            if (on) Ui.Style(b, PillFill(), PillFill(), PillFill(), Ui.White(1), Ui.White(0.15));
+            else Ui.Style(b, Ui.Transparent, Ui.White(0.05), Ui.White(0.04), Ui.White(1), Ui.Transparent);
+            meta.Text = m.Badge > 0 ? m.Badge.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
             AutomationProperties.SetItemStatus(b, on ? "Selected" : "");
         });
         return b;
     }
 
-    private Button RecommendationsCard()
+    /// <summary>Recommendations as a sidebar row (the reference has no card): bulb icon, the word, the count as a small
+    /// trailing badge. Opens the list in a flyout to the right.</summary>
+    private Button RecommendationsRow()
     {
-        // The card is 208 px wide inside the 232 px sidebar. "Recommendations" must read in full: a 30 px tile,
-        // 13 px type and tighter gaps leave the text column ~130 px; if a translation is longer it wraps to a second
-        // line instead of being cut.
-        var bulb = new Border
+        var count = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var badge = new Border
         {
-            Width = 30,
-            Height = 30,
+            MinWidth = 20,
+            Height = 18,
             CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(6, 0, 6, 0),
+            Margin = new Thickness(5, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Background = Ui.Gradient(Ui.Hex("#FFD66B"), Ui.Hex("#F5A524")),
-            Child = Icons.Create("bulb", 18, Ui.Brush("#4A3000"), 1.8),
+            Background = Ui.White(0.16),
+            Child = count,
         };
-        var title = Ui.Text(Loc.T("Recommendations"), 13, 1, semibold: true);
-        title.TextTrimming = TextTrimming.None;
-        title.TextWrapping = TextWrapping.WrapWholeWords;
-        title.MaxLines = 2;
-        var count = Ui.Text("", 12, 0.75);
-        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
-        texts.Children.Add(title);
-        texts.Children.Add(count);
-        var g = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
-        g.ColumnSpacing = 10;
-        g.Padding = new Thickness(9, 9, 8, 9);
-        g.Children.Add(bulb.At(0, 0));
-        g.Children.Add(texts.At(0, 1));
-        var chev = Icons.Create("chevR", 12, Ui.White(0.8), 2);
-        chev.VerticalAlignment = VerticalAlignment.Center;
-        g.Children.Add(chev.At(0, 2));
-        var b = Ui.Plain(g, radius: 14);
-        Ui.Style(b, Ui.White(0.1), Ui.White(0.15), Ui.White(0.08), Ui.White(1), Ui.White(0.14));
+        var b = Ui.Plain(RowContent("recommendations", "bulb", RecoLabel(), badge, iconGap: 12), radius: 12);
         b.BorderThickness = new Thickness(1);
-        b.Margin = new Thickness(0, 8, 0, 8);
+        Ui.Style(b, Ui.Transparent, Ui.White(0.05), Ui.White(0.04), Ui.White(1), Ui.Transparent);
         AutomationProperties.SetName(b, Loc.T("Recommendations"));
 
         var flyoutList = new StackPanel { Spacing = 6, Width = 320 };
@@ -169,45 +188,91 @@ public sealed partial class Sidebar : UserControl
             flyout.ShowAt(b);
         };
         _binder.On(_shell, nameof(ShellViewModel.RecommendationsCount), () =>
-            count.Text = _shell.RecommendationsCount == 1 ? Loc.T("OneSuggestion") : Loc.F("NSuggestions", _shell.RecommendationsCount));
+        {
+            int n = _shell.RecommendationsCount;
+            count.Text = n.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            badge.Visibility = Ui.Show(n > 0);
+            ToolTipService.SetToolTip(b, n == 1 ? Loc.T("OneSuggestion") : Loc.F("NSuggestions", n));
+        });
         return b;
-    }
-
-    private Grid Footer()
-    {
-        var gear = Icons.Create("gear", 18, Ui.White(0.9));
-        var settingsContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Padding = new Thickness(10, 6, 10, 6) };
-        settingsContent.Children.Add(gear);
-        settingsContent.Children.Add(Ui.Text(Loc.T("Settings"), 14, 0.95));
-        var settings = Ui.Plain(settingsContent, _shell.OpenSettingsCommand, radius: 10);
-        settings.HorizontalAlignment = HorizontalAlignment.Left;
-        AutomationProperties.SetName(settings, Loc.T("Settings"));
-
-        var sound = Ui.IconButton("speaker", Loc.T("Sound"));
-        sound.Click += (_, _) => _shell.SoundEnabled = !_shell.SoundEnabled;
-        var snow = Ui.IconButton("snow", Loc.T("FallingSnow"));
-        snow.Click += (_, _) => _shell.SnowEnabled = !_shell.SnowEnabled;
-        _binder.On(_shell, nameof(ShellViewModel.SoundEnabled), () =>
-        {
-            sound.Content = Icons.Create(_shell.SoundEnabled ? "speaker" : "mute", 16, Ui.White(0.85));
-            AutomationProperties.SetName(sound, _shell.SoundEnabled ? Loc.T("TurnSoundOff") : Loc.T("TurnSoundOn"));
-        });
-        _binder.On(_shell, [nameof(ShellViewModel.IsHoliday), nameof(ShellViewModel.SnowEnabled)], () =>
-        {
-            snow.Visibility = Ui.Show(_shell.IsHoliday);
-            snow.Opacity = _shell.SnowEnabled ? 1 : 0.45;
-            AutomationProperties.SetName(snow, _shell.SnowEnabled ? Loc.T("TurnSnowOff") : Loc.T("TurnSnowOn"));
-        });
-
-        var g = Ui.Columns(Ui.Star(), Ui.Auto, Ui.Auto);
-        g.Children.Add(settings.At(0, 0));
-        g.Children.Add(sound.At(0, 1));
-        g.Children.Add(snow.At(0, 2));
-        return g;
     }
 }
 
-/// <summary>The Spruce mark: a green rounded tile with a white spruce (and a Santa hat in holiday mode).</summary>
+/// <summary>
+/// The title bar's right-hand tools, left of the caption buttons (CleanMyMac keeps them in the window's top bar;
+/// mockup .tb-demo / .tb-util): a muted "Demo data" note, then small round translucent buttons (30 px, white 10%
+/// with a 1 px white 12% rim, a 15 px glyph): snow (holiday only), sound, settings.
+/// </summary>
+public sealed partial class TitleBarTools : StackPanel
+{
+    private readonly Binder _binder = new();
+
+    public TitleBarTools(ShellViewModel shell)
+    {
+        Orientation = Orientation.Horizontal;
+        VerticalAlignment = VerticalAlignment.Center;
+        Margin = new Thickness(0, 0, 10, 0);
+        if (shell.IsDemo)
+        {
+            var demo = Ui.Text(Loc.T("DemoData"), 11.5, 0.42);
+            demo.FontWeight = FontWeights.Medium;
+            demo.VerticalAlignment = VerticalAlignment.Center;
+            demo.Margin = new Thickness(0, 0, 12, 0);
+            Children.Add(demo);
+        }
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        Children.Add(tools);
+
+        var snow = Round("snow", Loc.T("FallingSnow"));
+        snow.Click += (_, _) => shell.SnowEnabled = !shell.SnowEnabled;
+        var sound = Round("speaker", Loc.T("Sound"));
+        sound.Click += (_, _) => shell.SoundEnabled = !shell.SoundEnabled;
+        var settings = Round("gear", Loc.T("Settings"), shell.OpenSettingsCommand);
+        tools.Children.Add(snow);
+        tools.Children.Add(sound);
+        tools.Children.Add(settings);
+
+        _binder.On(shell, nameof(ShellViewModel.SoundEnabled), () =>
+        {
+            sound.Content = Glyph(shell.SoundEnabled ? "speaker" : "mute", shell.SoundEnabled ? 0.86 : 0.5);
+            AutomationProperties.SetName(sound, shell.SoundEnabled ? Loc.T("TurnSoundOff") : Loc.T("TurnSoundOn"));
+        });
+        _binder.On(shell, [nameof(ShellViewModel.IsHoliday), nameof(ShellViewModel.SnowEnabled)], () =>
+        {
+            snow.Visibility = Ui.Show(shell.IsHoliday);
+            snow.Content = Glyph("snow", shell.SnowEnabled ? 0.86 : 0.5);
+            AutomationProperties.SetName(snow, shell.SnowEnabled ? Loc.T("TurnSnowOff") : Loc.T("TurnSnowOn"));
+        });
+    }
+
+    private static FrameworkElement Glyph(string key, double opacity)
+    {
+        var g = Icons.Create(key, 15, Ui.White(opacity), 1.6);
+        g.HorizontalAlignment = HorizontalAlignment.Center;
+        g.VerticalAlignment = VerticalAlignment.Center;
+        return g;
+    }
+
+    private static Button Round(string icon, string label, System.Windows.Input.ICommand? command = null)
+    {
+        var b = new Button
+        {
+            Content = Glyph(icon, 0.86),
+            Width = 30,
+            Height = 30,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(15),
+            BorderThickness = new Thickness(1),
+            Command = command,
+        };
+        Ui.Style(b, Ui.White(0.10), Ui.White(0.16), Ui.White(0.08), Ui.White(1), Ui.White(0.12));
+        AutomationProperties.SetName(b, label);
+        ToolTipService.SetToolTip(b, label);
+        return b;
+    }
+}
+
+/// <summary>The app mark: a green rounded tile with a white spruce (and a Santa hat in holiday mode).</summary>
 public sealed partial class MarkView : UserControl
 {
     private readonly Path _hat;

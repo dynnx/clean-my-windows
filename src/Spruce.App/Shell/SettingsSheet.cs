@@ -335,7 +335,7 @@ public sealed partial class SettingsSheet : UserControl
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
         head.Children.Add(new MarkView(48));
         var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-        name.Children.Add(Ui.Text("Spruce", 18, 1, semibold: true));
+        name.Children.Add(Ui.Text(Loc.T("AppName"), 18, 1, semibold: true));
         var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.1.0";
         var plus = version.IndexOf('+', StringComparison.Ordinal);
         if (plus > 0) version = version[..plus];

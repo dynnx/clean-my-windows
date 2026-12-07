@@ -9,7 +9,7 @@ namespace Spruce.App.Infrastructure;
 
 /// <summary>
 /// The prototype's 24 × 24 stroke icons (mockup/core.js ICONS), drawn as a stroked Path in a Viewbox.
-/// Original line icons made for Spruce; no third-party icon set.
+/// Original line icons made for Clean My Windows; no third-party icon set.
 /// </summary>
 public static class Icons
 {

@@ -32,8 +32,11 @@ public abstract partial class ModulePage : UserControl
         Module = module;
         Sheets = sheets;
 
-        // The tab switch gets its own 44 px strip; a module without tabs gives that height to its screen.
+        // The tab switch sits in a 44 px strip at the top right. The standard flow runs under it over the whole
+        // content area (its landing geometry is measured against the full height, as in the mockup); tool tabs and
+        // custom overviews start below the strip (ShowTab).
         var root = Ui.Rows(Ui.Px(module.Tabs.Count > 0 ? 44 : 0), Ui.Star());
+        root.Children.Add(_body.At(0, 0, rowSpan: 2));
         if (module.Tabs.Count > 0)
         {
             _segmented = new Segmented { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 24, 0) };
@@ -41,7 +44,6 @@ public abstract partial class ModulePage : UserControl
             _segmented.SelectionChanged += (_, key) => { if (module.SelectedTab != key) module.SelectedTab = key; };
             root.Children.Add(_segmented.At(0));
         }
-        root.Children.Add(_body.At(1));
         Content = root;
 
         // Deferred to the first Loaded: derived pages finish their constructors before any tab is built.
@@ -98,6 +100,7 @@ public abstract partial class ModulePage : UserControl
         if (!_tabs.TryGetValue(viewKey, out var view))
         {
             view = key.Length == 0 ? CreateOverview() : CreateTab(key) ?? CreateOverview();
+            if (view != _flow && _segmented is not null) view.Margin = new Thickness(view.Margin.Left, view.Margin.Top + 44, view.Margin.Right, view.Margin.Bottom);
             _tabs[viewKey] = view;
             _body.Children.Add(view);
         }

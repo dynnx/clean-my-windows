@@ -24,14 +24,7 @@ public sealed partial class FlowStage : Grid
     {
         _art = art;
         Background = Ui.Transparent; // the tilt follows the pointer anywhere on the content area
-        Glow.Fill = new RadialGradientBrush
-        {
-            GradientStops =
-            {
-                new GradientStop { Color = Ui.WithAlpha(Microsoft.UI.Colors.White, 0.25), Offset = 0 },
-                new GradientStop { Color = Ui.WithAlpha(Microsoft.UI.Colors.White, 0), Offset = 1 },
-            },
-        };
+        SetGlow(Microsoft.UI.Colors.White);
 
         _card.Children.Add(art);
         ArtArea.Children.Add(_card);
@@ -66,8 +59,19 @@ public sealed partial class FlowStage : Grid
         PointerPressed += OnPointerPressed;
     }
 
+    /// <summary>The soft light behind the art in the module's glow colour (mockup .glow: 42% → 14% at 55% → 0).</summary>
+    public void SetGlow(global::Windows.UI.Color color) => Glow.Fill = new RadialGradientBrush
+    {
+        GradientStops =
+        {
+            new GradientStop { Color = Ui.WithAlpha(color, 0.42), Offset = 0 },
+            new GradientStop { Color = Ui.WithAlpha(color, 0.14), Offset = 0.55 },
+            new GradientStop { Color = Ui.WithAlpha(color, 0), Offset = 1 },
+        },
+    };
+
     public FlowLayout Layout { get; } = new();
-    public Ellipse Glow { get; } = new() { Width = 420, Height = 420, IsHitTestVisible = false };
+    public Ellipse Glow { get; } = new() { Width = 620, Height = 520, IsHitTestVisible = false };
     public Viewbox ArtBox { get; } = new() { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false };
     /// <summary>The art (in its tilt card) plus anything drawn over it (the done check).</summary>
     public Grid ArtArea { get; } = new();

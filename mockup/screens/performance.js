@@ -637,7 +637,7 @@ function mount(root) {
     });
   }
   function confirm(p, card) {
-    const body = el(`<div class="pf-sheet"><p>${p.items.length} settings change. Spruce makes a restore point first and logs each old value, so you can undo the whole preset from Undo history.</p><ul>
+    const body = el(`<div class="pf-sheet"><p>${p.items.length} settings change. Clean My Windows makes a restore point first and logs each old value, so you can undo the whole preset from Undo history.</p><ul>
       <li>${S.icon('undo')}<span>Restore point “Before ${p.name} preset”</span></li>
       <li>${S.icon('shield')}<span>No Expert items. Security settings are not touched.</span></li>
       <li>${S.icon('refresh')}<span>${p.restart ? `${p.restart} of the changes finish after a restart.` : 'Nothing needs a restart.'}</span></li></ul></div>`);

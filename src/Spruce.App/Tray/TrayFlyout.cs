@@ -34,7 +34,7 @@ public sealed partial class TrayFlyout : Window
         _shell = shell;
         _main = main;
         _vm = shell.Tray;
-        Title = "Spruce";
+        Title = Loc.T("AppName");
         SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
 
         var presenter = OverlappedPresenter.Create();
@@ -80,7 +80,7 @@ public sealed partial class TrayFlyout : Window
         var header = new Grid { Height = 40 };
         var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         title.Children.Add(new MarkView(24));
-        title.Children.Add(Ui.Text("Spruce", 15, 1, semibold: true));
+        title.Children.Add(Ui.Text(Loc.T("AppName"), 15, 1, semibold: true));
         header.Children.Add(_snow);
         header.Children.Add(title);
         var defender = Ui.Text("", 12, 0.8);

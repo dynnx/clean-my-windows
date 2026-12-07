@@ -16,8 +16,9 @@ using Windows.System;
 namespace Spruce.App.Shell;
 
 /// <summary>
-/// The one main window (DESIGN.md §1, §2): custom 48 px title bar over the animated gradient, the 232 px acrylic
-/// sidebar, the module page, and the overlays — string of lights, snow, confetti, toasts and sheets.
+/// The one main window (DESIGN.md §1, §2): custom 48 px title bar over the gradient (drag area, then the demo note and
+/// the small round tools left of the caption buttons), the 232 px sidebar, the module page, and the overlays —
+/// string of lights, snow, confetti, toasts and sheets.
 /// Closing hides to the tray; the tray's Quit really closes (App.Quit → CloseForReal).
 /// </summary>
 public sealed partial class MainWindow : Window
@@ -33,13 +34,15 @@ public sealed partial class MainWindow : Window
     private readonly Backdrop _backdrop = new();
     private readonly Grid _pageHost = new();
     private readonly Dictionary<ModuleId, ModulePage> _pages = [];
-    // The lights hang between the sidebar header ("Spruce" + Demo chip) and the caption buttons (mockup/v1,
-    // DESIGN.md §7.1): left edge = the sidebar's right edge, right margin = the caption buttons' width (UpdateLightsInset).
+    // The lights hang across the title bar (DESIGN.md §7.1): left edge = the sidebar's right edge, right margin = the
+    // caption buttons plus the title-bar tools (UpdateLightsInset).
     private readonly LightsStrip _lights = new() { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Stretch, IsHitTestVisible = false, Visibility = Visibility.Collapsed, Margin = new Thickness(SidebarWidth, 0, CaptionFallback, 0) };
     private readonly SnowLayer _snow = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     private readonly Confetti _confetti = new() { IsHitTestVisible = false };
     private readonly ToastHost _toast = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(232, 0, 0, 28) };
     private readonly SheetHost _sheets = new();
+    private readonly Grid _titleBar = Ui.Columns(Ui.Star(), Ui.Auto, Ui.Px(CaptionFallback));
+    private TitleBarTools? _tools;
     private ModulePage? _current;
     private SettingsSheet? _settings;
     private bool _reallyClose;
@@ -52,19 +55,26 @@ public sealed partial class MainWindow : Window
     {
         _shell = shell;
         _fixedLayout = fixedLayout;
-        Title = "Spruce";
+        Title = Loc.T("AppName");
         Motion.Reduced = shell.EffectiveReduceMotion;
 
         // Layers, back to front.
-        var dragRegion = new Grid { Height = 48, VerticalAlignment = VerticalAlignment.Top, Background = Ui.Transparent };
+        var dragRegion = new Grid { Background = Ui.Transparent };
         _root.Children.Add(_backdrop);
-        _root.Children.Add(dragRegion);
 
         var main = Ui.Columns(Ui.Px(SidebarWidth), Ui.Star());
         main.Children.Add(new Sidebar(shell).At(0, 0));
         _pageHost.Margin = new Thickness(0, 48, 0, 0);
         main.Children.Add(_pageHost.At(0, 1));
         _root.Children.Add(main);
+
+        // Title bar: the drag area, then the tools, then room for the caption buttons (UpdateLightsInset sizes it).
+        _titleBar.Height = 48;
+        _titleBar.VerticalAlignment = VerticalAlignment.Top;
+        _titleBar.Children.Add(dragRegion.At(0, 0));
+        _tools = new TitleBarTools(shell);
+        _titleBar.Children.Add(_tools.At(0, 1));
+        _root.Children.Add(_titleBar);
 
         _root.Children.Add(_lights);
         _root.Children.Add(_snow);
@@ -83,6 +93,7 @@ public sealed partial class MainWindow : Window
             Content = _root;
         }
         _root.SizeChanged += (_, _) => UpdateLightsInset();
+        _tools.SizeChanged += (_, _) => UpdateLightsInset();
 
         SetUpWindow(dragRegion);
         SetUpKeyboard();
@@ -146,18 +157,21 @@ public sealed partial class MainWindow : Window
         AppWindow.MoveAndResize(new RectInt32(area.X + Math.Max(0, (area.Width - size.Width) / 2), area.Y + Math.Max(0, (area.Height - size.Height) / 2), size.Width, size.Height));
     }
 
-    /// <summary>Keeps the string of lights out from under the caption buttons (min / max / close). RightInset is in
-    /// physical pixels; before the title bar reports it, a 3-button width is used.</summary>
+    /// <summary>Keeps the title-bar tools and the string of lights out from under the caption buttons (min / max /
+    /// close). RightInset is in physical pixels; before the title bar reports it, a 3-button width is used.</summary>
     private void UpdateLightsInset()
     {
-        double right = CaptionFallback;
+        double caption = CaptionFallback - 8;
         try
         {
             var scale = _root.XamlRoot?.RasterizationScale ?? Scale();
             var inset = AppWindow.TitleBar.RightInset;
-            if (inset > 0 && scale > 0) right = inset / scale + 8;
+            if (inset > 0 && scale > 0) caption = inset / scale;
         }
-        catch (Exception) { right = CaptionFallback; }
+        catch (Exception) { caption = CaptionFallback - 8; }
+        var col = _titleBar.ColumnDefinitions[2];
+        if (Math.Abs(col.Width.Value - caption) > 0.5) col.Width = Ui.Px(caption);
+        double right = caption + (_tools?.ActualWidth ?? 0) + (_tools?.Margin.Right ?? 0) + 8;
         var m = _lights.Margin;
         if (Math.Abs(m.Right - right) > 0.5) _lights.Margin = new Thickness(SidebarWidth, 0, right, 0);
     }
@@ -230,6 +244,7 @@ public sealed partial class MainWindow : Window
             _lights.Visibility = Ui.Show(_shell.ShowLights);
             _lights.Twinkle = _shell.LightsTwinkle;
         });
+        _binder.On(_shell, nameof(ShellViewModel.IsHoliday), () => _backdrop.Holiday = _shell.IsHoliday);
         _binder.On(_shell, nameof(ShellViewModel.ShowSnow), () =>
         {
             _snow.Visibility = Ui.Show(_shell.ShowSnow);
@@ -322,7 +337,7 @@ public sealed partial class MainWindow : Window
 
     public void ShowToast(string? text, string kind = "info") => _toast.Show(text, kind);
 
-    /// <summary>Tray "Open Spruce": bring the window back and to the front.</summary>
+    /// <summary>Tray "Open Clean My Windows": bring the window back and to the front.</summary>
     public void ShowFromTray()
     {
         AppWindow.Show();
@@ -331,7 +346,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A second launch of Spruce (Program.OnActivated): show the window and take the foreground. The second process
+    /// A second launch of the app (Program.OnActivated): show the window and take the foreground. The second process
     /// called AllowSetForegroundWindow for this one, so SetForegroundWindow is allowed here.
     /// </summary>
     public void BringToFront()

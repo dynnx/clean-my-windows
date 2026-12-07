@@ -8,43 +8,53 @@ The click-through mockup in `mockup/index.html` puts this whole document into pr
 
 ## 1. The CleanMyMac experience we copy
 
-Each module screen works the same way:
+The reference is CleanMyMac 2024, Smart Care landing, copied 1:1 in layout, proportions and type (art and words are our own). Each module screen works the same way:
 
-1. **Full-window colour.** Each module has its own deep, rich gradient filling the whole window behind everything. Changing module cross-fades the colour over about 400 ms, so the whole app seems to change mood.
-2. **One big picture, left of centre.** A large, glossy, slightly 3D illustration of the module's idea (a computer, a shield, a speedometer, a box of apps, a stack of files). It drifts gently at rest and **tilts toward the mouse**: up to 11–12° of perspective rotation, its depth layers (glow, props, body, sparkles, sheen) moving by different amounts, a light sheen sliding across it, a small squash on press, and a spring back to rest when the pointer leaves.
-3. **Title, sentence and three feature rows** on the right of the picture, left-aligned, in white (CleanMyMac 2024 landing). Each feature row is a small glossy icon tile and a short phrase ("Quick scan", "System tune-up", "Security check"). Under them, one quiet line of facts (last scan, free space, Defender state).
-4. **One huge round button** at the bottom centre: "Scan". It has a soft ring that breathes in and out. There is no other button on the screen.
+1. **Full-window colour.** One continuous field runs behind the sidebar *and* the content (the sidebar has no panel of its own): bright and saturated at the top centre, a slightly bluer base down the left, a darker top-left corner, falling off fast to a very deep tone at the bottom right, plus a few tiny white stars. Every module uses the same structure in its own hue (§3). Changing module cross-fades the field over 400 ms.
+2. **One big picture, left of centre.** A large, glossy 3D illustration of the module's idea, centred at 25% of the content width. It tilts toward the mouse (up to 11–12°), its layers moving by different amounts, a sheen sliding across it, a small squash on press, a spring back to rest. A soft light in the module's glow colour sits behind it.
+3. **Title, sentence and three feature rows** from 51% of the content width, left-aligned, in white. The title is just the module name, in regular weight. Each feature row is a small lavender tile with a white line glyph and a short phrase ("Quick scan", "System tune-up", "Security check"). Nothing under them: no status line, no chips.
+4. **One round button** at the bottom centre: "Scan", partly cut off by the bottom edge of the window. A solid module-colour sphere (dark centre, bright rim light, thin pale rim) with a soft warm-orange / cool-blue light around it and a faint ring that breathes. No gloss highlight. There is no other button on the screen.
 5. **A scan you can watch.** While it scans, the picture animates, a ring fills around the button, and below it a ticker shows the file paths and item names as they go by. The button turns into **Stop**.
 6. **Results as cards.** The picture shrinks and moves up, and a row of cards slides in, one per finding ("4.2 GB of junk", "No threats", "3 tasks to run"). Each has a big number and a "Review" link. The round button becomes **Run** (or **Clean**).
-7. **The finish.** A short burst of progress, then a big check mark that draws itself, a "Well done!" headline with what was freed, and a pleasant chime. One extra "Share / Done" pair.
-8. **A slim sidebar on the left,** translucent over the colour, with an icon and a name per module, grouped. The selected row gets a white pill at 18% opacity.
+7. **The finish.** A short burst of progress, then a big check mark that draws itself, a "Well done!" headline with what was freed, and a pleasant chime. One extra "Undo history / Done" pair.
+8. **A plain sidebar on the left:** a white icon and a name per module, no tiles, no header, no group titles. The selected row is a soft rounded pill. Tweaks and Recommendations sit at the bottom. Settings and sound are small round buttons in the title bar, left of the caption buttons.
 9. **Sound on every meaningful step,** quiet and short, never on hover.
 
 ## 2. Window and layout
 
+Numbers are the same in the App (`src/Spruce.App`) and the mockup (`mockup/app.css`); change both together.
+
 | Part | Spec |
 |---|---|
-| Window | 1100 × 720 default, min 960 × 640. Custom title bar (WinUI `ExtendsContentIntoTitleBar`); Windows caption buttons kept on the right (not Mac traffic lights: this is a Windows app) |
-| Sidebar | 232 px wide, Acrylic over the module gradient (`DesktopAcrylicBackdrop`, tint = module colour 30%), rows 46 px, glossy 26 px icon tiles in each module's colour, no group titles (Smart Care, then the Care modules, then Tools, separated by space). Recommendations card pinned at the bottom |
-| Content | Landing: two columns, art left (about 300 × 300, scales with the window), text column right (max 380 px). Under about 820 px of content width it stacks to one centred column. Results: illustration 140 × 140 above the cards. Title 40 px Segoe UI Variable Display Semibold, sentence 15 px at 80% white, feature rows 15 px semibold with 30 px icon tiles |
-| Scan button | 132 px circle, white 22% fill + 1 px white 40% inner rim, label 17 px semibold. Breathing ring: 152→164 px, 2.4 s ease-in-out, 30%→0% opacity |
+| Window | 1100 × 720 default, min 960 × 640. Content area 868 × 672 (right of the sidebar, under the title bar) |
+| Title bar | 48 px, custom (WinUI `ExtendsContentIntoTitleBar`); Windows caption buttons on the right. Left of them: "Demo data" in 11.5 px medium at 42% white (demo only), then round tools 30 px, 8 apart, 10 px before the captions: white 10% fill, 1 px white 12% rim, 15 px glyph at 86% (50% when off). Snow (holiday only), Sound, Settings. No app name or logo |
+| Sidebar | 232 px, padding 51 / 13 / 12 / 11 (top / right / bottom / left), shade #080018 at 4%, 1 px white 7% line on the right edge. Rows 44 px, 10 apart, radius 12, padding 16 left / 8 right. Icon 23 px, 15 px before the label: the rendered white image `assets/art/sidebar/<key>.png` when present, else the line glyph in white 90% (stroke 1.7). Label 14 px medium white. Selected: white 11% → 7.5% left to right, 1 px white 15% rim. Hover: white 5%. Order: Smart Care, Cleanup, Protection, Performance, Applications, My Clutter, Space Lens; flexible gap; Tweaks, Recommendations (count as a badge: 18 px tall, radius 9, white 16%, 11 px semibold) |
+| Landing | Art min(40% W, 52% H) square, centred at (25% W, 45% H). Text column from 51% W to 32 px from the right edge, centred on the height above the bottom 68 px. Title 40 / 46 regular, tracking −0.012 em. Sentence 16 / 22 at 72% white, max 315 px, 10 px below. Feature rows 36 px below, 22 apart, 25 px tall: tile 25 px, radius 7.5, Tile1 → Tile2 top to bottom, glyph 14 px stroke 2.1; label 14 px semibold, 18 px after the tile. Glow behind the art 651 × 546 |
+| Scan button | 132 px circle: radial-gradient(118% 118% at 50% 68%, Button2 0–20%, mix 50%, Button1 84%), 1.5 px rim of Tile1 lifted 30% toward white (white on hover). Label 17 px semibold (16 while busy). Light around it (box inset −58 px): orange #FF8040 42% at (27%, 64%), blue #466EFF 46% at (74%, 34%), Button1 40% in the middle; opacity 0.8 on the landing, 0.55 elsewhere. Breathing ring 148 px, 1 px. On the landing the button is scaled to 116 px and centred 28 px above the bottom edge |
+| Columns (scan, results, done) | One centred column: art, title (regular weight) and sentence, cards, then the button's 156 px ring area and the ticker. Glow 620 × 520 (half behind the small results art) |
 | Result cards | 200 × 150 (max 212), radius 18, white 12% fill, 1 px white 14% rim. Label row (icon + name) has the full width; the big number (30 px semibold, shrinks to fit) shares its line with a 38 px dial, which becomes a white check when that part is done. "Review details" link 13 px at 90% white |
+| Module tabs | A segmented switch at the top right of the content, over the flow; tool tabs start 44 px down |
 | Corners | 18 px cards, 999 px buttons, 12 px list rows |
 
 ## 3. Module colours (our own palette, same moods as CleanMyMac)
 
-Each gradient goes from the top-left to the bottom-right and has a soft lighter glow behind the illustration (a radial highlight at 25% white, *inside* the content, not a floating blob).
+Every palette has nine colours (`ModulePalette` in `src/Spruce.Presentation/Infrastructure/ModuleCatalog.cs`, `PAL` in `mockup/core.js`; keep them equal). The Smart Care set was sampled from the reference; the others are the same set turned to their own hue.
 
-| Module | From | To | Mood |
-|---|---|---|---|
-| Smart Care | `#3B1E8F` violet | `#C2378B` raspberry | Calm, premium, "everything" |
-| Cleanup | `#0B6E4F` pine | `#35C27E` leaf | Fresh, clean |
-| Protection | `#7A1230` wine | `#F0525E` coral | Alert but warm |
-| Performance | `#1A2A8C` navy | `#7B5CFF` iris | Speed, power |
-| Applications | `#0B4F9C` cobalt | `#27B4E8` sky | Tidy, organised |
-| My Clutter | `#0E5A6B` deep teal | `#3FD1C1` aqua | Light, airy |
-| Space Lens | `#8A3B0B` rust | `#F5A524` amber | Looking, discovering |
-| Tweaks | `#2B2F3A` graphite | `#5B6578` slate | Neutral, settings |
+- **Field:** a 135° gradient in window pixels, s = (x + y) / (width + height): *Left* up to s = 0.30, then Left → *Deep* (mixes 0.06 at 0.46, 0.22 at 0.53, 0.45 at 0.59, 0.70 at 0.66, 0.90 at 0.73), Deep from 0.80. Over it: Deep 0 → 14% along the bottom 16%; *Corner* in an ellipse 24% × 62% at the top-left corner (95% → 60% at 0.45 → 0); *Top* in an ellipse 34% × 44% at (47%, 3%) (95% → 55% at 0.45 → 0).
+- **Glow:** the light behind the art (42% → 14% at 0.55 → 0).
+- **Button1 / Button2:** the round button's rim light and dark centre.
+- **Tile1 / Tile2:** the feature tiles.
+
+| Module | Top | Left | Deep | Mood |
+|---|---|---|---|---|
+| Smart Care | `#612091` | `#4A1B8A` | `#10033D` | Calm, premium, "everything" |
+| Cleanup | `#238E5C` | `#1E8746` | `#043C0E` | Fresh, clean |
+| Protection | `#91203A` | `#8A1B46` | `#3D0325` | Alert but warm |
+| Performance | `#202091` | `#1B2C8A` | `#03173D` | Speed, power |
+| Applications | `#205891` | `#1B638A` | `#03343D` | Tidy, organised |
+| My Clutter | `#238E8E` | `#1E8777` | `#043C28` | Light, airy |
+| Space Lens | `#985522` | `#913D1C` | `#400803` | Looking, discovering |
+| Tweaks | `#535866` | `#4D5560` | `#1D2326` | Neutral, settings |
 
 Holiday versions are in §7.
 
@@ -89,7 +99,7 @@ Implementation: XAudio2 with pre-loaded 48 kHz WAVs. The mockup synthesises the 
 
 ## 7. The Christmas theme
 
-**On by itself from 1 December to 6 January. Settings → Appearance → Holiday theme: Automatic / Always / Off.** It appears the first time the app opens in December with a short greeting card ("Happy holidays from Spruce").
+**On by itself from 1 December to 6 January. Settings → Appearance → Holiday theme: Automatic / Always / Off.** It appears the first time the app opens in December with a short greeting card ("Happy holidays from Clean My Windows").
 
 ### 7.1 Looks
 

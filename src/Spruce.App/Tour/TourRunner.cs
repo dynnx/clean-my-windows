@@ -365,7 +365,7 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
         {
             var lines = new List<string>
             {
-                $"Spruce screenshot tour, {DateTimeOffset.Now:O}",
+                $"Clean My Windows screenshot tour, {DateTimeOffset.Now:O}",
                 $"holiday: {shell.IsHoliday}",
                 $"shots: {_saved.Count} (required {required})",
                 $"exit: {code}",

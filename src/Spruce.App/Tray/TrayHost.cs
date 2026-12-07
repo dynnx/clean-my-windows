@@ -42,7 +42,7 @@ public sealed partial class TrayHost : IDisposable
 
         _icon = new TaskbarIcon
         {
-            ToolTipText = "Spruce",
+            ToolTipText = Loc.T("AppName"),
             NoLeftClickDelay = true,
             ContextMenuMode = ContextMenuMode.SecondWindow,
             ContextFlyout = menu,

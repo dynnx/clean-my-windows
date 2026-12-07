@@ -83,7 +83,7 @@ public class ScheduleTests
     public void Next_run_text_never_promises_cleaning_on_its_own()
     {
         var (vm, _, _) = Make(At(2026, 12, 7));
-        const string expected = "Next check: Sunday, December 13 at 7:00 PM. Spruce will tell you the check is due and wait; nothing is cleaned until you review it.";
+        const string expected = "Next check: Sunday, December 13 at 7:00 PM. Clean My Windows will tell you the check is due and wait; nothing is cleaned until you review it.";
         Assert.Equal(expected, vm.NextRunText);
         var changed = new List<string?>();
         vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);

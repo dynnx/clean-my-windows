@@ -75,7 +75,7 @@ public static class OnboardingSheet
         return panel;
     }
 
-    /// <summary>"Happy holidays from Spruce" (first open of the season, Automatic mode).</summary>
+    /// <summary>"Happy holidays from Clean My Windows" (first open of the season, Automatic mode).</summary>
     public static FrameworkElement Greeting(ShellViewModel shell)
     {
         var art = new ArtView(200) { HorizontalAlignment = HorizontalAlignment.Center };

@@ -263,6 +263,34 @@ public static class Ui
         };
     }
 
+    /// <summary>
+    /// A landing feature tile (mockup .fl-fi): the module's lavender Tile1 → Tile2 top-to-bottom, a 1 px light line
+    /// along the top edge and a faint dark one along the bottom, and a white line glyph (stroke 2.1).
+    /// </summary>
+    public static Border FeatureTile(string icon, double size, ModulePalette palette, double glyph, double radius)
+    {
+        var mark = Icons.Create(icon, glyph, White(1), 2.1);
+        mark.HorizontalAlignment = HorizontalAlignment.Center;
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        var g = new Grid();
+        g.Children.Add(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(radius * 0.6, 0, radius * 0.6, 0), Background = White(0.35) });
+        g.Children.Add(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(radius * 0.6, 0, radius * 0.6, 0), Background = new SolidColorBrush(WithAlpha(Colors.Black, 0.12)) });
+        g.Children.Add(mark);
+        return new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(radius),
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new Point(0.5, 0),
+                EndPoint = new Point(0.5, 1),
+                GradientStops = { new GradientStop { Color = Hex(palette.Tile1), Offset = 0 }, new GradientStop { Color = Hex(palette.Tile2), Offset = 1 } },
+            },
+            Child = g,
+        };
+    }
+
     /// <summary>A plain glass tile with a white line glyph (review categories and items, mockup .rv-cat .ci / .ri).</summary>
     public static Border IconTile(string icon, double size, double glyph, double fill = 0.16, double radius = 8)
     {

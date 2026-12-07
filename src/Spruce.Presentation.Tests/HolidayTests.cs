@@ -35,8 +35,8 @@ public class HolidayTests
         Assert.Equal(expected, sound.HolidayLayer);
         var smart = ModuleCatalog.Get(ModuleId.Smart);
         Assert.Equal(expected ? smart.Holiday.From : smart.Normal.From, shell.GradientFrom);
-        Assert.Equal(expected ? "#0F3D2E" : "#3B1E8F", shell.GradientFrom);
-        Assert.Equal(expected ? "#B3122E" : "#C2378B", shell.GradientTo);
+        Assert.Equal(expected ? "#8E2335" : "#612091", shell.GradientFrom);
+        Assert.Equal(expected ? "#0A2A1F" : "#10033D", shell.GradientTo);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class HolidayTests
         Assert.Equal(HolidayMode.On, store.Current.HolidayMode);
         shell.HolidayMode = HolidayMode.Off;
         Assert.False(shell.IsHoliday);
-        Assert.Equal("#2B2F3A", ModuleCatalog.Get(ModuleId.Tweaks).PaletteFor(false).From);
+        Assert.Equal("#535866", ModuleCatalog.Get(ModuleId.Tweaks).PaletteFor(false).From);
     }
 
     [Fact]
@@ -115,16 +115,29 @@ public class HolidayTests
     }
 
     [Fact]
-    public void Palettes_have_three_stops_with_an_even_mid()
+    public void Palettes_are_complete_and_follow_the_reference_structure()
     {
+        static int Lum(string hex)
+        {
+            var h = hex.TrimStart('#');
+            return Convert.ToInt32(h[..2], 16) + Convert.ToInt32(h[2..4], 16) + Convert.ToInt32(h[4..6], 16);
+        }
         foreach (var m in ModuleCatalog.All)
         {
-            Assert.Equal(3, m.Normal.Stops.Count);
-            Assert.Equal(3, m.Holiday.Stops.Count);
-            Assert.Matches("^#[0-9A-F]{6}$", m.Normal.Mid);
+            foreach (var p in new[] { m.Normal, m.Holiday })
+            {
+                Assert.Equal(3, p.Stops.Count);
+                foreach (var c in new[] { p.Top, p.Left, p.Deep, p.Corner, p.Glow, p.Button1, p.Button2, p.Tile1, p.Tile2 })
+                    Assert.Matches("^#[0-9A-F]{6}$", c);
+                // Bright at the top, very dark at the bottom right (CleanMyMac 2024 structure).
+                Assert.True(Lum(p.Top) > Lum(p.Deep));
+                Assert.True(Lum(p.Tile1) > Lum(p.Tile2));
+            }
         }
         Assert.Equal("#808080", ModulePalette.Mix("#000000", "#FFFFFF", 0.5));
-        Assert.Equal("#7F2B8D", ModuleCatalog.Get(ModuleId.Smart).Normal.Mid); // mix of #3B1E8F and #C2378B
+        // Smart Care uses the colours sampled from the reference.
+        Assert.Equal("#612091", ModuleCatalog.Get(ModuleId.Smart).Normal.Top);
+        Assert.Equal("#10033D", ModuleCatalog.Get(ModuleId.Smart).Normal.Deep);
     }
 
     [Fact]

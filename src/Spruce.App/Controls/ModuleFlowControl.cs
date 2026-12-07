@@ -71,6 +71,8 @@ public sealed partial class ModuleFlowControl : UserControl
         _art.HorizontalAlignment = HorizontalAlignment.Center;
         _art.Margin = new Thickness(0, -20, 0, -28);
 
+        _title.FontWeight = FontWeights.Normal; // mockup .fl-title: regular weight, like the landing title
+        _title.CharacterSpacing = -12;
         _texts.Children.Add(_title);
         _texts.Children.Add(_sub);
 
@@ -151,6 +153,7 @@ public sealed partial class ModuleFlowControl : UserControl
     private void ApplyTheme()
     {
         _button.SetPalette(_shell.CurrentPalette);
+        _stage.SetGlow(Ui.Hex(_shell.CurrentPalette.Glow));
         _buttonCap.SetActive(_shell.IsHoliday);
         foreach (var c in _cardViews) c.Cap.SetActive(_shell.IsHoliday);
         _art.SetArt(_options.ArtKey, _flow.ArtState, _shell.IsHoliday);
@@ -221,10 +224,12 @@ public sealed partial class ModuleFlowControl : UserControl
                 var from = small ? (float)(ArtLarge / ArtSmall) : (float)(ArtSmall / ArtLarge);
                 _art.ArtSize = small ? ArtSmall : ArtLarge;
                 _art.Margin = small ? new Thickness(0, -16, 0, -18) : new Thickness(0, -20, 0, -28);
-                _stage.Glow.Width = _stage.Glow.Height = small ? 260 : 420;
+                SizeGlow(landing);
                 // A change of arrangement moves the art as a whole (FLIP); otherwise spring the size change.
                 if (!modeChanges) Motion.SpringFrom(_art, from, small ? 80 : -60, _art.ArtSize / 2, _art.ArtSize / 2, 0.8f, 80);
             }
+            SizeGlow(landing);
+            _button.IsLanding = landing;
             _art.Visibility = Ui.Show(!done);
             _check.Visibility = Ui.Show(done);
 
@@ -286,6 +291,14 @@ public sealed partial class ModuleFlowControl : UserControl
         }
         if (landing && previous is FlowState.Done or FlowState.Results or FlowState.Error)
             Motion.SlideIn(_landing.Root, 8, 300);
+    }
+
+    /// <summary>Glow behind the art (mockup .glow 620 × 520; ×1.05 on the landing; half size behind the small art).</summary>
+    private void SizeGlow(bool landing)
+    {
+        double k = landing ? 1.05 : _artSmall ? 0.5 : 1;
+        _stage.Glow.Width = 620 * k;
+        _stage.Glow.Height = 520 * k;
     }
 
     private void RebuildCards()

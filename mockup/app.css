@@ -39,8 +39,8 @@
   --out: cubic-bezier(.22,1,.36,1);
   --ease: cubic-bezier(.4,0,.2,1);
 
-  --side-w: 240px;
-  --tb-h: 40px;
+  --side-w: 232px;
+  --tb-h: 48px;
 
   /* Spruce accent on dark surfaces (sheets, menus, tray, graphite Tweaks) */
   --acc: #3CCB86;
@@ -71,56 +71,56 @@ html.kbd :focus-visible{outline:2px solid rgba(255,255,255,.95);outline-offset:2
   transition:background .6s var(--ease)}
 .desk-wall{position:absolute;inset:0;opacity:.5;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-.stage{position:absolute;left:50%;top:calc((100% - 48px)/2);width:1180px;height:760px;margin:-380px 0 0 -590px;transform-origin:center center}
+.stage{position:absolute;left:50%;top:calc((100% - 48px)/2);width:1100px;height:720px;margin:-360px 0 0 -550px;transform-origin:center center}
 .desk-layer{position:absolute;inset:0;pointer-events:none;z-index:50}
 .desk-layer > *{pointer-events:auto}
 
 /* ---------------- window ---------------- */
-.win{position:relative;width:1180px;height:760px;border-radius:9px;overflow:hidden;isolation:isolate;
+.win{position:relative;width:1100px;height:720px;border-radius:9px;overflow:hidden;isolation:isolate;
   box-shadow:0 0 0 1px rgba(255,255,255,.09),0 2px 6px rgba(0,0,0,.3),0 32px 90px -10px rgba(0,0,0,.7),0 60px 140px -40px color-mix(in srgb, var(--c2) 45%, transparent);
   background:#111}
 
-/* colour field */
+/* colour field: one continuous gradient behind sidebar and content (core.js bgCss), cross-faded on module change,
+   and a few tiny stars like the reference */
 .bg{position:absolute;inset:0;z-index:0;overflow:hidden}
 .bg-layer{position:absolute;inset:0;transition:opacity .4s var(--ease);will-change:opacity}
-.bg-layer::after{content:"";position:absolute;inset:0;
-  background:
-    radial-gradient(70% 55% at 62% 34%, rgba(255,255,255,.14), transparent 70%),
-    radial-gradient(60% 70% at 100% 100%, rgba(0,0,0,.18), transparent 70%)}
-.bg-light{position:absolute;border-radius:50%;pointer-events:none;mix-blend-mode:soft-light;will-change:transform}
-.bg-light.l1{width:900px;height:760px;left:-120px;top:-300px;
-  background:radial-gradient(closest-side, rgba(255,255,255,.55), rgba(255,255,255,.18) 45%, transparent);
-  animation:drift1 26s ease-in-out infinite alternate}
-.bg-light.l2{width:980px;height:820px;right:-360px;bottom:-420px;
-  background:radial-gradient(closest-side, color-mix(in srgb, var(--c3) 70%, white), transparent 72%);
-  mix-blend-mode:screen;opacity:.30;animation:drift2 30s ease-in-out infinite alternate}
-@keyframes drift1{0%{transform:translate(0,0) scale(1)}50%{transform:translate(220px,90px) scale(1.08)}100%{transform:translate(380px,30px) scale(.96)}}
-@keyframes drift2{0%{transform:translate(0,0) scale(1)}50%{transform:translate(-260px,-60px) scale(1.06)}100%{transform:translate(-120px,-150px) scale(1)}}
-.bg-grain{position:absolute;inset:-50%;opacity:.05;mix-blend-mode:overlay;pointer-events:none;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E")}
-.bg-vignette{position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(120% 95% at 58% 42%, transparent 55%, rgba(0,0,0,.34) 100%)}
-.rm .bg-light{animation:none}
-.holiday .bg-layer::after{background:radial-gradient(70% 55% at 62% 34%, rgba(255,255,255,.07), transparent 70%),radial-gradient(60% 70% at 100% 100%, rgba(0,0,0,.18), transparent 70%)}
+.bg-stars{position:absolute;inset:0;pointer-events:none}
+.bg-stars i{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%;background:#fff;opacity:var(--o);
+  box-shadow:0 0 calc(var(--s) * 1.2) rgba(255,255,255,.45)}
+.holiday .bg-stars{opacity:.6}
 .snow-back{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1s}
 .holiday.snowing .snow-back{opacity:1}
+
+/* page about the window's size (or ?fill=1): the window is the page */
+body.fill{background:#000}
+body.fill .desk{background:none}
+body.fill .desk-wall,body.fill .taskbar{display:none}
+body.fill .stage{left:0;top:0;margin:0;transform-origin:0 0}
+body.fill .win{border-radius:0;box-shadow:none}
 
 /* lists that scroll fade out instead of cutting a row in half */
 .scroll-fade{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 28px),transparent)}
 
 /* ---------------- title bar ---------------- */
+/* No app name or logo (CleanMyMac has none). Right side: a quiet "Demo data" note, the round utility buttons, then
+   Windows' caption buttons (48 px tall, as WinUI's Tall title bar). */
 .titlebar{position:absolute;left:0;right:0;top:0;height:var(--tb-h);display:flex;align-items:center;z-index:40;pointer-events:none}
 .titlebar > *{pointer-events:auto}
-.tb-app{display:flex;align-items:center;gap:10px;padding-left:16px;height:100%}
 .tb-mark{width:18px;height:18px;display:block;position:relative}
 .tb-mark svg{width:100%;height:100%;overflow:visible}
-.tb-name{font-size:12px;font-weight:600;color:var(--t1);letter-spacing:.01em}
-.tb-chip{margin-left:2px;display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:500;letter-spacing:.01em;color:var(--t4)}
-.tb-chip::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor}
-.clean .tb-chip{display:none}
 .tb-drag{flex:1;height:100%}
+.tb-demo{font-size:11.5px;font-weight:500;color:rgba(255,255,255,.42);margin-right:12px;white-space:nowrap}
+.clean .tb-demo{display:none}
+.tb-util{display:flex;align-items:center;gap:8px;margin-right:10px}
+.tb-btn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.86);
+  background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:background .15s,color .15s,transform .2s var(--spring)}
+.tb-btn[hidden]{display:none}
+.tb-btn:hover{background:rgba(255,255,255,.16);color:#fff}
+.tb-btn:active{transform:scale(.92)}
+.tb-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tb-btn.off{color:rgba(255,255,255,.5)}
 .caps{display:flex;height:100%;align-self:flex-start}
-.caps button{width:46px;height:32px;display:grid;place-items:center;color:var(--t1);transition:background .12s}
+.caps button{width:46px;height:var(--tb-h);display:grid;place-items:center;color:var(--t1);transition:background .12s}
 .caps svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1}
 .caps button:hover{background:rgba(255,255,255,.09)}
 .caps button:active{background:rgba(255,255,255,.05);color:var(--t2)}
@@ -128,59 +128,35 @@ html.kbd :focus-visible{outline:2px solid rgba(255,255,255,.95);outline-offset:2
 .caps .cap-close:active{background:#C83C31;color:rgba(255,255,255,.75)}
 
 /* ---------------- sidebar ---------------- */
+/* CleanMyMac 2024: no panel of its own. The page gradient runs straight through; only a faint 1 px lighter line
+   (white 7%) marks the edge. Rows 44 px on a 54 px pitch, a 23 px white glyph (or the rendered sidebar icon), a
+   14 px label. The selected row: radius 12, white 8-11% fill, 1 px white 15% rim. */
 .side{position:absolute;left:0;top:0;bottom:0;width:var(--side-w);z-index:20;display:flex;flex-direction:column;
-  padding:calc(var(--tb-h) + 10px) 10px 12px;
-  background:linear-gradient(180deg, color-mix(in srgb, var(--c1) 34%, rgba(0,0,0,.26)), color-mix(in srgb, var(--c1) 20%, rgba(0,0,0,.30)));
-  backdrop-filter:blur(40px) saturate(1.5);-webkit-backdrop-filter:blur(40px) saturate(1.5);
-  box-shadow:inset -1px 0 0 rgba(255,255,255,.08), 1px 0 0 rgba(0,0,0,.12)}
-.holiday .side{background:linear-gradient(180deg, color-mix(in srgb, var(--c2) 30%, rgba(0,0,0,.30)), color-mix(in srgb, var(--c1) 26%, rgba(0,0,0,.32)))}
-.side::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.06;mix-blend-mode:overlay;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E")}
+  padding:calc(var(--tb-h) + 3px) 13px 12px 11px;background:rgba(8,0,24,.04);box-shadow:inset -1px 0 0 rgba(255,255,255,.07)}
 .side-cap{position:absolute;left:0;right:0;top:0;height:0}
-.side-nav{position:relative;display:flex;flex-direction:column;gap:7px;margin-top:6px}
-.side-grp{font-size:11px;font-weight:600;color:rgba(255,255,255,.55);padding:14px 12px 6px;letter-spacing:.01em}
-.side-row{position:relative;z-index:1;display:flex;align-items:center;gap:13px;height:48px;padding:0 12px 0 11px;border-radius:12px;
-  font-size:15.5px;font-weight:450;letter-spacing:-.008em;color:rgba(255,255,255,.92);text-align:left;width:100%;transition:background .15s,color .15s}
-.side-ic{width:30px;height:30px;flex:none;display:block;transition:transform .35s var(--spring2);filter:drop-shadow(0 3px 5px rgba(0,0,0,.22))}
-.side-ic svg{width:100%;height:100%;overflow:visible}
-.side-row:hover .side-ic{transform:scale(1.06) rotate(-2deg)}
+.side-nav{position:relative;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.side-gap{flex:1;min-height:10px}
+.side-row{position:relative;z-index:1;display:flex;align-items:center;height:44px;flex:none;padding:0 8px 0 16px;border-radius:12px;
+  font-size:14px;font-weight:500;letter-spacing:-.003em;color:#fff;text-align:left;width:100%;transition:background .15s}
+.side-ic{width:23px;height:23px;margin-right:15px;flex:none;display:grid;place-items:center;transition:transform .35s var(--spring2)}
+.side-ic img{width:100%;height:100%;object-fit:contain;display:block}
+.side-ic.glyph svg{width:23px;height:23px;fill:none;stroke:rgba(255,255,255,.9);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .side-row:active .side-ic{transform:scale(.9)}
-.side-lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.side-row > svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.92;transition:transform .3s var(--spring)}
-.side-row:hover{background:rgba(255,255,255,.07);color:#fff}
-.side-row:active > svg{transform:scale(.9)}
-.side-row.on{color:#fff;font-weight:600}
-.side-row:hover{background:rgba(255,255,255,.06)}
-.side-row.on > svg{opacity:1}
+.side-lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.side-row:hover{background:rgba(255,255,255,.05)}
+.side-row.on:hover{background:none}
 .side-row .meta{margin-left:auto;font-size:11.5px;font-weight:500;color:var(--t3);font-variant-numeric:tabular-nums}
+.side-reco .side-lb{flex:1;letter-spacing:-.012em}
+.side-reco .side-ic{margin-right:12px}
+.side-reco .side-badge{margin-left:5px}
+.side-badge{margin-left:8px;flex:none;min-width:20px;height:18px;padding:0 6px;border-radius:9px;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;
+  background:rgba(255,255,255,.16)}
+.side-badge:empty{display:none}
 html.kbd .side-row:focus-visible{outline:2px solid #fff;outline-offset:-2px;box-shadow:none}
-.side-pill{position:absolute;left:0;right:0;height:48px;border-radius:12px;z-index:0;pointer-events:none;
-  background:linear-gradient(180deg,rgba(255,255,255,.19),rgba(255,255,255,.13));
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.13), inset 0 1px 0 rgba(255,255,255,.12), 0 6px 16px -8px rgba(0,0,0,.35);
+.side-pill{position:absolute;left:0;right:0;top:0;height:44px;border-radius:12px;z-index:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,255,255,.11),rgba(255,255,255,.075));box-shadow:inset 0 0 0 1px rgba(255,255,255,.15);
   transition:transform .42s var(--spring2);opacity:0}
 .side-pill.ready{opacity:1}
-.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
-.reco{position:relative;display:flex;align-items:center;gap:10px;padding:11px 10px 11px 11px;border-radius:14px;text-align:left;width:100%;
-  background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.07));box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),var(--hl);
-  transition:background .15s, transform .2s var(--spring)}
-.reco:hover{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.10))}
-.reco:active{transform:scale(.98)}
-.reco-ico{width:32px;height:32px;border-radius:10px;flex:none;display:grid;place-items:center;
-  background:linear-gradient(160deg,#FFE08A,#F5A524);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 10px -4px rgba(0,0,0,.4)}
-.reco-ico svg{width:18px;height:18px;fill:none;stroke:#5A3200;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.reco-txt{display:flex;flex-direction:column;line-height:1.25;min-width:0}
-.reco-txt b{font-size:12.5px;font-weight:600}
-.reco-txt span{font-size:11.5px;color:var(--t2)}
-.reco-chev{width:14px;height:14px;margin-left:auto;fill:none;stroke:var(--t2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.side-tools{display:flex;align-items:center;gap:2px}
-.side-btn{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;font-size:13px;color:var(--t2);flex:1;transition:background .15s,color .15s}
-.side-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;transition:transform .6s var(--spring)}
-.side-btn:hover{background:rgba(255,255,255,.07);color:#fff}
-.side-btn:hover svg{transform:rotate(60deg)}
-.side-ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--t2);transition:background .15s,color .15s}
-.side-ico:hover{background:rgba(255,255,255,.07);color:#fff}
-.side-ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.side-ico.off{color:var(--t4)}
 
 /* ---------------- main column ---------------- */
 .main{position:absolute;left:var(--side-w);right:0;top:var(--tb-h);bottom:0;z-index:10;overflow:hidden}
@@ -299,7 +275,7 @@ html.kbd .side-row:focus-visible{outline:2px solid #fff;outline-offset:-2px;box-
 .card.ok .ring{opacity:0;transition:opacity .2s}
 
 /* the round button */
-.fl-orbwrap{position:absolute;left:50%;bottom:62px;width:156px;height:156px;margin-left:-78px;transition:transform .55s var(--spring2), opacity .3s}
+.fl-orbwrap{position:absolute;left:50%;bottom:44px;width:156px;height:156px;margin-left:-78px;transition:transform .55s var(--spring2), opacity .3s}
 .flow[data-state=done] .fl-orbwrap{opacity:0;transform:scale(.8);pointer-events:none}
 .halo{position:absolute;inset:-8px;border-radius:50%;pointer-events:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.32);animation:breathe 2.4s ease-in-out infinite}
 .halo.h2{animation-delay:1.2s}
@@ -339,7 +315,7 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
 .orb-s:empty{display:none}
 .flow[data-state=scanning] .orb .orb-l,.flow[data-state=running] .orb .orb-l{font-size:16px}
 
-.fl-ticker{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);max-width:640px;text-align:center;font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+.fl-ticker{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:640px;text-align:center;font-size:12px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   font-variant-numeric:tabular-nums;height:26px;line-height:26px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);opacity:0;transition:opacity .3s}
 .fl-ticker:empty{visibility:hidden}
 .flow[data-state=scanning] .fl-ticker,.flow[data-state=running] .fl-ticker{opacity:1}
@@ -939,74 +915,87 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
 .holiday .tray .tray-act .btn.primary{background:linear-gradient(180deg,#D8314F,#A3162F);color:#fff}
 
 
-/* ================= two-column landing (layout of the 2024 reference, our art and colours) =================
-   Landing: big illustration on the left 52%, title + sentence + three feature rows on the right,
-   the round button at the bottom centre, partly cut off by the window edge.
-   Every other state keeps the single centred column; the art glides back to the top centre. */
-.flow[data-state=landing] .fl-art{transform:translate(-226px,42px) scale(1.6)}
-.flow[data-state=landing] .glow{transform:translate(-226px,96px) scale(1.05);opacity:.9}
+/* ================= landing: the CleanMyMac 2024 Smart Care layout =================
+   Content area W x H (868 x 672 in the 1100 x 720 window). Art box A = min(.40W, .52H) = 347, centred at (.25W, .45H).
+   Text column from .51W, vertically centred on the art: title 40 regular, sentence 16 at 72% (max 315 wide),
+   three feature rows on a 47 px pitch (25 px tile radius 7.5, 14 semibold label). The Scan button: a 116 px circle
+   centred 14 px above the bottom edge, so its lower half is cut off by the window.
+   The App's FlowLayout uses the same numbers. Every other state keeps the centred column. */
+.flow[data-state=landing] .fl-art{transform:translate(-217px,94.5px) scale(1.388)}
+.flow[data-state=landing] .glow{transform:translate(-217px,102px) scale(1.05);opacity:1}
 .flow[data-state=landing] .fl-head{opacity:0;transform:translateY(16px);pointer-events:none;transition:transform .3s var(--ease), opacity .2s var(--ease)}
 .flow[data-state=landing] .fl-head *{animation:none!important}
+.glow{background:radial-gradient(closest-side, color-mix(in srgb,var(--p-glow) 42%,transparent), color-mix(in srgb,var(--p-glow) 14%,transparent) 55%, transparent);
+  -webkit-mask-image:none;mask-image:none}
 
 .fl-tilt{position:relative;width:100%;height:100%;transform-origin:50% 55%;will-change:transform}
 .fl-layers{position:relative;width:100%;height:100%}
 .fl-layers > svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.fl-layers > .fl-img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;display:block}
 .fl-ly{transform:translate3d(calc(var(--px,0) * var(--d,0) * 11px),calc(var(--py,0) * var(--d,0) * 8px),0);will-change:transform}
 .fl-spec{position:absolute;inset:0;pointer-events:none;opacity:calc(var(--so,0) * .8);
   background:radial-gradient(circle at var(--sx,50%) var(--sy,42%), rgba(255,255,255,.42), rgba(255,255,255,.14) 18%, rgba(255,255,255,0) 40%);
   -webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;mix-blend-mode:screen}
+.fl-art.rendered .fl-spec{opacity:calc(var(--so,0) * .45)}
 .rm .fl-spec{display:none}
 .rm .fl-tilt{transform:none!important}
 .rm .fl-ly{transform:none}
 
-.fl-land{position:absolute;left:51.5%;right:30px;top:0;bottom:118px;display:flex;flex-direction:column;justify-content:center;
+.fl-land{position:absolute;left:51%;right:32px;top:0;bottom:68px;display:flex;flex-direction:column;justify-content:center;
   opacity:0;transform:translateX(28px);pointer-events:none;visibility:hidden;
   transition:opacity .25s var(--ease), transform .45s var(--out), visibility 0s .45s}
 .flow[data-state=landing] .fl-land{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity .45s .08s var(--ease), transform .7s .05s var(--out), visibility 0s}
-.fl-ltitle{font-family:var(--font-d);font-size:58px;font-weight:350;letter-spacing:-.035em;line-height:1.02;color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.10)}
-.fl-ltitle.long{font-size:50px}
-.fl-lsub{font-size:20.5px;line-height:1.36;color:rgba(255,255,255,.68);margin-top:16px;max-width:400px;letter-spacing:-.008em;text-wrap:pretty}
+.fl-ltitle{font-family:var(--font-d);font-size:40px;font-weight:400;letter-spacing:-.012em;line-height:46px;color:#fff;white-space:nowrap}
+.fl-lsub{font-size:16px;line-height:22px;color:rgba(255,255,255,.72);margin-top:10px;max-width:315px;text-wrap:pretty}
 .fl-lsub b{color:#fff;font-weight:600}
-.fl-feats{list-style:none;display:flex;flex-direction:column;gap:17px;margin-top:36px}
-.fl-feats li{display:flex;align-items:center;gap:16px}
-.fl-feats b{font-family:var(--font-d);font-size:20.5px;font-weight:650;letter-spacing:-.012em;color:#fff}
-.fl-fi{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;position:relative;
-  background:linear-gradient(160deg,color-mix(in srgb,var(--c3) 52%,#fff 48%),color-mix(in srgb,var(--c2) 62%,#fff 38%));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 6px color-mix(in srgb,var(--c1) 22%,transparent),0 6px 14px -6px color-mix(in srgb,var(--c1) 70%,transparent)}
-.fl-fi::after{content:"";position:absolute;left:5px;right:5px;top:3px;height:40%;border-radius:9px 9px 14px 14px;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0));pointer-events:none}
-.fl-fi svg{width:21px;height:21px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1.5px color-mix(in srgb,var(--c1) 45%,transparent));position:relative;z-index:1}
+.fl-feats{list-style:none;display:flex;flex-direction:column;gap:22px;margin-top:36px}
+.fl-feats[hidden]{display:none}
+.fl-feats li{display:flex;align-items:center;gap:18px;height:25px}
+.fl-feats b{font-size:14px;font-weight:600;letter-spacing:-.003em;color:#fff;white-space:nowrap}
+.fl-fi{width:25px;height:25px;border-radius:7.5px;flex:none;display:grid;place-items:center;position:relative;
+  background:linear-gradient(180deg,var(--p-tile1),var(--p-tile2));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.12)}
+.fl-fi svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;position:relative}
 .flow[data-state=landing] .fl-ltitle{animation:swapIn .55s .04s var(--out) both}
 .flow[data-state=landing] .fl-lsub{animation:swapIn .55s .1s var(--out) both}
 .flow[data-state=landing] .fl-feats li{animation:featIn .55s var(--out) both;animation-delay:calc(var(--dl) + 80ms)}
-.flow[data-state=landing] .fl-chips,.flow[data-state=landing] .fl-extra{animation:swapIn .55s .42s var(--out) both}
+.flow[data-state=landing] .fl-extra{animation:swapIn .55s .42s var(--out) both}
 @keyframes featIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
 .rm .fl-land *{animation:none!important}
+.fl-chips{display:none!important}
 .fl-extra:empty{display:none}
-.fl-extra{margin-top:22px}
+.fl-extra{margin-top:26px}
 
-/* the round button: glossy module colour, bigger and half under the window edge on the landing */
-.orb{background:
-    radial-gradient(70% 34% at 50% 9%, rgba(255,255,255,.46), rgba(255,255,255,0) 100%),
-    radial-gradient(80% 60% at 50% 118%, color-mix(in srgb,var(--c3) 70%,#fff 30%), rgba(255,255,255,0) 66%),
-    linear-gradient(180deg, color-mix(in srgb,var(--c3) 88%,#fff 12%) 0%, var(--c3) 45%, color-mix(in srgb,var(--c2) 65%,var(--c3) 35%) 100%);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.38),inset 0 2px 1px rgba(255,255,255,.55),inset 0 -14px 26px -12px color-mix(in srgb,var(--c1) 65%,transparent),
-    0 22px 46px -14px color-mix(in srgb,var(--c1) 80%,transparent),0 6px 14px -6px rgba(0,0,0,.3);
+/* the round button: a solid module-colour sphere (dark centre, bright rim light, thin pale rim), a soft warm/cool
+   light around it, and a faint ring that breathes */
+.orb{background:radial-gradient(118% 118% at 50% 68%, var(--p-btn2) 0%, var(--p-btn2) 20%, color-mix(in srgb,var(--p-btn2) 50%,var(--p-btn1)) 50%, var(--p-btn1) 84%);
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--p-tile1) 70%,#fff 30%), 0 10px 30px -12px rgba(0,0,0,.5);
   backdrop-filter:none;-webkit-backdrop-filter:none}
-.orb:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),inset 0 2px 1px rgba(255,255,255,.6),inset 0 -14px 26px -12px color-mix(in srgb,var(--c1) 65%,transparent),
-    0 26px 52px -14px color-mix(in srgb,var(--c1) 85%,transparent),0 6px 14px -6px rgba(0,0,0,.32);filter:brightness(1.04)}
-.fl-orbwrap::before{content:"";position:absolute;inset:-70px;border-radius:50%;pointer-events:none;
-  background:radial-gradient(closest-side,color-mix(in srgb,var(--c3) 75%,#fff 25%),transparent 72%);opacity:.38;transition:opacity .4s}
-.flow[data-state=landing] .fl-orbwrap::before{opacity:.55;animation:orbGlow 3.2s ease-in-out infinite}
-@keyframes orbGlow{0%,100%{opacity:.42;transform:scale(.96)}50%{opacity:.62;transform:scale(1.04)}}
-.rm .fl-orbwrap::before{animation:none}
-.flow[data-state=landing] .fl-orbwrap{transform:translateY(124px) scale(1.44)}
-.flow[data-state=landing] .halo,.flow[data-state=landing] .ring-track{opacity:0;animation:none}
-.flow[data-state=landing] .orb-l{font-size:16px;letter-spacing:.005em;transform:translateY(-20px)}
-.orb-l{transition:transform .5s var(--out), font-size .3s}
-.flow[data-state=landing] .orb::before{opacity:.35}
+.orb::before{display:none}
+.orb:hover{box-shadow:inset 0 0 0 1.5px #fff, 0 10px 30px -12px rgba(0,0,0,.5);filter:brightness(1.06)}
+.orb-l{font-family:var(--font-d);font-size:17px;font-weight:600;letter-spacing:0;text-shadow:none;transition:transform .5s var(--out), font-size .3s}
+.fl-orbwrap::before{content:"";position:absolute;inset:-58px;border-radius:50%;pointer-events:none;filter:blur(10px);
+  background:radial-gradient(36% 34% at 27% 64%, rgba(255,128,64,.42), rgba(255,128,64,0) 100%),
+    radial-gradient(34% 34% at 74% 34%, rgba(70,110,255,.46), rgba(70,110,255,0) 100%),
+    radial-gradient(50% 50% at 50% 50%, color-mix(in srgb,var(--p-btn1) 40%,transparent), transparent 100%);
+  opacity:.55;transition:opacity .4s}
+.flow[data-state=landing] .fl-orbwrap::before{opacity:.8}
+.halo{box-shadow:0 0 0 1px rgba(255,255,255,.26)}
+.flow[data-state=landing] .halo{box-shadow:0 0 0 1px rgba(255,255,255,.13)}
+.flow[data-state=landing] .ring-track{opacity:0}
+.flow[data-state=landing] .fl-orbwrap{transform:translateY(108px) scale(.879)}
 .fl-orbwrap{transition:transform .7s cubic-bezier(.3,1.12,.4,1), opacity .3s}
+
+/* the other states share the landing's type: regular-weight titles */
+.fl-title{font-weight:400;letter-spacing:-.012em;text-shadow:none}
+.stat b{font-weight:500}
 
 /* holiday fairy lights inside the illustrations twinkle slowly (art.js fairy()) */
 .al-bulb{animation:bulbTw 3.2s ease-in-out infinite}
 @keyframes bulbTw{0%,100%{opacity:1}50%{opacity:.62}}
 .rm .al-bulb{animation:none}
+
+/* small round icon button on dark surfaces (tray header) */
+.side-ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--t2);transition:background .15s,color .15s}
+.side-ico:hover{background:rgba(255,255,255,.07);color:#fff}
+.side-ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}

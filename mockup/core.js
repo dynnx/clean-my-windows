@@ -112,16 +112,42 @@ S.fmt = {
 };
 
 /* =========================================================== modules */
+/* Colour sets in the structure of the CleanMyMac 2024 Smart Care backdrop (sampled from the reference): one continuous
+   field behind sidebar and content, bright and saturated at the top centre (top), a slightly bluer base down the left
+   (left), a darker top-left corner (corner), falling off fast to a very deep tone at the bottom right (deep).
+   glow = the soft light behind the art; btn1/btn2 = the Scan button's rim / centre; tile1/tile2 = feature tiles.
+   Smart Care uses the sampled violets; every other module is the same set turned to its own hue.
+   The App reads the same values from Spruce.Presentation ModuleCatalog. Keep the two in step. */
+const PAL = {
+  smart: { normal: { top: '#612091', left: '#4A1B8A', corner: '#260E58', deep: '#10033D', glow: '#8A3FC0', btn1: '#BE2EDA', btn2: '#5C1886', tile1: '#B98AF4', tile2: '#7440D2' },
+    holiday: { top: '#8E2335', left: '#871E3F', corner: '#0C2A20', deep: '#0A2A1F', glow: '#BD4256', btn1: '#D64232', btn2: '#831B28', tile1: '#F18DAB', tile2: '#CE4479' } },
+  cleanup: { normal: { top: '#238E5C', left: '#1E8746', corner: '#105624', deep: '#043C0E', glow: '#42BD84', btn1: '#32D6B4', btn2: '#1B8357', tile1: '#8DF1B5', tile2: '#44CE6F' },
+    holiday: { top: '#287B51', left: '#23753F', corner: '#144A21', deep: '#08330E', glow: '#46A576', btn1: '#36BD9D', btn2: '#20714C', tile1: '#7BE4A2', tile2: '#40BC63' } },
+  protection: { normal: { top: '#91203A', left: '#8A1B46', corner: '#580E32', deep: '#3D0325', glow: '#C03F5C', btn1: '#DA332E', btn2: '#86182D', tile1: '#F48AB1', tile2: '#D24082' },
+    holiday: { top: '#801F2C', left: '#7A1B36', corner: '#4E0E27', deep: '#36041C', glow: '#AA3C4A', btn1: '#C63C28', btn2: '#761821', tile1: '#ED6B8D', tile2: '#C43366' } },
+  performance: { normal: { top: '#202091', left: '#1B2C8A', corner: '#0E2158', deep: '#03173D', glow: '#403FC0', btn1: '#5B2EDA', btn2: '#1D1886', tile1: '#8A98F4', tile2: '#4060D2' },
+    holiday: { top: '#1F3C80', left: '#1B467A', corner: '#0E314E', deep: '#042436', glow: '#3C5CAA', btn1: '#282EC6', btn2: '#183076', tile1: '#6BA3ED', tile2: '#337EC4' } },
+  applications: { normal: { top: '#205891', left: '#1B638A', corner: '#0E4658', deep: '#03343D', glow: '#3F7FC0', btn1: '#2E57DA', btn2: '#184A86', tile1: '#8ACDF4', tile2: '#40A9D2' },
+    holiday: { top: '#265D82', left: '#22657B', corner: '#13454E', deep: '#073436', glow: '#4583AD', btn1: '#3365C8', btn2: '#1F5077', tile1: '#82CDE9', tile2: '#40ACC4' } },
+  clutter: { normal: { top: '#238E8E', left: '#1E8777', corner: '#105645', deep: '#043C28', glow: '#42BCBD', btn1: '#32ABD6', btn2: '#1B7F83', tile1: '#8DF1E4', tile2: '#44CEB0' },
+    holiday: { top: '#2A766C', left: '#25705A', corner: '#154734', deep: '#09301D', glow: '#479E93', btn1: '#39A5B5', btn2: '#226C66', tile1: '#78E0C4', tile2: '#42B58C' } },
+  lens: { normal: { top: '#985522', left: '#913D1C', corner: '#5C1D0F', deep: '#400803', glow: '#C37E49', btn1: '#DCAA39', btn2: '#8D5019', tile1: '#F6B79B', tile2: '#D5694B' },
+    holiday: { top: '#845424', left: '#7E401F', corner: '#502111', deep: '#370D06', glow: '#B07A42', btn1: '#CCA72E', btn2: '#7A4F1C', tile1: '#ECA77F', tile2: '#C8643D' } },
+  tweaks: { normal: { top: '#535866', left: '#4D5560', corner: '#2F363C', deep: '#1D2326', glow: '#7C8190', btn1: '#7E7E98', btn2: '#4A4E5C', tile1: '#C1C7D0', tile2: '#858F9B' },
+    holiday: { top: '#515660', left: '#4B525A', corner: '#2E3438', deep: '#1C2124', glow: '#767C89', btn1: '#787A90', btn2: '#474C57', tile1: '#B8BEC6', tile2: '#7F8A93' } },
+};
+const P3 = p => [p.deep, p.left, p.top];
 S.modules = [
-  { id: 'smart', name: 'Smart Care', group: 'main', icon: ICONS.smart, colors: { normal: ['#24156B', '#6526A0', '#D2407F'], holiday: ['#0F3D2E', '#7A0F2A', '#C2183A'] } },
-  { id: 'cleanup', name: 'Cleanup', group: 'care', icon: ICONS.cleanup, colors: { normal: ['#053A2B', '#0B7A56', '#3FCF89'], holiday: ['#062C20', '#0B5A40', '#2E9C6A'] } },
-  { id: 'protection', name: 'Protection', group: 'care', icon: ICONS.protection, colors: { normal: ['#470A1D', '#9A1838', '#F2616A'], holiday: ['#3A0713', '#7E0F27', '#D7263D'] } },
-  { id: 'performance', name: 'Performance', group: 'care', icon: ICONS.performance, colors: { normal: ['#0F1860', '#3A2FB0', '#8C6EFF'], holiday: ['#071134', '#16307A', '#3D63DD'] } },
-  { id: 'applications', name: 'Applications', group: 'care', icon: ICONS.applications, colors: { normal: ['#072C62', '#0E62B8', '#36C2EF'], holiday: ['#0A2240', '#1D5A8E', '#5AB6E6'] } },
-  { id: 'clutter', name: 'My Clutter', group: 'care', icon: ICONS.clutter, colors: { normal: ['#063945', '#0E7680', '#4AD9C7'], holiday: ['#09292D', '#17656A', '#58C9B9'] } },
-  { id: 'lens', name: 'Space Lens', group: 'tools', icon: ICONS.lens, colors: { normal: ['#561F05', '#B4520E', '#F7B133'], holiday: ['#451A04', '#9A4512', '#E8A33D'] } },
-  { id: 'tweaks', name: 'Tweaks', group: 'tools', icon: ICONS.tweaks, colors: { normal: ['#1A1D25', '#343A48', '#646F85'], holiday: ['#15181F', '#2C323D', '#4A5160'] } }
+  { id: 'smart', name: 'Smart Care', group: 'main', icon: ICONS.smart },
+  { id: 'cleanup', name: 'Cleanup', group: 'main', icon: ICONS.cleanup },
+  { id: 'protection', name: 'Protection', group: 'main', icon: ICONS.protection },
+  { id: 'performance', name: 'Performance', group: 'main', icon: ICONS.performance },
+  { id: 'applications', name: 'Applications', group: 'main', icon: ICONS.applications },
+  { id: 'clutter', name: 'My Clutter', group: 'main', icon: ICONS.clutter },
+  { id: 'lens', name: 'Space Lens', group: 'main', icon: ICONS.lens },
+  { id: 'tweaks', name: 'Tweaks', group: 'bottom', icon: ICONS.tweaks }
 ];
+S.modules.forEach(m => { m.pal = PAL[m.id]; m.colors = { normal: P3(m.pal.normal), holiday: P3(m.pal.holiday) }; });
 const modById = id => S.modules.find(m => m.id === id);
 S.module = modById;
 
@@ -385,17 +411,28 @@ S.mark = (o) => {
 let bgFlip = false, lastBg = '';
 function cols(id) { const m = modById(id || S.current) || S.modules[0]; return m.colors[S.state.holiday ? 'holiday' : 'normal']; }
 S.colors = cols;
-function bgCss(c) {
-  return (S.state.holiday ? `radial-gradient(42% 40% at 60% 30%, rgba(255,214,150,.13), transparent 72%),` : '') + `radial-gradient(75% 65% at 92% 6%, ${c[2]}cc, transparent 62%),
-    radial-gradient(60% 70% at 4% 100%, ${c[0]}, transparent 72%),
-    radial-gradient(50% 45% at 70% 95%, ${c[2]}66, transparent 70%),
-    linear-gradient(138deg, ${c[0]} 0%, ${c[1]} 52%, ${c[2]} 100%)`;
+function palOf(id) { const m = modById(id || S.current) || S.modules[0]; return m.pal[S.state.holiday ? 'holiday' : 'normal']; }
+S.pal = palOf;
+const hexRgb = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+const mixHex = (a, b, t) => { const x = hexRgb(a), y = hexRgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const rgba = (h, a) => `rgba(${hexRgb(h).join(',')},${a})`;
+S.mixHex = mixHex;
+/* The backdrop (same recipe in the App's Backdrop.cs): a 135° field where s = (x + y) / (width + height),
+   the base holding its colour to s ≈ .48 then falling off fast to the deep tone by s ≈ .78; a bright lift at the
+   top centre; a darker top-left corner; a slight darkening along the bottom edge. */
+function bgCss(p) {
+  const L = p.left, D = p.deep, m = t => mixHex(L, D, t);
+  return `radial-gradient(34% 44% at 47% 3%, ${rgba(p.top, .95)}, ${rgba(p.top, .55)} 45%, ${rgba(p.top, 0)} 100%),
+    radial-gradient(24% 62% at 0% 0%, ${rgba(p.corner, .95)}, ${rgba(p.corner, .6)} 45%, ${rgba(p.corner, 0)} 100%),
+    linear-gradient(180deg, ${rgba(D, 0)} 84%, ${rgba(D, .14)} 100%),
+    linear-gradient(135deg, ${L} 0%, ${L} 30%, ${m(.06)} 46%, ${m(.22)} 53%, ${m(.45)} 59%, ${m(.7)} 66%, ${m(.9)} 73%, ${D} 80%, ${D} 100%)`;
 }
 function applyTheme() {
   const win = $('win'); if (!win) return;
-  const c = cols(), root = document.documentElement.style;
-  root.setProperty('--c1', c[0]); root.setProperty('--c2', c[1]); root.setProperty('--c3', c[2]); root.setProperty('--ink', c[0]);
-  const css = bgCss(c);
+  const c = cols(), p = palOf(), root = document.documentElement.style;
+  root.setProperty('--c1', c[0]); root.setProperty('--c2', c[1]); root.setProperty('--c3', c[2]); root.setProperty('--ink', mixHex(p.deep, p.left, .35));
+  ['top', 'left', 'corner', 'deep', 'glow', 'btn1', 'btn2', 'tile1', 'tile2'].forEach(k => root.setProperty('--p-' + k, p[k]));
+  const css = bgCss(p);
   if (css !== lastBg) {
     lastBg = css; bgFlip = !bgFlip;
     const on = $(bgFlip ? 'bgA' : 'bgB'), off = $(bgFlip ? 'bgB' : 'bgA');
@@ -409,11 +446,11 @@ function applyTheme() {
     el.classList.toggle('snowing', st.holiday && st.snow && !st.reduceMotion);
     el.classList.toggle('rm', st.reduceMotion);
   });
-  const mk = $('tbMark'); if (mk) mk.innerHTML = S.mark();
   const ti = $('trayIco'); if (ti) ti.innerHTML = S.mark();
   const tk = $('tkSpruceIco'); if (tk) tk.innerHTML = S.mark();
   const mb = $('muteBtn'); if (mb) { mb.innerHTML = S.icon(st.soundOn ? 'speaker' : 'mute'); mb.classList.toggle('off', !st.soundOn); mb.setAttribute('aria-pressed', st.soundOn); mb.title = st.soundOn ? 'Sound on' : 'Sound off'; }
-  const hb = $('holBtn'); if (hb) { hb.innerHTML = S.icon('snow'); hb.classList.toggle('off', !st.holiday); hb.title = 'Holiday theme: ' + ({ auto: 'Automatic', on: 'Always', off: 'Off' }[st.holidayMode]); }
+  const hb = $('holBtn'); if (hb) { hb.innerHTML = S.icon('snow'); hb.classList.toggle('off', !st.holiday); hb.hidden = !st.holiday && st.holidayMode !== 'on' && !S.isHolidaySeason(); hb.title = 'Holiday theme: ' + ({ auto: 'Automatic', on: 'Always', off: 'Off' }[st.holidayMode]); }
+  const sb = $('settingsBtn'); if (sb && !sb.firstChild) sb.innerHTML = S.icon('gear');
   if (lights.built !== st.holiday) buildLights();
   snow.sync();
 }
@@ -421,9 +458,15 @@ S.applyTheme = applyTheme;
 
 /* =========================================================== shell */
 let scale = 1;
+/* The window is the App's design size, 1100 x 720. On a big page it sits on a little Windows desktop with a taskbar;
+   when the page is about the window's size (or ?fill=1) the window fills the page and nothing else shows. */
+S.WIN = { w: 1100, h: 720 };
 function fit() {
   const st = $('stage'); if (!st) return;
-  scale = Math.min(1, (innerWidth - 40) / 1180, (innerHeight - 48 - 36) / 760);
+  const fill = qs.get('fill') === '1' || (qs.get('fill') !== '0' && (innerWidth < S.WIN.w + 40 || innerHeight < S.WIN.h + 84));
+  document.body.classList.toggle('fill', fill);
+  if (fill) scale = Math.min(innerWidth / S.WIN.w, innerHeight / S.WIN.h);
+  else scale = Math.min(1, (innerWidth - 40) / S.WIN.w, (innerHeight - 48 - 36) / S.WIN.h);
   scale = Math.max(.4, scale);
   st.style.transform = `scale(${scale})`; S._scale = scale;
   snow.resize(); confetti.resize();
@@ -433,24 +476,42 @@ S.winRect = el => {
   return { left: (r.left - w.left) / k, top: (r.top - w.top) / k, width: r.width / k, height: r.height / k, right: (r.right - w.left) / k, bottom: (r.bottom - w.top) / k };
 };
 
+/* Rendered 3D art from the Blender lane (mockup/art3d). Listed here because a page opened from disk cannot ask
+   whether a file exists without logging an error: add a key once its file is in the folder.
+   land: <key>.webp and <key>-holiday.webp (landing art); side: sidebar-<key>.webp (96 x 96 sidebar icons). */
+S.art3d = S.art3d || { land: [], side: [] };
+S.art3dSrc = (key, holiday) => {
+  const k = holiday && S.art3d.land.includes(key + '-holiday') ? key + '-holiday' : key;
+  return S.art3d.land.includes(k) ? `art3d/${k}.webp` : null;
+};
+const sideIcon = key => S.art3d.side.includes(key)
+  ? `<span class="side-ic"><img src="art3d/sidebar-${key}.webp" alt="" draggable="false"></span>`
+  : `<span class="side-ic glyph">${S.icon(key === 'recommendations' ? 'bulb' : (ICONS[key] || ICONS.smart))}</span>`;
+
 function buildSide() {
-  /* no group titles: one flush list of modules, each with a small glossy 3D icon (art.js S.artMini) */
+  /* CleanMyMac 2024: one flush list, no header and no group titles. The main modules on top, a flexible gap, then
+     Tweaks and Recommendations at the bottom, styled exactly like the others. */
   const nav = $('sideNav');
-  S.modules.forEach((m, i) => {
-    const ico = typeof S.artMini === 'function' ? `<span class="side-ic">${S.artMini(m.id)}</span>` : S.icon(m.icon);
-    const row = S.h(`<button class="side-row" type="button" role="tab" data-id="${m.id}" aria-selected="false" title="${S.esc(m.name)}  (Ctrl+${i + 1})">${ico}<span class="side-lb">${S.esc(m.name)}</span><span class="meta"></span></button>`);
-    row.addEventListener('click', () => { if (S.current !== m.id) S.sfx.tock(); S.go(m.id); });
+  const add = (row, i) => {
     row.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault(); const rows = [...nav.querySelectorAll('.side-row')]; const k = rows.indexOf(row);
         const nx = rows[(k + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length]; nx.focus();
       }
     });
-    row.addEventListener('pointerenter', () => { if (row.classList.contains('on')) caps.puffEl($('sidePill')); });
     nav.appendChild(row);
+  };
+  S.modules.forEach((m, i) => {
+    if (m.group === 'bottom' && !nav.querySelector('.side-gap')) nav.appendChild(S.h('<div class="side-gap" aria-hidden="true"></div>'));
+    const row = S.h(`<button class="side-row" type="button" role="tab" data-id="${m.id}" aria-selected="false" title="${S.esc(m.name)}  (Ctrl+${i + 1})">${sideIcon(m.id)}<span class="side-lb">${S.esc(m.name)}</span><span class="meta"></span></button>`);
+    row.addEventListener('click', () => { if (S.current !== m.id) S.sfx.tock(); S.go(m.id); });
+    row.addEventListener('pointerenter', () => { if (row.classList.contains('on')) caps.puffEl($('sidePill')); });
+    add(row, i);
   });
-  $('recoBtn').querySelector('.reco-ico').innerHTML = S.icon('bulb');
-  $('recoBtn').addEventListener('click', () => openRecos());
+  const reco = S.h(`<button class="side-row side-reco" type="button" id="recoBtn" aria-haspopup="true" title="Recommendations">${sideIcon('recommendations')}<span class="side-lb">Recommendations</span><span class="side-badge num" id="recoCount"></span></button>`);
+  reco.addEventListener('click', () => openRecos());
+  add(reco);
+  $('recoCount').textContent = String(S.recommendations.length);
   $('settingsBtn').addEventListener('click', () => { S.sfx.open(); if (S.openSettings) S.openSettings(); });
   $('muteBtn').addEventListener('click', () => { const v = !S.state.soundOn; S.set('soundOn', v); applyTheme(); if (v) S.sfx.toggle(true); });
   $('holBtn').addEventListener('click', e => {
@@ -461,10 +522,9 @@ function buildSide() {
       { label: 'Off', checked: S.state.holidayMode === 'off', onClick: () => S.set('holidayMode', 'off') },
       { sep: true },
       { label: 'Falling snow', checked: S.state.snow, onClick: () => S.set('snow', !S.state.snow) }
-    ], { side: 'top', align: 'start' });
+    ], { side: 'bottom', align: 'end' });
   });
   caps.add($('sidePill'), 'low');
-  caps.add($('recoBtn'), 'flat');
 }
 function movePill() {
   const row = document.querySelector(`.side-row[data-id="${S.current}"]`), pill = $('sidePill'); if (!row) return;
@@ -510,7 +570,7 @@ function openRecos() {
     el.appendChild(b);
   });
   el.appendChild(S.h('<div class="recos-f">Suggestions come from fixed rules checked on this PC. Nothing is sent anywhere.</div>'));
-  const pop = S.ui.popover($('recoBtn'), el, { side: 'top', align: 'start', scrim: true, cls: 'pop-recos' });
+  const pop = S.ui.popover($('recoBtn'), el, { side: 'right', align: 'end', scrim: true, cls: 'pop-recos' });
 }
 
 /* =========================================================== router */
@@ -536,15 +596,15 @@ function mount(id, sub) {
 /* landing column copy for each module (two-column landing like the reference): a short sentence and three feature rows.
    A screen can override any of it with S.flow(root, {landing: {title, sub, hsub, feats}}). */
 S.landingCopy = {
-  smart: { sub: 'Clean, protect and speed up your PC with one scan.', hsub: 'Clean, protect and speed up your PC, ready for the holidays.', feats: [['refresh', 'Quick scan'], ['sliders', 'System tune-up'], ['shield', 'Security check']] },
-  cleanup: { sub: 'Clear the junk Windows and your apps leave behind.', feats: [['trash', 'System junk'], ['globe', 'Browser caches'], ['download', 'Update leftovers']] },
-  protection: { sub: 'Microsoft Defender checks this PC. Spruce shows what it finds.', feats: [['shield', 'Malware scan'], ['eye', 'Privacy settings'], ['lock', 'Defender status']] },
-  privacy: { sub: 'Turn off tracking in Windows and clear browser traces.', feats: [['sliders', 'Telemetry and ads'], ['clock', 'Activity history'], ['globe', 'Browser traces']] },
-  performance: { sub: 'Start faster and keep your PC quick every day.', feats: [['startup', 'Startup items'], ['gear', 'Maintenance tasks'], ['rocket', 'Speed presets']] },
-  applications: { sub: 'Remove apps completely and keep the rest up to date.', feats: [['trash', 'Uninstaller'], ['download', 'Updater'], ['applications', 'Built-in apps']] },
-  clutter: { sub: 'Find the files you forgot about, then decide what stays.', feats: [['file', 'Large & old files'], ['archive', 'Duplicates'], ['photo', 'Similar photos']] },
-  lens: { sub: 'See what fills your drive, folder by folder.', feats: [['folder', 'Folder map'], ['sort', 'Biggest items'], ['check', 'Safe removal']] },
-  tweaks: { sub: 'Windows settings in one place, each one undoable.', feats: [['sliders', 'Taskbar and Start'], ['folder', 'File Explorer'], ['undo', 'Undo any change']] }
+  smart: { title: 'Smart Care', sub: 'Quick care that covers the essentials of your PC.', hsub: 'Quick care that gets your PC ready for the holidays.', feats: [['clock', 'Quick scan'], ['gear', 'System tune-up'], ['shield', 'Security check']] },
+  cleanup: { title: 'Cleanup', sub: 'Clear out the junk that Windows and your apps leave behind.', feats: [['trash', 'System junk'], ['globe', 'Browser caches'], ['download', 'Update leftovers']] },
+  protection: { title: 'Protection', sub: 'Check for malware with Microsoft Defender and tighten privacy settings.', feats: [['shield', 'Malware scan'], ['eye', 'Privacy settings'], ['lock', 'Defender status']] },
+  privacy: { title: 'Privacy', sub: 'Turn off tracking in Windows and clear browser traces.', feats: [['sliders', 'Telemetry and ads'], ['clock', 'Activity history'], ['globe', 'Browser traces']] },
+  performance: { title: 'Performance', sub: 'Keep your PC quick, from sign-in to shutdown.', feats: [['startup', 'Startup items'], ['gear', 'Maintenance tasks'], ['rocket', 'Speed presets']] },
+  applications: { title: 'Applications', sub: 'Remove apps completely and keep the rest up to date.', feats: [['trash', 'Uninstaller'], ['download', 'Updater'], ['applications', 'Built-in apps']] },
+  clutter: { title: 'My Clutter', sub: 'Find large, old and duplicate files you no longer need.', feats: [['file', 'Large and old files'], ['archive', 'Duplicates'], ['photo', 'Similar photos']] },
+  lens: { title: 'Space Lens', sub: 'See what takes up your disk, folder by folder.', feats: [['folder', 'Folder map'], ['sort', 'Biggest items'], ['check', 'Safe removal']] },
+  tweaks: { title: 'Tweaks', sub: 'Set up Windows the way you like it. Every change can be undone.', feats: [['sliders', 'Taskbar and Start'], ['folder', 'File Explorer'], ['undo', 'Undo any change']] }
 };
 const SOON = {
   smart: ['One scan checks every module at once, then one button runs the safe fixes.', ['Junk and caches', 'Defender status', 'Startup and background apps', 'App updates', 'Large and old files', 'One-click run']],
@@ -678,7 +738,7 @@ ui.popover = (anchor, content, o) => {
   const scrim = o.scrim ? S.h('<div class="pop-scrim"></div>') : null;
   if (scrim) layer.appendChild(scrim);
   pop.appendChild(content); pop.style.visibility = 'hidden'; layer.appendChild(pop);
-  const a = S.winRect(anchor), W = 1180, H = 760, pw = pop.offsetWidth, ph = pop.offsetHeight, gap = 6;
+  const a = S.winRect(anchor), W = S.WIN.w, H = S.WIN.h, pw = pop.offsetWidth, ph = pop.offsetHeight, gap = 6;
   let side = o.side || 'bottom', x, y;
   if (side === 'bottom' && a.bottom + gap + ph > H - 8) side = 'top';
   if (side === 'top' && a.top - gap - ph < 8) side = 'bottom';
@@ -996,6 +1056,9 @@ S.flow = (root, o) => {
      composited layers and never repaints the filters. Gradient and filter ids stay document-wide. */
   const setArt = st => {
     artState = st;
+    const img = S.art3dSrc(art, S.state.holiday);
+    artBox.classList.toggle('rendered', !!img);
+    if (img) { layersEl.innerHTML = `<img class="fl-img" src="${img}" alt="" draggable="false">`; specEl.style.webkitMaskImage = specEl.style.maskImage = `url("${img}")`; return; }
     const str = S.art(art, { state: st, size: 250, badge: false });
     layersEl.innerHTML = str;
     const root0 = layersEl.firstElementChild;
@@ -1014,15 +1077,14 @@ S.flow = (root, o) => {
   const LANDING = S.landingCopy || {};
   const paintLanding = () => {
     const L = Object.assign({}, LANDING[art] || {}, o.landing || {});
-    const lt = q('.fl-ltitle'); lt.textContent = (L.title || o.title || ''); lt.classList.toggle('long', lt.textContent.length > 12);
+    const lt = q('.fl-ltitle'); lt.textContent = (L.title || o.title || '');
     const ls = (S.state.holiday && L.hsub) ? L.hsub : (L.sub || landingCopy());
     q('.fl-lsub').innerHTML = String(ls).includes('<b>') ? ls : S.esc(ls);
     q('.fl-feats').innerHTML = (L.feats || []).map((f, i) => `<li style="--dl:${120 + i * 70}ms"><span class="fl-fi">${S.icon(f[0])}</span><b>${S.esc(f[1])}</b></li>`).join('');
+    q('.fl-feats').hidden = !(L.feats || []).length;
   };
-  const paintChips = () => {
-    const list = typeof o.chips === 'function' ? o.chips() : o.chips;
-    chipsEl.innerHTML = (list || []).map(c => `<span class="fl-chip">${S.icon(c[0])}<span>${c[1]}</span></span>`).join('');
-  };
+  /* CleanMyMac's landing has no status line under the feature rows, so o.chips is no longer shown. */
+  const paintChips = () => { chipsEl.innerHTML = ''; };
   const setText = (t, s, anim) => {
     title.textContent = t || ''; sub.innerHTML = s == null ? '' : (String(s).includes('<b>') ? s : S.esc(s));
     if (anim !== false && !S.state.reduceMotion) { const h = q('.fl-head'); h.firstElementChild.classList.remove('swap-in'); sub.classList.remove('swap-in'); void h.offsetWidth; title.classList.add('swap-in'); sub.classList.add('swap-in'); }
@@ -1036,7 +1098,6 @@ S.flow = (root, o) => {
   const orbText = (l, s) => { orbL.textContent = l || ''; orbS.textContent = s || ''; };
   const landingCopy = () => {
     let s = o.sub || '';
-    if (S.state.holiday && art === 'smart' && s && !/holidays/.test(s)) s = s.replace(/\s*$/, '') + ' Ready for the holidays.';
     return s;
   };
 
@@ -1257,7 +1318,7 @@ S.flow = (root, o) => {
 /* Two canvases: the back one sits under the content (behind cards, blurred by the sidebar acrylic),
    the front one carries only a few larger flakes so headlines and labels stay clear. */
 const snow = (() => {
-  let cvs = {}, cxs = {}, flakes = [], sprites = [], crystal = null, running = false, raf = 0, last = 0, wind = 6, windT = 6, nextGust = 0, gustEnd = 0, W = 1180, H = 760, dpr = 1;
+  let cvs = {}, cxs = {}, flakes = [], sprites = [], crystal = null, running = false, raf = 0, last = 0, wind = 6, windT = 6, nextGust = 0, gustEnd = 0, W = 1100, H = 720, dpr = 1;
   const LAYERS = [
     { n: 70, r: [0.7, 1.5], v: [16, 26], a: [.35, .55], blur: 1.6, sway: 8, depth: .5, cv: 'back' },
     { n: 46, r: [1.3, 2.3], v: [26, 40], a: [.55, .8], blur: .6, sway: 14, depth: .8, cv: 'back' },
@@ -1439,7 +1500,7 @@ S.shade = shade;
 /* =========================================================== holiday: confetti */
 const confetti = (() => {
   let cv, cx, parts = [], raf = 0, dpr = 1;
-  const W = 1180, H = 760;
+  const W = S.WIN.w, H = S.WIN.h;
   function resize() { if (!cv) return; dpr = (window.devicePixelRatio || 1) * (S._scale || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
   function flake(c, s) { c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.moveTo(0, 0); c.lineTo(Math.cos(a) * s, Math.sin(a) * s); const bx = Math.cos(a) * s * .55, by = Math.sin(a) * s * .55; c.moveTo(bx, by); c.lineTo(bx + Math.cos(a + .7) * s * .3, by + Math.sin(a + .7) * s * .3); c.moveTo(bx, by); c.lineTo(bx + Math.cos(a - .7) * s * .3, by + Math.sin(a - .7) * s * .3); } c.stroke(); }
   function star(c, s) { c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? s * .45 : s, a = -Math.PI / 2 + i * Math.PI / 5; c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); }

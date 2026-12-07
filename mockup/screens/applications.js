@@ -228,7 +228,7 @@ const APPS_SRC = [
   ['Disney+', 'Disney', '1.80.0.0', 96, 260, 'store', 'Disney.37853FC22B2CE_6rarf9sa4v8jt']
 ];
 
-// leftovers from apps removed before Spruce was installed (overview card)
+// leftovers from apps removed before Clean My Windows was installed (overview card)
 const OLD = [['Avast Free Antivirus', 'AVAST Software', 'AVAST Software\\Avast'], ['CCleaner', 'Piriform Software', 'Piriform\\CCleaner'], ['Skype', 'Skype Technologies', 'Microsoft\\Skype for Desktop'],
   ['iTunes', 'Apple Inc.', 'Apple Computer\\iTunes'], ['uTorrent', 'BitTorrent Inc.', 'uTorrent'], ['Origin', 'Electronic Arts', 'Origin']];
 
@@ -579,7 +579,7 @@ function mount(root) {
     }
     function confirmUn(sel) {
       const apps = sel.map(i => i.app);
-      const body = el(`<div><p style="font-size:13px;line-height:1.5;color:rgba(255,255,255,.82)">Each app's own uninstaller runs first. Spruce then looks for the files, registry keys and shortcuts it leaves behind and shows them to you before anything else is removed.</p>
+      const body = el(`<div><p style="font-size:13px;line-height:1.5;color:rgba(255,255,255,.82)">Each app's own uninstaller runs first. Clean My Windows then looks for the files, registry keys and shortcuts it leaves behind and shows them to you before anything else is removed.</p>
         <div style="margin-top:12px;display:grid;gap:6px;max-height:190px;overflow:auto"></div></div>`);
       const lst = body.lastElementChild;
       apps.forEach(a => { const r = el(`<div style="display:flex;align-items:center;gap:10px;font-size:12.5px"><span style="width:24px;height:24px">${S.artIcon(a.name, null, 24)}</span><span style="flex:1"></span><span style="color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums">${S.fmt.bytes(a.size)}</span></div>`); r.children[1].textContent = a.name; lst.appendChild(r); });
@@ -782,7 +782,7 @@ function mount(root) {
 
   /* ---------- Install ---------- */
   function buildInstall(v) {
-    const sc = scaffold(v, 'Install', 'Pick apps and Spruce installs them with winget, newest versions, no toolbars.', 'plus');
+    const sc = scaffold(v, 'Install', 'Pick apps and Clean My Windows installs them with winget, newest versions, no toolbars.', 'plus');
     const body = el('<div class="ap-cat"><div class="ap-cats"></div><div class="ap-catmain"></div></div>');
     sc.panel.appendChild(body);
     const catsEl = body.querySelector('.ap-cats'), main = body.querySelector('.ap-catmain');

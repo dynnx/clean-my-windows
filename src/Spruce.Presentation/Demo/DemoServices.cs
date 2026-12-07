@@ -120,7 +120,7 @@ public sealed class DemoScanService(DemoTiming t, IHistoryService history, int s
                 cats.Add(new ReviewCategory("updates", "App updates", "applications",
                     DemoData.Updates.Select(u => new ReviewItem(u.Id, u.Name, $"{u.FromVersion} → {u.ToVersion}", u.DownloadBytes)).ToList()));
                 var junkBytes = cats.Where(c => c.CardKey == "cleanup").SelectMany(c => c.Items).Where(i => i.Selected).Sum(i => i.SizeBytes ?? 0);
-                return new(module, "Your scan is complete", "Here's what Spruce found. Press Run to take care of it.",
+                return new(module, "Your scan is complete", "Here's what Clean My Windows found. Press Run to take care of it.",
                 [
                     new("cleanup", "Cleanup", junkBytes, "bytes", null, "of junk to clean"),
                     new("protection", "Protection", null, null, "No threats", "Microsoft Defender is on", 1, HasReview: false),

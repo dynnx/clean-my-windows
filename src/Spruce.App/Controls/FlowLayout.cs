@@ -8,10 +8,11 @@ namespace Spruce.App.Controls;
 /// <summary>
 /// Lays out a module screen in one of two arrangements (DESIGN.md §2, CleanMyMac 2024 Smart Care):
 /// <list type="bullet">
-/// <item><b>Landing</b>: two columns above the round button. The illustration on the left (about 55% of the width,
-/// scaled up or down to the room there is), the big title, sentence and feature rows left-aligned on the right. The
-/// round button sits at the bottom centre, <see cref="LandingButtonScale"/>× its normal size and partly below the
-/// bottom edge by design (the top 60% of the circle shows).</item>
+/// <item><b>Landing</b> (same numbers as mockup app.css): the illustration centred at (25%, 45%) of the content
+/// area, min(40% of the width, 52% of the height) square; the title, sentence and feature rows left-aligned from 51%
+/// of the width to 32 px from the right edge, centred on the area above the bottom 68 px. The round button sits at
+/// the bottom centre as a 116 px circle (<see cref="LandingButtonScale"/>) centred 14 px above the bottom edge, so
+/// its lower part is cut off by the window, as in the reference.</item>
 /// <item><b>Column</b> (scanning, results, done, error): art, title + sentence, the middle block (cards, stats…),
 /// the button and the ticker stacked in one centred column. Only the art (a Viewbox) gives way when the height is
 /// short, so the cards, the button and the ticker always fit; spare height first opens the gap above the button
@@ -22,10 +23,11 @@ namespace Spruce.App.Controls;
 /// </summary>
 public sealed partial class FlowLayout : Panel
 {
-    /// <summary>The landing button is bigger (132 px → ~185 px circle, like the reference).</summary>
-    public const double LandingButtonScale = 1.4;
-    private const double CircleRadius = 66;   // ScanButton core 132
-    private const double ButtonTrim = 12;     // the 200 px button box has transparent room around the 176 px halo
+    /// <summary>The landing button is a little smaller than the column one (132 px → 116 px circle, mockup scale .879).</summary>
+    public const double LandingButtonScale = 116.0 / 132.0;
+    private const double ButtonCenterFromBottom = 14;
+    /// <summary>The button box has room for the light around the 156 px ring area; the column only reserves the ring.</summary>
+    private const double ButtonTrim = (ScanButton.Box - ScanButton.Wrap) / 2;
 
     public FrameworkElement? Glow { get; set; }
     public Viewbox? Art { get; set; }
@@ -58,19 +60,14 @@ public sealed partial class FlowLayout : Panel
 
     // ---------------- geometry shared by measure and arrange ----------------
 
-    private readonly record struct LandingGeometry(double LeftX, double LeftW, double RightX, double RightW, double Top, double Bottom, double ButtonCenterY);
+    private readonly record struct LandingGeometry(double Art, double ArtCX, double ArtCY, double TextX, double TextW, double TextCY, double ButtonCenterY);
 
-    private LandingGeometry Landing(Size size)
+    private static LandingGeometry Landing(Size size)
     {
         double w = size.Width, h = size.Height;
-        double r = CircleRadius * LandingButtonScale;
-        double circleTop = h - 1.2 * r;               // 60% of the diameter shows
-        double top = InsetTop + 8, bottom = Math.Max(top + 120, circleTop - 18);
-        double side = Math.Clamp(w * 0.045, 20, 56), gutter = Math.Clamp(w * 0.03, 16, 36);
-        double inner = Math.Max(200, w - 2 * side - gutter);
-        double leftW = Math.Min(inner * 0.55, 600), rightW = Math.Min(inner - inner * 0.55, 460);
-        double x0 = Math.Max(side, (w - (leftW + gutter + rightW)) / 2);
-        return new LandingGeometry(x0, leftW, x0 + leftW + gutter, rightW, top, bottom, circleTop + r);
+        double art = Math.Max(72, Math.Min(0.40 * w, 0.52 * h));
+        double textX = 0.51 * w;
+        return new LandingGeometry(art, 0.25 * w, 0.45 * h, textX, Math.Max(120, w - textX - 32), (h - 68) / 2, h - ButtonCenterFromBottom);
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -84,9 +81,8 @@ public sealed partial class FlowLayout : Panel
         if (IsLanding)
         {
             var g = Landing(new Size(width, height));
-            double room = g.Bottom - g.Top;
-            Art?.Measure(new Size(g.LeftW, Math.Max(MinArt, Math.Min(room, g.LeftW * 1.1))));
-            LandingTexts?.Measure(new Size(g.RightW, double.PositiveInfinity));
+            Art?.Measure(new Size(g.Art, g.Art));
+            LandingTexts?.Measure(new Size(g.TextW, double.PositiveInfinity));
             ColumnTexts?.Measure(open);
             Middle?.Measure(open);
             Ticker?.Measure(open);
@@ -115,14 +111,13 @@ public sealed partial class FlowLayout : Panel
         if (IsLanding)
         {
             var g = Landing(finalSize);
-            double mid = (g.Top + g.Bottom) / 2;
             var art = Art?.DesiredSize ?? default;
-            artRect = new Rect(g.LeftX + (g.LeftW - art.Width) / 2, Math.Max(g.Top, mid - art.Height / 2), art.Width, art.Height);
+            artRect = new Rect(g.ArtCX - art.Width / 2, g.ArtCY - art.Height / 2, art.Width, art.Height);
             Art?.Arrange(artRect);
             if (LandingTexts is not null)
             {
                 double th = LandingTexts.DesiredSize.Height;
-                LandingTexts.Arrange(new Rect(g.RightX, Math.Max(g.Top, mid - th / 2), g.RightW, th));
+                LandingTexts.Arrange(new Rect(g.TextX, Math.Max(InsetTop, g.TextCY - th / 2), g.TextW, th));
             }
             if (Button is not null)
             {
