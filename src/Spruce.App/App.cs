@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.XamlTypeInfo;
 using Spruce.App.Infrastructure;
 using Spruce.App.Shell;
+using Spruce.App.Tour;
 using Spruce.App.Tray;
 using Spruce.Client;
 using Spruce.Presentation.Demo;
@@ -24,6 +25,9 @@ namespace Spruce.App;
 /// Services: <c>--demo</c>, or no working helper (HelperAvailability), registers DemoServices with a banner;
 /// otherwise Spruce.Client's real services (AddSpruceClient). Sound (MediaPlayer pool), settings and clock are
 /// registered first so both paths share them.
+///
+/// <c>--tour &lt;outDir&gt;</c> runs the screenshot tour (Tour/TourRunner) on demo data with in-memory settings
+/// and exits; <c>--holiday on|off</c> forces the theme for the run (LaunchOptions).
 /// </summary>
 public sealed partial class App : Application, IXamlMetadataProvider
 {
@@ -37,6 +41,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
     public App(string[] args)
     {
         _args = args;
+        Options = LaunchOptions.Parse(args);
         RequestedTheme = ApplicationTheme.Dark;
         UnhandledException += (_, e) =>
         {
@@ -51,6 +56,10 @@ public sealed partial class App : Application, IXamlMetadataProvider
     public static MediaSoundService? Media { get; private set; }
     public static TrayHost? Tray { get; private set; }
     public static bool IsDemo { get; private set; }
+    public static LaunchOptions Options { get; private set; } = LaunchOptions.Parse(Array.Empty<string>());
+
+    /// <summary>Process exit code (Program.Main returns it): the tour sets it non-zero when a step failed.</summary>
+    public static int ExitCode { get; set; }
 
     /// <summary>Check box click sound (the view-models don't play one for check boxes).</summary>
     public static void PlaySelect() => Sound?.Play(SoundEvent.Select);
@@ -69,6 +78,13 @@ public sealed partial class App : Application, IXamlMetadataProvider
         catch (Exception e)
         {
             CrashLog.Write("startup", e);
+            if (Options.IsTour)
+            {
+                // Nobody is there to read a window: fail the tour at once.
+                ExitCode = 2;
+                Exit();
+                return;
+            }
             StartupFailure.Show(e);
         }
     }
@@ -78,11 +94,12 @@ public sealed partial class App : Application, IXamlMetadataProvider
         var options = new ClientOptions();
         var media = new MediaSoundService(Path.Combine(AppContext.BaseDirectory, "assets", "sounds"));
         // Quiet during Windows' first-run quiet time, presentation mode or a full-screen app or game (not Focus: see QuietCheck).
-        media.IsQuiet = () => Quiet.IsQuiet;
+        var launch = Options;
+        media.IsQuiet = launch.IsTour ? () => true : () => Quiet.IsQuiet;
         Media = media;
         Sound = media;
 
-        bool demo = _args.Any(a => string.Equals(a, "--demo", StringComparison.OrdinalIgnoreCase));
+        bool demo = launch.Demo;
         HelperStatus? status = null;
         if (!demo)
         {
@@ -94,12 +111,12 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
         var sc = new ServiceCollection();
         sc.AddSingleton<ISoundService>(media);
-        sc.AddSingleton<ISettingsStore>(new JsonFileSettingsStore(options.SettingsPath));
+        sc.AddSingleton(SettingsStoreFor(launch, options));
         sc.AddSingleton<IClock, SystemClock>();
         if (demo)
         {
             sc.AddSingleton(sp => DemoServices.Create(
-                new DemoTiming(1.0),
+                new DemoTiming(launch.IsTour ? TourRunner.DemoSpeed : 1.0),
                 sp.GetRequiredService<IClock>(),
                 sp.GetRequiredService<ISettingsStore>(),
                 sp.GetRequiredService<ISoundService>()));
@@ -113,9 +130,11 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
         var shell = new ShellViewModel(services, isDemo: demo);
         Shell = shell;
-        shell.SystemReduceMotion = !_uiSettings.AnimationsEnabled;
+        // The tour shows the full look (snow, twinkling lights, confetti) even where Windows animations are off,
+        // as on a CI server.
+        shell.SystemReduceMotion = !launch.IsTour && !_uiSettings.AnimationsEnabled;
         Motion.Reduced = shell.EffectiveReduceMotion;
-        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+        if (!launch.IsTour && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
         {
             _uiSettings.AnimationsEnabledChanged += (_, _) =>
                 Window?.DispatcherQueue.TryEnqueue(() => shell.SystemReduceMotion = !_uiSettings.AnimationsEnabled);
@@ -123,7 +142,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
         media.Preload();
 
-        var window = new MainWindow(shell, demo ? status?.BannerText : null);
+        var window = new MainWindow(shell, demo ? status?.BannerText : null, fixedLayout: launch.IsTour);
         Window = window;
         window.Activate();
 
@@ -132,6 +151,12 @@ public sealed partial class App : Application, IXamlMetadataProvider
         Tray.Create();
 
         await shell.InitializeAsync();
+
+        if (launch.IsTour)
+        {
+            _ = new TourRunner(shell, window, Tray, launch.TourDir!).RunAsync();
+            return;
+        }
 
         // Scheduled care has no Windows task yet: look once at start-up for a missed run.
         Tray.CheckScheduleSoon();
@@ -142,6 +167,26 @@ public sealed partial class App : Application, IXamlMetadataProvider
         _clockTimer.Tick += (_, _) => shell.RefreshClock();
         _clockTimer.Start();
         window.Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) shell.RefreshClock(); };
+    }
+
+    /// <summary>
+    /// The settings store for this run. Tour: in memory (never touches the user's settings.json), onboarding and the
+    /// holiday greeting already seen, sound off, the theme from --holiday. --holiday alone: the user's store with the
+    /// theme forced for this run (not saved).
+    /// </summary>
+    private static ISettingsStore SettingsStoreFor(LaunchOptions launch, ClientOptions options)
+    {
+        if (launch.IsTour)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            return new InMemorySettingsStore(new AppSettings(
+                HolidayMode: launch.Holiday ?? HolidayMode.Auto,
+                SoundEnabled: false,
+                OnboardingSeen: true,
+                HolidayGreetingSeenYear: HolidaySeason.SeasonYear(today)));
+        }
+        ISettingsStore store = new JsonFileSettingsStore(options.SettingsPath);
+        return launch.Holiday is { } forced ? new HolidayOverrideSettingsStore(store, forced) : store;
     }
 
     /// <summary>Tray "Quit": closes everything for real.</summary>
@@ -164,6 +209,21 @@ public static class CrashLog
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Spruce", "logs");
             Directory.CreateDirectory(dir);
             File.AppendAllText(Path.Combine(dir, "app.log"), $"[{DateTimeOffset.Now:O}] {kind}: {e}{Environment.NewLine}");
+        }
+        catch (Exception)
+        {
+            // Logging must never throw.
+        }
+    }
+
+    /// <summary>A plain progress line (the screenshot tour logs each step).</summary>
+    public static void Info(string kind, string message)
+    {
+        try
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Spruce", "logs");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "app.log"), $"[{DateTimeOffset.Now:O}] {kind}: {message}{Environment.NewLine}");
         }
         catch (Exception)
         {

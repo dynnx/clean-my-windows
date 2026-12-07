@@ -1,0 +1,53 @@
+# Integration tests for the native Windows code (src/Spruce.Windows.IntegrationTests, docs/TESTING.md): by-handle
+# deletes against real junctions and hard links, the helper's put-back under a junction race, the registry, read-only
+# service/task queries, the tweak engine on the real HKCU, and the helper's named pipe in process.
+# GitHub's windows-latest runner is an elevated administrator, which the symlink, HKLM-policy and pipe-owner tests need.
+# Debug on purpose: the pipe round trip uses the helper's Debug-only unsigned-client bypass.
+name: windows-integration
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Runner facts (account, elevation, drives)
+        shell: pwsh
+        run: |
+          $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+          $admin = ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          "account: $($id.Name)  elevated admin: $admin"
+          "temp: $env:TEMP  runner temp: $env:RUNNER_TEMP"
+          Get-PSDrive -PSProvider FileSystem | Select-Object Name, Root, Used, Free | Format-Table -AutoSize
+          Get-Service SpruceHelper -ErrorAction SilentlyContinue
+
+      - name: Integration tests
+        run: dotnet test src/Spruce.Windows.IntegrationTests -c Debug --logger "console;verbosity=normal" --logger "trx;LogFileName=windows-integration.trx" --results-directory TestResults
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Spruce-integration-results
+          path: TestResults
+          if-no-files-found: warn
+          retention-days: 14

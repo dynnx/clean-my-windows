@@ -62,8 +62,19 @@ public sealed partial class ArtView : UserControl
     {
         var h = holiday ? "-holiday" : "";
         var png = Path.Combine(ArtDir, "png");
+        // No state: a named picture (gift, tree…) or a module's idle art. The onboarding sheet and the holiday
+        // greeting ask for module keys ("smart") with no state; those files only exist as "<key>-idle".
         string[] candidates = state is null
-            ? [Path.Combine(png, $"{key}{h}.png"), Path.Combine(ArtDir, $"{key}{h}.svg"), Path.Combine(png, $"{key}.png"), Path.Combine(ArtDir, $"{key}.svg")]
+            ? [
+                Path.Combine(png, $"{key}{h}.png"),
+                Path.Combine(png, $"{key}-idle{h}.png"),
+                Path.Combine(ArtDir, $"{key}{h}.svg"),
+                Path.Combine(ArtDir, $"{key}-idle{h}.svg"),
+                Path.Combine(png, $"{key}.png"),
+                Path.Combine(png, $"{key}-idle.png"),
+                Path.Combine(ArtDir, $"{key}.svg"),
+                Path.Combine(ArtDir, $"{key}-idle.svg"),
+            ]
             : [
                 Path.Combine(png, $"{key}-{state}{h}.png"),
                 Path.Combine(png, $"{key}-idle{h}.png"),

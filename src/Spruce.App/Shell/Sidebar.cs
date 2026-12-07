@@ -113,25 +113,32 @@ public sealed partial class Sidebar : UserControl
 
     private Button RecommendationsCard()
     {
+        // The card is 208 px wide inside the 232 px sidebar. "Recommendations" must read in full: a 30 px tile,
+        // 13 px type and tighter gaps leave the text column ~130 px; if a translation is longer it wraps to a second
+        // line instead of being cut.
         var bulb = new Border
         {
-            Width = 34,
-            Height = 34,
-            CornerRadius = new CornerRadius(10),
+            Width = 30,
+            Height = 30,
+            CornerRadius = new CornerRadius(9),
+            VerticalAlignment = VerticalAlignment.Center,
             Background = Ui.Gradient(Ui.Hex("#FFD66B"), Ui.Hex("#F5A524")),
-            Child = Icons.Create("bulb", 20, Ui.Brush("#4A3000"), 1.8),
+            Child = Icons.Create("bulb", 18, Ui.Brush("#4A3000"), 1.8),
         };
-        var title = Ui.Text(Loc.T("Recommendations"), 14, 1, semibold: true);
-        var count = Ui.Text("", 12.5, 0.75);
+        var title = Ui.Text(Loc.T("Recommendations"), 13, 1, semibold: true);
+        title.TextTrimming = TextTrimming.None;
+        title.TextWrapping = TextWrapping.WrapWholeWords;
+        title.MaxLines = 2;
+        var count = Ui.Text("", 12, 0.75);
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
         texts.Children.Add(title);
         texts.Children.Add(count);
         var g = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
-        g.ColumnSpacing = 12;
-        g.Padding = new Thickness(10);
+        g.ColumnSpacing = 10;
+        g.Padding = new Thickness(9, 9, 8, 9);
         g.Children.Add(bulb.At(0, 0));
         g.Children.Add(texts.At(0, 1));
-        var chev = Icons.Create("chevR", 14, Ui.White(0.8), 2);
+        var chev = Icons.Create("chevR", 12, Ui.White(0.8), 2);
         chev.VerticalAlignment = VerticalAlignment.Center;
         g.Children.Add(chev.At(0, 2));
         var b = Ui.Plain(g, radius: 14);

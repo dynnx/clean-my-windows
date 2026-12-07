@@ -86,6 +86,14 @@ public sealed partial class TrayHost : IDisposable
         }
     }
 
+    /// <summary>Screenshot tour: opens the flyout (as a left click on the icon would) and returns it.</summary>
+    internal TrayFlyout ShowFlyoutForTour()
+    {
+        _flyout ??= new TrayFlyout(_shell, _window);
+        if (!_flyout.IsShown) _flyout.ShowNearCursor();
+        return _flyout;
+    }
+
     /// <summary>
     /// A few seconds after start-up (the icon is in the notification area by then), asks Settings › Scheduled care
     /// whether a run was missed since the last check and, if so, shows a notification. Nothing is scanned or cleaned

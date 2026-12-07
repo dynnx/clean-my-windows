@@ -18,11 +18,24 @@ using Windows.UI;
 namespace Spruce.App.Controls;
 
 /// <summary>
+/// A Win2D layer drawn into a swap chain, which RenderTargetBitmap cannot capture. The screenshot tour asks it to
+/// paint its current frame into a drawing session (in its own DIP coordinates; the caller sets the transform).
+/// </summary>
+public interface ISnapshotPaint
+{
+    /// <summary>True when there is something on screen to paint.</summary>
+    bool HasSnapshot { get; }
+
+    void PaintSnapshot(CanvasDrawingSession ds);
+}
+
+/// <summary>
 /// Snow over the whole window (DESIGN.md §7.1): three layers, small/slow/soft at the back, larger and sharper at
 /// the front, 20–60 px/s with a sideways sway, about 120 flakes at 1100 px width, fewer on battery.
-/// Drawn with Win2D on its own thread; never takes input.
+/// Drawn with Win2D on its own thread; never takes input: the layer and its canvas are hit-test invisible, not
+/// focusable and hidden from UI Automation, so clicks and the title-bar drag go to whatever is underneath.
 /// </summary>
-public sealed partial class SnowLayer : UserControl
+public sealed partial class SnowLayer : UserControl, ISnapshotPaint
 {
     private readonly CanvasAnimatedControl _canvas = new() { ClearColor = Colors.Transparent, IsHitTestVisible = false };
     private readonly List<Flake> _flakes = [];
@@ -40,6 +53,10 @@ public sealed partial class SnowLayer : UserControl
     {
         Density = density;
         IsHitTestVisible = false;
+        IsTabStop = false;
+        AllowFocusOnInteraction = false;
+        _canvas.IsTabStop = false;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         Content = _canvas;
         _canvas.Update += OnUpdate;
         _canvas.Draw += OnDraw;
@@ -102,9 +119,14 @@ public sealed partial class SnowLayer : UserControl
         }
     }
 
-    private void OnDraw(ICanvasAnimatedControl sender, CanvasAnimatedDrawEventArgs args)
+    private void OnDraw(ICanvasAnimatedControl sender, CanvasAnimatedDrawEventArgs args) => Paint(args.DrawingSession);
+
+    public bool HasSnapshot => Visibility == Visibility.Visible && !_canvas.Paused;
+
+    public void PaintSnapshot(CanvasDrawingSession ds) => Paint(ds);
+
+    private void Paint(CanvasDrawingSession ds)
     {
-        var ds = args.DrawingSession;
         lock (_flakes)
         {
             foreach (var f in _flakes)
@@ -125,7 +147,7 @@ public sealed partial class SnowLayer : UserControl
 /// <summary>
 /// One-shot confetti on the holiday "All done" screen: snowflakes and stars, 1.5 s, once (DESIGN.md §7.1).
 /// </summary>
-public sealed partial class Confetti : UserControl
+public sealed partial class Confetti : UserControl, ISnapshotPaint
 {
     private readonly CanvasAnimatedControl _canvas = new() { ClearColor = Colors.Transparent, IsHitTestVisible = false };
     private readonly List<Bit> _bits = [];
@@ -145,6 +167,7 @@ public sealed partial class Confetti : UserControl
     public Confetti()
     {
         IsHitTestVisible = false;
+        IsTabStop = false;
         Content = _canvas;
         Visibility = Visibility.Collapsed;
         _canvas.Paused = true;
@@ -197,19 +220,26 @@ public sealed partial class Confetti : UserControl
         }
     }
 
-    private void OnDraw(ICanvasAnimatedControl sender, CanvasAnimatedDrawEventArgs args)
+    private void OnDraw(ICanvasAnimatedControl sender, CanvasAnimatedDrawEventArgs args) => Paint(args.DrawingSession);
+
+    public bool HasSnapshot => Visibility == Visibility.Visible && !_canvas.Paused;
+
+    public void PaintSnapshot(CanvasDrawingSession ds) => Paint(ds);
+
+    /// <summary>Draws relative to the session's current transform (the tour scales and offsets it).</summary>
+    private void Paint(CanvasDrawingSession ds)
     {
-        var ds = args.DrawingSession;
+        var baseTransform = ds.Transform;
         lock (_bits)
         {
             var fade = (float)Math.Clamp(1.0 - Math.Max(0, _age - 1.2) / 0.5, 0, 1);
             foreach (var b in _bits)
             {
                 var c = Color.FromArgb((byte)(b.Color.A * fade), b.Color.R, b.Color.G, b.Color.B);
-                ds.Transform = Matrix3x2.CreateRotation(b.Rot) * Matrix3x2.CreateTranslation(b.P);
+                ds.Transform = Matrix3x2.CreateRotation(b.Rot) * Matrix3x2.CreateTranslation(b.P) * baseTransform;
                 if (b.Star)
                 {
-                    using var star = Star(sender, b.Size);
+                    using var star = Star(ds, b.Size);
                     ds.FillGeometry(star, c);
                 }
                 else
@@ -222,7 +252,7 @@ public sealed partial class Confetti : UserControl
                     }
                 }
             }
-            ds.Transform = Matrix3x2.Identity;
+            ds.Transform = baseTransform;
         }
     }
 

@@ -49,6 +49,7 @@ Shell/                 MainWindow, Sidebar, SheetHost (modal sheets + confirmati
 Pages/                 one page per module: Smart Care, Cleanup, Protection, Performance, Applications,
                        My Clutter, Space Lens (Win2D sunburst), Tweaks
 Tray/                  TrayHost (notification-area icon + menu), TrayFlyout (live tiles window)
+Tour/                  TourRunner (the --tour screenshot walk), TourCapture (RenderTargetBitmap + Win2D layers → PNG)
 Strings/en-US/         Strings.resw (every visible string); check-strings.py
 Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); make-icons.mjs + make-icons.py rebuild them
 ```
@@ -62,7 +63,8 @@ Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); mak
    `MainWindow.BringToFront` (shows the window from the tray, restores it, `SetForegroundWindow`). If the instancing
    API fails, the app starts normally and the error goes to `app.log`. `TrayHost.Create` is also a no-op the second
    time, so one process has one icon.
-1. `--demo` on the command line, or no working helper (`HelperAvailability.DetectAsync`), registers
+1. Command line (`LaunchOptions` in Spruce.Presentation): `--demo`, `--tour <outDir>`, `--holiday on|off|auto`.
+   `--demo`, or no working helper (`HelperAvailability.DetectAsync`), registers
    `DemoServices` and shows the helper's banner text as a toast. Otherwise `services.AddSpruceClient(options)`.
 2. Sound (`MediaSoundService`), the settings store (`ClientOptions.SettingsPath`) and the clock are registered
    first, so demo and real mode share them.
@@ -82,6 +84,11 @@ Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); mak
 - 1100 × 720 at 100 % (scaled by DPI, kept inside the work area), minimum 960 × 640, centred.
 - Layers, back to front: gradient backdrop, sidebar (232 px, in-app acrylic tinted by the module colour) and page,
   string of lights, snow, confetti, toasts, sheets.
+- The string of lights hangs in the title bar between the sidebar's right edge and the caption buttons (right
+  margin = `AppWindow.TitleBar.RightInset` + 8 px, 146 px until it is known), so it never runs under min / max /
+  close or over the "Spruce" wordmark and Demo chip (mockup/v1, DESIGN.md §7.1).
+- Snow and confetti are hit-test invisible, not focusable and hidden from UI Automation: they paint over the
+  sidebar header but never take a click or the title-bar drag.
 - Pages are built the first time they are shown and then kept; switching modules slides the new page in.
 - Closing the window hides it to the tray (a one-time notification says so). Tray menu → Quit exits.
 - Keyboard: Ctrl+1 … Ctrl+8 pick a module, Ctrl+, opens Settings, Esc closes the top sheet.
@@ -102,6 +109,42 @@ Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); mak
   so with Focus on and no full-screen app the sounds still play. Muting for Focus needs another source, to be
   checked on a Windows machine.
 
+## Screenshot tour
+
+`Spruce.exe --tour <outDir> [--holiday on|off]` walks the whole app and saves a PNG of each screen, then exits.
+
+- Implies `--demo`. Settings live in memory for the run (the user's `settings.json` is never read or written):
+  onboarding and the holiday greeting count as seen, sound is off, the theme comes from `--holiday` (default
+  Automatic). Windows "Animation effects" is ignored so snow, twinkle and confetti show even on a CI server. Demo
+  delays run at 60 %. The tour never joins or redirects to a running Spruce (no single-instance check).
+- The window content is laid out at exactly 1100 × 720 (inside a Canvas, so a smaller screen such as the CI runner's
+  1024 × 768 does not shrink it).
+- Order (`TourPlan`): every module in sidebar order (smart, cleanup, protection, performance, applications,
+  clutter, lens, tweaks) with `landing`, `scanning` (mid-scan), `results`, `review` (the review pane; My Clutter's
+  Large & old tab; Space Lens's selection with the remove confirmation) and `done` for Smart Care and Cleanup.
+  Tweaks has `landing`, `scanning` (re-reading settings) and `results` (two pending changes, discarded after).
+  Then Settings (`general`, `appearance`, `schedule`, `undo`, `about`), each onboarding page, and the tray flyout
+  when the session can show it. 42 shots are required; the tray flyout is extra.
+- Files: `<outDir>/<nn>-<module>-<state>.png`, e.g. `07-cleanup-scanning.png`, plus `tour.txt` (the list, any
+  failures, the exit code). Each step and failure also goes to `%LocalAppData%\Spruce\logs\app.log`.
+- Capture: `RenderTargetBitmap` of the window's root element. The snow and confetti are Win2D swap chains, which
+  `RenderTargetBitmap` cannot see, so `TourCapture` paints their current frame on top with Win2D before the PNG is
+  encoded (`BitmapEncoder`). The backdrop keeps a plain XAML gradient under its Composition sprite so the module
+  colour is in the shot even if hand-in visuals are not rendered. The tray flyout's Mica is replaced by a solid
+  #202124.
+- Waits are on view-model state (scan progress ≥ 35 %, `Results`, `Review`, `Done`, sheet open …) with 15 s / 60 s
+  timeouts; short fixed pauses only let slide-ins and art loads finish.
+- Exit code: 0 when every required shot was saved; 1 when any step threw or timed out (the tour carries on with the
+  next area first); 3 when the whole tour overran 3.5 minutes.
+
+```powershell
+Spruce.exe --tour shots\normal --holiday off
+Spruce.exe --tour shots\holiday --holiday on
+```
+
+`--holiday on|off|auto` also works without `--tour`: the theme is forced for that run and not saved, until the
+user picks a mode in Settings.
+
 ## Build on Windows
 
 Requires the .NET 10 SDK (no Visual Studio workload is needed for `dotnet build`).
@@ -114,8 +157,10 @@ dotnet publish src/Spruce.App -c Release -r win-arm64 -p:Platform=ARM64 -o publi
 ```
 
 CI (`.github/workflows/windows.yml`, on every push and on demand) runs the Core, Catalog, Ipc and Presentation
-tests, builds the helper, publishes the app for win-x64, checks the publish folder, tries a 15-second `--demo`
-start (informational), and uploads the folder as the `Spruce-win-x64` artifact.
+tests, builds the helper, publishes the app for win-x64, checks the publish folder, runs a 15-second `--demo`
+start with a desktop screenshot (`shots/demo-start.png`), then the screenshot tour twice (`--holiday off` into
+`shots/normal`, `--holiday on` into `shots/holiday`, 4 minutes each; the job fails on a non-zero exit or fewer
+than 42 PNGs). `shots/` is uploaded as `Spruce-screenshots`, the publish folder as `Spruce-win-x64`.
 
 ## Check on the Mac
 
@@ -145,6 +190,9 @@ Not verified (needs Windows):
 - `resources.pri` naming for unpackaged apps: `Loc` falls back to reading `Strings.resw` next to the exe if MRT
   Core finds no strings.
 - `MediaPlayer.PlaybackRate` may not change pitch on every machine (tick variation is then speed only).
+- `ArtView` with no state (onboarding pages, the holiday greeting, the Space Lens landing) falls back to the
+  module's `-idle` picture; before 2026-12-07 it looked only for `<key>.png` / `<key>.svg`, which do not exist for
+  modules, so the welcome sheet showed no illustration.
 - SVG art drawn by `SvgImageSource` is flat (no filters/animation); shaded PNGs are used where they exist. Only
   idle-state PNGs are exported today, so scanning/done art falls back to idle PNG or flat SVG.
 

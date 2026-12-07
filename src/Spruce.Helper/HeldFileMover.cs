@@ -144,6 +144,11 @@ internal static partial class HeldFileMover
     private static unsafe partial int NtSetInformationFile(SafeFileHandle fileHandle, IO_STATUS_BLOCK* ioStatusBlock, void* fileInformation,
         uint length, int fileInformationClass);
 
+    /// <summary>Test seam (Spruce.Windows.IntegrationTests only): called with the original folder's path after the whole
+    /// folder chain is pinned and before the rename, so a test can race the folder (turn it into a junction) exactly
+    /// there. Always null in the service; nothing else sets it.</summary>
+    internal static Action<string>? AfterPinForTests;
+
     /// <summary>Puts <paramref name="heldPath"/> back at <paramref name="originalPath"/>. Both are full, plain local
     /// paths the caller has already validated (HoldingRules.IsPlainLocalPath).</summary>
     public static PutBack Restore(string heldPath, string originalPath)
@@ -174,6 +179,7 @@ internal static partial class HeldFileMover
             if (source is null) return PutBack.Fail("The held file is gone or changed.");
 
             if (PinFolderChain(parent, chain) is { } refused) return refused;
+            AfterPinForTests?.Invoke(parent);
 
             var status = RenameRelative(source, chain[^1], leaf);
             if (status == STATUS_OBJECT_NAME_COLLISION) return PutBack.Occupied();

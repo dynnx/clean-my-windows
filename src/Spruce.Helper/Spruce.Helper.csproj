@@ -24,6 +24,11 @@
     <ProjectReference Include="..\Spruce.Windows\Spruce.Windows.csproj" />
   </ItemGroup>
 
+  <!-- Windows-only integration tests reach the native code (HeldFileMover, ClientVerifier, PipeServerHost) directly. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Spruce.Windows.IntegrationTests" />
+  </ItemGroup>
+
   <!-- The helper loads the catalog from its own install folder (catalog\tweaks, catalog\junk next to the exe). -->
   <ItemGroup>
     <None Include="..\..\catalog\**\*.json" LinkBase="catalog" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

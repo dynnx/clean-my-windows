@@ -61,6 +61,12 @@ public sealed partial class TrayFlyout : Window
 
     public bool IsShown { get; private set; }
 
+    /// <summary>The flyout's content, for the screenshot tour.</summary>
+    internal FrameworkElement CaptureRoot => (FrameworkElement)Content;
+
+    /// <summary>The header snow (a swap chain the tour paints on top of the capture).</summary>
+    internal (FrameworkElement Element, ISnapshotPaint Paint)[] SnapshotLayers => [(_snow, _snow)];
+
     /// <summary>When the flyout last closed. A click on the tray icon first deactivates (closes) the flyout; the
     /// click itself must not then open it again.</summary>
     public DateTimeOffset LastHidden { get; private set; }

@@ -17,7 +17,9 @@ public static partial class Program
     /// <summary>
     /// Entry point (DISABLE_XAML_GENERATED_MAIN: there is no App.xaml). Installs the DispatcherQueue
     /// SynchronizationContext first, so view-model awaits and UiProgress callbacks come back on the UI thread.
-    /// Arguments: <c>--demo</c> runs on example data even when the helper is installed.
+    /// Arguments: <c>--demo</c> runs on example data even when the helper is installed; <c>--tour &lt;outDir&gt;</c>
+    /// runs the screenshot tour and exits with its result (0 = every shot saved); <c>--holiday on|off</c> forces the
+    /// theme (Spruce.Presentation LaunchOptions, docs/APP.md).
     ///
     /// Single instance: when Spruce is already running, this launch hands its activation to that process (which
     /// brings its window to the front, see <see cref="OnActivated"/>) and exits before any window or tray icon exists.
@@ -26,7 +28,9 @@ public static partial class Program
     public static int Main(string[] args)
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        if (RedirectedToRunningInstance()) return 0;
+        // The tour is a separate, short-lived run: it never hands itself to (or registers as) the running Spruce.
+        bool tour = Spruce.Presentation.Infrastructure.LaunchOptions.Parse(args).IsTour;
+        if (!tour && RedirectedToRunningInstance()) return 0;
         Application.Start(p =>
         {
             var queue = DispatcherQueue.GetForCurrentThread();
@@ -35,7 +39,7 @@ public static partial class Program
             SynchronizationContext.SetSynchronizationContext(context);
             new App(args);
         });
-        return 0;
+        return App.ExitCode;
     }
 
     /// <summary>

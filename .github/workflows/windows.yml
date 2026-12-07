@@ -1,5 +1,7 @@
 # Windows build of Spruce: tests, the helper, and the WinUI app (published self-contained, x64).
 # The publish folder (Spruce.exe + catalog\ + assets\ + Strings\) is uploaded as the "Spruce-win-x64" artifact.
+# Screenshots (the desktop after a demo start, plus the --tour shots of every screen, normal and holiday) are
+# uploaded as "Spruce-screenshots".
 name: windows
 
 on:
@@ -16,15 +18,15 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_NOLOGO: 1
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
@@ -72,7 +74,44 @@ jobs:
           Stop-Process -Id $p.Id -Force
           Get-Content "$env:LOCALAPPDATA/Spruce/logs/app.log" -ErrorAction SilentlyContinue
 
-      - uses: actions/upload-artifact@v4
+      # Spruce.exe --tour <dir> walks every module, Settings section, onboarding page and the tray flyout on demo
+      # data and saves <nn>-<module>-<state>.png (docs/APP.md). 42 shots are required per run (TourPlan, checked by
+      # Spruce.Presentation.Tests); the tray flyout is a 43rd when the session can show it.
+      - name: Screenshot tour (holiday off, holiday on)
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          $required = 42
+          $exe = (Resolve-Path 'publish/win-x64/Spruce.exe').Path
+          $log = "$env:LOCALAPPDATA/Spruce/logs/app.log"
+          $failed = @()
+          foreach ($run in @(@{ Name = 'normal'; Holiday = 'off' }, @{ Name = 'holiday'; Holiday = 'on' })) {
+            $out = Join-Path $PWD "shots/$($run.Name)"
+            New-Item -ItemType Directory -Force $out | Out-Null
+            $start = Get-Date
+            $p = Start-Process -FilePath $exe -ArgumentList @('--tour', "`"$out`"", '--holiday', $run.Holiday) -PassThru
+            $null = $p.Handle   # keeps the exit code readable after the process ends
+            if (-not $p.WaitForExit(240000)) {
+              Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+              $failed += "$($run.Name): did not finish within 4 minutes"
+            } else {
+              $p.WaitForExit()
+              $pngs = @(Get-ChildItem $out -Filter *.png -File)
+              $secs = [int]((Get-Date) - $start).TotalSeconds
+              Write-Host "$($run.Name): exit $($p.ExitCode), $($pngs.Count) PNGs in $secs s"
+              if ($p.ExitCode -ne 0) { $failed += "$($run.Name): exit code $($p.ExitCode)" }
+              if ($pngs.Count -lt $required) { $failed += "$($run.Name): $($pngs.Count) PNGs, expected at least $required" }
+            }
+            Get-Content (Join-Path $out 'tour.txt') -ErrorAction SilentlyContinue
+          }
+          if ($failed.Count -gt 0) {
+            Write-Host '--- app.log ---'
+            Get-Content $log -Tail 200 -ErrorAction SilentlyContinue
+            $failed | ForEach-Object { Write-Error $_ -ErrorAction Continue }
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: Spruce-screenshots
@@ -80,7 +119,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Spruce-win-x64
           path: publish/win-x64

@@ -18,4 +18,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Spruce.Core\Spruce.Core.csproj" />
   </ItemGroup>
+
+  <!-- Windows-only integration tests reach the native code (SafeFileOps) directly. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Spruce.Windows.IntegrationTests" />
+  </ItemGroup>
 </Project>

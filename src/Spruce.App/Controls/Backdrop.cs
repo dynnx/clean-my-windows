@@ -6,6 +6,7 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Media;
 using Spruce.App.Infrastructure;
 using Spruce.Presentation.Infrastructure;
 using Windows.UI;
@@ -86,6 +87,19 @@ public sealed partial class Backdrop : Grid
     public void SetPalette(ModulePalette palette, bool animate = true)
     {
         _pending = palette;
+        // The same gradient as a plain XAML brush under the Composition sprite. On screen the opaque sprite covers it;
+        // RenderTargetBitmap (the screenshot tour) may not draw hand-in Composition visuals, and then this shows.
+        _gradientHost.Background = new LinearGradientBrush
+        {
+            StartPoint = new global::Windows.Foundation.Point(0, 0),
+            EndPoint = new global::Windows.Foundation.Point(1, 1),
+            GradientStops =
+            {
+                new GradientStop { Color = Ui.Hex(palette.From), Offset = 0 },
+                new GradientStop { Color = Ui.Hex(palette.Mid), Offset = 0.5 },
+                new GradientStop { Color = Ui.Hex(palette.To), Offset = 1 },
+            },
+        };
         if (_s0 is null) return;
         ApplyPalette(palette, animate);
     }

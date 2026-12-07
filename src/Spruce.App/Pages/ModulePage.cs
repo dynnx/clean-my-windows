@@ -53,6 +53,9 @@ public abstract partial class ModulePage : UserControl
         };
     }
 
+    /// <summary>The module this page shows (the screenshot tour checks it is on screen).</summary>
+    internal ModuleViewModelBase ViewModel => Module;
+
     public static ModulePage Create(ShellViewModel shell, ModuleViewModelBase vm, SheetHost sheets) => vm switch
     {
         SmartCareViewModel s => new SmartCarePage(shell, s, sheets),

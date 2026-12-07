@@ -1,0 +1,390 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using Microsoft.UI.Xaml;
+using Spruce.App.Controls;
+using Spruce.App.Shell;
+using Spruce.App.Tray;
+using Spruce.Presentation.Infrastructure;
+using Spruce.Presentation.Models;
+using Spruce.Presentation.ViewModels;
+using Windows.UI;
+
+namespace Spruce.App.Tour;
+
+/// <summary>
+/// The screenshot tour (<c>Spruce.exe --tour &lt;outDir&gt; [--holiday on|off]</c>, docs/APP.md). Runs on demo data
+/// with in-memory settings (App.SettingsStoreFor), drives the real view-models through every module in sidebar order
+/// and saves <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c> for each state in <see cref="TourPlan"/>, then each
+/// Settings section, each onboarding page and the tray flyout. Waits are on view-model state (with timeouts); short
+/// fixed pauses only let slide-ins and art loads finish before a capture. Exits with 0 when every required shot was
+/// saved, 1 when a step failed (details in %LocalAppData%\Spruce\logs\app.log and &lt;outDir&gt;\tour.txt), 3 when
+/// the whole tour overran.
+/// </summary>
+internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHost? tray, string outDir)
+{
+    /// <summary>Demo delays at 60 %: scans still pass through a visible "scanning" state.</summary>
+    public const double DemoSpeed = 0.6;
+
+    private static readonly TimeSpan Overall = TimeSpan.FromMinutes(3.5);
+    private static readonly TimeSpan Short = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Long = TimeSpan.FromSeconds(60);
+    private static readonly Color FlyoutBackground = Color.FromArgb(255, 0x20, 0x21, 0x24);
+
+    private readonly List<string> _saved = [];
+    private readonly List<string> _failures = [];
+    private readonly string _dir = Path.GetFullPath(outDir);
+    private int _number;
+
+    public async Task RunAsync()
+    {
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(Overall);
+            Log($"overran {Overall.TotalMinutes} min after {_saved.Count} shots; exiting with 3");
+            Environment.Exit(3);
+        });
+
+        try
+        {
+            Directory.CreateDirectory(_dir);
+            Log($"start: {_dir}, holiday {shell.IsHoliday}, snow {shell.ShowSnow}");
+            var root = window.CaptureRoot;
+            await WaitFor("the window", () => root.IsLoaded && root.ActualWidth > 0 && window.CurrentPage is not null, Short);
+            await Settle(1500);
+
+            foreach (var m in ModuleCatalog.All)
+                await StepAsync(TourPlan.Slug(m.Id), () => ModuleAsync(m.Id));
+            shell.SelectModuleCommand.Execute(ModuleId.Smart);
+            await StepAsync("settings", SettingsAsync);
+            await StepAsync("onboarding", OnboardingAsync);
+            await TrayAsync();
+        }
+        catch (Exception e)
+        {
+            _failures.Add("tour: " + e.Message);
+            CrashLog.Write("tour", e);
+        }
+
+        int required = TourPlan.RequiredShots(shell.Onboarding.Pages.Count);
+        if (_saved.Count(n => !n.Contains("-tray-", StringComparison.Ordinal)) < required)
+            _failures.Add($"only {_saved.Count} shots saved, {required} required");
+        int code = _failures.Count == 0 ? 0 : 1;
+        WriteManifest(required, code);
+        Log($"finished: {_saved.Count} shots, {_failures.Count} failures, exit {code}");
+
+        App.ExitCode = code;
+        // If the window or tray icon keeps the process alive after Quit, end it anyway.
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(8000);
+            Environment.Exit(code);
+        });
+        App.Quit();
+    }
+
+    // ---------------- steps ----------------
+
+    /// <summary>Runs one area; a failure is logged and the tour goes on with the next area.</summary>
+    private async Task StepAsync(string name, Func<Task> step)
+    {
+        try
+        {
+            await step();
+        }
+        catch (Exception e)
+        {
+            _failures.Add($"{name}: {e.Message}");
+            CrashLog.Write("tour-" + name, e);
+        }
+    }
+
+    private async Task ModuleAsync(ModuleId id)
+    {
+        shell.SelectModuleCommand.Execute(id);
+        var vm = shell.GetModule(id);
+        await WaitFor($"the {id} page", () => window.CurrentPage?.ViewModel == vm && window.CurrentPage.IsLoaded, Short);
+        await Settle(700);
+
+        switch (vm)
+        {
+            case SpaceLensViewModel lens: await LensAsync(lens); break;
+            case TweaksViewModel tweaks: await TweaksAsync(tweaks); break;
+            default: await FlowAsync(vm); break;
+        }
+    }
+
+    /// <summary>The standard flow: landing → scanning → results → review → (done).</summary>
+    private async Task FlowAsync(ModuleViewModelBase vm)
+    {
+        var flow = vm.Flow ?? throw new InvalidOperationException($"{vm.Id} has no flow");
+        var slug = TourPlan.Slug(vm.Id);
+        try
+        {
+            foreach (var state in TourPlan.StatesFor(vm.Id))
+            {
+                switch (state)
+                {
+                    case "landing":
+                        if (vm.SelectedTab.Length > 0) vm.SelectedTab = "";
+                        await ResetFlowAsync(flow);
+                        await Settle(500);
+                        break;
+                    case "scanning":
+                        _ = flow.ScanCommand.ExecuteAsync(null);
+                        await WaitFor("scan under way", () => flow.State == FlowState.Scanning && flow.Progress >= 0.35, Short, flow);
+                        await Settle(250);
+                        break;
+                    case "results":
+                        await WaitFor("results", () => flow.State == FlowState.Results, Long, flow);
+                        await Settle(1400); // the cards slide up one after another
+                        break;
+                    case "review":
+                        if (vm is ClutterViewModel clutter)
+                        {
+                            // My Clutter reviews in its tabs (a card's "Review" opens the tab).
+                            clutter.ShowSub("large");
+                            await WaitFor("the review tab", () => clutter.TabReview is not null && !clutter.IsLoading, Long, clutter);
+                        }
+                        else
+                        {
+                            flow.OpenReviewCommand.Execute(null);
+                            await WaitFor("the review pane", () => flow.State == FlowState.Review, Short, flow);
+                        }
+                        await Settle(800);
+                        break;
+                    case "done":
+                        if (vm.SelectedTab.Length > 0) vm.SelectedTab = "";
+                        _ = flow.RunCommand.ExecuteAsync(null);
+                        await WaitFor("the run to finish", () => flow.State == FlowState.Done, Long, flow);
+                        await Settle(900); // the check draws itself; holiday confetti is mid-fall
+                        break;
+                }
+                await ShotAsync(slug, state);
+            }
+        }
+        finally
+        {
+            if (vm.SelectedTab.Length > 0) vm.SelectedTab = "";
+            await ResetFlowAsync(flow);
+        }
+    }
+
+    private static async Task ResetFlowAsync(ModuleFlowViewModel flow)
+    {
+        for (int i = 0; i < 4 && flow.State != FlowState.Idle; i++)
+        {
+            switch (flow.State)
+            {
+                case FlowState.Scanning:
+                case FlowState.Running: flow.StopCommand.Execute(null); break;
+                case FlowState.Done: flow.DoneCommand.Execute(null); break;
+                default: flow.BackCommand.Execute(null); break;
+            }
+        }
+        await WaitFor("the landing screen", () => flow.State == FlowState.Idle, Short, flow);
+    }
+
+    /// <summary>Space Lens: drive picker → scanning → the sunburst → a selection with the remove confirmation.</summary>
+    private async Task LensAsync(SpaceLensViewModel lens)
+    {
+        var slug = TourPlan.Slug(lens.Id);
+        foreach (var state in TourPlan.StatesFor(lens.Id))
+        {
+            switch (state)
+            {
+                case "landing":
+                    await WaitFor("the drive list", () => lens.SelectedDrive is not null, Short, lens);
+                    await Settle(400);
+                    break;
+                case "scanning":
+                    _ = lens.ScanCommand.ExecuteAsync(null);
+                    await WaitFor("scan under way", () => lens.State == LensState.Scanning && lens.Progress >= 0.35, Short, lens);
+                    await Settle(250);
+                    break;
+                case "results":
+                    await WaitFor("the map", () => lens.State == LensState.Map && lens.Current is not null, Long, lens);
+                    await Settle(1000);
+                    break;
+                case "review":
+                    foreach (var n in lens.Current!.Children.Take(2)) n.IsSelected = true;
+                    lens.RemoveSelectedCommand.Execute(null); // the first press opens the confirmation
+                    await WaitFor("the remove confirmation", () => lens.IsConfirmingRemove, Short, lens);
+                    await Settle(700);
+                    break;
+            }
+            await ShotAsync(slug, state);
+        }
+        if (lens.IsConfirmingRemove) lens.CancelRemoveCommand.Execute(null);
+        foreach (var n in lens.SelectedItems.ToList()) n.IsSelected = false;
+    }
+
+    /// <summary>Tweaks: the list → reading settings → two pending changes (discarded afterwards).</summary>
+    private async Task TweaksAsync(TweaksViewModel tweaks)
+    {
+        var slug = TourPlan.Slug(tweaks.Id);
+        foreach (var state in TourPlan.StatesFor(tweaks.Id))
+        {
+            switch (state)
+            {
+                case "landing":
+                    await WaitFor("the tweak list", () => !tweaks.IsLoading && tweaks.AllTweaks.Count > 0, Short, tweaks);
+                    await Settle(400);
+                    break;
+                case "scanning":
+                {
+                    // Re-reading the settings is Tweaks' "scan"; capture while it is loading.
+                    var load = tweaks.LoadAsync();
+                    await WaitFor("reading settings", () => tweaks.IsLoading || load.IsCompleted, Short, tweaks);
+                    await ShotAsync(slug, state);
+                    await load;
+                    await Settle(400);
+                    continue;
+                }
+                case "results":
+                    foreach (var t in tweaks.AllTweaks.Where(t => t.CanChange && !t.IsExpert).Take(2)) t.IsOn = !t.IsOn;
+                    await WaitFor("pending changes", () => tweaks.HasPending, Short, tweaks);
+                    await Settle(600);
+                    break;
+            }
+            await ShotAsync(slug, state);
+        }
+        if (tweaks.DiscardCommand.CanExecute(null)) tweaks.DiscardCommand.Execute(null);
+    }
+
+    private async Task SettingsAsync()
+    {
+        shell.OpenSettingsCommand.Execute(null);
+        await WaitFor("the Settings sheet", () => window.Sheets.IsOpen, Short, shell);
+        await Settle(600);
+        try
+        {
+            foreach (var section in TourPlan.SettingsSections)
+            {
+                window.OpenSettings(section);
+                await Settle(section == "undo" ? 900 : 500);
+                await ShotAsync("settings", section);
+            }
+        }
+        finally
+        {
+            shell.CloseSettingsCommand.Execute(null);
+            await WaitFor("Settings to close", () => !window.Sheets.IsOpen, Short, shell);
+        }
+    }
+
+    /// <summary>Shows the first-run welcome again (in-memory settings) and captures each page.</summary>
+    private async Task OnboardingAsync()
+    {
+        var onboarding = shell.Onboarding;
+        onboarding.Restart();
+        shell.Preferences.OnboardingSeen = false;
+        await WaitFor("the welcome sheet", () => window.Sheets.IsOpen, Short, shell);
+        await Settle(800);
+        try
+        {
+            for (int i = 0; i < onboarding.Pages.Count; i++)
+            {
+                onboarding.Index = i;
+                await Settle(650);
+                await ShotAsync("onboarding", onboarding.Current.Key);
+            }
+        }
+        finally
+        {
+            shell.Preferences.OnboardingSeen = true;
+            await WaitFor("the welcome sheet to close", () => !window.Sheets.IsOpen, Short, shell);
+        }
+    }
+
+    /// <summary>The tray flyout, when the session can show it. Not required: a failure is logged, not counted.</summary>
+    private async Task TrayAsync()
+    {
+        if (tray is null) return;
+        TrayFlyout? flyout = null;
+        try
+        {
+            flyout = tray.ShowFlyoutForTour();
+            var f = flyout;
+            await WaitFor("the tray flyout", () => f.IsShown && f.CaptureRoot.IsLoaded && f.CaptureRoot.ActualWidth > 0, TimeSpan.FromSeconds(5));
+            await Settle(1500); // the live tiles get a few samples
+            await ShotAsync("tray", "flyout", f.CaptureRoot, f.SnapshotLayers, FlyoutBackground);
+        }
+        catch (Exception e)
+        {
+            Log("tray flyout skipped: " + e.Message);
+        }
+        finally
+        {
+            flyout?.HideFlyout();
+        }
+    }
+
+    // ---------------- capture ----------------
+
+    private async Task ShotAsync(string area, string state, FrameworkElement? root = null, (FrameworkElement, ISnapshotPaint)[]? layers = null, Color? background = null)
+    {
+        var name = TourPlan.FileName(++_number, area, state);
+        await TourCapture.SaveAsync(root ?? window.CaptureRoot, layers ?? window.SnapshotLayers, background, Path.Combine(_dir, name));
+        _saved.Add(name);
+        Log("saved " + name);
+    }
+
+    // ---------------- helpers ----------------
+
+    /// <summary>
+    /// Waits until <paramref name="done"/> is true: checked whenever one of <paramref name="sources"/> raises
+    /// PropertyChanged, and every 100 ms for state that has no event (layout). Throws after <paramref name="timeout"/>.
+    /// </summary>
+    private static async Task WaitFor(string what, Func<bool> done, TimeSpan timeout, params INotifyPropertyChanged[] sources)
+    {
+        if (done()) return;
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        PropertyChangedEventHandler handler = (_, _) => { if (done()) tcs.TrySetResult(); };
+        foreach (var s in sources) s.PropertyChanged += handler;
+        try
+        {
+            var clock = Stopwatch.StartNew();
+            while (!tcs.Task.IsCompleted && !done())
+            {
+                if (clock.Elapsed > timeout) throw new TimeoutException($"waited {timeout.TotalSeconds:0} s for {what}");
+                await Task.WhenAny(tcs.Task, Task.Delay(100));
+            }
+        }
+        finally
+        {
+            foreach (var s in sources) s.PropertyChanged -= handler;
+        }
+    }
+
+    /// <summary>Lets a slide-in, the art load or a count-up finish before a capture.</summary>
+    private static Task Settle(int ms) => Task.Delay(ms);
+
+    private void WriteManifest(int required, int code)
+    {
+        try
+        {
+            var lines = new List<string>
+            {
+                $"Spruce screenshot tour, {DateTimeOffset.Now:O}",
+                $"holiday: {shell.IsHoliday}",
+                $"shots: {_saved.Count} (required {required})",
+                $"exit: {code}",
+                "",
+            };
+            lines.AddRange(_saved);
+            if (_failures.Count > 0)
+            {
+                lines.Add("");
+                lines.Add("failures:");
+                lines.AddRange(_failures.Select(f => "  " + f));
+            }
+            File.WriteAllLines(Path.Combine(_dir, "tour.txt"), lines);
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write("tour-manifest", e);
+        }
+    }
+
+    private static void Log(string message) => CrashLog.Info("tour", message);
+}

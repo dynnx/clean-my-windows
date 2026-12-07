@@ -23,6 +23,9 @@ namespace Spruce.App.Shell;
 public sealed partial class MainWindow : Window
 {
     private const int DesignWidth = 1100, DesignHeight = 720, MinWidth = 960, MinHeight = 640;
+    private const double SidebarWidth = 232;
+    /// <summary>Width kept clear for the caption buttons until AppWindow.TitleBar reports its real inset (3 × 46 px + a gap).</summary>
+    private const double CaptionFallback = 146;
 
     private readonly ShellViewModel _shell;
     private readonly Binder _binder = new();
@@ -30,7 +33,9 @@ public sealed partial class MainWindow : Window
     private readonly Backdrop _backdrop = new();
     private readonly Grid _pageHost = new();
     private readonly Dictionary<ModuleId, ModulePage> _pages = [];
-    private readonly LightsStrip _lights = new() { VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    // The lights hang between the sidebar header ("Spruce" + Demo chip) and the caption buttons (mockup/v1,
+    // DESIGN.md §7.1): left edge = the sidebar's right edge, right margin = the caption buttons' width (UpdateLightsInset).
+    private readonly LightsStrip _lights = new() { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Stretch, IsHitTestVisible = false, Visibility = Visibility.Collapsed, Margin = new Thickness(SidebarWidth, 0, CaptionFallback, 0) };
     private readonly SnowLayer _snow = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     private readonly Confetti _confetti = new() { IsHitTestVisible = false };
     private readonly ToastHost _toast = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(232, 0, 0, 28) };
@@ -39,10 +44,14 @@ public sealed partial class MainWindow : Window
     private SettingsSheet? _settings;
     private bool _reallyClose;
     private bool _hiddenToastShown;
+    private readonly bool _fixedLayout;
 
-    public MainWindow(ShellViewModel shell, string? bannerText)
+    /// <param name="fixedLayout">Screenshot tour: the content is laid out at exactly 1100 × 720 whatever the screen
+    /// (a CI desktop is 1024 × 768, and Windows will not make a window wider than the screen).</param>
+    public MainWindow(ShellViewModel shell, string? bannerText, bool fixedLayout = false)
     {
         _shell = shell;
+        _fixedLayout = fixedLayout;
         Title = "Spruce";
         Motion.Reduced = shell.EffectiveReduceMotion;
 
@@ -51,7 +60,7 @@ public sealed partial class MainWindow : Window
         _root.Children.Add(_backdrop);
         _root.Children.Add(dragRegion);
 
-        var main = Ui.Columns(Ui.Px(232), Ui.Star());
+        var main = Ui.Columns(Ui.Px(SidebarWidth), Ui.Star());
         main.Children.Add(new Sidebar(shell).At(0, 0));
         _pageHost.Margin = new Thickness(0, 48, 0, 0);
         main.Children.Add(_pageHost.At(0, 1));
@@ -62,7 +71,18 @@ public sealed partial class MainWindow : Window
         _root.Children.Add(_confetti);
         _root.Children.Add(_toast);
         _root.Children.Add(_sheets);
-        Content = _root;
+        if (fixedLayout)
+        {
+            // A Canvas does not clip or shrink its child, so the root keeps the design size even in a smaller window.
+            _root.Width = DesignWidth;
+            _root.Height = DesignHeight;
+            Content = new Canvas { Children = { _root } };
+        }
+        else
+        {
+            Content = _root;
+        }
+        _root.SizeChanged += (_, _) => UpdateLightsInset();
 
         SetUpWindow(dragRegion);
         SetUpKeyboard();
@@ -70,6 +90,7 @@ public sealed partial class MainWindow : Window
 
         _root.Loaded += (_, _) =>
         {
+            UpdateLightsInset();
             ShowModule(shell.SelectedModuleId, animate: false);
             if (!string.IsNullOrWhiteSpace(bannerText))
                 Motion.After(900, () => _toast.Show(bannerText, "info", 7000));
@@ -117,9 +138,28 @@ public sealed partial class MainWindow : Window
         }
         var size = new SizeInt32((int)(DesignWidth * scale), (int)(DesignHeight * scale));
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
-        size.Width = Math.Min(size.Width, area.Width);
-        size.Height = Math.Min(size.Height, area.Height);
-        AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2, size.Width, size.Height));
+        if (!_fixedLayout)
+        {
+            size.Width = Math.Min(size.Width, area.Width);
+            size.Height = Math.Min(size.Height, area.Height);
+        }
+        AppWindow.MoveAndResize(new RectInt32(area.X + Math.Max(0, (area.Width - size.Width) / 2), area.Y + Math.Max(0, (area.Height - size.Height) / 2), size.Width, size.Height));
+    }
+
+    /// <summary>Keeps the string of lights out from under the caption buttons (min / max / close). RightInset is in
+    /// physical pixels; before the title bar reports it, a 3-button width is used.</summary>
+    private void UpdateLightsInset()
+    {
+        double right = CaptionFallback;
+        try
+        {
+            var scale = _root.XamlRoot?.RasterizationScale ?? Scale();
+            var inset = AppWindow.TitleBar.RightInset;
+            if (inset > 0 && scale > 0) right = inset / scale + 8;
+        }
+        catch (Exception) { right = CaptionFallback; }
+        var m = _lights.Margin;
+        if (Math.Abs(m.Right - right) > 0.5) _lights.Margin = new Thickness(SidebarWidth, 0, right, 0);
     }
 
     private double Scale()
@@ -248,6 +288,16 @@ public sealed partial class MainWindow : Window
     // ---------------- API for the rest of the app ----------------
 
     public SheetHost Sheets => _sheets;
+
+    /// <summary>The element the screenshot tour renders (everything inside the window).</summary>
+    internal FrameworkElement CaptureRoot => _root;
+
+    /// <summary>Win2D layers that RenderTargetBitmap cannot see (swap chains); the tour paints them on top.</summary>
+    internal (FrameworkElement Element, ISnapshotPaint Paint)[] SnapshotLayers =>
+        [(_snow, _snow), (_confetti, _confetti)];
+
+    /// <summary>The page the tour is looking at (null before the first module is shown).</summary>
+    internal ModulePage? CurrentPage => _current;
 
     /// <summary>Opens Settings at a section ("general", "appearance", "schedule", "undo", "about").</summary>
     public void OpenSettings(string section)
