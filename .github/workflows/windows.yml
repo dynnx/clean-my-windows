@@ -55,15 +55,30 @@ jobs:
           }
           Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize
 
-      - name: Smoke test (starts in demo mode, must stay up 15 s)
+      - name: Smoke test (starts in demo mode, must stay up 15 s) + screenshot
         shell: pwsh
-        continue-on-error: true
         run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
           $p = Start-Process -FilePath "publish/win-x64/Spruce.exe" -ArgumentList '--demo' -PassThru
-          Start-Sleep -Seconds 15
+          Start-Sleep -Seconds 12
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save("shots/demo-start.png") } catch { Write-Warning "screenshot failed: $_" }
+          $g.Dispose(); $bmp.Dispose()
+          Start-Sleep -Seconds 3
           if ($p.HasExited) { Write-Error "Spruce.exe exited with $($p.ExitCode)"; Get-Content "$env:LOCALAPPDATA/Spruce/logs/app.log" -ErrorAction SilentlyContinue; exit 1 }
           Stop-Process -Id $p.Id -Force
           Get-Content "$env:LOCALAPPDATA/Spruce/logs/app.log" -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Spruce-screenshots
+          path: shots
+          if-no-files-found: warn
+          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
