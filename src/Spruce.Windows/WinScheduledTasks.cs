@@ -27,6 +27,8 @@ public sealed class WinScheduledTasks(IProcessRunner runner) : IScheduledTasks
     public void SetEnabled(string taskPath, bool enabled)
     {
         Validate(taskPath);
+        if (Spruce.Core.Catalog.CriticalTargets.TaskRefusal(taskPath, enabled) is { } refused)
+            throw new InvalidOperationException($"{taskPath}: {refused}");
         var r = Sync.Run(() => runner.RunAsync(WinPaths.Schtasks, ["/Change", "/TN", taskPath, enabled ? "/ENABLE" : "/DISABLE"], Timeout, CancellationToken.None));
         if (r.ExitCode != 0)
             throw new InvalidOperationException($"schtasks /Change {taskPath} failed ({r.ExitCode}): {r.StdErr.Trim()}");

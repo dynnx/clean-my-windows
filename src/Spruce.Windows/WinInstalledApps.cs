@@ -149,12 +149,17 @@ public sealed partial class WinInstalledApps(IFileSystem files) : IInstalledApps
         }
         if (!string.IsNullOrWhiteSpace(app.InstallLocation))
         {
-            var loc = Path.GetFullPath(Environment.ExpandEnvironmentVariables(app.InstallLocation));
-            if (LeftoverRoots().Any(r => IsStrictlyUnder(loc, r)) && Usable(Path.GetFileName(loc.TrimEnd('\\')))) candidates.Add(loc);
+            // Only root\Name or root\Publisher\Name (LeftoverGuard below): an orphaned entry pointing deep into AppData
+            // (Microsoft\Protect, Google\Chrome\User Data) must never become a leftover.
+            var loc = Environment.ExpandEnvironmentVariables(app.InstallLocation).Trim().TrimEnd('\\');
+            if (LeftoverRoots().Any(r => IsStrictlyUnder(loc, r)) && Usable(Path.GetFileName(loc))) candidates.Add(loc);
         }
 
+        var guard = new Spruce.Core.Cleanup.PathGuard(files);
+        var roots = LeftoverRoots().Where(r => !string.IsNullOrEmpty(r)).ToList();
         foreach (var dir in candidates)
         {
+            if (Spruce.Core.Cleanup.LeftoverGuard.Refusal(dir, roots, guard, SharedFolderNames.Contains) is not null) continue;
             if (!Directory.Exists(dir) || IsReparse(dir)) continue;
             var withSlash = dir.TrimEnd('\\') + "\\";
             // Shared check: never a folder that holds (or is inside) another installed app's folder.
@@ -362,6 +367,8 @@ public sealed partial class WinInstalledApps(IFileSystem files) : IInstalledApps
     {
         if (string.IsNullOrWhiteSpace(folderName)) return false;
         var n = folderName.Trim();
+        // Only dots and spaces ("...", ". . .") would collapse to the parent folder under Win32 path rules.
+        if (n.Trim('.', ' ').Length == 0 || n.EndsWith('.')) return false;
         return n.Length >= 3 && n.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !SharedFolderNames.Contains(n);
     }
 

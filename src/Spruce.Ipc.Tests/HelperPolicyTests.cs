@@ -60,4 +60,74 @@ public sealed class HelperPolicyTests
 
         Assert.Single(store.Take(alices.Token, Alice, ["i0"]));
     }
+
+    // ---- safety review 3 (2026-12-07) ----
+
+    private static JunkRule Rule(string id, JunkHandler handler = JunkHandler.Files, bool admin = true) => new()
+    {
+        Id = id, Name = id, Group = "G", Description = "d", Risk = Risk.Safe, Handler = handler, NeedsAdmin = admin,
+    };
+
+    [Fact]
+    public void Only_administrators_scan_or_clean_machine_junk_and_handler_rules_need_elevation()
+    {
+        var windowsTemp = Rule("junk.windows-temp");
+        var windowsOld = Rule("junk.windows-old", JunkHandler.WindowsOld);
+        var userTemp = Rule("junk.user-temp", admin: false);
+
+        // A standard user: no machine-wide file rule either (other accounts' Windows Temp files, dumps, logs).
+        Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.JunkScanRefusal([windowsTemp], Standard));
+        Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.JunkCleanRefusal([windowsTemp], Standard));
+        // Per-user rules are never the helper's, whoever asks.
+        Assert.Contains("cleaned by Spruce itself", HelperPolicy.JunkScanRefusal([userTemp], ElevatedAdmin));
+
+        Assert.Null(HelperPolicy.JunkScanRefusal([windowsTemp, windowsOld], UnelevatedAdmin)); // reading is fine
+        Assert.Null(HelperPolicy.JunkCleanRefusal([windowsTemp], UnelevatedAdmin));
+        Assert.Equal(HelperPolicy.NeedsElevationMachine, HelperPolicy.JunkCleanRefusal([windowsTemp, windowsOld], UnelevatedAdmin));
+        Assert.Null(HelperPolicy.JunkCleanRefusal([windowsTemp, windowsOld], ElevatedAdmin));
+    }
+
+    [Fact]
+    public void Maintenance_needs_an_administrator_and_machine_resets_an_elevated_one()
+    {
+        Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.MaintenanceRefusal(false, Standard));
+        Assert.Null(HelperPolicy.MaintenanceRefusal(false, UnelevatedAdmin));
+        Assert.Equal(HelperPolicy.NeedsElevationMachine, HelperPolicy.MaintenanceRefusal(true, UnelevatedAdmin));
+        Assert.Null(HelperPolicy.MaintenanceRefusal(true, ElevatedAdmin));
+    }
+
+    [Theory]
+    [InlineData(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer")]
+    [InlineData(@"SOFTWARE\MICROSOFT\WINDOWS\CURRENTVERSION\POLICIES\System")]
+    [InlineData(@"\Software\\Microsoft\Windows\CurrentVersion\Policies")]
+    [InlineData(@"Software/Policies/Microsoft/Windows/Explorer")]
+    public void A_standard_user_cannot_write_the_older_user_policy_keys_either(string path)
+    {
+        var t = T("x.restrict", Risk.Safe, Reg(RegHive.HKCU, path));
+        Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.Refusal(t, turnOn: true, Standard));
+        Assert.Null(HelperPolicy.Refusal(t, turnOn: true, UnelevatedAdmin));
+        // Similar names that aren't the policy keys stay the user's own.
+        Assert.False(HelperPolicy.IsPolicyPath(@"Software\Microsoft\Windows\CurrentVersion\PoliciesX"));
+        Assert.False(HelperPolicy.IsPolicyPath(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"));
+    }
+
+    private sealed class ManualTime : TimeProvider
+    {
+        public long Ticks;
+        public override long GetTimestamp() => Ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    }
+
+    [Fact]
+    public void Rate_gate_lets_one_pass_through_per_interval()
+    {
+        var time = new ManualTime { Ticks = 1000 };
+        var gate = new RateGate(TimeSpan.FromSeconds(30), time);
+        Assert.True(gate.TryEnter());
+        Assert.False(gate.TryEnter());
+        time.Ticks += TimeSpan.FromSeconds(29).Ticks;
+        Assert.False(gate.TryEnter());
+        time.Ticks += TimeSpan.FromSeconds(2).Ticks;
+        Assert.True(gate.TryEnter());
+    }
 }

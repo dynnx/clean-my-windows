@@ -10,6 +10,13 @@ public sealed class FakeServiceControl : IServiceControl
     public HashSet<string> DenyWrites { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Stop throws (a stop that timed out) for these services.</summary>
     public HashSet<string> FailStop { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Services that another running service depends on.</summary>
+    public HashSet<string> WithRunningDependents { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool HasRunningDependents(string serviceName)
+    {
+        lock (_gate) return WithRunningDependents.Contains(serviceName);
+    }
 
     public FakeServiceControl Add(string name, ServiceStartup startup, bool running = false)
     {

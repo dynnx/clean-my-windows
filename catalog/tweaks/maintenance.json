@@ -313,7 +313,7 @@
     "module": "performance",
     "group": "Maintenance",
     "name": "Repair Windows Update",
-    "description": "Stops the update services, renames the update download cache and catroot2 so Windows rebuilds them, and starts the services again. Refused while Windows is waiting for a restart; only the newest backup folders are kept.",
+    "description": "Stops the update services, renames the update download cache and catroot2 so Windows rebuilds them, and starts the services again. Refused while Windows is installing updates or waiting for a restart; only the newest backup folders are kept.",
     "risk": "moderate",
     "kind": "action",
     "source": {
@@ -329,7 +329,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$ErrorActionPreference='Stop'; $k='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion'; if ((Test-Path \"$k\\Component Based Servicing\\RebootPending\") -or (Test-Path \"$k\\WindowsUpdate\\Auto Update\\RebootRequired\")) { Write-Output 'Windows is waiting for a restart. Restart the PC, then run this again.'; exit 3 }; $s='wuauserv','bits','cryptsvc'; try { Stop-Service $s -Force; $t=Get-Date -f yyyyMMddHHmmss; foreach ($d in \"$env:SystemRoot\\SoftwareDistribution\",\"$env:SystemRoot\\System32\\catroot2\") { Get-Item \"$d.bak-*\" -EA 0 | Remove-Item -Recurse -Force -EA 0; Rename-Item -LiteralPath $d ((Split-Path $d -Leaf)+'.bak-'+$t) } } finally { Start-Service $s -EA 0 }; exit 0"
+          "$ErrorActionPreference='Stop';$k='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion';$b=1;try{$b=(New-Object -ComObject Microsoft.Update.Installer).IsBusy}catch{};if($b -or (Test-Path \"$k\\Component Based Servicing\\RebootPending\") -or (Test-Path \"$k\\WindowsUpdate\\Auto Update\\RebootRequired\") -or (Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager' PendingFileRenameOperations -EA 0) -or (Get-Service TrustedInstaller).Status -eq 'Running'){'Windows is installing updates or waiting for a restart. Restart the PC, then run this again.';exit 3};$s='wuauserv','bits','cryptsvc';try{Stop-Service $s -Force;$t=Get-Date -f yyyyMMddHHmmss;foreach($d in \"$env:SystemRoot\\SoftwareDistribution\",\"$env:SystemRoot\\System32\\catroot2\"){Get-Item \"$d.bak-*\" -EA 0|Remove-Item -Recurse -Force -EA 0;Rename-Item -LiteralPath $d ((Split-Path $d -Leaf)+'.bak-'+$t)}}finally{Start-Service $s -EA 0};exit 0"
         ],
         "timeoutSeconds": 1800
       }

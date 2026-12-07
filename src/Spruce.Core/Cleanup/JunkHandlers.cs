@@ -15,6 +15,10 @@ public interface IJunkHandler
     JunkHandler Kind { get; }
     Task<HandlerEstimate> EstimateAsync(JunkRule rule, CancellationToken ct);
     Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct);
+
+    /// <summary>Cleans what the scan found (<paramref name="scanned"/>: its size and item count). A handler whose target
+    /// can grow between scan and clean (the Recycle Bin) refuses when it did.</summary>
+    Task<HandlerCleanResult> CleanAsync(JunkRule rule, HandlerEstimate scanned, CancellationToken ct) => CleanAsync(rule, ct);
 }
 
 public static class JunkHandlers
@@ -45,6 +49,18 @@ public sealed class RecycleBinHandler(IRecycleBin bin) : IJunkHandler
     {
         var (size, count) = bin.Query();
         return Task.FromResult(new HandlerEstimate(count > 0 || size > 0 ? JunkStatus.Ready : JunkStatus.Empty, size, count, null));
+    }
+
+    /// <summary>Emptying is all or nothing (SHEmptyRecycleBin, every drive): only when the bin holds no more than the
+    /// scan showed. Anything deleted since (files My Clutter just recycled, a document deleted a minute ago) would be
+    /// destroyed with it, so then nothing is emptied and the user scans again.</summary>
+    public Task<HandlerCleanResult> CleanAsync(JunkRule rule, HandlerEstimate scanned, CancellationToken ct)
+    {
+        var (size, count) = bin.Query();
+        if (count > scanned.ItemCount || size > scanned.SizeBytes)
+            return Task.FromResult(new HandlerCleanResult(false, 0,
+                "Something was deleted to the Recycle Bin after the scan, so it wasn't emptied. Scan again to include it."));
+        return CleanAsync(rule, ct);
     }
 
     public Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct)

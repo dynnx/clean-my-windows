@@ -108,6 +108,7 @@ internal sealed class ObservingFileSystem(IFileSystem inner, Action<string, long
     public bool FileExists(string path) => inner.FileExists(path);
     public IEnumerable<string> ExpandDirectoryGlob(string pathWithWildcards) => inner.ExpandDirectoryGlob(pathWithWildcards);
     public FileEntry? GetFileEntry(string path) => inner.GetFileEntry(path);
+    public IReadOnlyList<string> ProfileFolders() => inner.ProfileFolders();
     public bool TryDeleteFile(string path) => false;               // Space Lens never deletes through this
     public bool TryDeleteEmptyDirectory(string path) => false;
     public bool TryMoveToHolding(string path, string holdingRoot, out string? heldPath) { heldPath = null; return false; }

@@ -114,7 +114,7 @@
     "module": "tweaks",
     "group": "Notifications",
     "name": "Turn off Windows tips",
-    "description": "Windows stops showing tips and “get even more out of Windows” notifications.",
+    "description": "Windows stops showing tips and “get even more out of Windows” suggestions. The full-screen “finish setting up your device” page has its own switch under Privacy.",
     "risk": "safe",
     "kind": "toggle",
     "source": {
@@ -129,15 +129,6 @@
         "valueKind": "dWord",
         "value": 1,
         "offDelete": true
-      },
-      {
-        "type": "registry",
-        "hive": "hkcu",
-        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement",
-        "name": "ScoobeSystemSettingEnabled",
-        "valueKind": "dWord",
-        "value": 0,
-        "offValue": 1
       }
     ]
   },

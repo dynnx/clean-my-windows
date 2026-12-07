@@ -62,6 +62,16 @@ internal sealed class HelperState
             log.LogError("Catalog folder {Root} is missing tweaks or junk; the helper will refuse every catalog id", root);
             return new CatalogBundle([], []);
         }
-        return CatalogLoader.LoadDirectory(root);
+        var bundle = CatalogLoader.LoadDirectory(root);
+        // Checked here, not only in tests: a catalogue shipped apart from the app must not be able to disable RpcSs or
+        // delete HKLM\SYSTEM\CurrentControlSet\Services through a SYSTEM process. Such a tweak is dropped (its id is then
+        // unknown to the helper) and logged; Spruce.Windows refuses the same targets again at the moment of change.
+        var kept = new List<TweakDefinition>(bundle.Tweaks.Count);
+        foreach (var t in bundle.Tweaks)
+        {
+            if (CriticalTargets.Refusal(t) is { } why) log.LogError("Catalog tweak dropped: {Reason}", why);
+            else kept.Add(t);
+        }
+        return kept.Count == bundle.Tweaks.Count ? bundle : bundle with { Tweaks = kept };
     }
 }

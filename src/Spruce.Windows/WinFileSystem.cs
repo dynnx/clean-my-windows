@@ -20,6 +20,27 @@ public sealed class WinFileSystem : IFileSystem
     /// (possibly a junction) from the one every check looked at. Only catalogue roots are expanded, once, at scan time.</summary>
     private static string Literal(string path) => path ?? "";
 
+    /// <summary>Profile folders of real accounts (SIDs S-1-5-21-…) from HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList.
+    /// Service profiles (systemprofile, LocalService, NetworkService) are left out: they live under %WINDIR%, which has its own rules.</summary>
+    public IReadOnlyList<string> ProfileFolders()
+    {
+        var list = new List<string>();
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList");
+            if (key is null) return list;
+            foreach (var sid in key.GetSubKeyNames())
+            {
+                if (!sid.StartsWith("S-1-5-21-", StringComparison.OrdinalIgnoreCase)) continue;
+                using var sub = key.OpenSubKey(sid);
+                if (sub?.GetValue("ProfileImagePath") is string path && !string.IsNullOrWhiteSpace(path))
+                    list.Add(Environment.ExpandEnvironmentVariables(path));
+            }
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+        return list;
+    }
+
     public bool DirectoryExists(string path) => Directory.Exists(ExpandEnvironment(path));
 
     public bool FileExists(string path) => File.Exists(ExpandEnvironment(path));

@@ -80,7 +80,8 @@ public sealed class JunkScanner
     private JunkFinding ScanFiles(JunkRule rule, HashSet<string> seen, int index, int count, IProgress<JunkScanProgress>? progress,
         ref long found, CancellationToken ct)
     {
-        var roots = JunkRoots.Expand(_fs, rule);
+        var refusals = new List<string>();
+        var roots = JunkRoots.Expand(_fs, rule, refusals);
 
         if (rule.WaitsForRestart && PendingRestart?.Invoke() is { } waiting)
             return new JunkFinding { Rule = rule, Status = JunkStatus.Unavailable, Roots = roots, Note = waiting + " Restart the PC, then clean this." };
@@ -92,7 +93,6 @@ public sealed class JunkScanner
                 Note = $"Close {AppDisplayName(rule.AppProcess)} to clean this.",
             };
 
-        var refusals = new List<string>();
         var usable = new List<string>();
         foreach (var r in roots)
         {

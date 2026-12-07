@@ -38,7 +38,7 @@ public sealed class PipeTests(ITestOutputHelper output)
 {
     private const string PolicyKey = @"SOFTWARE\Policies\Spruce\Helper";
 
-    [WindowsAdminDebugFact]
+    [WindowsPipeClientFact(devBypass: true)]
     public async Task Hello_round_trip_through_the_real_pipe_host_with_the_dev_bypass()
     {
         var audit = new RecordingAudit();
@@ -59,7 +59,7 @@ public sealed class PipeTests(ITestOutputHelper output)
         Assert.Equal((PipeAccessRights)0, inter.PipeAccessRights & (PipeAccessRights.CreateNewInstance | PipeAccessRights.ChangePermissions | PipeAccessRights.TakeOwnership));
 
         await using var client = new HelperClient(pipe, ownsStream: false);
-        var hello = await client.HelloAsync("0.0.0-integration").WaitAsync(TimeSpan.FromSeconds(15));
+        var hello = await Accepted(client, audit);
         Assert.Equal(IpcConstants.ProtocolVersion, hello.ProtocolVersion);
         Assert.Equal("0.0.0-integration-helper", hello.HelperVersion);
         Assert.Contains("holdings", hello.Capabilities);
@@ -77,7 +77,7 @@ public sealed class PipeTests(ITestOutputHelper output)
         Assert.Equal(Environment.ProcessPath, open.Client.ImagePath, StringComparer.OrdinalIgnoreCase);
     }
 
-    [WindowsAdminDebugFact]
+    [WindowsPipeClientFact(devBypass: true)]
     public async Task Client_refuses_a_pipe_not_served_by_the_helper_service()
     {
         await using var host = await TestHost.StartAsync(signatureCheck: false, helperExe: null, new RecordingAudit(), output);
@@ -89,7 +89,7 @@ public sealed class PipeTests(ITestOutputHelper output)
         output.WriteLine(e.Message);
     }
 
-    [WindowsAdminFact]
+    [WindowsPipeClientFact]
     public async Task Signature_check_on_with_an_unsigned_helper_refuses_every_client()
     {
         var audit = new RecordingAudit();
@@ -100,10 +100,15 @@ public sealed class PipeTests(ITestOutputHelper output)
         await using var client = new HelperClient(pipe, ownsStream: false);
         var e = await Assert.ThrowsAsync<HelperException>(() => client.HelloAsync("0.0.0-integration").WaitAsync(TimeSpan.FromSeconds(15)));
         Assert.Equal(IpcErrorCode.Unauthorized, e.Code);
-        Assert.Contains(audit.Entries, a => a.Op == "connect" && a.Phase == "rejected");
+        // Refused for the reason under test, not an earlier check (an unreadable account once made this pass vacuously).
+        var rejected = Assert.Single(audit.Entries, a => a.Op == "connect" && a.Phase == "rejected");
+        output.WriteLine("rejected: " + rejected.Detail);
+        Assert.Contains("Helper is unsigned", rejected.Detail);
+        Assert.Equal(Environment.ProcessId, rejected.Client.ProcessId);
+        Assert.Equal(TestEnv.CurrentUserSid, rejected.Client.UserSid);
     }
 
-    [WindowsAdminFact]
+    [WindowsPipeClientFact]
     public async Task Signature_check_on_accepts_a_client_signed_like_the_helper()
     {
         // Real WinVerifyTrust + signer thumbprint compare: the test host's own (Microsoft-signed) image plays both the
@@ -114,12 +119,46 @@ public sealed class PipeTests(ITestOutputHelper output)
             output.WriteLine($"{self} is not Authenticode-signed here: the positive signature path is not exercised.");
             return;
         }
-        await using var host = await TestHost.StartAsync(signatureCheck: true, helperExe: self, new RecordingAudit(), output);
+        var audit = new RecordingAudit();
+        await using var host = await TestHost.StartAsync(signatureCheck: true, helperExe: self, audit, output);
 
         await using var pipe = await NamedPipeTransport.ConnectAsync(TimeSpan.FromSeconds(10), default, IpcConstants.PipeName, requirePrivilegedServer: false);
         await using var client = new HelperClient(pipe, ownsStream: false);
-        var hello = await client.HelloAsync("0.0.0-integration").WaitAsync(TimeSpan.FromSeconds(15));
+        var hello = await Accepted(client, audit);
         Assert.Equal(IpcConstants.ProtocolVersion, hello.ProtocolVersion);
+    }
+
+    /// <summary>Hello that is expected to be accepted. A refusal fails with the verifier's own reason (from the audit
+    /// log) instead of the bare "may not use the Spruce helper" the client is told.</summary>
+    private async Task<HelloResult> Accepted(HelperClient client, RecordingAudit audit)
+    {
+        try
+        {
+            return await client.HelloAsync("0.0.0-integration").WaitAsync(TimeSpan.FromSeconds(15));
+        }
+        catch (HelperException e)
+        {
+            var reasons = string.Join(" | ", audit.Entries.Where(a => a.Phase == "rejected").Select(a => a.Detail));
+            output.WriteLine($"refused: {e.Message} verifier: {reasons}");
+            Assert.Fail($"The helper refused this client ({e.Code}). Verifier: {reasons}");
+            throw;
+        }
+    }
+
+    [WindowsNetworkLogonFact]
+    public async Task A_network_logon_is_refused_at_the_pipe()
+    {
+        // The access list denies NETWORK before Administrators is even looked at, so an elevated administrator over SSH
+        // gets nowhere near the verifier: the client is told so in plain words, and the helper sees no connection.
+        var audit = new RecordingAudit();
+        await using var host = await TestHost.StartAsync(signatureCheck: true, helperExe: null, audit, output);
+
+        var e = await Assert.ThrowsAsync<HelperException>(() =>
+            NamedPipeTransport.ConnectAsync(TimeSpan.FromSeconds(10), default, IpcConstants.PipeName, requirePrivilegedServer: false));
+        Assert.Equal(IpcErrorCode.Unauthorized, e.Code);
+        Assert.Contains("remote shells such as SSH are refused", e.Message);
+        output.WriteLine(e.Message);
+        Assert.DoesNotContain(audit.Entries, a => a.Op == "connect");
     }
 
     private static bool IsAuthenticodeSigned(string path)

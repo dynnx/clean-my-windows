@@ -17,12 +17,17 @@ public sealed record SimilarImagesReport(IReadOnlyList<SimilarImageGroup> Groups
 
 /// <summary>
 /// Similar photos by difference hash (dHash): a 9×8 grayscale thumbnail, one bit per row-neighbour comparison,
-/// 64 bits. Photos whose hashes differ in ≤ MaxDistance bits join one group (single linkage). Exact byte duplicates
+/// 64 bits. Photos whose hashes all differ pairwise in ≤ MaxDistance bits form one group (complete linkage, capped). Exact byte duplicates
 /// are DuplicateFinder's job. The suggested keeper is the largest file (most detail).
 /// </summary>
 public sealed class SimilarImages(IFileSystem fs, IImageDecoder decoder)
 {
-    public const int DefaultMaxDistance = 10;
+    /// <summary>Bits two 64-bit dHashes may differ by and still count as the same shot. 10 matched different photos
+    /// with similar layouts (dark frames, documents); 5 keeps to bursts and re-saves.</summary>
+    public const int DefaultMaxDistance = 5;
+
+    /// <summary>Largest group shown. A bigger cluster is almost always many different photos that look alike.</summary>
+    public const int MaxGroupSize = 12;
 
     /// <summary>dHash of a 9-wide × 8-high row-major grayscale buffer: bit set when a pixel is brighter than its right neighbour.</summary>
     public static ulong DHash(ReadOnlySpan<byte> gray9x8)
@@ -59,22 +64,37 @@ public sealed class SimilarImages(IFileSystem fs, IImageDecoder decoder)
         return new SimilarImagesReport(Group(hashed, maxDistance, ct));
     }
 
-    /// <summary>Single-linkage grouping by Hamming distance (union-find over all pairs).</summary>
+    /// <summary>
+    /// Complete-linkage grouping by Hamming distance: a photo joins a group only when it is within
+    /// <paramref name="maxDistance"/> of every photo already in it, so A~B and B~C never pull a very different C in
+    /// with A (single linkage chained dark shots, scans and screenshots into large groups of unrelated photos).
+    /// Groups stop at <see cref="MaxGroupSize"/>; the rest start a group of their own.
+    /// </summary>
     public static IReadOnlyList<SimilarImageGroup> Group(IReadOnlyList<(FileEntry File, ulong Hash)> items, int maxDistance = DefaultMaxDistance, CancellationToken ct = default)
     {
-        var parent = Enumerable.Range(0, items.Count).ToArray();
-        int Find(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
-        for (var i = 0; i < items.Count; i++)
+        var order = Enumerable.Range(0, items.Count)
+            .OrderBy(i => items[i].File.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+        var taken = new bool[items.Count];
+        var groups = new List<List<int>>();
+        foreach (var i in order)
         {
-            if ((i & 127) == 0) ct.ThrowIfCancellationRequested();
-            for (var j = i + 1; j < items.Count; j++)
-                if (Distance(items[i].Hash, items[j].Hash) <= maxDistance)
+            ct.ThrowIfCancellationRequested();
+            if (taken[i]) continue;
+            taken[i] = true;
+            var members = new List<int> { i };
+            foreach (var j in order)
+            {
+                if (members.Count >= MaxGroupSize) break;
+                if (taken[j]) continue;
+                if (members.All(m => Distance(items[m].Hash, items[j].Hash) <= maxDistance))
                 {
-                    int a = Find(i), b = Find(j);
-                    if (a != b) parent[b] = a;
+                    members.Add(j);
+                    taken[j] = true;
                 }
+            }
+            if (members.Count > 1) groups.Add(members);
         }
-        return Enumerable.Range(0, items.Count).GroupBy(Find).Where(g => g.Count() > 1)
+        return groups
             .Select(g =>
             {
                 var files = g.Select(i => items[i].File).OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();

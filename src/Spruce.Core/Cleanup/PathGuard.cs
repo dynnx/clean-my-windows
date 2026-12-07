@@ -82,8 +82,24 @@ public sealed class PathGuard
         if (profile is not null && WinPath.Parent(profile) is { } pp && !WinPath.IsRoot(pp)) Add(_profilesRoots, pp);
         if (Env("PUBLIC") is { } pub && WinPath.Parent(pub) is { } pubParent && !WinPath.IsRoot(pubParent)) Add(_profilesRoots, pubParent);
 
+        // Every account's profile, wherever it lives. In the helper %USERPROFILE% is SYSTEM's (system32\config), so
+        // profiles moved to D:\Users would otherwise get no protection at all.
+        var otherProfiles = new List<string>();
+        foreach (var raw in fs.ProfileFolders())
+        {
+            if (string.IsNullOrWhiteSpace(raw) || WinPath.Normalize(raw) is not { } p || WinPath.IsRoot(p)) continue;
+            if (WinPath.Parent(p) is { } parent && !WinPath.IsRoot(parent)) Add(_profilesRoots, parent);
+            else otherProfiles.Add(p); // D:\bob: no shared parent to treat as a Users folder
+        }
+
         _hardRoots.AddRange(_profilesRoots);
         Add(_hardRoots, profile);
+        foreach (var p in otherProfiles)
+        {
+            Add(_hardRoots, p);
+            foreach (var name in ProtectedProfileFolders) Add(_protectedTrees, WinPath.Combine(p, name));
+            foreach (var sub in ProtectedProfileSubtrees) Add(_protectedTrees, WinPath.Combine(p, sub));
+        }
         Add(_hardRoots, Env("PUBLIC"));
 
         Add(_broadRoots, Env("ProgramData"));

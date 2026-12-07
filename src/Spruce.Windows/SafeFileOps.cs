@@ -24,6 +24,7 @@ internal static partial class SafeFileOps
     private const uint FILE_READ_ATTRIBUTES = 0x0080;
     private const uint FILE_WRITE_ATTRIBUTES = 0x0100;
     private const uint FILE_SHARE_ALL = 0x1 | 0x2 | 0x4;
+    private const uint FILE_SHARE_NONE = 0;
     private const uint OPEN_EXISTING = 3;
     private const uint FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000;
     private const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;
@@ -81,7 +82,11 @@ internal static partial class SafeFileOps
     {
         var access = DELETE | SYNCHRONIZE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | (alsoRead ? GENERIC_READ : 0);
         var flags = FILE_FLAG_OPEN_REPARSE_POINT | (directory ? FILE_FLAG_BACKUP_SEMANTICS : 0);
-        var h = CreateFile(@"\\?\" + fullPath, access, FILE_SHARE_ALL, 0, OPEN_EXISTING, flags, 0);
+        // A file is opened with no sharing at all: if any program still has it open (a running app's cache or temp file,
+        // even one opened with FILE_SHARE_DELETE so it could be deleted or renamed under it), this fails with a sharing
+        // violation and the file is left as "in use". While Spruce holds the handle nobody else can open it either.
+        // A directory keeps full sharing (Explorer or a shell window looking at it doesn't make it in use).
+        var h = CreateFile(@"\\?\" + fullPath, access, directory ? FILE_SHARE_ALL : FILE_SHARE_NONE, 0, OPEN_EXISTING, flags, 0);
         if (h.IsInvalid) { h.Dispose(); return null; }
         try
         {

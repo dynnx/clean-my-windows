@@ -57,7 +57,7 @@ public sealed class JunkCleaner
             {
                 r = finding.Rule.Handler == JunkHandler.Files
                     ? CleanFiles(finding, held, heldItems, progress, freedSoFar, i / (double)list.Count, ct)
-                    : await CleanHandlerAsync(finding.Rule, ct).ConfigureAwait(false);
+                    : await CleanHandlerAsync(finding, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception e)
@@ -71,11 +71,12 @@ public sealed class JunkCleaner
         return new JunkCleanResult(results, held, heldItems);
     }
 
-    private async Task<RuleCleanResult> CleanHandlerAsync(JunkRule rule, CancellationToken ct)
+    private async Task<RuleCleanResult> CleanHandlerAsync(JunkFinding finding, CancellationToken ct)
     {
+        var rule = finding.Rule;
         if (!_handlers.TryGetValue(rule.Handler, out var h))
             return new RuleCleanResult(rule.Id, 0, 0, 0, [], "Not available in this edition.");
-        var res = await h.CleanAsync(rule, ct).ConfigureAwait(false);
+        var res = await h.CleanAsync(rule, new HandlerEstimate(finding.Status, finding.SizeBytes, finding.ItemCount, finding.Note), ct).ConfigureAwait(false);
         return new RuleCleanResult(rule.Id, res.FreedBytes, 0, 0, [], res.Ok ? null : res.Error);
     }
 

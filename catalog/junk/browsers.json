@@ -8,8 +8,7 @@
     "paths": [
       "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache",
       "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache",
-      "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GPUCache",
-      "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Service Worker\\CacheStorage"
+      "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GPUCache"
     ],
     "closesApp": true,
     "appProcess": "msedge",
@@ -26,8 +25,7 @@
     "paths": [
       "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache",
       "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache",
-      "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache",
-      "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Service Worker\\CacheStorage"
+      "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache"
     ],
     "closesApp": true,
     "appProcess": "chrome",
@@ -44,8 +42,7 @@
     "paths": [
       "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Cache",
       "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Code Cache",
-      "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\GPUCache",
-      "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Service Worker\\CacheStorage"
+      "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\GPUCache"
     ],
     "closesApp": true,
     "appProcess": "brave",
@@ -63,19 +60,15 @@
       "%LOCALAPPDATA%\\Opera Software\\Opera Stable\\Cache",
       "%LOCALAPPDATA%\\Opera Software\\Opera Stable\\Code Cache",
       "%LOCALAPPDATA%\\Opera Software\\Opera Stable\\GPUCache",
-      "%LOCALAPPDATA%\\Opera Software\\Opera Stable\\Service Worker\\CacheStorage",
       "%APPDATA%\\Opera Software\\Opera Stable\\Cache",
       "%APPDATA%\\Opera Software\\Opera Stable\\Code Cache",
       "%APPDATA%\\Opera Software\\Opera Stable\\GPUCache",
-      "%APPDATA%\\Opera Software\\Opera Stable\\Service Worker\\CacheStorage",
       "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\Cache",
       "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\Code Cache",
       "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\GPUCache",
-      "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\Service Worker\\CacheStorage",
       "%APPDATA%\\Opera Software\\Opera GX Stable\\Cache",
       "%APPDATA%\\Opera Software\\Opera GX Stable\\Code Cache",
-      "%APPDATA%\\Opera Software\\Opera GX Stable\\GPUCache",
-      "%APPDATA%\\Opera Software\\Opera GX Stable\\Service Worker\\CacheStorage"
+      "%APPDATA%\\Opera Software\\Opera GX Stable\\GPUCache"
     ],
     "closesApp": true,
     "appProcess": "opera",

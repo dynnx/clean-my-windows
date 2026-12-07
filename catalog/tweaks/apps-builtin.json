@@ -44,8 +44,8 @@
     "module": "applications",
     "group": "Built-in apps",
     "name": "Remove Bing Search",
-    "description": "The Bing search app and its web results provider. Reinstall it from the Microsoft Store at any time.",
-    "risk": "safe",
+    "description": "The Bing search app and its web results provider. It isn't in the Microsoft Store, so it can't be reinstalled once removed (a Windows feature update may bring it back).",
+    "risk": "moderate",
     "kind": "toggle",
     "needsAdmin": false,
     "source": {

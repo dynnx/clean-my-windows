@@ -4,7 +4,7 @@
     "module": "protection",
     "group": "Privacy",
     "name": "Send only required diagnostic data",
-    "description": "Sets Windows diagnostic data to the lowest level your edition allows, turns off the telemetry service and the compatibility and feedback tasks that upload usage data, and stops feedback prompts.",
+    "description": "Sets Windows diagnostic data to the lowest level your edition allows, turns off the telemetry service and the feedback and usage-data tasks, and stops feedback prompts. The compatibility appraiser that Windows Update relies on is left alone (it has its own switch).",
     "risk": "safe",
     "kind": "toggle",
     "restart": "reboot",
@@ -89,16 +89,6 @@
       },
       {
         "type": "scheduledTask",
-        "path": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser",
-        "enabled": false
-      },
-      {
-        "type": "scheduledTask",
-        "path": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser Exp",
-        "enabled": false
-      },
-      {
-        "type": "scheduledTask",
         "path": "\\Microsoft\\Windows\\Application Experience\\ProgramDataUpdater",
         "enabled": false
       },
@@ -145,6 +135,30 @@
       {
         "type": "scheduledTask",
         "path": "\\Microsoft\\Windows\\Maps\\MapsUpdateTask",
+        "enabled": false
+      }
+    ]
+  },
+  {
+    "id": "privacy.compat-appraiser-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off the compatibility appraiser",
+    "description": "Stops the tasks that check this PC's apps and hardware before Windows feature updates and send the results to Microsoft. Windows Update uses that check to hold back an update known to break on your hardware, so updates may be offered later, or without that safety check.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser Exp",
         "enabled": false
       }
     ]

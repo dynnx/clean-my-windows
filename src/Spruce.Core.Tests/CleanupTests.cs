@@ -265,6 +265,25 @@ public sealed class CleanupTests
         Assert.Equal(0, _sys.RecycleBin.SizeBytes);
     }
 
+    /// <summary>Data-loss review finding 10: SHEmptyRecycleBin takes everything, so a bin that grew since the scan is
+    /// left alone (files My Clutter recycled a moment ago would be destroyed with it).</summary>
+    [Fact]
+    public async Task Recycle_bin_that_grew_since_the_scan_is_not_emptied()
+    {
+        _sys.RecycleBin.SizeBytes = 1_000;
+        _sys.RecycleBin.ItemCount = 2;
+        var rule = Junk("bin", "", handler: JunkHandler.RecycleBin);
+        var f = (await Scanner().ScanAsync([rule])).Findings[0];
+        _sys.RecycleBin.SizeBytes = 900_000;  // My Clutter just recycled a photo
+        _sys.RecycleBin.ItemCount = 3;
+
+        var res = await Cleaner(handlers: [new RecycleBinHandler(_sys.RecycleBin)]).CleanAsync([f]);
+
+        Assert.Equal(0, res.FreedBytes);
+        Assert.Contains("after the scan", res.Rules.Single().Error);
+        Assert.Equal(900_000, _sys.RecycleBin.SizeBytes);
+    }
+
     [Fact]
     public async Task Component_store_runs_dism_through_the_process_runner()
     {

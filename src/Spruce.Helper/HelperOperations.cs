@@ -1,5 +1,6 @@
 using Spruce.Core.Abstractions;
 using Spruce.Core.Catalog;
+using Spruce.Core.Cleanup;
 using Spruce.Ipc;
 
 namespace Spruce.Helper;
@@ -12,7 +13,9 @@ namespace Spruce.Helper;
 /// </summary>
 internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHelperEngine engine, HelperHoldings? holdings = null) : IHelperHandler
 {
-    private readonly HelperHoldings _holdings = holdings ?? new HelperHoldings(HelperPaths.HoldingDir, state.Time);
+    private readonly HelperHoldings _holdings = holdings ?? new HelperHoldings(HelperPaths.HoldingDir, state.Time,
+        mayRestoreTo: path => state.JunkRules.Values.Any(r => r.NeedsAdmin && JunkRoots.Covers(sys.Access.Files, r, path)),
+        clock: HelperPaths.PurgeClock);
 
     public Task<HelperResult> HandleAsync(HelperRequest request, RequestContext ctx) => request switch
     {
@@ -50,10 +53,12 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
 
     // ---- catalog lookups ----
 
+    // Repeated ids are read once: 2,000 copies of one PowerShell-detected tweak would otherwise run PowerShell as
+    // SYSTEM 2,000 times while holding the program lock.
     private IReadOnlyList<TweakDefinition> ResolveForDetect(IReadOnlyList<string> ids) =>
         ids.Count == 0
             ? state.Catalog.Tweaks.Where(t => t.Kind == TweakKind.Toggle).ToList()
-            : ids.Select(Tweak).ToList();
+            : ids.Distinct(StringComparer.Ordinal).Select(Tweak).ToList();
 
     private List<(TweakDefinition, bool)> ResolveForApply(ApplyTweaksRequest r)
     {
@@ -76,12 +81,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         var rules = r.RuleIds.Distinct(StringComparer.Ordinal)
             .Select(id => state.JunkRules.TryGetValue(id, out var rule) ? rule : throw new HelperException(IpcErrorCode.NotFound, $"Unknown junk rule \"{id}\"."))
             .ToList();
-        // Per-user rules (%TEMP%, %LOCALAPPDATA%) would expand to SYSTEM's profile here; the UI cleans those itself.
-        if (rules.FirstOrDefault(x => !x.NeedsAdmin) is { } userRule)
-            throw new HelperException(IpcErrorCode.NotAllowed, $"\"{userRule.Id}\" is cleaned by Spruce itself, not the helper.");
-        // Handler rules run DISM or Disk Cleanup as SYSTEM and clean machine-wide state (Windows.old): administrators only.
-        if (!ctx.Client.IsAdmin && rules.FirstOrDefault(x => x.Handler != JunkHandler.Files) is { } machineRule)
-            throw new HelperException(IpcErrorCode.NotAllowed, $"\"{machineRule.Name}\": " + HelperPolicy.NeedsAdmin);
+        if (HelperPolicy.JunkScanRefusal(rules, ctx.Client) is { } why) throw new HelperException(IpcErrorCode.NotAllowed, why);
         var (items, keep) = await engine.ScanJunkAsync(rules, ctx).ConfigureAwait(false);
         var entry = state.Scans.Add(Owner(ctx), keep);
         return new JunkScanResult(entry.Token, entry.ExpiresUtc, items);
@@ -96,15 +96,13 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
     private static string Owner(RequestContext ctx) =>
         ctx.Client.UserSid ?? throw new HelperException(IpcErrorCode.Unauthorized, "Caller account unknown.");
 
-    /// <summary>The request's token, once the caller is known to be an administrator.</summary>
-    private static CancellationToken RequireAdmin(RequestContext ctx) =>
-        ctx.Client.IsAdmin ? ctx.CancellationToken : throw new HelperException(IpcErrorCode.NotAllowed, HelperPolicy.NeedsAdmin);
-
     // ---- maintenance ----
 
     private async Task<HelperResult> MaintenanceAsync(RunMaintenanceRequest r, RequestContext ctx)
     {
-        var ct = RequireAdmin(ctx);
+        if (HelperPolicy.MaintenanceRefusal(MaintenanceActions.NeedsElevation(r.ActionId), ctx.Client) is { } why)
+            throw new HelperException(IpcErrorCode.NotAllowed, why);
+        var ct = ctx.CancellationToken;
         await state.ProgramGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -167,9 +165,14 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
 
     // ---- memory ----
 
+    /// <summary>Emptying the standby list is open to every user, so it runs at most once per 30 seconds across the whole
+    /// helper (every connection): repeated trims would only keep dropping the file cache for everyone.</summary>
+    private static readonly RateGate TrimGate = new(TimeSpan.FromSeconds(30), TimeProvider.System);
+
     private OkResult TrimStandby()
     {
         var machine = sys.Machine ?? throw new HelperException(IpcErrorCode.Unsupported, "Free up RAM is not available in this build.");
+        if (!TrimGate.TryEnter()) return new OkResult(true, "Memory was freed moments ago.");
         var ok = machine.TryTrimStandbyMemory();
         return new OkResult(ok, ok ? null : "Windows refused to empty the standby list.");
     }

@@ -44,6 +44,8 @@ public sealed class WinServiceControl : IServiceControl
     public void SetStartup(string serviceName, ServiceStartup startup)
     {
         ValidateName(serviceName);
+        if (Spruce.Core.Catalog.CriticalTargets.ServiceRefusal(serviceName, startup, stop: false) is { } refused)
+            throw new InvalidOperationException($"{serviceName}: {refused}");
         if (GetStartup(serviceName) is null) return; // not installed: nothing to change
         var startType = startup switch
         {
@@ -78,6 +80,8 @@ public sealed class WinServiceControl : IServiceControl
     public void Stop(string serviceName)
     {
         ValidateName(serviceName);
+        if (Spruce.Core.Catalog.CriticalTargets.ServiceRefusal(serviceName, null, stop: true) is { } refused)
+            throw new InvalidOperationException($"{serviceName}: {refused}");
         using var sc = new ServiceController(serviceName);
         ServiceControllerStatus status;
         try { status = sc.Status; }
@@ -86,9 +90,24 @@ public sealed class WinServiceControl : IServiceControl
         if (status is not ServiceControllerStatus.StopPending)
         {
             if (!sc.CanStop) throw new InvalidOperationException($"Service '{serviceName}' does not accept a stop request.");
-            sc.Stop(); // also stops services that depend on it
+            // Never takes dependents down with it: the engine checks HasRunningDependents first, and if one started
+            // since, the service control manager refuses this stop instead of stopping services nothing recorded.
+            sc.Stop(stopDependentServices: false);
         }
         sc.WaitForStatus(ServiceControllerStatus.Stopped, WaitTimeout);
+    }
+
+    public bool HasRunningDependents(string serviceName)
+    {
+        ValidateName(serviceName);
+        try
+        {
+            using var sc = new ServiceController(serviceName);
+            var dependents = sc.DependentServices;
+            try { return dependents.Any(d => d.Status is not ServiceControllerStatus.Stopped); }
+            finally { foreach (var d in dependents) d.Dispose(); }
+        }
+        catch (InvalidOperationException) { return false; } // not installed
     }
 
     public void Start(string serviceName)

@@ -78,7 +78,6 @@ public sealed partial class CatalogSafetyTests
         "appx|microsoft.microsoftofficehub",
         @"reg|hkcu|software\microsoft\windows\currentversion\explorer\advanced|launchto",
         @"reg|hkcu|software\microsoft\windows\currentversion\storagesense\parameters\storagepolicy|01",
-        @"reg|hkcu|software\microsoft\windows\currentversion\userprofileengagement|scoobesystemsettingenabled",
         @"reg|hklm|software\policies\microsoft\windows\windowsai|allowrecallenablement",
         @"reg|hklm|software\policies\microsoft\windows\windowsai|disableaidataanalysis",
         @"reg|hklm|software\policies\microsoft\windows\windowscopilot|turnoffwindowscopilot",
@@ -150,15 +149,119 @@ public sealed partial class CatalogSafetyTests
         Assert.All(Tweaks.Where(t => t.Os is not null), t => Assert.False(t.Os!.LaptopOnly == true && t.Os.DesktopOnly == true, t.Id));
     }
 
-    /// <summary>Repair Windows Update renames SoftwareDistribution: refused while an update is staged for a restart, and
-    /// its services are started again whatever happens.</summary>
+    /// <summary>Repair Windows Update renames SoftwareDistribution: refused while an update is staged for a restart or
+    /// being installed, and its services are started again whatever happens.</summary>
     [Fact]
     public void Windows_update_repair_checks_for_a_pending_restart_and_restarts_services()
     {
         var script = Tweaks.Single(t => t.Id == "maintenance.reset-windows-update").Steps.OfType<CommandStep>().Single().Args[^1];
         Assert.Contains("RebootPending", script);
         Assert.Contains("RebootRequired", script);
+        // Not in the middle of an install: no files waiting for a restart, the installer idle, TrustedInstaller stopped.
+        Assert.Contains("PendingFileRenameOperations", script);
+        Assert.Contains("Microsoft.Update.Installer", script);
+        Assert.Contains("IsBusy", script);
+        Assert.Contains("TrustedInstaller", script);
+        Assert.True(script.IndexOf("TrustedInstaller", StringComparison.Ordinal) < script.IndexOf("Stop-Service", StringComparison.Ordinal));
         Assert.Contains("finally", script);
         Assert.Contains(".bak-*", script);
+    }
+
+    /// <summary>A removed Store app comes back through its Store id. Without one, undo can't reinstall it, so the
+    /// description has to say so (review 2026-12-07: Xbox Identity Provider promised a reinstall it couldn't do).</summary>
+    [Fact]
+    public void Every_store_app_has_a_way_back_or_says_it_has_none()
+    {
+        Assert.All(Tweaks.SelectMany(t => t.Steps.OfType<AppxStep>().Select(a => (t, a))), x =>
+            Assert.True(StoreAppIds.Known.ContainsKey(x.a.Package)
+                        || x.t.Description.Contains(StoreAppIds.NoWayBack, StringComparison.OrdinalIgnoreCase),
+                $"{x.t.Id}: {x.a.Package} has no Store id; add one to StoreAppIds or say it {StoreAppIds.NoWayBack}"));
+        // And no description promises the Store for a package that isn't there.
+        Assert.All(Tweaks.Where(t => t.Steps.OfType<AppxStep>().Any(a => !StoreAppIds.Known.ContainsKey(a.Package))), t =>
+            Assert.DoesNotContain("from the Microsoft Store", t.Description, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Undo review 2026-12-07, catalogue side: risk levels, undo that does what the description says, and checks
+    /// before changes that would otherwise lose the user's own setup.</summary>
+    [Fact]
+    public void Undo_review_catalogue_fixes_hold()
+    {
+        TweakDefinition T(string id) => Tweaks.Single(t => t.Id == id);
+        CommandStep Cmd(string id) => T(id).Steps.OfType<CommandStep>().Single();
+
+        // 8, 13: a UTC hardware clock on a Windows-only PC breaks sign-in; the services reset overrides the user's own setup.
+        Assert.Equal(Risk.Expert, T("system.utc-clock").Risk);
+        Assert.Equal(Risk.Moderate, T("services.defaults").Risk);
+
+        // 9: the compatibility appraiser (Windows Update's safeguard holds) is its own Moderate switch in no preset.
+        Assert.DoesNotContain(Tweaks.Where(t => t.Presets.Count > 0).SelectMany(t => t.Steps.OfType<ScheduledTaskStep>()),
+            s => s.Path.Contains("Compatibility Appraiser", StringComparison.OrdinalIgnoreCase));
+        var appraiser = T("privacy.compat-appraiser-off");
+        Assert.Equal(Risk.Moderate, appraiser.Risk);
+        Assert.Empty(appraiser.Presets);
+        Assert.Equal(2, appraiser.Steps.OfType<ScheduledTaskStep>().Count());
+
+        // 5: "Undo switches to Balanced" is real, and Ultimate Performance reuses one plan instead of adding one per run.
+        const string balanced = "381b4222-f694-41f0-9685-ff5bb260df2e";
+        Assert.Contains(balanced, string.Join(' ', Cmd("maintenance.high-performance-plan").UndoArgs!));
+        Assert.Contains(balanced, Cmd("power.ultimate-performance").UndoArgs![^1]);
+        Assert.Matches(@"\$g = '[0-9a-f-]{36}'.*/query \$g", Cmd("power.ultimate-performance").Args[^1]);
+        Assert.Contains("can't be undone", T("power.laptop-hibernate").Description);
+
+        // 11: turning sounds off keeps the user's own sounds, and undo reads them back.
+        Assert.Contains(@"Software\Spruce\SavedSounds", Cmd("sound.windows-sounds-off").Args[^1]);
+        Assert.Contains(@"Software\Spruce\SavedSounds", Cmd("sound.windows-sounds-off").UndoArgs![^1]);
+
+        // 12: OneDrive is not removed while Known Folder Move keeps Desktop/Documents/Pictures in it.
+        var onedrive = Cmd("apps.onedrive-remove").Args[^1];
+        Assert.Contains("User Shell Folders", onedrive);
+        Assert.Contains("$env:OneDrive", onedrive);
+        Assert.True(onedrive.IndexOf("exit 3", StringComparison.Ordinal) < onedrive.IndexOf("uninstall", StringComparison.Ordinal));
+        Assert.Contains("online-only", T("apps.onedrive-remove").Description);
+    }
+
+    /// <summary>A program exit code of 3 means "checked first, changed nothing" (any other failure is taken as "may have
+    /// changed something"). Scripts that refuse before acting use it, and only before their first change.</summary>
+    [Fact]
+    public void Scripts_refuse_with_exit_3_only_before_they_change_anything()
+    {
+        Assert.All(Commands().Where(x => IsPowerShell(x.Step) && x.Step.Args[^1].Contains("exit 3", StringComparison.Ordinal)), x =>
+        {
+            var script = x.Step.Args[^1];
+            var lastRefusal = script.LastIndexOf("exit 3", StringComparison.Ordinal);
+            foreach (var change in new[] { "Stop-Service", "Rename-Item", "Remove-Item", "uninstall", "/setactive" })
+            {
+                var at = script.IndexOf(change, StringComparison.Ordinal);
+                Assert.True(at < 0 || at > lastRefusal, $"{x.Tweak.Id}: \"{change}\" runs before a refusal (exit 3)");
+            }
+        });
+    }
+
+    /// <summary>Undo review finding 2: the helper drops any tweak that would disable a service Windows needs, switch off
+    /// update or Defender tasks, or delete a broad HKLM key. The shipped catalogue must never hit that.</summary>
+    [Fact]
+    public void No_tweak_touches_a_critical_target()
+    {
+        Assert.All(Tweaks, t => Assert.Null(CriticalTargets.Refusal(t)));
+    }
+
+    [Fact]
+    public void Critical_target_check_catches_what_it_is_for()
+    {
+        TweakDefinition T(params TweakStep[] steps) => Tweaks[0] with { Id = "x", Steps = steps };
+        Assert.NotNull(CriticalTargets.Refusal(T(new ServiceStep("RpcSs", ServiceStartup.Disabled))));
+        Assert.NotNull(CriticalTargets.Refusal(T(new ServiceStep("wuauserv", ServiceStartup.Manual))));
+        Assert.NotNull(CriticalTargets.Refusal(T(new ServiceStep("BFE", ServiceStartup.Automatic, StopNow: true))));
+        Assert.Null(CriticalTargets.Refusal(T(new ServiceStep("WinDefend", ServiceStartup.Automatic))));
+        Assert.Null(CriticalTargets.Refusal(T(new ServiceStep("DiagTrack", ServiceStartup.Disabled, StopNow: true))));
+        Assert.NotNull(CriticalTargets.Refusal(T(new ScheduledTaskStep(@"\Microsoft\Windows\UpdateOrchestrator\Schedule Scan", false))));
+        Assert.NotNull(CriticalTargets.Refusal(T(new RegistryKeyStep(RegHive.HKLM, @"SYSTEM\CurrentControlSet\Services", false))));
+        Assert.NotNull(CriticalTargets.Refusal(T(new RegistryKeyStep(RegHive.HKLM, @"SYSTEM\CurrentControlSet\Services\Foo", false))));
+        Assert.NotNull(CriticalTargets.Refusal(T(new RegistryKeyStep(RegHive.HKLM, @"SOFTWARE\Microsoft\Windows\CurrentVersion", false))));
+        Assert.NotNull(CriticalTargets.Refusal(T(new RegistryKeyStep(RegHive.HKLM, @"SYSTEM\ControlSet001\Services\Dhcp\Parameters", false))));
+        Assert.Null(CriticalTargets.KeyDeleteRefusal(RegHive.HKLM, @"SYSTEM\CurrentControlSet\Services\Foo\Parameters"));
+        Assert.Null(CriticalTargets.KeyDeleteRefusal(RegHive.HKCU, @"Software\Classes\CLSID\{x}"));
+        Assert.NotNull(CriticalTargets.ValueRefusal(RegHive.HKLM, @"SYSTEM\CurrentControlSet\Services\RpcSs"));
+        Assert.Null(CriticalTargets.ValueRefusal(RegHive.HKLM, @"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters"));
     }
 }

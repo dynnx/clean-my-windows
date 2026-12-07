@@ -106,6 +106,22 @@ internal static class SecureDirectory
         return false;
     }
 
+    /// <summary>True when <paramref name="path"/> (a file or folder, not followed if it is a link) is owned by SYSTEM,
+    /// Administrators or TrustedInstaller and nobody else may write, delete or re-permission it: something only the
+    /// helper (or an administrator) could have made. False when it can't be read.</summary>
+    public static bool IsTrusted(string path)
+    {
+        try
+        {
+            FileSystemInfo e = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
+            if (!e.Exists || e.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+            return !Writable(e is DirectoryInfo d
+                ? d.GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner)
+                : ((FileInfo)e).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return false; }
+    }
+
     /// <summary>True when anyone but SYSTEM, Administrators or TrustedInstaller could change <paramref name="path"/> or
     /// anything below it: the folder, every subfolder (catalog, catalog\tweaks...) and every file, owner included. The
     /// helper runs catalog commands as SYSTEM, so one user-writable JSON file would be a way to run anything.</summary>
@@ -123,5 +139,42 @@ internal static class SecureDirectory
             if (Writable(sec)) return true;
         }
         return false;
+    }
+
+    /// <summary>Rights over a folder that let someone replace what is below it: delete or rename it, delete its children,
+    /// re-permission it, or take it over.</summary>
+    private const FileSystemRights ReplaceRights = FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles
+        | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
+
+    /// <summary>
+    /// The first folder above <paramref name="path"/> (up to the drive root) that anyone but SYSTEM, Administrators or
+    /// TrustedInstaller owns, could delete, rename or re-permission, or whose children they could delete; or that is a
+    /// link. Null when every one is safe. The install folder's own permissions don't help if its parent belongs to the
+    /// user: they could rename C:\Tools\Spruce away and put their own Spruce.Helper.exe and catalog in its place, which the
+    /// service would then run as SYSTEM. Entries that only apply to children (inherit-only, such as C:\'s Authenticated
+    /// Users "Modify, subfolders and files only") don't grant anything on the folder itself and are not counted.
+    /// </summary>
+    public static string? ReplaceableAncestor(string path)
+    {
+        for (var dir = new DirectoryInfo(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))).Parent; dir is not null; dir = dir.Parent)
+        {
+            try
+            {
+                if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) return dir.FullName;
+                var sec = dir.GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner);
+                if (sec.GetOwner(typeof(SecurityIdentifier)) is not SecurityIdentifier owner || !IsTrustedSid(owner)) return dir.FullName;
+                foreach (FileSystemAccessRule rule in sec.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+                {
+                    if (rule.AccessControlType != AccessControlType.Allow || rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly)) continue;
+                    if ((rule.FileSystemRights & ReplaceRights) == 0) continue;
+                    if (rule.IdentityReference is not SecurityIdentifier sid || !IsTrustedSid(sid)) return dir.FullName;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                return dir.FullName; // can't tell: refuse
+            }
+        }
+        return null;
     }
 }

@@ -78,11 +78,11 @@ public sealed class ClutterAndLensTests
     }
 
     [Fact]
-    public void Similar_images_group_within_hamming_ten_and_keep_the_largest()
+    public void Similar_images_group_within_hamming_five_and_keep_the_largest()
     {
         const ulong baseHash = 0x0F0F_3333_5555_AAAAUL;
-        var near = baseHash ^ 0b11_1111_1111UL;              // 10 bits away: joins
-        var chained = near ^ (0b1111UL << 40);                // 14 from base, 4 from near: joins by single linkage
+        var near = baseHash ^ 0b1_1111UL;                    // 5 bits away: joins
+        var chained = baseHash ^ 0b11UL ^ (0b11UL << 40);     // 4 from base, 5 from near: joins (within 5 of both)
         var far = baseHash ^ 0x0000_FFFF_FFFF_0000UL;         // 32 bits away: its own
         var farTwin = far ^ 0b1UL;
         var add = (string name, ulong h, long size) =>

@@ -36,7 +36,7 @@ public static class WindowsSystem
     public static SystemAccess CreateAccess(WindowsSystemOptions? options = null)
     {
         options ??= new WindowsSystemOptions();
-        var runner = new WinProcessRunner();
+        var runner = new WinProcessRunner(options.PinnedChildTemp);
         return new SystemAccess(
             new WinRegistry(options.CurrentUserSid),
             new WinServiceControl(),
@@ -53,6 +53,10 @@ public sealed record WindowsSystemOptions
 {
     /// <summary>When set, HKCU maps to HKEY_USERS\&lt;sid&gt;. Use in the LocalSystem helper.</summary>
     public string? CurrentUserSid { get; init; }
+
+    /// <summary>For the LocalSystem helper: a folder only SYSTEM and Administrators can write. Every program the helper
+    /// starts then gets Windows' own folders as PATH and this folder as TEMP/TMP (see <see cref="WinProcessRunner"/>).</summary>
+    public string? PinnedChildTemp { get; init; }
 
     /// <summary>Extra Appx package name → Store product id pairs for reinstall (e.g. from the catalog).</summary>
     public IReadOnlyDictionary<string, string>? ExtraStoreIds { get; init; }

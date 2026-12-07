@@ -255,8 +255,8 @@
     "module": "performance",
     "group": "Services",
     "name": "Restore default startup for common services",
-    "description": "Puts the services that Spruce and other tuning tools change back to their Windows startup defaults.",
-    "risk": "safe",
+    "description": "Puts about 55 services that Spruce and other tuning tools change back to their Windows startup defaults. That also turns the telemetry service (DiagTrack) back on and disables Remote Registry, Routing and Remote Access, Net.Tcp Port Sharing and the OpenSSH agent, as Windows ships them. Undo puts your own settings back.",
+    "risk": "moderate",
     "kind": "action",
     "source": {
       "repo": "vukilis",

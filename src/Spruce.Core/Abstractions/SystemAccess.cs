@@ -33,6 +33,9 @@ public interface IServiceControl
     bool IsRunning(string serviceName);
     void Stop(string serviceName);
     void Start(string serviceName);
+    /// <summary>Whether another service that depends on this one is running. Stopping this one would stop those too,
+    /// and the journal records only the named service, so undo couldn't start them again: the stop is skipped.</summary>
+    bool HasRunningDependents(string serviceName) => false;
 }
 
 public interface IScheduledTasks
@@ -84,6 +87,9 @@ public interface IFileSystem
     bool TryDeleteFile(string path);
     bool TryDeleteEmptyDirectory(string path);
     bool TryMoveToHolding(string path, string holdingRoot, out string? heldPath); // for the 7-day undo hold
+    /// <summary>Every account's profile folder on this PC (Windows: ProfileList), wherever it lives (D:\Users\bob). The
+    /// cleanup guards protect each one's Documents, keys and mail, not only those under %SystemDrive%\Users.</summary>
+    IReadOnlyList<string> ProfileFolders() => [];
 }
 
 public interface IRestorePoints

@@ -43,6 +43,7 @@ public sealed class WinRegistry : IRegistry
     public void SetValue(RegHive hive, string path, string name, RegValue value)
     {
         ArgumentNullException.ThrowIfNull(value);
+        RefuseCriticalValue(hive, path);
         var (kind, data) = ToNative(value);
         var (root, sub) = Resolve(hive, path);
         using (root)
@@ -55,6 +56,7 @@ public sealed class WinRegistry : IRegistry
 
     public void DeleteValue(RegHive hive, string path, string name)
     {
+        RefuseCriticalValue(hive, path);
         var (root, sub) = Resolve(hive, path);
         using (root)
         {
@@ -90,6 +92,9 @@ public sealed class WinRegistry : IRegistry
 
     public void DeleteKey(RegHive hive, string path)
     {
+        // Never a broad key under HKLM SYSTEM or SOFTWARE\Microsoft, nor a critical service's key (CriticalTargets).
+        if (Spruce.Core.Catalog.CriticalTargets.KeyDeleteRefusal(hive, path) is { } refused)
+            throw new ArgumentException($@"Refusing to delete {hive}\{path}: {refused}", nameof(path));
         var (root, sub) = Resolve(hive, path);
         // Guard: never delete a broad key. At least three levels (SOFTWARE\Vendor\Product), and four under a Policies
         // key (SOFTWARE\Policies\Microsoft\X): deleting SOFTWARE\Policies\Microsoft would wipe every managed policy.
@@ -105,6 +110,12 @@ public sealed class WinRegistry : IRegistry
             using var parent = OpenOrNull(root, parentPath, writable: true);
             parent?.DeleteSubKeyTree(segments[^1], throwOnMissingSubKey: false);
         }
+    }
+
+    private static void RefuseCriticalValue(RegHive hive, string path)
+    {
+        if (Spruce.Core.Catalog.CriticalTargets.ValueRefusal(hive, path) is { } refused)
+            throw new ArgumentException($@"Refusing to change {hive}\{path}: {refused}", nameof(path));
     }
 
     public IReadOnlyList<string> GetValueNames(RegHive hive, string path)

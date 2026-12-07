@@ -52,17 +52,19 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
         // Detect commands (PowerShell, DISM queries) run as SYSTEM: one detect at a time across all callers, and never
         // beside a change, a servicing job or a DISM scan (a DISM query during Enable-WindowsOptionalFeature or
         // /RestoreHealth can make that fail). When the programs can't run now, those tweaks read "can't tell".
-        var needsPrograms = tweaks.Any(RunsPrograms);
-        var haveGate = needsPrograms && await state.ProgramGate.WaitAsync(ProgramGateWait, ctx.CancellationToken).ConfigureAwait(false);
-        try
-        {
+        // The lock is taken per tweak, not for the whole list, so a long detect (or the same detect sent many times) never
+        // keeps a change waiting behind it for more than one tweak's programs. Once the lock stayed busy for the full wait,
+        // the rest of the list doesn't wait again.
+        var busy = false;
         for (var i = 0; i < tweaks.Count; i++)
         {
             ctx.CancellationToken.ThrowIfCancellationRequested();
             var t = tweaks[i];
             ctx.Progress.Report(new OperationProgress(i / (double)tweaks.Count, "detecting", t.Name));
-            if (RunsPrograms(t) && !haveGate)
+            var gated = RunsPrograms(t);
+            if (gated && !await state.ProgramGate.WaitAsync(busy ? TimeSpan.Zero : ProgramGateWait, ctx.CancellationToken).ConfigureAwait(false))
             {
+                busy = true;
                 states.Add(new TweakState(t.Id, TweakStatus.Unknown, "Another change is running. Check again when it finishes."));
                 continue;
             }
@@ -75,11 +77,10 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
             {
                 states.Add(new TweakState(t.Id, TweakStatus.Unknown, Short(e.Message)));
             }
-        }
-        }
-        finally
-        {
-            if (haveGate) state.ProgramGate.Release();
+            finally
+            {
+                if (gated) state.ProgramGate.Release();
+            }
         }
         ctx.Progress.Report(new OperationProgress(1, "detecting"));
         return new TweakStatesResult(states);
@@ -232,10 +233,8 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
     public async Task<CleanResult> CleanJunkAsync(IReadOnlyList<object> kept, RequestContext ctx)
     {
         var picked = kept.Cast<Kept>().ToList();
-        // Windows.old, the component store and the other handler rules change the whole machine (and removing
-        // Windows.old takes away the way back to the previous Windows): administrators only.
-        if (!ctx.Client.IsAdmin && picked.Any(p => p.Finding.Rule.Handler != JunkHandler.Files))
-            throw new HelperException(IpcErrorCode.NotAllowed, HelperPolicy.NeedsAdmin);
+        if (HelperPolicy.JunkCleanRefusal(picked.Select(p => p.Finding.Rule), ctx.Client) is { } why)
+            throw new HelperException(IpcErrorCode.NotAllowed, why);
         await state.ProgramGate.WaitAsync(ctx.CancellationToken).ConfigureAwait(false);
         try
         {
@@ -290,14 +289,17 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
     }
 
     /// <summary>Deletes hold folders older than <see cref="HoldFor"/>. The holding folder is SYSTEM/Administrators-only, so
-    /// nothing in it was planted by an ordinary user; links are still never followed.</summary>
+    /// nothing in it was planted by an ordinary user; links are still never followed. Nothing is purged while the
+    /// <see cref="PurgeClock"/> holds expiry back (the wall clock just jumped forward by weeks).</summary>
     private void PurgeExpiredHolds()
     {
         try
         {
             var root = new DirectoryInfo(HelperPaths.HoldingDir);
             if (!root.Exists) return;
-            var cutoff = state.Time.GetUtcNow().UtcDateTime - HoldFor;
+            var now = state.Time.GetUtcNow();
+            if (!HelperPaths.PurgeClock.Check(now).MayPurge) return;
+            var cutoff = now.UtcDateTime - HoldFor;
             foreach (var run in root.EnumerateDirectories())
             {
                 if (run.Attributes.HasFlag(FileAttributes.ReparsePoint)) { run.Delete(); continue; } // the link only

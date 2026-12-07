@@ -16,8 +16,14 @@ namespace Spruce.Windows;
 /// <remarks>A bare file name that exists in System32 is run from System32, so an elevated process never picks up a
 /// same-named file from the working folder or PATH. Other bare names (winget) resolve through PATH as usual.
 /// A file that cannot be started gives exit code -1 with the reason in StdErr.</remarks>
+/// <param name="pinnedTemp">For a process running as SYSTEM (the helper): every child gets only Windows' own folders on
+/// PATH (System32, Windows, Wbem, WindowsPowerShell) and TEMP/TMP set to this folder (one only SYSTEM and Administrators
+/// can write). The machine PATH often holds folders ordinary users can write (C:\Python311, a tool's bin folder), where a
+/// planted DLL or program a Windows tool looks up by name would run as SYSTEM; the default TEMP of a service,
+/// C:\Windows\Temp, is a folder every user can create files in. Null (the UI, as the signed-in user) keeps the
+/// environment as it is, except PowerShell's search paths, which are always pinned.</param>
 [SupportedOSPlatform("windows10.0.19041.0")]
-public sealed class WinProcessRunner : IProcessRunner
+public sealed class WinProcessRunner(string? pinnedTemp = null) : IProcessRunner
 {
     public const int FailedExitCode = -1;
 
@@ -40,6 +46,7 @@ public sealed class WinProcessRunner : IProcessRunner
             WorkingDirectory = Environment.SystemDirectory,
         };
         foreach (var a in args) psi.ArgumentList.Add(a ?? string.Empty);
+        if (pinnedTemp is not null) PinChildEnvironment(psi, pinnedTemp);
         if (IsWindowsPowerShell(psi.FileName)) PinPowerShellSearchPaths(psi);
 
         using var p = new Process { StartInfo = psi };
@@ -90,11 +97,25 @@ public sealed class WinProcessRunner : IProcessRunner
     /// SYSTEM. Windows PowerShell gets only Windows' own folders for both, whatever the machine environment says.</summary>
     private static void PinPowerShellSearchPaths(ProcessStartInfo psi)
     {
-        var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var sys = Environment.SystemDirectory;
         var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        psi.Environment["PATH"] = string.Join(';', sys, win, Path.Combine(sys, "Wbem"), Path.Combine(sys, @"WindowsPowerShell\v1.0"));
+        psi.Environment["PATH"] = PinnedPath();
         psi.Environment["PSModulePath"] = string.Join(';', Path.Combine(pf, @"WindowsPowerShell\Modules"), Path.Combine(sys, @"WindowsPowerShell\v1.0\Modules"));
+    }
+
+    /// <summary>Windows' own folders only, in the order Windows itself lists them.</summary>
+    internal static string PinnedPath()
+    {
+        var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var sys = Environment.SystemDirectory;
+        return string.Join(';', sys, win, Path.Combine(sys, "Wbem"), Path.Combine(sys, @"WindowsPowerShell\v1.0"));
+    }
+
+    internal static void PinChildEnvironment(ProcessStartInfo psi, string temp)
+    {
+        psi.Environment["PATH"] = PinnedPath();
+        psi.Environment["TEMP"] = temp;
+        psi.Environment["TMP"] = temp;
     }
 
     internal static string Resolve(string fileName)

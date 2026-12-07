@@ -8,8 +8,7 @@
     "paths": [
       "%APPDATA%\\Microsoft\\Teams\\Cache",
       "%APPDATA%\\Microsoft\\Teams\\Code Cache",
-      "%APPDATA%\\Microsoft\\Teams\\GPUCache",
-      "%APPDATA%\\Microsoft\\Teams\\Service Worker\\CacheStorage"
+      "%APPDATA%\\Microsoft\\Teams\\GPUCache"
     ],
     "closesApp": true,
     "appProcess": "Teams",

@@ -11,8 +11,8 @@ The click-through mockup in `mockup/index.html` puts this whole document into pr
 Each module screen works the same way:
 
 1. **Full-window colour.** Each module has its own deep, rich gradient filling the whole window behind everything. Changing module cross-fades the colour over about 400 ms, so the whole app seems to change mood.
-2. **One big picture in the middle.** A large, glossy, slightly 3D illustration of the module's idea (a computer, a shield, a speedometer, a box of apps, a stack of files). It drifts up and down gently at rest.
-3. **A title and one sentence** under it, centred, in white. Large, friendly, sentence case.
+2. **One big picture, left of centre.** A large, glossy, slightly 3D illustration of the module's idea (a computer, a shield, a speedometer, a box of apps, a stack of files). It drifts gently at rest and **tilts toward the mouse**: up to 11–12° of perspective rotation, its depth layers (glow, props, body, sparkles, sheen) moving by different amounts, a light sheen sliding across it, a small squash on press, and a spring back to rest when the pointer leaves.
+3. **Title, sentence and three feature rows** on the right of the picture, left-aligned, in white (CleanMyMac 2024 landing). Each feature row is a small glossy icon tile and a short phrase ("Quick scan", "System tune-up", "Security check"). Under them, one quiet line of facts (last scan, free space, Defender state).
 4. **One huge round button** at the bottom centre: "Scan". It has a soft ring that breathes in and out. There is no other button on the screen.
 5. **A scan you can watch.** While it scans, the picture animates, a ring fills around the button, and below it a ticker shows the file paths and item names as they go by. The button turns into **Stop**.
 6. **Results as cards.** The picture shrinks and moves up, and a row of cards slides in, one per finding ("4.2 GB of junk", "No threats", "3 tasks to run"). Each has a big number and a "Review" link. The round button becomes **Run** (or **Clean**).
@@ -25,10 +25,10 @@ Each module screen works the same way:
 | Part | Spec |
 |---|---|
 | Window | 1100 × 720 default, min 960 × 640. Custom title bar (WinUI `ExtendsContentIntoTitleBar`); Windows caption buttons kept on the right (not Mac traffic lights: this is a Windows app) |
-| Sidebar | 232 px wide, Acrylic over the module gradient (`DesktopAcrylicBackdrop`, tint = module colour 30%), rows 36 px, icon 20 px, 12 px gap, group titles in 11 px semibold at 55% white |
-| Content | Centred column 640 px max. Illustration 260 × 260 at rest, 140 × 140 on results. Title 34 px Segoe UI Variable Display Semibold, sentence 15 px at 80% white |
+| Sidebar | 232 px wide, Acrylic over the module gradient (`DesktopAcrylicBackdrop`, tint = module colour 30%), rows 46 px, glossy 26 px icon tiles in each module's colour, no group titles (Smart Care, then the Care modules, then Tools, separated by space). Recommendations card pinned at the bottom |
+| Content | Landing: two columns, art left (about 300 × 300, scales with the window), text column right (max 380 px). Under about 820 px of content width it stacks to one centred column. Results: illustration 140 × 140 above the cards. Title 40 px Segoe UI Variable Display Semibold, sentence 15 px at 80% white, feature rows 15 px semibold with 30 px icon tiles |
 | Scan button | 132 px circle, white 22% fill + 1 px white 40% inner rim, label 17 px semibold. Breathing ring: 152→164 px, 2.4 s ease-in-out, 30%→0% opacity |
-| Result cards | 200 × 150, radius 18, white 12% fill, 1 px white 14% rim, big number 30 px semibold, label 13 px, "Review" link 13 px at 90% white |
+| Result cards | 200 × 150 (max 212), radius 18, white 12% fill, 1 px white 14% rim. Label row (icon + name) has the full width; the big number (30 px semibold, shrinks to fit) shares its line with a 38 px dial, which becomes a white check when that part is done. "Review details" link 13 px at 90% white |
 | Corners | 18 px cards, 999 px buttons, 12 px list rows |
 
 ## 3. Module colours (our own palette, same moods as CleanMyMac)

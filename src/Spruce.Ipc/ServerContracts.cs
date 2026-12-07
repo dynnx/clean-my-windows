@@ -65,6 +65,14 @@ public sealed record SessionOptions
     public TimeSpan ProgressInterval { get; init; } = TimeSpan.FromMilliseconds(50);
     /// <summary>Outbound queue length; progress beyond it is dropped (results never are).</summary>
     public int MaxQueuedProgress { get; init; } = 256;
+    /// <summary>Results and errors waiting to be written. A client that keeps sending but stops reading would otherwise
+    /// grow the helper's (SYSTEM's) memory without limit; past this the connection is closed.</summary>
+    public int MaxQueuedReplies { get; init; } = 512;
+    /// <summary>One frame write may take this long; a client that stops reading is disconnected, freeing its slot.</summary>
+    public TimeSpan WriteTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>After hello, a connection with nothing running that sends nothing for this long is closed, freeing one of
+    /// the helper's few pipe instances. The client reconnects on its next call. Infinite or zero = never.</summary>
+    public TimeSpan IdleTimeout { get; init; } = TimeSpan.FromMinutes(15);
 }
 
 /// <summary>Token bucket used per connection.</summary>

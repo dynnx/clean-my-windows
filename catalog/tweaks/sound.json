@@ -4,7 +4,7 @@
     "module": "tweaks",
     "group": "Sound",
     "name": "Turn off Windows sounds",
-    "description": "Switches the sound scheme to No Sounds, so Windows stops playing sounds for events such as errors and new mail.",
+    "description": "Switches the sound scheme to No Sounds, so Windows stops playing sounds for events such as errors and new mail. Your own sounds are kept, and undo puts them back.",
     "risk": "safe",
     "kind": "toggle",
     "needsAdmin": false,
@@ -31,7 +31,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "Get-ChildItem -LiteralPath 'HKCU:\\AppEvents\\Schemes\\Apps' -Recurse | Where-Object PSChildName -eq '.Current' | ForEach-Object { Set-ItemProperty -LiteralPath $_.PSPath -Name '(default)' -Value '' }"
+          "$b='HKCU:\\Software\\Spruce\\SavedSounds'; if (!(Test-Path -LiteralPath $b)) { New-Item -Path $b -Force | Out-Null }; Get-ChildItem -LiteralPath 'HKCU:\\AppEvents\\Schemes\\Apps' -Recurse | Where-Object PSChildName -eq '.Current' | ForEach-Object { $n=$_.Name -replace '^.*?\\\\Apps\\\\',''; if ($null -eq (Get-ItemProperty -LiteralPath $b -Name $n -EA 0)) { Set-ItemProperty -LiteralPath $b -Name $n -Value ([string](Get-ItemProperty -LiteralPath $_.PSPath).'(default)') }; Set-ItemProperty -LiteralPath $_.PSPath -Name '(default)' -Value '' }"
         ],
         "undoArgs": [
           "-NoProfile",
@@ -39,7 +39,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "Get-ChildItem -LiteralPath 'HKCU:\\AppEvents\\Schemes\\Apps' -Recurse | Where-Object PSChildName -eq '.Default' | ForEach-Object { $v = (Get-ItemProperty -LiteralPath $_.PSPath).'(default)'; $c = Join-Path (Split-Path $_.PSPath) '.Current'; if (Test-Path -LiteralPath $c) { Set-ItemProperty -LiteralPath $c -Name '(default)' -Value $v } }"
+          "$b='HKCU:\\Software\\Spruce\\SavedSounds'; $s=Get-ItemProperty -LiteralPath $b -EA 0; Get-ChildItem -LiteralPath 'HKCU:\\AppEvents\\Schemes\\Apps' -Recurse | Where-Object PSChildName -eq '.Current' | ForEach-Object { $n=$_.Name -replace '^.*?\\\\Apps\\\\',''; $v=if ($s -and $null -ne $s.$n) { $s.$n } else { (Get-ItemProperty -LiteralPath (Join-Path (Split-Path $_.PSPath) '.Default') -EA 0).'(default)' }; Set-ItemProperty -LiteralPath $_.PSPath -Name '(default)' -Value \"$v\" }; Remove-Item -LiteralPath $b -EA 0"
         ],
         "detectArgs": [
           "-NoProfile",

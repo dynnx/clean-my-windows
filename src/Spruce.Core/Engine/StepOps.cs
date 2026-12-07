@@ -162,7 +162,9 @@ internal static class StepOps
             case ServiceStep s:
                 if (sys.Services.GetStartup(s.Name) is null) break; // not installed on this PC: nothing to do
                 sys.Services.SetStartup(s.Name, s.Startup);
-                if (s.StopNow && sys.Services.IsRunning(s.Name)) sys.Services.Stop(s.Name);
+                // A service others depend on keeps running until the restart (its new startup type applies then):
+                // stopping it would stop those too, and nothing records them for undo.
+                if (s.StopNow && sys.Services.IsRunning(s.Name) && !sys.Services.HasRunningDependents(s.Name)) sys.Services.Stop(s.Name);
                 break;
             case ScheduledTaskStep t:
                 if (sys.Tasks.IsEnabled(t.Path) is null) break;
@@ -184,7 +186,9 @@ internal static class StepOps
     /// Puts the step into its OFF state: the prior state Spruce recorded when it turned the step on, otherwise
     /// OffValue / OffDelete when the catalogue says so, otherwise a cautious inverse.
     /// </summary>
-    public static async Task ApplyOffAsync(TweakStep step, StepState? journalPrior, SystemAccess sys, CancellationToken ct)
+    /// <param name="spruceChangedIt">The journal shows Spruce (any tweak) once really changed this target. Without that,
+    /// a policy value is taken for the organisation's own and left alone.</param>
+    public static async Task ApplyOffAsync(TweakStep step, StepState? journalPrior, SystemAccess sys, CancellationToken ct, bool spruceChangedIt = false)
     {
         if (step is CommandStep c)
         {
@@ -203,6 +207,12 @@ internal static class StepOps
             return;
         }
 
+        // No record that Spruce set this. Under a policy path the value is most likely the organisation's own (Group
+        // Policy, Intune, an MDM "education" profile): deleting it or writing an OFF value would undo their setting.
+        if (!spruceChangedIt && step is RegistryStep or RegistryKeyStep && IsManagedPath(step is RegistryStep rp ? rp.Path : ((RegistryKeyStep)step).Path))
+            throw new InvalidOperationException("Spruce didn't make this setting, and it is a policy (often set by your organisation through "
+                + "Group Policy or device management), so it was left as it is.");
+
         switch (step)
         {
             case RegistryStep { OffValue: { } off } r:
@@ -213,7 +223,7 @@ internal static class StepOps
                 sys.Registry.DeleteValue(r.Hive, r.Path, r.Name);
                 return;
             case RegistryKeyStep k:
-                if (k.Present) sys.Registry.DeleteKey(k.Hive, k.Path);
+                if (k.Present) DeleteBareKey(sys.Registry, k.Hive, k.Path);
                 else CreateKeyWithDefault(sys.Registry, k);
                 return;
             case ServiceStep s:
@@ -237,6 +247,24 @@ internal static class StepOps
         }
     }
 
+    /// <summary>Registry paths that hold policy: what an organisation (or the user through gpedit) manages.</summary>
+    public static bool IsManagedPath(string path)
+    {
+        var p = path.Replace('/', '\\').Trim('\\');
+        return p.StartsWith(@"SOFTWARE\Policies\", StringComparison.OrdinalIgnoreCase)
+               || p.Contains(@"\Policies\", StringComparison.OrdinalIgnoreCase)
+               || p.Contains(@"\PolicyManager\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Deletes a key only while it holds nothing beyond a (Default) value; otherwise leaves it and says so.</summary>
+    private static void DeleteBareKey(IRegistry reg, RegHive hive, string path)
+    {
+        if (!reg.KeyExists(hive, path)) return;
+        if (reg.GetSubKeyNames(hive, path).Count > 0 || reg.GetValueNames(hive, path).Any(n => n.Length > 0))
+            throw new InvalidOperationException($@"{hive}\{path} was left in place: other settings were added to it since.");
+        reg.DeleteKey(hive, path);
+    }
+
     private static void CreateKeyWithDefault(IRegistry reg, RegistryKeyStep k)
     {
         reg.CreateKey(k.Hive, k.Path);
@@ -247,6 +275,9 @@ internal static class StepOps
     /// killing DISM, Enable-WindowsOptionalFeature or a half-finished icacls/service script leaves servicing or a feature
     /// half-installed. The engine checks Stop before and after each step instead. Only the step's own time limit kills it,
     /// and that is reported as <see cref="CommandInterruptedException"/> (outcome unknown), never as a plain failure.</summary>
+    /// <summary>A catalogue command that exits with this checked its preconditions and changed nothing.</summary>
+    public const int RefusedExitCode = 3;
+
     private static async Task RunCommandAsync(SystemAccess sys, string file, IReadOnlyList<string> args, int timeoutSeconds, CancellationToken ct)
     {
         _ = ct;
@@ -258,7 +289,13 @@ internal static class StepOps
         if (res.ExitCode != 0)
         {
             var msg = string.IsNullOrWhiteSpace(res.StdErr) ? res.StdOut : res.StdErr;
-            throw new InvalidOperationException($"{Path.GetFileName(exe.Replace('\\', '/'))} exited with code {res.ExitCode}{(string.IsNullOrWhiteSpace(msg) ? "" : ": " + msg.Trim())}");
+            var text = $"{Path.GetFileName(exe.Replace('\\', '/'))} exited with code {res.ExitCode}{(string.IsNullOrWhiteSpace(msg) ? "" : ": " + msg.Trim())}";
+            // Exit code 3 is the catalogue's "checked first and changed nothing" (Repair Windows Update refusing while an
+            // update installs): a plain failure. Any other failure may come part-way through a script that already did
+            // some of its work (New-Item then icacls; Enable-WindowsOptionalFeature -All enabling parents, then failing),
+            // so its outcome is unknown, like a timeout: undo and OFF never take it for "nothing to reverse".
+            if (res.ExitCode == RefusedExitCode) throw new InvalidOperationException(text);
+            throw new CommandInterruptedException(text + ". It may have done part of its work, so Spruce can't tell what it changed.");
         }
     }
 
@@ -354,7 +391,9 @@ internal static class StepOps
                 }
                 else if (gentle)
                 {
-                    sys.Registry.DeleteKey(k.Hive, k.Path);
+                    // Turning off long after: the key goes only while it still holds nothing but what the step makes
+                    // (no subkeys, no values beyond (Default)); something else may keep its settings there by now.
+                    DeleteBareKey(sys.Registry, k.Hive, k.Path);
                 }
                 else
                 {
@@ -379,7 +418,7 @@ internal static class StepOps
                 if (sys.Services.GetStartup(s.Name) != s.Startup) sys.Services.SetStartup(s.Name, s.Startup.Value);
                 if (s.Running && !sys.Services.IsRunning(s.Name)) sys.Services.Start(s.Name);
                 // Undo is exact: a service the change started (turning a toggle off restarts it) is stopped again.
-                else if (!s.Running && !gentle && sys.Services.IsRunning(s.Name)) sys.Services.Stop(s.Name);
+                else if (!s.Running && !gentle && sys.Services.IsRunning(s.Name) && !sys.Services.HasRunningDependents(s.Name)) sys.Services.Stop(s.Name);
                 break;
 
             case TaskState t:
@@ -405,8 +444,8 @@ internal static class StepOps
                 if (c.AlreadyDone) break; // nothing was run: the target state was already there
                 if (ok == false) break; // the command failed, so there is nothing to reverse
                 if (ok is null)
-                    throw new InvalidOperationException($"Spruce stopped while {Path.GetFileName(c.File.Replace('\\', '/'))} was running, so it can't tell "
-                        + "whether it changed anything. It was not reversed blindly; use the restore point made before the run.");
+                    throw new InvalidOperationException($"{Path.GetFileName(c.File.Replace('\\', '/'))} didn't finish cleanly (it was stopped, or failed part-way), "
+                        + "so Spruce can't tell whether it changed anything. It was not reversed blindly; use the restore point made before the run.");
                 if (c.ReverseArgs is null)
                     throw new InvalidOperationException($"{c.File} {string.Join(' ', c.RanArgs)} can't be reversed. Use the restore point made before it ran.");
                 await RunCommandAsync(sys, c.File, c.ReverseArgs, c.TimeoutSeconds, ct).ConfigureAwait(false);

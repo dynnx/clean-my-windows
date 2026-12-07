@@ -4,7 +4,7 @@ using Spruce.Ipc;
 namespace Spruce.Helper;
 
 /// <summary>Append-only journal of every connection and request: one JSON object per line in
-/// %ProgramData%\Spruce\helper\audit.log (rolled to audit.1.log at 10 MB). Users can read it, only SYSTEM can write it.</summary>
+/// %ProgramData%\Spruce\helper\audit.log (rolled to audit.1.log at 10 MB). Only SYSTEM and Administrators can read or write it.</summary>
 internal sealed class FileAuditLog : IHelperAuditLog, IDisposable
 {
     private const long MaxBytes = 10 * 1024 * 1024;

@@ -7,7 +7,12 @@ namespace Spruce.Ipc;
 /// <summary>Server side of one connection: reads requests, enforces the rules, runs handlers concurrently and
 /// pushes progress, results and errors back over a single ordered writer.
 /// Rules: hello first; request shape (<see cref="RequestValidator"/>); a per-connection rate limit; a cap on
-/// requests in flight; one changing operation at a time across the whole helper; every request journaled.</summary>
+/// requests in flight; one changing operation at a time across the whole helper; every request journaled.
+/// Limits against a client that holds a connection without using it (SYSTEM's memory and the helper's few pipe
+/// instances): replies waiting to be written are capped (<see cref="SessionOptions.MaxQueuedReplies"/>), each write
+/// has a time limit (<see cref="SessionOptions.WriteTimeout"/>), and a connection with nothing running that sends
+/// nothing for <see cref="SessionOptions.IdleTimeout"/> is closed. Any of these closes the connection; the client
+/// reconnects on its next call.</summary>
 public sealed class HelperSession
 {
     private sealed record InFlight(CancellationTokenSource Cts);
@@ -23,7 +28,10 @@ public sealed class HelperSession
     private long _runSeq;
     private readonly TokenBucket _bucket;
     private int _queuedProgress;
+    private int _queuedReplies;
     private bool _helloDone;
+    private CancellationTokenSource? _session;
+    private ITimer? _idleTimer;
 
     public HelperSession(Stream stream, IHelperHandler handler, HelperServerContext server, ClientIdentity client, SessionOptions? options = null)
     {
@@ -50,6 +58,7 @@ public sealed class HelperSession
     public async Task RunAsync(CancellationToken ct)
     {
         using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _session = session;
         var writer = Task.Run(() => WriteLoopAsync(session));
         _server.Audit.Record(new AuditEntry(_server.Time.GetUtcNow(), _client, 0, "connect", "open", null));
         try
@@ -58,6 +67,7 @@ public sealed class HelperSession
         }
         finally
         {
+            if (_idleTimer is { } idle) await idle.DisposeAsync().ConfigureAwait(false);
             foreach (var f in _inFlight.Values) TryCancel(f.Cts);
             try { await Task.WhenAll(_running.Values).ConfigureAwait(false); } catch (Exception) { /* each run reports its own errors */ }
             _outbound.Writer.TryComplete();
@@ -97,6 +107,7 @@ public sealed class HelperSession
                 return;
             }
             if (frame is null) return;
+            KeepAlive();
 
             HelperMessage message;
             try
@@ -151,7 +162,10 @@ public sealed class HelperSession
             }
             // Run inline so nothing else is accepted until hello has succeeded.
             if (await ExecuteAsync(request, op, mutating: false, new CancellationTokenSource()).ConfigureAwait(false))
+            {
                 _helloDone = true;
+                StartIdleTimer();
+            }
             return;
         }
 
@@ -236,7 +250,31 @@ public sealed class HelperSession
         }
         Audit(request.Id, op, "end", outcome);
         Reply(reply);
+        KeepAlive(); // a long run that just ended counts as activity: the idle clock starts now
         return reply is ResultMessage;
+    }
+
+    // ---- idle connections ----
+
+    private void StartIdleTimer()
+    {
+        if (_options.IdleTimeout <= TimeSpan.Zero || _options.IdleTimeout == Timeout.InfiniteTimeSpan) return;
+        _idleTimer = _server.Time.CreateTimer(_ => OnIdle(), null, _options.IdleTimeout, Timeout.InfiniteTimeSpan);
+    }
+
+    private void KeepAlive()
+    {
+        try { _idleTimer?.Change(_options.IdleTimeout, Timeout.InfiniteTimeSpan); }
+        catch (ObjectDisposedException) { }
+    }
+
+    /// <summary>Nothing arrived for IdleTimeout. A connection with work still running is kept (a DISM job can take hours
+    /// and the client is waiting for its result); one with nothing running is closed, freeing its pipe instance.</summary>
+    private void OnIdle()
+    {
+        if (!_inFlight.IsEmpty) { KeepAlive(); return; }
+        Audit(0, "idle", "disconnected", $"nothing received for {_options.IdleTimeout.TotalSeconds:0} s");
+        if (_session is { } s) TryCancel(s);
     }
 
     private void Fail(HelperRequest request, string op, IpcErrorCode code, string message)
@@ -245,7 +283,25 @@ public sealed class HelperSession
         Reply(new ErrorMessage(code, message) { Id = request.Id });
     }
 
-    private void Reply(HelperMessage message) => _outbound.Writer.TryWrite(message);
+    private int _overflowed;
+
+    private void Reply(HelperMessage message)
+    {
+        if (message is ProgressMessage)
+        {
+            _outbound.Writer.TryWrite(message);
+            return;
+        }
+        if (Interlocked.Increment(ref _queuedReplies) > _options.MaxQueuedReplies)
+        {
+            // The client isn't reading its replies: hang up rather than queue without bound. Said once in the audit log.
+            Interlocked.Decrement(ref _queuedReplies);
+            if (Interlocked.Exchange(ref _overflowed, 1) == 0) Audit(message.Id, "queue", "disconnected", $"{_options.MaxQueuedReplies} replies unread");
+            if (_session is { } s) TryCancel(s);
+            return;
+        }
+        if (!_outbound.Writer.TryWrite(message)) Interlocked.Decrement(ref _queuedReplies); // writer already finished
+    }
 
     private void Audit(long id, string op, string phase, string? detail) =>
         _server.Audit.Record(new AuditEntry(_server.Time.GetUtcNow(), _client, id, op, phase, detail));
@@ -268,13 +324,18 @@ public sealed class HelperSession
             await foreach (var message in _outbound.Reader.ReadAllAsync().ConfigureAwait(false))
             {
                 if (message is ProgressMessage) Interlocked.Decrement(ref _queuedProgress);
+                else Interlocked.Decrement(ref _queuedReplies);
                 var body = IpcSerializer.Serialize(message);
                 if (body.Length > IpcConstants.MaxFrameBytes)
                     body = IpcSerializer.Serialize(new ErrorMessage(IpcErrorCode.Failed, "Result is too large to send.") { Id = message.Id });
-                await FrameCodec.WriteFrameAsync(_stream, body, IpcConstants.MaxFrameBytes, CancellationToken.None).ConfigureAwait(false);
+                // A client that stops reading fills the pipe and the write blocks: bounded by WriteTimeout, and ended at
+                // once when the session is torn down (unread replies past the cap, the service stopping).
+                using var writeTimer = new CancellationTokenSource(_options.WriteTimeout, _server.Time);
+                using var write = CancellationTokenSource.CreateLinkedTokenSource(writeTimer.Token, session.Token);
+                await FrameCodec.WriteFrameAsync(_stream, body, IpcConstants.MaxFrameBytes, write.Token).ConfigureAwait(false);
             }
         }
-        catch (Exception e) when (e is IOException or ObjectDisposedException)
+        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException)
         {
             // Client went away: stop reading too, which cancels whatever is still running.
             try { session.Cancel(); } catch (ObjectDisposedException) { }

@@ -11,6 +11,11 @@ namespace Spruce.Core.Tests.Fakes;
 /// </summary>
 public sealed class FakeFileSystem : IFileSystem, IFileReader, IReparsePointProbe
 {
+    /// <summary>What ProfileList would say (every account's profile folder).</summary>
+    public List<string> Profiles { get; } = [];
+
+    public IReadOnlyList<string> ProfileFolders() => Profiles;
+
     public sealed class FakeFile
     {
         public required string Path { get; init; }

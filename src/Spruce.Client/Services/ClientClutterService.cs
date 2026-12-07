@@ -9,8 +9,9 @@ using Spruce.Presentation.Services;
 namespace Spruce.Client.Services;
 
 /// <summary>My Clutter, in-process over the user's own folders: large and old files, duplicates, similar photos and
-/// the Downloads folder (Spruce.Core finders). Nothing is ticked that the user might want, except the extra copies
-/// of duplicates and photos and installers in Downloads. Removal moves files to the Recycle Bin.</summary>
+/// the Downloads folder (Spruce.Core finders). Only exact extra copies of duplicates (outside project folders) and
+/// old setup files at the top of Downloads are ticked; similar photos are only suggested, since "similar" is a guess.
+/// Removal moves files to the Recycle Bin, after checking each file is still the one the scan listed.</summary>
 public sealed class ClientClutterService(ClientRuntime rt) : IClutterService
 {
     public const string CardLarge = "large", CardDuplicates = "duplicates", CardPhotos = "photos", CardDownloads = "downloads";
@@ -47,7 +48,7 @@ public sealed class ClientClutterService(ClientRuntime rt) : IClutterService
         });
     }
 
-    private string Id(FileEntry f) => rt.ClutterListed.Add(f.Path, f.SizeBytes);
+    private string Id(FileEntry f) => rt.ClutterListed.Add(f.Path, f.SizeBytes, f.LastWriteUtc);
 
     private static string Folder(string path) => WinPath.Parent(path) ?? path;
 
@@ -92,7 +93,7 @@ public sealed class ClientClutterService(ClientRuntime rt) : IClutterService
                 {
                     var keep = WinPath.AreSame(f.Path, g.KeepPath);
                     return new M.ReviewItem(Id(f), WinPath.FileName(f.Path), keep ? "Largest: suggested to keep" : Folder(f.Path), f.SizeBytes,
-                        f.LastWriteUtc, Selected: !keep, IconKey: "path:" + f.Path);
+                        f.LastWriteUtc, Selected: false, IconKey: "path:" + f.Path);
                 }).ToList());
         }).ToList();
 
@@ -129,7 +130,9 @@ public sealed class ClientClutterService(ClientRuntime rt) : IClutterService
         foreach (var id in itemIds)
         {
             ct.ThrowIfCancellationRequested();
-            if (ListedPaths.PathOf(id) is not { } path || !listed.TryGet(path, out var size)) { failed++; continue; }
+            if (ListedPaths.PathOf(id) is not { } path || !listed.TryGet(path, out var size, out var writeUtc)) { failed++; continue; }
+            if (writeUtc is { } w && rt.System.Core.Files.GetFileEntry(path) is { } now && (now.SizeBytes != size || now.LastWriteUtc != w))
+            { failed++; continue; } // changed since the scan: no longer the copy the user was shown
             if (rt.Recycle.TryRecycle(path)) { bytes += size; moved++; listed.Forget(path); }
             else failed++;
         }

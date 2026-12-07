@@ -15,8 +15,11 @@ namespace Spruce.Helper;
 ///  2. its image path must sit inside the helper's own install folder;
 ///  3. the process handle is opened before the path is read and the pipe's client id is read again afterwards,
 ///     so a recycled process id cannot pass for the real client;
-///  4. Release builds: the image must carry a valid Authenticode signature (WinVerifyTrust) from the same certificate
-///     that signed the helper (SHA-256 thumbprint compare).
+///  4. Release builds: the image must carry a valid Authenticode signature (WinVerifyTrust, revocation checked from the
+///     cache) from the same publisher as the helper: the same signer identity (<see cref="SignerIdentity"/>: the
+///     certificate's subject, its root and its key usages), not the same certificate. Short-lived signing certificates
+///     (Azure Trusted Signing renews them daily) would otherwise lock every client out whenever the UI and the helper
+///     were signed on different days.
 /// Debug builds only: step 4 is skipped when HKLM\SOFTWARE\Policies\Spruce\Helper AllowUnsignedClients = 1
 /// (writable by administrators only). Release builds ignore that value.
 /// </summary>
@@ -27,7 +30,7 @@ internal sealed class ClientVerifier
     private readonly string _installRoot;
     private readonly ILogger<ClientVerifier> _log;
     private readonly bool _requireSignature;
-    private readonly string? _helperThumbprint;
+    private readonly string? _helperSigner;
 
     public ClientVerifier(ILogger<ClientVerifier> log)
         : this(HelperPaths.InstallRoot, Environment.ProcessPath, log)
@@ -41,8 +44,8 @@ internal sealed class ClientVerifier
         _requireSignature = SignatureRequired();
         if (_requireSignature)
         {
-            _helperThumbprint = helperExePath is null ? null : SignerThumbprint(helperExePath);
-            if (_helperThumbprint is null)
+            _helperSigner = helperExePath is null ? null : SignerIdentity(helperExePath);
+            if (_helperSigner is null)
                 _log.LogCritical("Spruce.Helper is not Authenticode-signed, so no client can match its publisher. All clients will be refused.");
         }
         else
@@ -73,7 +76,7 @@ internal sealed class ClientVerifier
             return Deny($"Could not open client process {pid}.", new ClientIdentity((int)pid, null, null));
 
         var image = ImagePath(process);
-        var (user, sid, isAdmin, isElevated) = ProcessUser(process);
+        var (user, sid, isAdmin, isElevated, accountError) = ProcessUser(process);
         var identity = new ClientIdentity((int)pid, image, user, sid, isAdmin, isElevated);
 
         // Same process still on the pipe, and still alive (we hold its handle, so its id can't be reused now).
@@ -83,14 +86,14 @@ internal sealed class ClientVerifier
 
         if (image is null) return Deny("Could not read the client image path.", identity);
         if (!IsInsideInstallRoot(image)) return Deny($"Client {image} is outside {_installRoot}.", identity);
-        if (sid is null) return Deny("Could not read the client's account.", identity);
+        if (sid is null) return Deny($"Could not read the client's account ({accountError ?? "no user in its token"}).", identity);
 
         if (_requireSignature)
         {
-            if (_helperThumbprint is null) return Deny("Helper is unsigned; signed clients cannot be matched.", identity);
-            if (!AuthenticodeValid(image)) return Deny($"Client {image} has no valid Authenticode signature.", identity);
-            var thumb = SignerThumbprint(image);
-            if (thumb is null || !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(thumb), Convert.FromHexString(_helperThumbprint)))
+            if (_helperSigner is null) return Deny("Helper is unsigned; signed clients cannot be matched.", identity);
+            if (!AuthenticodeValid(image)) return Deny($"Client {image} has no valid Authenticode signature (or its certificate was revoked).", identity);
+            var signer = SignerIdentity(image);
+            if (signer is null || !SameSigner(signer, _helperSigner))
                 return Deny($"Client {image} is signed by a different publisher.", identity);
         }
 
@@ -127,10 +130,16 @@ internal sealed class ClientVerifier
     }
 
     /// <summary>Account that owns the verified client process (read from its token, which SYSTEM may query).
-    /// Taken from the same process handle as the image path, so identity and image always describe one process.</summary>
-    private static unsafe (string? User, string? Sid, bool IsAdmin, bool IsElevated) ProcessUser(Microsoft.Win32.SafeHandles.SafeProcessHandle process)
+    /// Taken from the same process handle as the image path, so identity and image always describe one process.
+    /// The token is opened for query + duplicate: <see cref="WindowsPrincipal.IsInRole(WindowsBuiltInRole)"/> on a primary
+    /// token makes an identification-level copy (DuplicateTokenEx) before CheckTokenMembership, and DuplicateTokenEx needs
+    /// TOKEN_DUPLICATE on the handle it is given (WindowsIdentity keeps the handle's access as it is). With TOKEN_QUERY
+    /// alone that copy failed, IsInRole threw, and every client whose token is not a UAC-limited one was refused as
+    /// "account unreadable". Nothing here impersonates the client or uses its token for anything but these reads.</summary>
+    private static unsafe (string? User, string? Sid, bool IsAdmin, bool IsElevated, string? Error) ProcessUser(Microsoft.Win32.SafeHandles.SafeProcessHandle process)
     {
-        if (!NativeMethods.OpenProcessToken(process, NativeMethods.TOKEN_QUERY, out var token)) return (null, null, false, false);
+        if (!NativeMethods.OpenProcessToken(process, NativeMethods.TOKEN_QUERY | NativeMethods.TOKEN_DUPLICATE, out var token))
+            return (null, null, false, false, $"OpenProcessToken failed, error {Marshal.GetLastPInvokeError()}");
         using (token)
         {
             try
@@ -138,23 +147,23 @@ internal sealed class ClientVerifier
                 using var id = new WindowsIdentity(token.DangerousGetHandle());
                 int type = 0;
                 if (!NativeMethods.GetTokenInformation(token, NativeMethods.TokenElevationType, &type, sizeof(int), out _))
-                    return (id.Name, id.User?.Value, false, false);
+                    return (id.Name, id.User?.Value, false, false, null);
                 switch (type)
                 {
                     case NativeMethods.TokenElevationTypeLimited:
                         // A split token's limited half has Administrators deny-only, so IsInRole says no. A split token is
                         // NOT proof of admin: Backup Operators, Network Configuration Operators and other privileged
                         // groups get one too. Membership is read from the linked full token instead.
-                        return (id.Name, id.User?.Value, LinkedTokenIsAdmin(token), false);
+                        return (id.Name, id.User?.Value, LinkedTokenIsAdmin(token), false, null);
                     default:
                         // Full (elevated) or Default (UAC off, the built-in Administrator, or a plain standard user).
                         var admin = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
-                        return (id.Name, id.User?.Value, admin, admin);
+                        return (id.Name, id.User?.Value, admin, admin, null);
                 }
             }
             catch (Exception e) when (e is ArgumentException or UnauthorizedAccessException or System.Security.SecurityException)
             {
-                return (null, null, false, false);
+                return (null, null, false, false, $"{e.GetType().Name}: {e.Message}");
             }
         }
     }
@@ -180,8 +189,13 @@ internal sealed class ClientVerifier
         }
     }
 
-    /// <summary>WinVerifyTrust with the generic Authenticode policy. No UI, no network revocation fetch (cached only).
-    /// The file is held open without write/delete sharing while it is checked.</summary>
+    private const int CRYPT_E_NO_REVOCATION_CHECK = unchecked((int)0x80092012);
+    private const int CRYPT_E_REVOCATION_OFFLINE = unchecked((int)0x80092013);
+
+    /// <summary>WinVerifyTrust with the generic Authenticode policy. No UI. Revocation is checked for the whole chain, but
+    /// only from what Windows already has cached (no network fetch while a client waits on the pipe): a certificate known
+    /// to be revoked is refused; when no revocation answer is cached the signature still counts (soft fail), so a PC
+    /// offline doesn't lock every client out. The file is held open without write/delete sharing while it is checked.</summary>
     private static unsafe bool AuthenticodeValid(string path)
     {
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -198,18 +212,18 @@ internal sealed class ClientVerifier
             {
                 cbStruct = (uint)sizeof(NativeMethods.WINTRUST_DATA),
                 dwUIChoice = NativeMethods.WTD_UI_NONE,
-                fdwRevocationChecks = NativeMethods.WTD_REVOKE_NONE,
+                fdwRevocationChecks = NativeMethods.WTD_REVOKE_WHOLECHAIN,
                 dwUnionChoice = NativeMethods.WTD_CHOICE_FILE,
                 pFile = (nint)(&fileInfo),
                 dwStateAction = NativeMethods.WTD_STATEACTION_VERIFY,
-                dwProvFlags = NativeMethods.WTD_CACHE_ONLY_URL_RETRIEVAL | NativeMethods.WTD_REVOCATION_CHECK_NONE,
+                dwProvFlags = NativeMethods.WTD_CACHE_ONLY_URL_RETRIEVAL | NativeMethods.WTD_REVOCATION_CHECK_CHAIN,
             };
             var action = NativeMethods.GenericVerifyV2;
             var hr = NativeMethods.WinVerifyTrust(-1, ref action, ref data);
             data.dwStateAction = NativeMethods.WTD_STATEACTION_CLOSE;
             NativeMethods.WinVerifyTrust(-1, ref action, ref data);
             GC.KeepAlive(file);
-            return hr == 0;
+            return hr is 0 or CRYPT_E_NO_REVOCATION_CHECK or CRYPT_E_REVOCATION_OFFLINE;
         }
         finally
         {
@@ -217,8 +231,13 @@ internal sealed class ClientVerifier
         }
     }
 
-    /// <summary>SHA-256 thumbprint (hex) of the certificate that signed the file, or null when unsigned.</summary>
-    private static string? SignerThumbprint(string path)
+    /// <summary>
+    /// Who signed the file, as a value that stays the same when the publisher's certificate is renewed: the certificate's
+    /// full subject name, the SHA-256 thumbprint of the root it chains to, and its enhanced key usages (Azure Trusted
+    /// Signing puts a per-identity OID there). Null when the file is unsigned or the chain can't be read. The signature
+    /// itself is validated by <see cref="AuthenticodeValid"/>; this only says whose it is.
+    /// </summary>
+    internal static string? SignerIdentity(string path)
     {
         try
         {
@@ -226,11 +245,25 @@ internal sealed class ClientVerifier
             using var signer = X509Certificate.CreateFromSignedFile(path);
 #pragma warning restore SYSLIB0057
             using var cert = new X509Certificate2(signer);
-            return cert.GetCertHashString(HashAlgorithmName.SHA256);
+            using var chain = new X509Chain();
+            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck; // revocation is WinVerifyTrust's job
+            chain.ChainPolicy.VerificationFlags = X509VerificationFlags.IgnoreNotTimeValid; // a timestamped signature outlives its cert
+            chain.Build(cert);
+            if (chain.ChainElements.Count < 2) return null; // self-signed or no chain: no publisher to speak of
+            var root = chain.ChainElements[^1].Certificate;
+            if (!root.SubjectName.RawData.AsSpan().SequenceEqual(root.IssuerName.RawData)) return null; // didn't reach a root
+            var ekus = cert.Extensions.OfType<X509EnhancedKeyUsageExtension>()
+                .SelectMany(e => e.EnhancedKeyUsages.Cast<Oid>().Select(o => o.Value ?? ""))
+                .Order(StringComparer.Ordinal);
+            return $"{cert.SubjectName.Name}|root:{root.GetCertHashString(HashAlgorithmName.SHA256)}|eku:{string.Join(',', ekus)}";
         }
         catch (CryptographicException)
         {
             return null;
         }
     }
+
+    /// <summary>Constant-time compare of two signer identities.</summary>
+    internal static bool SameSigner(string a, string b) =>
+        CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(a), System.Text.Encoding.UTF8.GetBytes(b));
 }

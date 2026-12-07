@@ -41,13 +41,38 @@ Rules:
 - **Journal first**: each step's prior state is written before the change, and the result after it. A failed step is reported and the run carries on.
 - **Turning OFF** (steps run in reverse): `OffValue` → `OffDelete` → the prior state Spruce recorded when it last turned the step on → a sensible inverse (registry value deleted; key created or deleted; service Disabled→Manual, Manual→Automatic; task flipped; app reinstalled). A command without `UndoArgs` can't be turned off: that step fails and tells the user to use the restore point.
 - Store apps are removed with `alsoDeprovision: false`, so they can be reinstalled.
-- `CommandStep.File` is expanded (`%WINDIR%`) and run only through `IProcessRunner`. A non-zero exit code is a failure.
+- `CommandStep.File` is expanded (`%WINDIR%`) and run only through `IProcessRunner`. Exit code 3
+  (`StepOps.RefusedExitCode`) means the script checked first and changed nothing (Repair Windows Update while an update
+  installs): a plain failure. Any other non-zero exit is journaled like a timeout, as **interrupted** (outcome unknown):
+  a multi-action script may have done part of its work (`New-Item` then a failed `icacls`, `Enable-WindowsOptionalFeature
+  -All` enabling parents then failing), so undo and OFF never treat it as "nothing to reverse"; undo reports it and
+  points to the restore point.
+- **Turning OFF without a record**: a registry value or key under a policy path (`\Policies\`, `\PolicyManager\`)
+  that no Spruce run really changed (an ON whose after-state differs from its prior, any tweak) is refused and left
+  alone: it is most likely the organisation's own (Group Policy, Intune). A key a step makes is deleted on OFF only
+  while it holds nothing but its (Default) value.
+- **Services with dependents**: a `stopNow` service step doesn't stop a service another running service depends on
+  (`IServiceControl.HasRunningDependents`); its new startup type applies at the restart. Stopping would stop the
+  dependents too, and the journal records only the named service. `WinServiceControl.Stop` never stops dependents.
+- **Critical targets** (`Spruce.Core.Catalog.CriticalTargets`): services, task folders and HKLM keys no catalogue entry
+  may change. The helper drops such tweaks at catalogue load; `Spruce.Windows` refuses them again at the change.
 
 ## Journal: `Spruce.Core.Journal.UndoJournal`
 
-One JSON-lines file per run, `run-<yyyyMMdd-HHmmss-xxxxxx>.jsonl`. It is append-only, and every write is atomic: temp file, then rename. Line types: `run`, `step` (with the prior `StepState`), `result`, `undone`. `StepState` kinds: `registryValue` (value or absence, plus `missingKeyFrom`, the top-most key that didn't exist), `registryKey`, `service`, `scheduledTask`, `appx`, `command`.
+One JSON-lines file per run, `run-<yyyyMMdd-HHmmss-xxxxxx>.jsonl`. It is append-only, and every write is atomic: temp file, then rename (`Spruce.Core.IO.DurableFile`: on Windows `MoveFileEx` with `MOVEFILE_WRITE_THROUGH`, so the rename that records a step's prior state is on disk before the step is applied). Line types: `run`, `step` (with the prior `StepState`), `result`, `undone`. `StepState` kinds: `registryValue` (value or absence, plus `missingKeyFrom`, the top-most key that didn't exist), `registryKey`, `service`, `scheduledTask`, `appx`, `command`.
 
 `ListRuns()` returns runs newest first. `GetRun(id)` returns `JournalRun` with its `JournalEntry` list (`Ok`, `Undone`, `UndoError`). `UndoRunAsync` / `UndoTweakAsync(runId, …, SystemAccess)` work from any instance, for example after the helper restarts.
+
+- Undo leaves a setting that another tweak, still on, set to the same value (`HeldByOtherTweak`, the check OFF already
+  used): privacy.copilot and privacy.windows-ai both set TurnOffWindowsCopilot, so undoing the first run reports
+  "left as it is, because Remove Windows AI features is still on" instead of switching Copilot back. Toggles that change
+  the same target must run on the same side (both helper or both client), so one journal sees both; a Client test checks it.
+- `EntryRefusal` (optional): entries it refuses are never undone, never used as the prior for OFF, and never count as
+  holding a setting. The client sets it to `JournalTrust.MatchCatalog(..., perUserOnly: true)`: its journal is in the
+  user's `%LocalAppData%`, which any program the user runs can write, so an entry is used only when it is exactly the
+  catalogue step it claims (same tweak, step, registry value/key, service, task or Store app; a command's own program
+  and arguments) and acts on the account's own settings (HKCU, a Store app, a catalogue command). A planted record
+  can't make an elevated Spruce write HKLM or run another program. The helper's journal is SYSTEM/Administrators-only.
 
 ## Cleanup: `Spruce.Core.Cleanup`
 
@@ -73,12 +98,27 @@ The cleaner deletes a file only when all of these hold:
 
 Emptied folders are removed bottom-up. The rule root itself is never removed.
 
+- Profiles: `IFileSystem.ProfileFolders()` (Windows: every `S-1-5-21-…` entry in ProfileList) adds every account's
+  profile to the guard, wherever it lives (`D:\Users\bob`). In the helper `%USERPROFILE%` is SYSTEM's, so before this
+  only `%SystemDrive%\Users` was protected there.
+- `%TEMP%` is used only when it is a real temp folder (`%LOCALAPPDATA%\Temp` or a numbered session folder under it,
+  `%SystemRoot%\Temp`, or a folder literally named Temp/Tmp that isn't a known folder); 8.3 short forms are expanded
+  first. Otherwise the user-temp rule is Refused ("Your TEMP points to …, which isn't a temp folder").
+- Files are deleted or moved through a handle opened with no sharing (`SafeFileOps`): a file any program still has
+  open, even with `FILE_SHARE_DELETE`, fails to open and stays as "in use". A DLL that is loaded (mapped) with no open
+  handle can still be renamed into the hold; Windows doesn't expose that as a sharing conflict.
+- The Recycle Bin handler empties the bin only when it holds no more than the scan showed
+  (`IJunkHandler.CleanAsync(rule, scanned, ct)`); anything deleted since would be destroyed with it.
+- `PurgeClock(stateFile)`: holds expire by the wall clock; when it is more than 30 days past the last purge pass,
+  nothing is purged for another 7 days, and a state file that can't be read means "don't purge". Used by the client's
+  `HoldingStore` and the helper's hold purge.
+
 ## Clutter, Space Lens
 
 - `LargeOldFinder(fs, clock).Find(roots, new LargeOldOptions())`: 100 MB or more, or not used in a year and 10 MB or more.
-- `DuplicateFinder(fs, reader).Find(roots)`: groups by size, then XxHash3 of the first and last 64 KB, then XxHash3 of the whole file. Suggests keeping the newest copy.
-- `SimilarImages(fs, decoder).Find(roots, maxDistance: 10)`: dHash from `DecodeGray9x8`, grouped by single linkage. Suggests keeping the largest. `SimilarImages.DHash` and `Distance` are public.
-- `DownloadsAnalyzer(fs, clock).Analyze()`: totals, categories, files older than 90 days, installers, archives.
+- `DuplicateFinder(fs, reader).Find(roots)`: groups by size, then XxHash3 of the first and last 64 KB, then XxHash3 of the whole file. Folders that look like projects or repositories (`.git`, `node_modules` and the like) are skipped. Suggests keeping the newest copy outside Downloads and Temp.
+- `SimilarImages(fs, decoder).Find(roots, maxDistance: 5)`: dHash from `DecodeGray9x8`, grouped by complete linkage (every pair in a group within the distance, so dark shots or screenshots can't chain into one big group), at most 12 photos a group. Suggests keeping the largest; the client ticks nothing by default. `SimilarImages.DHash` and `Distance` are public.
+- `DownloadsAnalyzer(fs, clock).Analyze()`: totals, categories, files older than 90 days, installers, archives. Installers offered for removal are only `.exe`/`.msi` files at the top level of Downloads, at least 14 days old, with no `.dll` beside them (a portable app's folder is not an installer).
 - `DirectoryTreeBuilder(fs).Build(root, new SpaceLensOptions { TopN = 12, MaxDepth = 8 })` returns a `DirectoryNode` tree with sizes rolled up and an `IsOther` bucket ("N other items").
 
 ## Recommendations, Smart Care, formatting

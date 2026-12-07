@@ -18,6 +18,11 @@ public sealed class HoldingTests(ITestOutputHelper output)
     private const string RunId = "20261207-120000-abc123";
     private readonly WinFileSystem _fs = new();
 
+    /// <summary>The temp folders these tests use belong to the test account, so the trust and rule-folder checks are
+    /// switched off here; their own tests below turn them back on.</summary>
+    private static HelperHoldings Holdings(string holdingRoot) =>
+        new(holdingRoot, TimeProvider.System, mayRestoreTo: _ => true, isTrusted: _ => true);
+
     private static RequestContext Context(bool admin = false) =>
         new(new ClientIdentity(Environment.ProcessId, null, Environment.UserName, TestEnv.CurrentUserSid, IsAdmin: admin),
             new NullProgress(), CancellationToken.None);
@@ -45,7 +50,7 @@ public sealed class HoldingTests(ITestOutputHelper output)
         // The original folder is gone too: the put-back recreates it (relative to its pinned parent).
         Directory.Delete(Path.GetDirectoryName(original)!);
 
-        var holdings = new HelperHoldings(holdingRoot, TimeProvider.System);
+        var holdings = Holdings(holdingRoot);
         var listed = holdings.List(Context().Client);
         var info = Assert.Single(listed.Holdings);
         Assert.Equal(1, info.ItemCount);
@@ -58,6 +63,45 @@ public sealed class HoldingTests(ITestOutputHelper output)
         Assert.Equal(content, File.ReadAllBytes(original));
         Assert.False(File.Exists(held));
         Assert.False(Directory.Exists(Path.Combine(holdingRoot, RunId))); // an emptied run folder is removed
+    }
+
+    [WindowsFact]
+    public void A_hold_folder_someone_else_could_have_written_is_ignored()
+    {
+        // Review 3 (privilege #3): an installer that pre-made %ProgramData%\Spruce\holding with ProgramData's inherited
+        // permissions would let a user plant <run>\C\Windows\System32\x.dll plus a manifest naming themselves. A run
+        // folder or manifest owned or writable by anyone but SYSTEM, Administrators or TrustedInstaller is never read.
+        using var t = new TempDir();
+        var original = t.File(@"orig\x.tmp", FileSystemTests.RandomBytes(100));
+        var holdingRoot = t.Dir("holding");
+        var held = Hold(holdingRoot, original);
+        Assert.False(SecureDirectory.IsTrusted(Path.Combine(holdingRoot, RunId)), "a folder this test account made is not trusted");
+
+        var real = new HelperHoldings(holdingRoot, TimeProvider.System, mayRestoreTo: _ => true); // real trust check
+        Assert.Empty(real.List(Context(admin: true).Client).Holdings);
+        var e = Assert.Throws<HelperException>(() => real.Restore(new RestoreHoldingRequest(RunId), Context(admin: true)));
+        Assert.Equal(IpcErrorCode.NotFound, e.Code);
+        Assert.True(File.Exists(held));
+        Assert.False(File.Exists(original));
+
+        // Windows' own folders pass the same check.
+        Assert.True(SecureDirectory.IsTrusted(Environment.SystemDirectory));
+    }
+
+    [WindowsFact]
+    public void A_file_only_goes_back_into_a_folder_a_cleanup_rule_cleans()
+    {
+        using var t = new TempDir();
+        var original = t.File(@"orig\x.tmp", FileSystemTests.RandomBytes(100));
+        var holdingRoot = t.Dir("holding");
+        var held = Hold(holdingRoot, original);
+
+        var result = new HelperHoldings(holdingRoot, TimeProvider.System, mayRestoreTo: p => !p.StartsWith(t.Path, StringComparison.OrdinalIgnoreCase),
+            isTrusted: _ => true).Restore(new RestoreHoldingRequest(RunId), Context());
+        Assert.Equal(0, result.Restored);
+        Assert.Equal(1, result.Failed);
+        Assert.Contains("folders its cleanup rules clean", Assert.Single(result.Problems).Error);
+        Assert.True(File.Exists(held));
     }
 
     [WindowsFact]
@@ -75,7 +119,7 @@ public sealed class HoldingTests(ITestOutputHelper output)
         // Straight through the mover…
         Assert.Equal(PutBackStatus.Occupied, HeldFileMover.Restore(held, original).Status);
         // …and through the holdings (the early probe is only a hint; the rename itself never replaces).
-        var result = new HelperHoldings(holdingRoot, TimeProvider.System).Restore(new RestoreHoldingRequest(RunId), Context());
+        var result = Holdings(holdingRoot).Restore(new RestoreHoldingRequest(RunId), Context());
         Assert.Equal(0, result.Restored);
         Assert.Equal(1, result.Occupied);
         Assert.Equal(1, result.Remaining);

@@ -380,7 +380,7 @@
     "group": "Other",
     "name": "Keep the hardware clock in UTC (dual boot)",
     "description": "Fixes the clock jumping by hours when you switch between Windows and Linux. Only for PCs that dual boot.",
-    "risk": "moderate",
+    "risk": "expert",
     "kind": "toggle",
     "restart": "reboot",
     "source": {

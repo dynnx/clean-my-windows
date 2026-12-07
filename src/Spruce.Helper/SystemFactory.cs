@@ -21,7 +21,9 @@ internal static class SystemFactory
 {
     public static HelperSystem Create(string? userSid)
     {
-        var raw = WindowsSystem.CreateAccess(new WindowsSystemOptions { CurrentUserSid = userSid });
+        // Children get a clean PATH and a SYSTEM/Administrators-only TEMP (WinProcessRunner): dism, sfc, netsh, powercfg...
+        // run as SYSTEM and would otherwise search the machine PATH, which often holds user-writable folders.
+        var raw = WindowsSystem.CreateAccess(new WindowsSystemOptions { CurrentUserSid = userSid, PinnedChildTemp = HelperPaths.TempDir });
         // Catalog work runs only System32 programs and never touches Store apps (see HelperGuards). Defender keeps the
         // unrestricted runner: MpCmdRun lives under Program Files / ProgramData\Microsoft\Windows Defender (admin-only).
         var access = raw with { Processes = new System32OnlyRunner(raw.Processes), Appx = new NotInServiceAppx() };

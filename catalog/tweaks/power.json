@@ -63,7 +63,7 @@
     "module": "performance",
     "group": "Power",
     "name": "Hibernate instead of staying in standby (laptops)",
-    "description": "Turns hibernation on and sets sleep to one hour, so a closed laptop stops draining its battery in Modern Standby.",
+    "description": "Turns hibernation on and sets sleep to one hour, so a closed laptop stops draining its battery in Modern Standby. It can't be undone in Spruce: to change the times back, use Settings > System > Power & battery.",
     "risk": "moderate",
     "kind": "action",
     "os": {
@@ -125,7 +125,7 @@
     "module": "performance",
     "group": "Power",
     "name": "Add and use the Ultimate Performance power plan",
-    "description": "Adds Microsoft's Ultimate Performance plan and switches to it. Uses more power. Undo switches back to Balanced.",
+    "description": "Adds Microsoft's Ultimate Performance plan (once: running it again reuses the same plan) and switches to it. Uses more power. Undo switches to Balanced.",
     "risk": "moderate",
     "kind": "action",
     "source": {
@@ -142,7 +142,15 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$pc = Join-Path $env:SystemRoot 'System32\\powercfg.exe'; $o = & $pc /duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61; if ($o -match '([0-9a-fA-F-]{36})') { & $pc /setactive $Matches[1]; exit $LASTEXITCODE } else { exit 1 }"
+          "$pc = Join-Path $env:SystemRoot 'System32\\powercfg.exe'; $g = '8f789680-58e8-4add-b9d5-e71d849e4131'; & $pc /query $g *> $null; if ($LASTEXITCODE -ne 0) { & $pc /duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 $g *> $null; if ($LASTEXITCODE -ne 0) { exit 3 } }; & $pc /setactive $g; exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\powercfg.exe') /setactive 381b4222-f694-41f0-9685-ff5bb260df2e; exit $LASTEXITCODE"
         ]
       }
     ]
@@ -248,7 +256,7 @@
     "module": "performance",
     "group": "Power",
     "name": "Use the High performance power plan",
-    "description": "Switches to Windows' built-in High performance plan. Undo switches back to Balanced.",
+    "description": "Switches to Windows' built-in High performance plan. Undo switches to Balanced.",
     "risk": "moderate",
     "kind": "action",
     "source": {
@@ -261,6 +269,10 @@
         "args": [
           "/setactive",
           "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
+        ],
+        "undoArgs": [
+          "/setactive",
+          "381b4222-f694-41f0-9685-ff5bb260df2e"
         ]
       }
     ]

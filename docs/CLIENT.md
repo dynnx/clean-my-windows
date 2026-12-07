@@ -61,7 +61,7 @@ else
 |---|---|---|
 | Junk, `needsAdmin: false` (%TEMP%, browser/app caches, Recycle Bin, user crash dumps) | in-process `JunkScanner` | in-process `JunkCleaner`; non-cache files held 7 days |
 | Junk, `needsAdmin: true` (Windows temp, update downloads, component store, system logs) | helper `scanJunk` (token) | helper `cleanJunk`, one call per run (the token is single-use, 30 min) |
-| Tweaks, privacy, presets, features, built-in app removal | helper `detectTweaks` | helper `applyTweaks`: journaled run, undo with `undoRun` |
+| Tweaks, privacy, presets, features, built-in app removal | helper `detectTweaks` | helper `applyTweaks`: journaled run, undo with `undoRun`. Store-app steps and `needsAdmin: false` tweaks on the user's own account run in-process (`TweakRouting`). Toggles that change the same setting always run on the same side, so one journal sees both (explorer.open-to-this-pc runs in the helper like explorer.remove-home; LaunchTo) |
 | Built-in app reinstall | | helper `reinstallAppx` |
 | Maintenance | catalog plus local last-run dates | helper `runMaintenance` (`maint.*`), `trimStandby`; catalog actions via `applyTweaks`; icon cache rebuilt in-process |
 | Defender | helper `defenderStatus` (falls back to in-process) | helper scan and remove threats; signature update in-process |
@@ -105,10 +105,15 @@ Card keys:
 History entries record how they are undone (`UndoKind`):
 
 - `JournalRun`: entry id `run:<runId>`; the helper's `undoRun`. Runs that are in the journal but have no local line are merged into the list.
-- `HeldCleanup`: files go back from `%LocalAppData%\Spruce\Holding\<id>`. The full original path is kept in the held path (`C\Users\…`). A file whose place is taken stays held. Holds expire after 7 days.
+- `HeldCleanup`: files go back from `%LocalAppData%\Spruce\Holding\<id>`. The full original path is kept in the held path (`C\Users\…`). A file whose place is taken stays held. Holds expire after 7 days (held back by `PurgeClock` when the clock jumps forward). The hold is in the user's own folder, so nothing in it is trusted: the manifest may only rename a file within the folder its held path mirrors, and `ClientRuntime.HoldRestoreRefusal` puts a file back only into a folder a client cleanup rule cleans (`JunkRoots.Covers`), outside `PathGuard`'s protected places, with no link on the way, and never while Spruce runs elevated. A run folder is deleted as empty only when its files were listed successfully and there were none.
   System junk the helper cleaned is held by the helper (`listHoldings` / `restoreHolding`, docs/HELPER.md §3.1). `cleanJunk` names its hold (`holdRunId`), and the history entry links exactly that hold (`h:<runId>`, or `l:<id>|h:<runId>` when both sides held files); the client never guesses the hold from the list, which for an administrator includes other accounts' holds.
 - `Startup`: re-enables or disables the entry.
 - `None`: Recycle Bin moves (restore from the Recycle Bin), deleted caches, uninstalls and updates.
+- Local runs (`lrun:`): undone from the user's own journal (`%LocalAppData%\Spruce\journal`), which `LocalTweaks` opens with `JournalTrust`: an entry is acted on only when it is exactly the catalogue step this side runs (HKCU, a Store app, the catalogue's own command and arguments). A record any program could have planted there is reported as not matching and left alone.
+
+`ShellRecycleMover` recycles only what Windows would really keep: a local fixed drive, a Recycle Bin not set to delete straight away (per-volume `NukeOnDelete`, the `NoRecycleFiles` policy), and an item within the bin's size limit for that drive (`MaxCapacity`, default about 5%). Anything else is reported as failed and left where it is, so "moved to the Recycle Bin" is always true.
+
+My Clutter and app leftovers default to the safe side: similar photos and AppData leftovers start unticked, installers are only top-level files in Downloads (14 days or older, no `.dll` beside them), duplicates skip project folders and keep the copy outside Downloads/Temp, and every file is re-checked (size and write time against the scan) right before it is recycled. Leftover folders are `WinPath`-normalized, must sit exactly at `root\Name` or `root\Publisher\Name` under AppData, pass `PathGuard`, and a name made only of dots and spaces is refused (`LeftoverGuard`).
 
 ## Tests
 

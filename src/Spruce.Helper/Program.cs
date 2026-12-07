@@ -12,8 +12,10 @@ builder.Services.AddWindowsService(o => o.ServiceName = HelperPaths.ServiceName)
 builder.Services.AddSingleton<FileAuditLog>(sp =>
 {
     var log = sp.GetRequiredService<ILogger<FileAuditLog>>();
-    foreach (var dir in new[] { HelperPaths.DataRoot, HelperPaths.JournalDir, HelperPaths.HoldingDir, HelperPaths.AuditDir })
-        SecureDirectory.Ensure(dir, log, checkContents: dir == HelperPaths.JournalDir);
+    foreach (var dir in new[] { HelperPaths.DataRoot, HelperPaths.JournalDir, HelperPaths.HoldingDir, HelperPaths.AuditDir, HelperPaths.TempDir })
+        // Everything the helper reads back (journal runs, hold folders, its own audit files) is checked, not only the
+        // folders: anything inside that someone else owns or can write is renamed out of the way and never loaded.
+        SecureDirectory.Ensure(dir, log, checkContents: dir != HelperPaths.DataRoot && dir != HelperPaths.TempDir);
     return new FileAuditLog(HelperPaths.AuditDir, log);
 });
 builder.Services.AddSingleton<IHelperAuditLog>(sp => sp.GetRequiredService<FileAuditLog>());
@@ -29,6 +31,15 @@ builder.Services.AddSingleton(sp =>
         log.LogWarning("Install folder {Root} is writable by ordinary users. Acceptable only on a dev machine.", HelperPaths.InstallRoot);
 #else
         throw new InvalidOperationException($"Install folder {HelperPaths.InstallRoot} is writable by ordinary users. Reinstall Spruce under Program Files.");
+#endif
+    }
+    // The folders above it count too: whoever can rename one of them can swap the whole install folder for their own.
+    if (SecureDirectory.ReplaceableAncestor(HelperPaths.InstallRoot) is { } weak)
+    {
+#if DEBUG
+        log.LogWarning("{Folder}, above the install folder, can be renamed or replaced by ordinary users. Acceptable only on a dev machine.", weak);
+#else
+        throw new InvalidOperationException($"{weak}, above the install folder, can be renamed or replaced by ordinary users. Reinstall Spruce under Program Files.");
 #endif
     }
     return new HelperState(HelperState.LoadCatalog(HelperPaths.CatalogRoot, log), new UndoJournal(HelperPaths.JournalDir), version);

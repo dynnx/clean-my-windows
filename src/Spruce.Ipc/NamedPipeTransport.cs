@@ -19,7 +19,19 @@ public static partial class NamedPipeTransport
             TokenImpersonationLevel.Identification);
         try
         {
-            await pipe.ConnectAsync(timeout, ct).ConfigureAwait(false);
+            try
+            {
+                await pipe.ConnectAsync(timeout, ct).ConfigureAwait(false);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // The pipe's access list let this account in no further than the door. By design that is a remote
+                // (NETWORK) logon such as SSH or WinRM, or a service or batch account that is neither signed in at the
+                // console/Remote Desktop (INTERACTIVE) nor an elevated administrator. See docs/HELPER.md §4.
+                throw new HelperException(IpcErrorCode.Unauthorized,
+                    "Windows refused this account access to the Spruce helper. It only serves people signed in at this PC " +
+                    "(at the console or over Remote Desktop) and elevated administrators; remote shells such as SSH are refused.");
+            }
             if (requirePrivilegedServer && OperatingSystem.IsWindows() && !IsOwnedBySystemOrAdmins(pipe))
                 throw new HelperException(IpcErrorCode.Unauthorized, "The helper pipe is not owned by the system. Refusing to use it.");
             // Owner alone isn't enough: any administrator's process could create the pipe while the service is stopped.

@@ -12,10 +12,19 @@ namespace Spruce.Helper;
 /// <see cref="HeldFileMover"/> (by handle, never over anything, never through a link).
 /// A hold made before manifests existed (or one whose cleanup was cut short) is read from the files on disk; its owner
 /// is unknown unless the unsealed manifest names it, so it is administrators only.
+/// Not trusted on the folder's say-so alone (an installer could have made %ProgramData%\Spruce\holding with
+/// ProgramData's user-writable permissions before the service first ran): a run folder or manifest that anyone but
+/// SYSTEM, Administrators or TrustedInstaller owns or can write is ignored (<paramref name="isTrusted"/>), and a file only
+/// goes back to a place a helper cleanup rule cleans, worked out again from the catalog (<paramref name="mayRestoreTo"/>).
+/// Expiry follows the wall clock, except while <paramref name="clock"/> holds it back after a jump forward: then a hold
+/// past its 7 days is still listed and restorable (the purge keeps it too).
 /// </summary>
-internal sealed class HelperHoldings(string holdingRoot, TimeProvider time, Func<string, string, PutBack>? mover = null)
+internal sealed class HelperHoldings(string holdingRoot, TimeProvider time, Func<string, string, PutBack>? mover = null,
+    Func<string, bool>? mayRestoreTo = null, Func<string, bool>? isTrusted = null, PurgeClock? clock = null)
 {
     private readonly Func<string, string, PutBack> _move = mover ?? HeldFileMover.Restore;
+    private readonly Func<string, bool> _mayRestoreTo = mayRestoreTo ?? (_ => false);
+    private readonly Func<string, bool> _isTrusted = isTrusted ?? SecureDirectory.IsTrusted;
 
     private sealed record Run(string RunId, string Dir, string? OwnerSid, DateTimeOffset HeldUtc, DateTimeOffset CreatedUtc,
         IReadOnlyList<HoldManifestItem> Items, bool FromManifest);
@@ -54,6 +63,9 @@ internal sealed class HelperHoldings(string holdingRoot, TimeProvider time, Func
         }
     }
 
+    private bool Expired(DateTimeOffset createdUtc, DateTimeOffset now) =>
+        HoldingRules.IsExpired(createdUtc, now) && clock?.HoldsBack(now) != true;
+
     // ---- listHoldings ----
 
     public HoldingListResult List(ClientIdentity caller)
@@ -62,7 +74,7 @@ internal sealed class HelperHoldings(string holdingRoot, TimeProvider time, Func
         var list = new List<HoldingInfo>();
         foreach (var run in Runs())
         {
-            if (!HoldingRules.MaySee(run.OwnerSid, caller) || HoldingRules.IsExpired(run.CreatedUtc, now)) continue;
+            if (!HoldingRules.MaySee(run.OwnerSid, caller) || Expired(run.CreatedUtc, now)) continue;
             var present = run.Items.Where(i => File.Exists(Path.Join(run.Dir, i.Held))).ToList();
             if (present.Count == 0) continue;
             list.Add(HoldingRules.ToInfo(run.RunId, run.HeldUtc, run.CreatedUtc, present, caller));
@@ -77,7 +89,7 @@ internal sealed class HelperHoldings(string holdingRoot, TimeProvider time, Func
         var run = LoadRun(request.RunId);
         // Someone else's hold answers exactly like a missing one.
         if (run is null || !HoldingRules.MaySee(run.OwnerSid, ctx.Client)) throw new HelperException(IpcErrorCode.NotFound, "No such hold.");
-        if (HoldingRules.IsExpired(run.CreatedUtc, time.GetUtcNow()))
+        if (Expired(run.CreatedUtc, time.GetUtcNow()))
             throw new HelperException(IpcErrorCode.Expired, "This hold is past its 7 days and is being cleared.");
 
         var picked = HoldingRules.Select(run.Items, request.ItemIds);
@@ -121,6 +133,8 @@ internal sealed class HelperHoldings(string holdingRoot, TimeProvider time, Func
             return PutBack.Fail("Spruce can't tell where this file came from.");
         if (HoldingRules.IsSameOrUnder(item.Original, HelperPaths.DataRoot) || HoldingRules.IsSameOrUnder(item.Original, HelperPaths.InstallRoot))
             return PutBack.Fail("Spruce doesn't put files into its own folders.");
+        if (!_mayRestoreTo(item.Original))
+            return PutBack.Fail("Spruce only puts files back into the folders its cleanup rules clean.");
         var held = Path.Join(runDir, item.Held);
         if (!HoldingRules.IsSameOrUnder(held, runDir)) return PutBack.Fail("Spruce can't tell where this file came from.");
         try
@@ -169,9 +183,10 @@ internal sealed class HelperHoldings(string holdingRoot, TimeProvider time, Func
         try
         {
             var info = new DirectoryInfo(dir);
-            if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
+            if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint) || !_isTrusted(dir)) return null;
             var created = new DateTimeOffset(info.CreationTimeUtc, TimeSpan.Zero);
             var manifestPath = Path.Join(dir, HoldingRules.ManifestName);
+            if (File.Exists(manifestPath) && !_isTrusted(manifestPath)) return null; // not written by the helper
             var manifest = File.Exists(manifestPath) ? HoldingRules.Parse(File.ReadAllText(manifestPath)) : null;
             if (manifest?.Items is { } items)
                 return new Run(runId, dir, manifest.OwnerSid, manifest.HeldUtc, created, items, FromManifest: true);

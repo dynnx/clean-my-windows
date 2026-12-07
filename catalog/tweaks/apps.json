@@ -4,7 +4,7 @@
     "module": "applications",
     "group": "Apps",
     "name": "Uninstall OneDrive",
-    "description": "Uninstalls the OneDrive app and unlinks it. Files already in your OneDrive folder stay where they are.",
+    "description": "Uninstalls the OneDrive app. Files already downloaded to your OneDrive folder stay there; online-only files (the cloud icon) aren't on this PC, so make them available offline first. Refused while Desktop, Documents or Pictures are backed up to OneDrive. Undo reinstalls OneDrive; you sign in again yourself.",
     "risk": "moderate",
     "kind": "action",
     "needsAdmin": false,
@@ -15,25 +15,22 @@
     "steps": [
       {
         "type": "command",
-        "file": "winget.exe",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "args": [
-          "uninstall",
-          "--id",
-          "Microsoft.OneDrive",
-          "-e",
-          "--silent",
-          "--accept-source-agreements"
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$u=Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders'; $o=$env:OneDrive; if ($o -and @(@($u.Desktop,$u.Personal,$u.'My Pictures') | Where-Object { $_ -and [Environment]::ExpandEnvironmentVariables($_).StartsWith($o, [StringComparison]::OrdinalIgnoreCase) }).Count) { 'Your Desktop, Documents or Pictures are backed up to OneDrive. Stop that backup in OneDrive settings first, so the folders come back to this PC.'; exit 3 }; & (Join-Path $env:LOCALAPPDATA 'Microsoft\\WindowsApps\\winget.exe') uninstall --id Microsoft.OneDrive -e --silent --accept-source-agreements; exit $LASTEXITCODE"
         ],
         "undoArgs": [
-          "install",
-          "--id",
-          "Microsoft.OneDrive",
-          "-e",
-          "--source",
-          "winget",
-          "--silent",
-          "--accept-source-agreements",
-          "--accept-package-agreements"
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:LOCALAPPDATA 'Microsoft\\WindowsApps\\winget.exe') install --id Microsoft.OneDrive -e --source winget --silent --accept-source-agreements --accept-package-agreements; exit $LASTEXITCODE"
         ],
         "timeoutSeconds": 600
       }
@@ -136,7 +133,7 @@
     "module": "applications",
     "group": "Apps",
     "name": "Remove the Cortana app",
-    "description": "Removes the retired Cortana app (mostly Windows 10).",
+    "description": "Removes the retired Cortana app (mostly Windows 10). It is no longer in the Microsoft Store, so it can't be reinstalled once removed.",
     "risk": "safe",
     "kind": "toggle",
     "source": {

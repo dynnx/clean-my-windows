@@ -24,10 +24,20 @@ internal sealed class LocalTweaks
     public LocalTweaks(ClientRuntime rt)
     {
         _rt = rt;
-        _journal = new Lazy<UndoJournal>(() => new UndoJournal(rt.Options.JournalDirectory, rt.Time), LazyThreadSafetyMode.ExecutionAndPublication);
+        _journal = new Lazy<UndoJournal>(() => new UndoJournal(rt.Options.JournalDirectory, rt.Time)
+        {
+            // The journal is in the user's own folder: a record is only acted on when it is exactly the catalogue step
+            // this side runs (HKCU, a Store app, a catalogue command), so a planted record can't make an elevated
+            // Spruce write HKLM or run another program.
+            EntryRefusal = JournalTrust.MatchCatalog(LocalDefinition, perUserOnly: true),
+        }, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public UndoJournal Journal => _journal.Value;
+
+    /// <summary>A tweak as this side runs it (its user part), or null for one that only the helper runs.</summary>
+    internal TweakDefinition? LocalDefinition(string id) =>
+        _rt.Catalog.Tweak(id) is { } t && TweakRouting.Route(t) != TweakRoute.Helper ? TweakRouting.UserPart(t) : null;
 
     private (TweakEngine Engine, HelperRestorePoints RestorePoints) Engine()
     {

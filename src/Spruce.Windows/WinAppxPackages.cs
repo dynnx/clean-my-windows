@@ -31,35 +31,9 @@ public sealed partial class WinAppxPackages : IAppxPackages
         "Microsoft.VCLibs.140.00",
     };
 
-    /// <summary>Package name → Microsoft Store product id, for reinstall through "winget install -s msstore".</summary>
-    internal static readonly Dictionary<string, string> DefaultStoreIds = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Microsoft.BingNews"] = "9WZDNCRFHVFW",
-        ["Microsoft.BingWeather"] = "9WZDNCRFJ3Q2",
-        ["Microsoft.WindowsCalculator"] = "9WZDNCRFHVN5",
-        ["Microsoft.MicrosoftSolitaireCollection"] = "9WZDNCRFHWD2",
-        ["Microsoft.ZuneMusic"] = "9WZDNCRFJ3PT",
-        ["Microsoft.ZuneVideo"] = "9WZDNCRFJ3P2",
-        ["Microsoft.WindowsAlarms"] = "9WZDNCRFJ3PR",
-        ["Microsoft.WindowsCamera"] = "9WZDNCRFJBBG",
-        ["microsoft.windowscommunicationsapps"] = "9WZDNCRFHVQM",
-        ["Microsoft.GetHelp"] = "9PKDZBMV1H3T",
-        ["Microsoft.Paint"] = "9PCFS5B6T72H",
-        ["Microsoft.ScreenSketch"] = "9MZ95KL8MR0L",
-        ["Microsoft.WindowsNotepad"] = "9MSMLRH6LZF3",
-        ["Microsoft.WindowsSoundRecorder"] = "9WZDNCRFHWKN",
-        ["Microsoft.Windows.Photos"] = "9WZDNCRFJBH4",
-        ["Microsoft.Todos"] = "9NBLGGH5R558",
-        ["Microsoft.PowerAutomateDesktop"] = "9NFTCH6J7FHV",
-        ["Microsoft.MicrosoftStickyNotes"] = "9NBLGGH4QGHW",
-        ["Microsoft.GamingApp"] = "9MV0B5HZVK9Z",
-        ["Microsoft.YourPhone"] = "9NMPJ99VJBWV",
-        ["Clipchamp.Clipchamp"] = "9P1J8S7CCWWT",
-        ["Microsoft.MicrosoftOfficeHub"] = "9WZDNCRD29V9",
-        ["Microsoft.WindowsFeedbackHub"] = "9NBLGGH4R32N",
-        ["Microsoft.WindowsMaps"] = "9WZDNCRDTBVB",
-        ["MicrosoftCorporationII.QuickAssist"] = "9P7BP5VNWKX5",
-    };
+    /// <summary>Package name → Microsoft Store product id, for reinstall through "winget install -s msstore"
+    /// (<see cref="StoreAppIds"/>, shared with the catalog tests).</summary>
+    internal static readonly Dictionary<string, string> DefaultStoreIds = new(StoreAppIds.Known, StringComparer.OrdinalIgnoreCase);
 
     private readonly IProcessRunner _runner;
     private readonly Dictionary<string, string> _storeIds;

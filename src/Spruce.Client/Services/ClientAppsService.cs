@@ -1,6 +1,8 @@
 using Spruce.Client.Catalog;
 using Spruce.Client.Helper;
 using Spruce.Core.Abstractions;
+using Spruce.Core.Cleanup;
+using Spruce.Core.IO;
 using Spruce.Ipc;
 using Spruce.Presentation.Infrastructure;
 using M = Spruce.Presentation.Models;
@@ -42,7 +44,9 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         {
             var id = $"lo:{i}";
             map[id] = found[i];
-            list.Add(new M.AppLeftover(id, Kind(found[i].Kind), found[i].Path, found[i].SizeBytes, CanRemoveAsUser(found[i])));
+            // Folders are offered unticked: a guess about a folder that may hold someone's data should be a choice.
+            list.Add(new M.AppLeftover(id, Kind(found[i].Kind), found[i].Path, found[i].SizeBytes,
+                CanRemoveAsUser(found[i]) && found[i].Kind != LeftoverKind.Folder));
         }
         rt.Apps.RememberLeftovers(appId, map);
         return list;
@@ -65,6 +69,17 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         if (l.Kind is LeftoverKind.Service or LeftoverKind.ScheduledTask) return false;
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
         return !string.IsNullOrEmpty(profile) && l.Path.StartsWith(profile.TrimEnd('\\') + @"\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Last check before a leftover goes to the Recycle Bin: never a protected folder, a profile or AppData
+    /// root, or anything else PathGuard refuses, whatever the inventory reported.</summary>
+    private string? LeftoverRefusal(string path)
+    {
+        if (!WinPath.TryNormalize(path, out var n)) return "Not a plain absolute path";
+        var guard = new PathGuard(rt.System.Core.Files);
+        if (guard.ProtectedReason(n) is { } why) return why;
+        if (!guard.CanRemoveDirectory(n)) return "Too broad";
+        return null;
     }
 
     public async Task<M.OperationResult> UninstallAsync(string appId, IReadOnlyCollection<string> leftoverIds, IProgress<double>? progress, CancellationToken ct)
@@ -97,6 +112,7 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         foreach (var l in list)
         {
             if (!CanRemoveAsUser(l)) { bad++; continue; }
+            if (l.Kind is LeftoverKind.Folder or LeftoverKind.File && LeftoverRefusal(l.Path) is not null) { bad++; continue; }
             try
             {
                 if (l.Kind == LeftoverKind.RegistryKey)

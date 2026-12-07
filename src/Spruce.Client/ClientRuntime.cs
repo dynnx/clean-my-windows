@@ -38,7 +38,7 @@ public sealed class ClientRuntime
         Standby = standby;
         WingetInventory = wingetInventory ?? new WingetInventory(system.Core.Processes, Time);
         History = new LocalHistory(options.HistoryPath);
-        Holding = new HoldingStore(options.HoldingDirectory);
+        Holding = new HoldingStore(options.HoldingDirectory, HoldRestoreRefusal);
         MaintenanceDates = new MaintenanceDates(options.MaintenanceDatesPath);
     }
 
@@ -58,6 +58,25 @@ public sealed class ClientRuntime
     public MaintenanceDates MaintenanceDates { get; }
 
     public DateTimeOffset Now => Time.GetLocalNow();
+
+    /// <summary>Why a held file may not go back to <paramref name="original"/>, or null. The hold sits in this user's
+    /// %LocalAppData%, where any program they run can plant files and edit the manifest. Spruce running as administrator
+    /// would carry that write anywhere (a UAC bypass), so an elevated Spruce doesn't put files back at all; otherwise a
+    /// file only goes back to a folder one of Spruce's own (per-user) cleanup rules cleans, never through a link, and
+    /// never to a place the cleanup guard protects.</summary>
+    internal string? HoldRestoreRefusal(string original)
+    {
+        if (System.Core.Info.IsElevated)
+            return "Spruce is running as administrator. Put held files back from a Spruce window that isn't run as administrator.";
+        if (!WinPath.TryNormalize(original, out var n)) return "Not a plain path.";
+        var guard = new Spruce.Core.Cleanup.PathGuard(System.Core.Files, Options.HoldingDirectory);
+        if (guard.FileRefusal(n) is { } why) return why;
+        if (!Catalog.Junk.Any(r => !r.NeedsAdmin && Spruce.Core.Cleanup.JunkRoots.Covers(System.Core.Files, r, n)))
+            return "Spruce only puts files back into the folders its cleanup rules clean.";
+        if (WinPath.Parent(n) is { } parent && Spruce.Core.Cleanup.JunkRoots.CrossesReparsePoint(ReparseProbe, parent))
+            return "A link is in the way.";
+        return null;
+    }
 
     /// <summary>Expert mode from Settings, read at the moment of each change (the helper checks it again).</summary>
     public bool ExpertMode => Settings.Load().ExpertMode;

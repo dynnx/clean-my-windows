@@ -112,6 +112,7 @@ internal sealed class HoldingRedirectFs(FakeFileSystem inner) : IFileSystem
     public IEnumerable<FileEntry> EnumerateFiles(string root, string pattern, bool recursive) => inner.EnumerateFiles(root, pattern, recursive);
     public IEnumerable<string> ExpandDirectoryGlob(string pathWithWildcards) => inner.ExpandDirectoryGlob(pathWithWildcards);
     public FileEntry? GetFileEntry(string path) => inner.GetFileEntry(path);
+    public IReadOnlyList<string> ProfileFolders() => inner.ProfileFolders();
     public bool TryDeleteFile(string path) => inner.TryDeleteFile(path);
     public bool TryDeleteEmptyDirectory(string path) => inner.TryDeleteEmptyDirectory(path);
     public bool TryMoveToHolding(string path, string holdingRoot, out string? heldPath)

@@ -10,7 +10,7 @@ namespace Spruce.Core.Journal;
 /// <summary>
 /// Append-only journal of tweak runs. One JSON-lines file per run ("run-&lt;id&gt;.jsonl") in the journal folder
 /// (%ProgramData%\Spruce\journal on Windows). Lines are only ever added; every write replaces the file atomically
-/// (write a temp file beside it, then rename over), so a crash leaves either the old or the new file, never half a line.
+/// (write a temp file beside it, then rename over it, the rename written through to disk: DurableFile), so a crash leaves either the old or the new file, never half a line.
 /// Thread-safe.
 /// </summary>
 public sealed class UndoJournal
@@ -31,6 +31,13 @@ public sealed class UndoJournal
     private readonly Dictionary<string, List<string>> _lines = new(StringComparer.Ordinal);
 
     public string Directory => _dir;
+
+    /// <summary>Why an entry may not be acted on (null = it may). Entries it refuses are never undone, never used as the
+    /// prior for turning a toggle off, and never count as another tweak holding a setting. The client sets it
+    /// (<see cref="JournalTrust"/>): its journal is in a folder the user's programs can write.</summary>
+    public Func<JournalEntry, string?>? EntryRefusal { get; init; }
+
+    private bool Refused(JournalEntry e) => EntryRefusal?.Invoke(e) is not null;
 
     public UndoJournal(string directory, TimeProvider? clock = null)
     {
@@ -142,7 +149,7 @@ public sealed class UndoJournal
         foreach (var run in ListRuns())
             foreach (var e in run.Entries.Reverse())
             {
-                if (e.TweakId != tweakId || e.StepIndex != stepIndex || e.Undone) continue;
+                if (e.TweakId != tweakId || e.StepIndex != stepIndex || e.Undone || Refused(e)) continue;
                 if (e.Ok == false && e.Prior is CommandState) continue;
                 if (IsPerUser(e.Prior) && !string.Equals(run.OwnerSid, ownerSid, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!e.TurnOn) return null; // a later OFF already happened; anything older is stale
@@ -165,7 +172,7 @@ public sealed class UndoJournal
         foreach (var run in ListRuns())
             foreach (var e in run.Entries.Reverse())
             {
-                if (seen.Contains(e.TweakId) || TargetKey(e.Prior) != key) continue;
+                if (seen.Contains(e.TweakId) || TargetKey(e.Prior) != key || Refused(e)) continue;
                 if (IsPerUser(e.Prior) && !string.Equals(run.OwnerSid, ownerSid, StringComparison.OrdinalIgnoreCase)) continue;
                 seen.Add(e.TweakId);
                 // Only while the value is still what that tweak left: if this tweak overwrote it later (prefer-ipv4 on,
@@ -173,6 +180,23 @@ public sealed class UndoJournal
                 if (e.TurnOn && !e.Undone && e.Ok != false && e.After is { } left && SameTargetState(left, target)) return e.TweakName;
             }
         return null;
+    }
+
+    /// <summary>Whether a Spruce run (any tweak, not undone) really changed the target <paramref name="target"/> describes:
+    /// an ON whose after-state differs from its prior. A value that was already there when Spruce "applied" it (set by
+    /// Group Policy or Intune) doesn't count, so turning a policy off never deletes what the organisation set.</summary>
+    public bool SpruceChanged(StepState target, string? ownerSid = null)
+    {
+        var key = TargetKey(target);
+        if (key is null) return false;
+        foreach (var run in ListRuns())
+            foreach (var e in run.Entries)
+            {
+                if (!e.TurnOn || e.Undone || e.Ok == false || TargetKey(e.Prior) != key || Refused(e)) continue;
+                if (IsPerUser(e.Prior) && !string.Equals(run.OwnerSid, ownerSid, StringComparison.OrdinalIgnoreCase)) continue;
+                if (e.After is { } after && !SameTargetState(e.Prior, after)) return true;
+            }
+        return false;
     }
 
     /// <summary>Before and after are the same in every way undo could restore (keys excluded: their trees can differ).</summary>
@@ -233,6 +257,12 @@ public sealed class UndoJournal
         {
             ct.ThrowIfCancellationRequested();
             if (e.Undone) { skipped++; continue; }
+            if (EntryRefusal?.Invoke(e) is { } refusal)
+            {
+                failures.Add(new UndoFailure(e.EntryId, e.TweakId, refusal));
+                progress?.Report(++done / (double)todo.Count);
+                continue;
+            }
             if (e.After is { } same && NothingChanged(e.Prior, same))
             {
                 // The step left things exactly as it found them (an OFF that left a value another tweak still holds):
@@ -248,6 +278,10 @@ public sealed class UndoJournal
                 // left it, it is left alone and reported (the user can still use System Restore).
                 if (e.After is { } left && StepOps.StillAsLeft(left, sys) == false)
                     throw new InvalidOperationException($"{e.Description}: changed since this run (by you, Windows or another program), so it was left as it is.");
+                // Another tweak that is still on set the same thing to the same value (copilot / windows-ai both set
+                // TurnOffWindowsCopilot): undoing this run must not switch it back under that tweak.
+                if (e.TurnOn && e.After is { } held && HeldByOtherTweak(e.TweakId, held, run.OwnerSid) is { } other)
+                    throw new InvalidOperationException($"{e.Description}: left as it is, because \"{other}\" is still on and uses the same setting. Turn that off first.");
                 await StepOps.RestoreAsync(e.Prior, e.Ok, sys, ct, after: e.After).ConfigureAwait(false);
                 MarkUndone(runId, e.EntryId, true, null);
                 restored++;
@@ -283,7 +317,7 @@ public sealed class UndoJournal
             fs.Write(bytes);
             fs.Flush(true);
         }
-        File.Move(tmp, path, overwrite: true);
+        Spruce.Core.IO.DurableFile.Replace(tmp, path); // the rename itself reaches the disk before the step is applied
         records.Add(rec);
         lines.Add(line);
     }

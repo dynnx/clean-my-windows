@@ -208,7 +208,7 @@
     "description": "New File Explorer windows open on This PC instead of Home or Quick access.",
     "risk": "safe",
     "kind": "toggle",
-    "needsAdmin": false,
+    "needsAdmin": true,
     "source": {
       "repo": "spruce"
     },

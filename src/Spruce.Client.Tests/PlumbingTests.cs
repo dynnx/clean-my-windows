@@ -3,6 +3,7 @@ using Spruce.Client.Helper;
 using Spruce.Client.Platform;
 using Spruce.Client.Services;
 using Spruce.Client.State;
+using Spruce.Core.Cleanup;
 using Spruce.Core.Abstractions;
 using Spruce.Ipc;
 using Spruce.Presentation.Services;
@@ -138,22 +139,121 @@ public class PlumbingTests
     [Fact]
     public void Restore_uses_the_recorded_original_name_not_the_renamed_held_copy()
     {
+        // The hold mirrors real Windows paths (<run>\C\Users\...), so the put-back itself only runs on Windows.
+        if (!OperatingSystem.IsWindows()) return;
         var root = Path.Combine(Path.GetTempPath(), "spruce-hold-tests", Guid.NewGuid().ToString("N"));
         var home = Path.Combine(root, "home");
         try
         {
-            var store = new HoldingStore(Path.Combine(root, "hold"));
+            var store = new HoldingStore(Path.Combine(root, "hold"), restoreRefusal: _ => null);
             var now = DateTimeOffset.UtcNow;
             var run = store.NewRun(now);
-            var heldRel = Path.Combine("C", "Users", "bob", "x (2).tmp");
-            Directory.CreateDirectory(Path.Combine(run, "C", "Users", "bob"));
-            File.WriteAllBytes(Path.Combine(run, heldRel), new byte[7]);
             var original = Path.Combine(home, "x.tmp");
+            var heldRel = Path.Combine(original[..1], Path.GetDirectoryName(original)![3..], "x (2).tmp");
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(run, heldRel))!);
+            File.WriteAllBytes(Path.Combine(run, heldRel), new byte[7]);
             store.Seal(run, new HoldingStore.Manifest(now, now.AddDays(7), 7, 1, [new HoldingStore.HeldFile(original, heldRel)]));
 
             var r = store.Restore(Path.GetFileName(run));
             Assert.Equal(1, r.Restored);
             Assert.True(File.Exists(original));
+        }
+        finally { try { Directory.Delete(root, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void A_manifest_cannot_send_a_held_file_to_another_folder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "spruce-hold-tests", Guid.NewGuid().ToString("N"));
+        var elsewhere = Path.Combine(root, "elsewhere");
+        try
+        {
+            var store = new HoldingStore(Path.Combine(root, "hold"), restoreRefusal: _ => null);
+            var now = DateTimeOffset.UtcNow;
+            var run = store.NewRun(now);
+            var heldRel = Path.Combine("C", "Users", "bob", "AppData", "Local", "Temp", "x.dll");
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(run, heldRel))!);
+            File.WriteAllBytes(Path.Combine(run, heldRel), new byte[7]);
+            // Any program the user runs can rewrite the manifest: it names a different folder for the file.
+            var planted = Path.Combine(elsewhere, "x.dll");
+            store.Seal(run, new HoldingStore.Manifest(now, now.AddDays(7), 7, 1, [new HoldingStore.HeldFile(planted, heldRel)]));
+
+            var r = store.Restore(Path.GetFileName(run));
+            Assert.Equal(0, r.Restored);
+            Assert.Equal(1, r.Failed);
+            Assert.False(File.Exists(planted));
+            Assert.True(File.Exists(Path.Combine(run, heldRel)));
+        }
+        finally { try { Directory.Delete(root, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void Restore_puts_nothing_back_where_the_refusal_says_no()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "spruce-hold-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var asked = new List<string>();
+            foreach (var store in new[]
+                     {
+                         new HoldingStore(Path.Combine(root, "a")), // no refusal given: nothing goes back
+                         new HoldingStore(Path.Combine(root, "b"), p => { asked.Add(p); return "not a cleaned folder"; }),
+                     })
+            {
+                var now = DateTimeOffset.UtcNow;
+                var run = store.NewRun(now);
+                var heldRel = Path.Combine("C", "Windows", "System32", "x.dll");
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(run, heldRel))!);
+                File.WriteAllBytes(Path.Combine(run, heldRel), new byte[3]);
+                store.Seal(run, new HoldingStore.Manifest(now, now.AddDays(7), 3, 1));
+
+                var r = store.Restore(Path.GetFileName(run));
+                Assert.Equal((0, 1), (r.Restored, r.Failed));
+                Assert.True(File.Exists(Path.Combine(run, heldRel)));
+            }
+            Assert.Equal(@"C:\Windows\System32\x.dll", Assert.Single(asked));
+        }
+        finally { try { Directory.Delete(root, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void Expired_holds_are_kept_when_the_clock_jumped_forward()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "spruce-hold-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new HoldingStore(root);
+            var now = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+            var a = store.NewRun(now);
+            store.Seal(a, new HoldingStore.Manifest(now, now.AddDays(7), 100, 2));
+            Assert.Single(store.List(now));
+
+            // A bad time sync moves the clock 60 days ahead: the hold has "expired", but it stays for the grace week.
+            var jumped = now.AddDays(60);
+            var kept = Assert.Single(store.List(jumped));
+            Assert.Equal(jumped + PurgeClock.Grace, kept.ExpiresAt);
+            Assert.True(Directory.Exists(a));
+
+            // Once the grace week has really passed, it goes.
+            Assert.Empty(store.List(jumped + PurgeClock.Grace + TimeSpan.FromMinutes(1)));
+            Assert.False(Directory.Exists(a));
+        }
+        finally { try { Directory.Delete(root, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void An_unreadable_manifest_with_no_files_is_not_deleted()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "spruce-hold-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new HoldingStore(root);
+            var now = DateTimeOffset.UtcNow;
+            var run = store.NewRun(now.AddDays(-3));
+            File.WriteAllText(Path.Combine(run, HoldingStore.ManifestName), "{ half-written");
+            Directory.SetCreationTimeUtc(run, now.AddDays(-3).UtcDateTime);
+            store.List(now);
+            Assert.True(Directory.Exists(run));
         }
         finally { try { Directory.Delete(root, true); } catch (IOException) { } }
     }

@@ -311,7 +311,8 @@ public sealed class TweakEngine
             try
             {
                 if (change.TurnOn) await StepOps.ApplyOnAsync(step, _sys, ct).ConfigureAwait(false);
-                else await StepOps.ApplyOffAsync(step, journalPrior, _sys, ct).ConfigureAwait(false);
+                else await StepOps.ApplyOffAsync(step, journalPrior, _sys, ct,
+                    spruceChangedIt: journalPrior is not null || _journal.SpruceChanged(prior, ownerSid)).ConfigureAwait(false);
                 StepState? after = null;
                 try { after = step is CommandStep ? null : StepOps.Capture(step, _sys); } catch (Exception e) when (e is not OperationCanceledException) { }
                 _journal.AppendResult(runId, entryId, true, null, after);
