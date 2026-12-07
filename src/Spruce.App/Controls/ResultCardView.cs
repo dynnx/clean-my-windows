@@ -9,7 +9,7 @@ using Spruce.Presentation.ViewModels;
 namespace Spruce.App.Controls;
 
 /// <summary>
-/// One result card (DESIGN.md §1.6, §2): white 12% glass, radius 18, a small dial, the module label, a big number
+/// One result card (DESIGN.md §1.6, §2): white 12% glass, radius 18, the module label, a small dial beside, a big number
 /// with its unit, one line of detail and a "Review details" link. While running the number counts down (the
 /// view-model's DisplayValue) and a small check appears when the card's part is done.
 /// </summary>
@@ -28,32 +28,47 @@ public sealed partial class ResultCardView : UserControl
     public ResultCardView(ResultCardViewModel card, Action<string>? onReview, bool holiday)
     {
         _card = card;
-        // Rows: label (+ dial at the top right), big number, one line of detail, the link pinned to the bottom.
+        // Rows: label, big number (+ dial beside it), one line of detail, the link pinned to the bottom.
         var g = Ui.Rows(Ui.Auto, Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
 
         var labelRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
         var icon = Icons.ForKey(card.Key);
         if (icon is not null) labelRow.Children.Add(Icons.Create(icon, 15, Ui.White(0.85)));
         labelRow.Children.Add(Ui.Text(card.Label, 13.5, 0.88, semibold: true));
-        var head = Ui.Columns(Ui.Star(), Ui.Auto);
-        head.ColumnSpacing = 6;
-        head.MinHeight = 22;
-        head.Children.Add(labelRow.At(0, 0));
-        if (card.HasRing)
-        {
-            _ring.Set(card.Ring ?? 0);
-            _ring.VerticalAlignment = VerticalAlignment.Top;
-            _ring.Margin = new Thickness(0, -4, -4, -12);
-            head.Children.Add(_ring.At(0, 1));
-        }
-        g.Children.Add(head.At(0));
+        // The label row gets the card's full width; the dial sits beside the big number, where the number already
+        // shrinks to fit, so narrow cards never cut the label ("Protectio", "My Clutte").
+        labelRow.MinHeight = 22;
+        g.Children.Add(labelRow.At(0));
 
         // The number shrinks to the card's width rather than being cut ("16.75 GB" in a narrow card).
         var valueRow = new StackPanel { Orientation = Orientation.Horizontal };
         valueRow.Children.Add(_value);
         valueRow.Children.Add(_unit);
-        var valueBox = new Viewbox { Child = valueRow, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Height = 38, Margin = new Thickness(0, 10, 0, 0) };
-        g.Children.Add(valueBox.At(1));
+        var valueBox = new Viewbox { Child = valueRow, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Height = 38 };
+        _done = new Border
+        {
+            Width = 22,
+            Height = 22,
+            CornerRadius = new CornerRadius(11),
+            Background = Ui.White(0.95),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = Icons.Create("check", 14, Ui.Brush("#1D1A2C"), 2.6),
+            Visibility = Visibility.Collapsed,
+        };
+        var valueLine = Ui.Columns(Ui.Star(), Ui.Auto);
+        valueLine.ColumnSpacing = 6;
+        valueLine.Margin = new Thickness(0, 10, -4, 0);
+        valueLine.Children.Add(valueBox.At(0, 0));
+        var dialCell = new Grid { Width = 38, Height = 38, VerticalAlignment = VerticalAlignment.Center };
+        if (card.HasRing)
+        {
+            _ring.Set(card.Ring ?? 0);
+            dialCell.Children.Add(_ring);
+        }
+        dialCell.Children.Add(_done);
+        valueLine.Children.Add(dialCell.At(0, 1));
+        g.Children.Add(valueLine.At(1));
         var sub = Ui.Text(card.Sub, 12.5, 0.72);
         sub.Margin = new Thickness(0, 3, 0, 0);
         g.Children.Add(sub.At(2));
@@ -73,24 +88,9 @@ public sealed partial class ResultCardView : UserControl
             g.Children.Add(link.At(4));
         }
 
-        _done = new Border
-        {
-            Width = 22,
-            Height = 22,
-            CornerRadius = new CornerRadius(11),
-            Background = Ui.White(0.95),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Child = Icons.Create("check", 14, Ui.Brush("#1D1A2C"), 2.6),
-            Visibility = Visibility.Collapsed,
-        };
-
         var cardBorder = Ui.Card(g, padding: new Thickness(16, 14, 14, 10));
         var host = new Grid { MaxWidth = MaxCardWidth, Height = CardHeight };
         host.Children.Add(cardBorder);
-        var doneHost = new Grid { Margin = new Thickness(0, 12, 12, 0) };
-        doneHost.Children.Add(_done);
-        host.Children.Add(doneHost);
         Cap = SnowCap.Attach(host, 180, -8);
         host.SizeChanged += (_, e) => Cap.SetWidth(Math.Max(60, e.NewSize.Width - 12));
         Cap.SetActive(holiday);
