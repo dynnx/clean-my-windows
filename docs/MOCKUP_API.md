@@ -27,7 +27,7 @@ S.state              // {holidayMode:'auto'|'on'|'off', holiday:boolean, snow:bo
 S.on(evt, fn)        // events: 'theme' (holiday/colours changed), 'route'
 S.set(key, value)    // updates S.state, persists to localStorage in try/catch, emits 'theme' when relevant
 
-S.sfx.tock() .tick(mul?) .scan() .found() .sweep() .done() .poof() .error() .toggle(on) .open() .close() .select()
+S.sfx.tock() .tick(mul?) .scan() .found() .sweep() .done() .poof() .error() .toggle(on) .open() .close() .select() .squish()
      // all synthesised; holiday layers added automatically when S.state.holiday
 
 S.fmt.bytes(n)       // "4.21 GB", "640 MB", "12 KB"
@@ -78,6 +78,7 @@ S.flow(root, {
   done: (ctx) => ({title?, sub, stats:[{value, label}]}),
   onReview?: (cardKey) => void,
   customResults?: (container, api) => void,   // replaces the card row (Space Lens, Tweaks)
+  landing?: {title?, sub?, hsub?, feats?: [[iconName, label]]},  // overrides S.landingCopy[art] for the landing column
 })                                           // returns {reset(), state}
 
 S.toolbar(root, items)      // optional top-right pill row for a module (e.g. Applications sub-tools)
@@ -116,6 +117,15 @@ Everything above is implemented under the exact names. These extras are also ava
 - `S.ui.sheet` extra options: `cls`, `width`, `bare` (body fills the sheet, no padding/header), `dismissable:false`, `closeButton:false`, `silent`, `onClose`. An action's `onClick(api)` returning `false` keeps the sheet open.
 - `S.ui.toast` extra option: `ms` (default 4600).
 - `S.toolbar(root, items)`: items `{id, label, icon?, active?, onClick(id)}`; returned element has `set(id)`.
+
+**Two-column landing and the moving illustration (2026-12-07)**
+- The landing state follows the 2024 reference layout: the illustration sits large on the left (about 52% of the content), and a column on the right holds a big light title, one short sentence and three feature rows (40 px tinted icon tile + bold label). The round button (glossy module colour) sits at the bottom centre, partly under the window edge. Scanning, results, running and done keep the single centred column: the art glides to the top centre and shrinks, the landing column fades out, and the button rises fully into view as Stop / Run.
+- Landing copy lives in `S.landingCopy[artId] = {sub, hsub /*holiday sentence*/, feats:[[icon, label]]}` (core.js). The title is the flow's `title`. A screen can override it with `S.flow(root, {landing:{...}})`. The flow's `chips` now render as one quiet line of facts under the feature rows.
+- Landing extras (segmented controls, drive pickers, fact lines) go into `flow.extra` (the `.fl-extra` slot at the bottom of the landing column). Protection and Space Lens use it.
+- The illustration reacts to the pointer anywhere over the flow: 3D tilt (perspective 900 px, up to 12°, small translate), a specular sheen that follows the pointer (masked by the art's own silhouette), and depth parallax. A spring in requestAnimationFrame drives it and stops when settled; leaving the area springs it back. A press on the art squashes it and plays `S.sfx.squish()`. All of it is off under reduced motion (touch pointers are ignored).
+- Depth layers (art.js): every module picture is built from top-level `<g class="al-l" data-d="…">` groups: `far` (-1.15, softly out of focus props), `bk` (-0.42, ground shadow), `mid` (0, the main body), `fr` (0.95, props in front), `nr` (1.75, near props). The flow moves each group into its own stacked `<svg class="fl-ly">` (defs stay in the first one; ids are document-wide), and shifts it by `--d × pointer` so moving the mouse never repaints the SVG filters. Used anywhere else, the groups are plain `<g>` and change nothing.
+- `S.artMini(id)` → a 40 × 40 glossy 3D module icon (shown at 30 px in the sidebar rows). The sidebar has no group titles any more: one flush list of 48 px rows with 8 px gaps, Recommendations and Settings pinned at the bottom.
+- Holiday: module pictures carry fairy lights (`.al-bulb` twinkles in CSS, off under reduced motion) next to the existing snow caps, Santa hat, holly and scarf.
 
 **New helpers**
 - `S.icons` (name → 24x24 path d) and `S.icon(nameOrPathOrSvg, cls?)` → `<svg>` string. Names include every module id plus `check chevR chevL chevD chevU x plus bulb speaker mute snow gear cpu memory disk net battery folder file trash shield clock undo download bell info warn lock rocket power startup globe photo music video archive code game user eye refresh sliders calendar ban heart share more sort gift tree`.

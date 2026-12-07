@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spruce: art gallery</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #121318; color: #fff; font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+  header { padding: 28px 32px 8px; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+  h1 { font: 600 26px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0; letter-spacing: -.3px; }
+  h2 { font: 600 17px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 34px 32px 12px; }
+  .note { color: rgba(255,255,255,.6); }
+  .ctl { display: flex; gap: 8px; margin-left: auto; }
+  .ctl button { background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 6px 14px; font: inherit; cursor: pointer; }
+  .ctl button[aria-pressed="true"] { background: #fff; color: #111; }
+  .row { display: grid; grid-template-columns: 150px repeat(6, 1fr); gap: 10px; padding: 0 32px 10px; align-items: stretch; }
+  .lab { display: flex; flex-direction: column; justify-content: center; font-weight: 600; font-size: 14px; }
+  .lab small { font-weight: 400; color: rgba(255,255,255,.55); }
+  .tile { position: relative; border-radius: 18px; overflow: hidden; aspect-ratio: 1 / 1; display: grid; place-items: center; }
+  .tile::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 44%, rgba(255,255,255,.25), rgba(255,255,255,0) 58%); }
+  .tile svg.art { position: relative; width: 86%; height: 86%; }
+  .tile .cap { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: rgba(255,255,255,.75); }
+  .heads { display: grid; grid-template-columns: 150px repeat(6, 1fr); gap: 10px; padding: 0 32px 6px; color: rgba(255,255,255,.55); font-size: 12px; }
+  .named { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; padding: 0 32px; }
+  .named .tile { flex-direction: column; }
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 18px; padding: 14px 32px; margin: 0 32px; background: #1f2024; border-radius: 18px; border: 1px solid rgba(255,255,255,.08); }
+  .app { display: flex; align-items: center; gap: 12px; height: 52px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .app span { flex: 1; } .app em { font-style: normal; color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; }
+  .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; padding: 0 32px; }
+  .ph { background: #1f2024; border-radius: 14px; padding: 8px; border: 1px solid rgba(255,255,255,.08); }
+  .ph .pair { display: flex; gap: 6px; } .ph svg { border-radius: 8px; display: block; }
+  .ph div.t { margin-top: 6px; color: rgba(255,255,255,.6); font-size: 12px; }
+  .tray { display: flex; gap: 14px; padding: 0 32px 40px; }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Spruce art</h1>
+  <span class="note">All illustrations from mockup/art.js. Original inline SVG. Each module on its own colour.</span>
+  <div class="ctl">
+    <button id="bAll" aria-pressed="true">All states</button>
+    <button id="bScan">Scanning only</button>
+  </div>
+</header>
+
+<section id="mods">
+  <h2>Modules</h2>
+  <div class="heads"><div></div><div>Idle</div><div>Scanning</div><div>Done</div><div>Holiday idle</div><div>Holiday scanning</div><div>Holiday done</div></div>
+</section>
+<section><h2>Named pictures</h2><div class="named" id="named"></div></section>
+<section><h2>App icons</h2><div class="icons" id="icons"></div></section>
+<section><h2>Photos (pairs are near-duplicate shots)</h2><div class="photos" id="photos"></div></section>
+<section><h2>Tray icon</h2><div class="tray" id="tray"></div></section>
+
+<script src="art.js"></script>
+<script>
+(function () {
+  const S = window.S;
+  const G = {
+    smart: [['#3B1E8F', '#C2378B'], ['#0F3D2E', '#B3122E']],
+    cleanup: [['#0B6E4F', '#35C27E'], ['#0B4A36', '#2E9C6A']],
+    protection: [['#7A1230', '#F0525E'], ['#5E0B1D', '#D7263D']],
+    performance: [['#1A2A8C', '#7B5CFF'], ['#0D1B4C', '#3D63DD']],
+    applications: [['#0B4F9C', '#27B4E8'], ['#123A63', '#5AB6E6']],
+    clutter: [['#0E5A6B', '#3FD1C1'], ['#103F44', '#58C9B9']],
+    lens: [['#8A3B0B', '#F5A524'], ['#6B2A06', '#E8A33D']],
+    tweaks: [['#2B2F3A', '#5B6578'], ['#22262E', '#4A5160']],
+  };
+  const NAMES = { smart: 'Smart Care', cleanup: 'Cleanup', protection: 'Protection', performance: 'Performance', applications: 'Applications', clutter: 'My Clutter', lens: 'Space Lens', tweaks: 'Tweaks' };
+  const bg = (g) => `linear-gradient(135deg, ${g[0]}, ${g[1]})`;
+  const params = new URLSearchParams(location.search);
+  const only = params.get('state');
+
+  const mods = document.getElementById('mods');
+  S.artModules.forEach((id) => {
+    const row = document.createElement('div');
+    row.className = 'row'; row.dataset.id = id;
+    let html = `<div class="lab">${NAMES[id]}<small>${id}</small></div>`;
+    [false, true].forEach((hol) => ['idle', 'scanning', 'done'].forEach((st) => {
+      const s = only || st;
+      html += `<div class="tile" style="background:${bg(G[id][hol ? 1 : 0])}">${S.art(id, { state: s, holiday: hol, size: 200 })}</div>`;
+    }));
+    row.innerHTML = html;
+    mods.appendChild(row);
+  });
+
+  const namedBg = { 'shield-ok': 'protection', 'trash-full': 'cleanup', 'trash-empty': 'cleanup', box: 'applications', 'helper-lock': 'performance', gift: 'smart', tree: 'smart', 'empty-search': 'tweaks', drive: 'lens', 'photo-stack': 'clutter' };
+  const named = document.getElementById('named');
+  S.artNamed.filter((n) => n !== 'tray-icon').forEach((n) => {
+    [false, true].forEach((hol) => {
+      const st = n === 'trash-empty' ? 'done' : (only || 'idle');
+      named.insertAdjacentHTML('beforeend', `<div class="tile" style="background:${bg(G[namedBg[n]][hol ? 1 : 0])}">${S.art(n, { state: st, holiday: hol, size: 180 })}<span class="cap">${n}${hol ? ' · holiday' : ''}</span></div>`);
+    });
+  });
+
+  const apps = ['Visual Studio Code', 'Spotify', 'Steam', 'Discord', 'Zoom', 'Slack', 'Notion', 'Figma', 'Blender', 'OBS Studio', '7-Zip', 'VLC media player', 'GIMP', 'Audacity', 'Obsidian', 'Postman', 'Docker Desktop', 'Git', 'Node.js', 'Python 3.13', 'Firefox', 'Brave', 'Telegram', 'WhatsApp', 'Dropbox', 'Paint.NET', 'Notepad++', 'Krita', 'HandBrake', 'qBittorrent', 'Epic Games Launcher', 'Battle.net', 'Malwarebytes', 'Logitech G HUB', 'NVIDIA App', 'Everything', 'PowerToys', 'ShareX', 'WinRAR', 'LibreOffice'];
+  const R = (s) => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+  document.getElementById('icons').innerHTML = apps.map((a) => {
+    const mb = 40 + R(a) % 2400;
+    return `<div class="app">${S.artIcon(a)}<span>${a}</span><em>${mb > 1000 ? (mb / 1000).toFixed(2) + ' GB' : mb + ' MB'}</em></div>`;
+  }).join('');
+
+  const pairs = ['beach-1', 'mountains-1', 'lake-2', 'forest-1', 'city-1', 'snow-1', 'desert-1', 'flowers-1', 'mountains-4', 'beach-3', 'city-2', 'lake-5'];
+  document.getElementById('photos').innerHTML = pairs.map((p) =>
+    `<div class="ph"><div class="pair">${S.artPhoto(p + 'a', 120, 90)}${S.artPhoto(p + 'b', 120, 90)}</div><div class="t">${p}a · ${p}b</div></div>`).join('');
+
+  const tray = document.getElementById('tray');
+  [['#202020', 'light'], ['#F3F3F3', 'dark']].forEach((q) => {
+    tray.insertAdjacentHTML('beforeend', `<div class="bar" style="background:${q[0]}">${S.art('tray-icon', { size: 16, tone: q[1], holiday: false })}${S.art('tray-icon', { size: 24, tone: q[1], holiday: false })}${S.art('tray-icon', { size: 16, tone: q[1], holiday: true })}${S.art('tray-icon', { size: 24, tone: q[1], holiday: true })}</div>`);
+  });
+
+  const bAll = document.getElementById('bAll'), bScan = document.getElementById('bScan');
+  bAll.onclick = () => { location.search = ''; };
+  bScan.onclick = () => { location.search = '?state=scanning'; };
+  if (only === 'scanning') { bAll.setAttribute('aria-pressed', 'false'); bScan.setAttribute('aria-pressed', 'true'); }
+})();
+</script>
+</body>
+</html>

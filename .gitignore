@@ -5,3 +5,8 @@ obj/
 .DS_Store
 node_modules/
 /tools/out/
+
+# prototype capture output (large; regenerate with mockup/tests/*.js)
+/mockup/screens-shots/
+/mockup/screens/*.png
+/mockup/tests/qa/
