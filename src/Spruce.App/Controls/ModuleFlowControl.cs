@@ -54,7 +54,6 @@ public sealed partial class ModuleFlowControl : UserControl
     private readonly TextBlock _error = Ui.Sentence("", 15, 0.9);
     private readonly Grid _buttonHost = new() { HorizontalAlignment = HorizontalAlignment.Center };
     private readonly ScanButton _button = new();
-    private readonly SnowCap _buttonCap;
     private readonly TextBlock _ticker = new() { FontSize = 12.5, Foreground = Ui.White(0.72), HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 560, Height = 18, Margin = new Thickness(0, 2, 0, 0), FontFamily = new FontFamily("Cascadia Mono, Consolas") };
     private readonly Button _back;
     private readonly List<ResultCardView> _cardViews = [];
@@ -88,7 +87,6 @@ public sealed partial class ModuleFlowControl : UserControl
         _middle.Children.Add(_error);
 
         _buttonHost.Children.Add(_button);
-        _buttonCap = SnowCap.Attach(_button.CapHost, 96, -5, _button);
         _button.Command = flow.PrimaryCommand;
 
         _stage = new FlowStage(_art, _check, _texts, _middle, _buttonHost, _ticker, _landing.Root);
@@ -154,7 +152,6 @@ public sealed partial class ModuleFlowControl : UserControl
     {
         _button.SetPalette(_shell.CurrentPalette);
         _stage.SetGlow(Ui.Hex(_shell.CurrentPalette.Glow));
-        _buttonCap.SetActive(_shell.IsHoliday);
         foreach (var c in _cardViews) c.Cap.SetActive(_shell.IsHoliday);
         _art.SetArt(_options.ArtKey, _flow.ArtState, _shell.IsHoliday);
         _landing.SetPalette(_shell.CurrentPalette);
@@ -293,10 +290,12 @@ public sealed partial class ModuleFlowControl : UserControl
             Motion.SlideIn(_landing.Root, 8, 300);
     }
 
-    /// <summary>Glow behind the art (mockup .glow 620 × 520; ×1.05 on the landing; half size behind the small art).</summary>
+    /// <summary>Glow behind the art (mockup .glow 620 × 520; half size behind the small art). On the landing FlowLayout
+    /// sizes it with the art box.</summary>
     private void SizeGlow(bool landing)
     {
-        double k = landing ? 1.05 : _artSmall ? 0.5 : 1;
+        if (landing) return;
+        double k = _artSmall ? 0.5 : 1;
         _stage.Glow.Width = 620 * k;
         _stage.Glow.Height = 520 * k;
     }

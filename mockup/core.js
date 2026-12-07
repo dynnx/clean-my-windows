@@ -462,6 +462,22 @@ let scale = 1;
 /* The window is the App's design size, 1100 x 720. On a big page it sits on a little Windows desktop with a taskbar;
    when the page is about the window's size (or ?fill=1) the window fills the page and nothing else shows. */
 S.WIN = { w: 1100, h: 720 };
+/* ?win=960x640 lays the window out at another size (the App's minimum is 960 x 640), to check nothing overlaps. */
+(() => { const m = /^(\d{3,4})x(\d{3,4})$/.exec(qs.get('win') || ''); if (m) { S.WIN.w = Math.max(960, +m[1]); S.WIN.h = Math.max(640, +m[2]); } })();
+/* The landing geometry (app.css "landing", the App's FlowLayout.Landing): art box A = min(.52W, .68H) centred at
+   (max(.25W, A/2 + 4), .45H), text column from max(.53W, art right edge + 4). The art and glow move there by transform
+   from their column places (art: 250 px, top 34, origin top centre; glow: 620 x 520 centred at (W/2, 190)). */
+function landingGeo() {
+  const W = S.WIN.w - 232, H = S.WIN.h - 48, A = Math.min(.52 * W, .68 * H);
+  const cx = Math.max(.25 * W, A / 2 + 4), cy = .45 * H, tx = Math.max(.53 * W, cx + A / 2 + 4);
+  const r = document.documentElement.style, px = v => v.toFixed(1) + 'px';
+  r.setProperty('--win-w', S.WIN.w + 'px'); r.setProperty('--win-h', S.WIN.h + 'px');
+  r.setProperty('--la-tx', px(cx - W / 2)); r.setProperty('--la-ty', px(cy - A / 2 - 34)); r.setProperty('--la-s', (A / 250).toFixed(4));
+  r.setProperty('--lg-tx', px(cx - W / 2)); r.setProperty('--lg-ty', px(cy - 10 - 190)); r.setProperty('--lg-s', (1.05 * A / 347).toFixed(4));
+  r.setProperty('--lt-x', px(tx));
+  document.documentElement.classList.toggle('win-short', H < 640);
+}
+landingGeo();
 function fit() {
   const st = $('stage'); if (!st) return;
   const fill = qs.get('fill') === '1' || (qs.get('fill') !== '0' && (innerWidth < S.WIN.w + 40 || innerHeight < S.WIN.h + 84));
@@ -525,7 +541,6 @@ function buildSide() {
       { label: 'Falling snow', checked: S.state.snow, onClick: () => S.set('snow', !S.state.snow) }
     ], { side: 'bottom', align: 'end' });
   });
-  caps.add($('sidePill'), 'low');
 }
 function movePill() {
   const row = document.querySelector(`.side-row[data-id="${S.current}"]`), pill = $('sidePill'); if (!row) return;
@@ -1246,7 +1261,6 @@ S.flow = (root, o) => {
     if (S.recordRun && d.record !== false) S.recordRun({ module: S.current, title: d.historyTitle || (modById(S.current) || {}).name, stats: d.stats || [], changes: d.changes });
   }
   orb.addEventListener('click', () => ({ landing: scan, scanning: stop, results: run, running: () => {}, done: () => {} })[state]());
-  caps.add(q('.orb-cap'), 'orb', orb);
   const capi = {
     flow: el,
     run: () => run(),
@@ -1319,11 +1333,11 @@ S.flow = (root, o) => {
 /* Two canvases: the back one sits under the content (behind cards, blurred by the sidebar acrylic),
    the front one carries only a few larger flakes so headlines and labels stay clear. */
 const snow = (() => {
-  let cvs = {}, cxs = {}, flakes = [], sprites = [], crystal = null, running = false, raf = 0, last = 0, wind = 6, windT = 6, nextGust = 0, gustEnd = 0, W = 1100, H = 720, dpr = 1;
+  let cvs = {}, cxs = {}, flakes = [], sprites = [], crystal = null, running = false, raf = 0, last = 0, wind = 6, windT = 6, nextGust = 0, gustEnd = 0, W = S.WIN.w, H = S.WIN.h, dpr = 1;
   const LAYERS = [
-    { n: 70, r: [0.7, 1.5], v: [16, 26], a: [.35, .55], blur: 1.6, sway: 8, depth: .5, cv: 'back' },
-    { n: 46, r: [1.3, 2.3], v: [26, 40], a: [.55, .8], blur: .6, sway: 14, depth: .8, cv: 'back' },
-    { n: 16, r: [1.6, 2.6], v: [40, 58], a: [.7, .9], blur: 0, sway: 22, depth: 1.2, cv: 'front', crystals: .15 }
+    { n: 18, r: [0.5, 1.0], v: [10, 18], a: [.22, .38], blur: 1.6, sway: 6, depth: .5, cv: 'back' },
+    { n: 11, r: [0.8, 1.4], v: [16, 26], a: [.35, .5], blur: .6, sway: 10, depth: .8, cv: 'back' },
+    { n: 4, r: [1.1, 1.7], v: [22, 32], a: [.45, .62], blur: 0, sway: 14, depth: 1.2, cv: 'front' }
   ];
   function sprite(blur) {
     const s = document.createElement('canvas'); s.width = s.height = 64; const c = s.getContext('2d');

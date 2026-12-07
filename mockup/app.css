@@ -71,12 +71,12 @@ html.kbd :focus-visible{outline:2px solid rgba(255,255,255,.95);outline-offset:2
   transition:background .6s var(--ease)}
 .desk-wall{position:absolute;inset:0;opacity:.5;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-.stage{position:absolute;left:50%;top:calc((100% - 48px)/2);width:1100px;height:720px;margin:-360px 0 0 -550px;transform-origin:center center}
+.stage{position:absolute;left:50%;top:calc((100% - 48px)/2);width:var(--win-w,1100px);height:var(--win-h,720px);margin:calc(var(--win-h,720px) / -2) 0 0 calc(var(--win-w,1100px) / -2);transform-origin:center center}
 .desk-layer{position:absolute;inset:0;pointer-events:none;z-index:50}
 .desk-layer > *{pointer-events:auto}
 
 /* ---------------- window ---------------- */
-.win{position:relative;width:1100px;height:720px;border-radius:9px;overflow:hidden;isolation:isolate;
+.win{position:relative;width:var(--win-w,1100px);height:var(--win-h,720px);border-radius:9px;overflow:hidden;isolation:isolate;
   box-shadow:0 0 0 1px rgba(255,255,255,.09),0 2px 6px rgba(0,0,0,.3),0 32px 90px -10px rgba(0,0,0,.7),0 60px 140px -40px color-mix(in srgb, var(--c2) 45%, transparent);
   background:#111}
 
@@ -132,28 +132,28 @@ body.fill .win{border-radius:0;box-shadow:none}
    (white 7%) marks the edge. Rows 44 px on a 54 px pitch, a 23 px white glyph (or the rendered sidebar icon), a
    14 px label. The selected row: radius 12, white 8-11% fill, 1 px white 15% rim. */
 .side{position:absolute;left:0;top:0;bottom:0;width:var(--side-w);z-index:20;display:flex;flex-direction:column;
-  padding:calc(var(--tb-h) + 3px) 13px 12px 11px;background:rgba(8,0,24,.04);box-shadow:inset -1px 0 0 rgba(255,255,255,.07)}
+  padding:calc(var(--tb-h) + 3px) 9px 12px 10px;background:rgba(8,0,24,.04);box-shadow:inset -1px 0 0 rgba(255,255,255,.07)}
 .side-cap{position:absolute;left:0;right:0;top:0;height:0}
 .side-nav{position:relative;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
 .side-gap{flex:1;min-height:10px}
-.side-row{position:relative;z-index:1;display:flex;align-items:center;height:44px;flex:none;padding:0 8px 0 16px;border-radius:12px;
-  font-size:14px;font-weight:500;letter-spacing:-.003em;color:#fff;text-align:left;width:100%;transition:background .15s}
-.side-ic{width:23px;height:23px;margin-right:15px;flex:none;display:grid;place-items:center;transition:transform .35s var(--spring2)}
+.side-row{position:relative;z-index:1;display:flex;align-items:center;height:50px;flex:none;padding:0 6px 0 16px;border-radius:12px;
+  font-size:15.5px;font-weight:500;letter-spacing:-.003em;color:#fff;text-align:left;width:100%;transition:background .15s}
+.side-ic{width:26px;height:26px;margin-right:15px;flex:none;display:grid;place-items:center;transition:transform .35s var(--spring2)}
 .side-ic img{width:100%;height:100%;object-fit:contain;display:block}
-.side-ic.glyph svg{width:23px;height:23px;fill:none;stroke:rgba(255,255,255,.9);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.side-ic.glyph svg{width:26px;height:26px;fill:none;stroke:rgba(255,255,255,.9);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .side-row:active .side-ic{transform:scale(.9)}
 .side-lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .side-row:hover{background:rgba(255,255,255,.05)}
 .side-row.on:hover{background:none}
 .side-row .meta{margin-left:auto;font-size:11.5px;font-weight:500;color:var(--t3);font-variant-numeric:tabular-nums}
-.side-reco .side-lb{flex:1;letter-spacing:-.012em}
-.side-reco .side-ic{margin-right:12px}
-.side-reco .side-badge{margin-left:5px}
+.side-reco .side-lb{flex:1;letter-spacing:-.02em}
+.side-reco .side-ic{margin-right:10px}
+.side-reco .side-badge{margin-left:4px}
 .side-badge{margin-left:8px;flex:none;min-width:20px;height:18px;padding:0 6px;border-radius:9px;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;
   background:rgba(255,255,255,.16)}
 .side-badge:empty{display:none}
 html.kbd .side-row:focus-visible{outline:2px solid #fff;outline-offset:-2px;box-shadow:none}
-.side-pill{position:absolute;left:0;right:0;top:0;height:44px;border-radius:12px;z-index:0;pointer-events:none;
+.side-pill{position:absolute;left:0;right:0;top:0;height:50px;border-radius:12px;z-index:0;pointer-events:none;
   background:linear-gradient(90deg,rgba(255,255,255,.11),rgba(255,255,255,.075));box-shadow:inset 0 0 0 1px rgba(255,255,255,.15);
   transition:transform .42s var(--spring2);opacity:0}
 .side-pill.ready{opacity:1}
@@ -916,13 +916,15 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
 
 
 /* ================= landing: the CleanMyMac 2024 Smart Care layout =================
-   Content area W x H (868 x 672 in the 1100 x 720 window). Art box A = min(.40W, .52H) = 347, centred at (.25W, .45H).
-   Text column from .51W, vertically centred on the art: title 40 regular, sentence 16 at 72% (max 315 wide),
-   three feature rows on a 47 px pitch (25 px tile radius 7.5, 14 semibold label). The Scan button: a 116 px circle
-   centred 14 px above the bottom edge, so its lower half is cut off by the window.
-   The App's FlowLayout uses the same numbers. Every other state keeps the centred column. */
-.flow[data-state=landing] .fl-art{transform:translate(-217px,94.5px) scale(1.388)}
-.flow[data-state=landing] .glow{transform:translate(-217px,102px) scale(1.05);opacity:1}
+   Content area W x H (868 x 672 in the 1100 x 720 window). Art box A = min(.52W, .68H) (451 at 1100 x 720), centred
+   at (max(.25W, A/2 + 4), .45H). Text column from max(.53W, art right edge + 4) to 32 px from the right edge, centred
+   on the height above the bottom 68 px: title 46/52 regular, sentence 17.5/24 at 72% (max 350 wide), three feature
+   rows on a 54 px pitch (30 px tile radius 9, 16.5 semibold label). The Scan button: a 128 px circle centred 14 px
+   above the bottom edge, so its lower half is cut off by the window. core.js landingGeo() turns this into the
+   --la-* / --lg-* / --lt-x variables. The App's FlowLayout uses the same numbers. Every other state keeps the
+   centred column. */
+.flow[data-state=landing] .fl-art{transform:translate(var(--la-tx,-217px),var(--la-ty,94.5px)) scale(var(--la-s,1.388))}
+.flow[data-state=landing] .glow{transform:translate(var(--lg-tx,-217px),var(--lg-ty,102px)) scale(var(--lg-s,1.05));opacity:1}
 .flow[data-state=landing] .fl-head{opacity:0;transform:translateY(16px);pointer-events:none;transition:transform .3s var(--ease), opacity .2s var(--ease)}
 .flow[data-state=landing] .fl-head *{animation:none!important}
 .glow{background:radial-gradient(closest-side, color-mix(in srgb,var(--p-glow) 42%,transparent), color-mix(in srgb,var(--p-glow) 14%,transparent) 55%, transparent);
@@ -941,21 +943,21 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
 .rm .fl-tilt{transform:none!important}
 .rm .fl-ly{transform:none}
 
-.fl-land{position:absolute;left:51%;right:32px;top:0;bottom:68px;display:flex;flex-direction:column;justify-content:center;
+.fl-land{position:absolute;left:var(--lt-x,53%);right:32px;top:0;bottom:68px;display:flex;flex-direction:column;justify-content:center;
   opacity:0;transform:translateX(28px);pointer-events:none;visibility:hidden;
   transition:opacity .25s var(--ease), transform .45s var(--out), visibility 0s .45s}
 .flow[data-state=landing] .fl-land{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity .45s .08s var(--ease), transform .7s .05s var(--out), visibility 0s}
-.fl-ltitle{font-family:var(--font-d);font-size:40px;font-weight:400;letter-spacing:-.012em;line-height:46px;color:#fff;white-space:nowrap}
-.fl-lsub{font-size:16px;line-height:22px;color:rgba(255,255,255,.72);margin-top:10px;max-width:315px;text-wrap:pretty}
+.fl-ltitle{font-family:var(--font-d);font-size:46px;font-weight:400;letter-spacing:-.012em;line-height:52px;color:#fff;white-space:nowrap}
+.fl-lsub{font-size:17.5px;line-height:24px;color:rgba(255,255,255,.72);margin-top:10px;max-width:350px;text-wrap:pretty}
 .fl-lsub b{color:#fff;font-weight:600}
-.fl-feats{list-style:none;display:flex;flex-direction:column;gap:22px;margin-top:36px}
+.fl-feats{list-style:none;display:flex;flex-direction:column;gap:24px;margin-top:40px}
 .fl-feats[hidden]{display:none}
-.fl-feats li{display:flex;align-items:center;gap:18px;height:25px}
-.fl-feats b{font-size:14px;font-weight:600;letter-spacing:-.003em;color:#fff;white-space:nowrap}
-.fl-fi{width:25px;height:25px;border-radius:7.5px;flex:none;display:grid;place-items:center;position:relative;
+.fl-feats li{display:flex;align-items:center;gap:20px;height:30px}
+.fl-feats b{font-size:16.5px;font-weight:600;letter-spacing:-.003em;color:#fff;white-space:nowrap}
+.fl-fi{width:30px;height:30px;border-radius:9px;flex:none;display:grid;place-items:center;position:relative;
   background:linear-gradient(180deg,var(--p-tile1),var(--p-tile2));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.12)}
-.fl-fi svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;position:relative}
+.fl-fi svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;position:relative}
 .flow[data-state=landing] .fl-ltitle{animation:swapIn .55s .04s var(--out) both}
 .flow[data-state=landing] .fl-lsub{animation:swapIn .55s .1s var(--out) both}
 .flow[data-state=landing] .fl-feats li{animation:featIn .55s var(--out) both;animation-delay:calc(var(--dl) + 80ms)}
@@ -983,7 +985,7 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
 .halo{box-shadow:0 0 0 1px rgba(255,255,255,.26)}
 .flow[data-state=landing] .halo{box-shadow:0 0 0 1px rgba(255,255,255,.13)}
 .flow[data-state=landing] .ring-track{opacity:0}
-.flow[data-state=landing] .fl-orbwrap{transform:translateY(108px) scale(.879)}
+.flow[data-state=landing] .fl-orbwrap{transform:translateY(108px) scale(.97)}
 .fl-orbwrap{transition:transform .7s cubic-bezier(.3,1.12,.4,1), opacity .3s}
 
 /* the other states share the landing's type: regular-weight titles */
@@ -999,3 +1001,23 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
 .side-ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--t2);transition:background .15s,color .15s}
 .side-ico:hover{background:rgba(255,255,255,.07);color:#fff}
 .side-ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* a short window (content under 640 px tall, e.g. the 960 x 640 minimum): the column states lift the art, title and
+   cards (and the rows under them) by 40 px, and the button sits 30 px lower at 90%, so nothing overlaps (the App's FlowLayout does this by itself) */
+html.win-short .fl-orbwrap{bottom:14px}
+html.win-short .flow:not([data-state=landing]) .fl-orbwrap{scale:.9}
+html.win-short .flow[data-state=landing] .fl-orbwrap{transform:translateY(78px) scale(.97)}
+html.win-short :is(.fl-steps,.smart-reco,.cleanup-note,.protection-count,.protection-comps){translate:0 -40px}
+html.win-short .fl-ticker{bottom:4px}
+html.win-short .flow[data-state=results] .fl-art,html.win-short .flow[data-state=running] .fl-art{transform:translateY(-14px) scale(.36)}
+html.win-short .flow[data-state=results] .fl-head,html.win-short .flow[data-state=running] .fl-head{transform:translateY(-194px)}
+html.win-short .fl-cards{top:182px}
+html.win-short .flow[data-state=scanning] .fl-art{transform:scale(.84)}
+html.win-short .flow[data-state=scanning] .fl-head{transform:translateY(-40px)}
+html.win-short .flow[data-state=done] .fl-art{transform:translateY(-12px) scale(.52)}
+html.win-short .flow[data-state=done] .fl-head{transform:translateY(-140px)}
+html.win-short .fl-badge{translate:-14px -44px}
+html.win-short .fl-donebody{top:268px;bottom:14px}
+
+/* landing extras (Protection's quick / full switch) stay on one line in the narrower text column */
+.fl-extra .seg button{white-space:nowrap;padding:0 9px}

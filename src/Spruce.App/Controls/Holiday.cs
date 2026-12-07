@@ -30,8 +30,8 @@ public interface ISnapshotPaint
 }
 
 /// <summary>
-/// Snow over the whole window (DESIGN.md §7.1): three layers, small/slow/soft at the back, larger and sharper at
-/// the front, 20–60 px/s with a sideways sway, about 120 flakes at 1100 px width, fewer on battery.
+/// Snow over the whole window (DESIGN.md §7.1), as sparse as CleanMyMac's: three layers of small, faint dots,
+/// 10–38 px/s with a gentle sideways sway, about 30 flakes at 1100 px width, fewer on battery (mockup core.js snow).
 /// Drawn with Win2D on its own thread; never takes input: the layer and its canvas are hit-test invisible, not
 /// focusable and hidden from UI Automation, so clicks and the title-bar drag go to whatever is underneath.
 /// </summary>
@@ -80,8 +80,8 @@ public sealed partial class SnowLayer : UserControl, ISnapshotPaint
 
     private void Seed()
     {
-        var target = (int)(120 * Density * (_w / 1100f) * (_onBattery ? 0.6f : 1f));
-        target = Math.Clamp(target, 8, 260);
+        var target = (int)(30 * Density * (_w / 1100f) * (_onBattery ? 0.6f : 1f));
+        target = Math.Clamp(target, 4, 70);
         while (_flakes.Count < target) _flakes.Add(NewFlake(randomY: true));
         if (_flakes.Count > target) _flakes.RemoveRange(target, _flakes.Count - target);
     }
@@ -94,11 +94,11 @@ public sealed partial class SnowLayer : UserControl, ISnapshotPaint
             Layer = layer,
             X = (float)_rnd.NextDouble() * _w,
             Y = randomY ? (float)_rnd.NextDouble() * _h : -10,
-            R = layer switch { 0 => 1.1f, 1 => 1.8f, _ => 2.6f } + (float)_rnd.NextDouble() * 0.9f,
-            Speed = layer switch { 0 => 20f, 1 => 36f, _ => 52f } + (float)_rnd.NextDouble() * 8f,
+            R = layer switch { 0 => 0.5f, 1 => 0.8f, _ => 1.1f } + (float)_rnd.NextDouble() * 0.6f,
+            Speed = layer switch { 0 => 10f, 1 => 16f, _ => 22f } + (float)_rnd.NextDouble() * 10f,
             Phase = (float)(_rnd.NextDouble() * Math.PI * 2),
-            Sway = 6 + (float)_rnd.NextDouble() * 14,
-            Alpha = layer switch { 0 => 0.45f, 1 => 0.7f, _ => 0.9f },
+            Sway = 4 + (float)_rnd.NextDouble() * 8,
+            Alpha = layer switch { 0 => 0.3f, 1 => 0.45f, _ => 0.55f } + (float)_rnd.NextDouble() * 0.08f,
         };
     }
 

@@ -265,11 +265,11 @@ public static class Ui
 
     /// <summary>
     /// A landing feature tile (mockup .fl-fi): the module's lavender Tile1 → Tile2 top-to-bottom, a 1 px light line
-    /// along the top edge and a faint dark one along the bottom, and a white line glyph (stroke 2.1).
+    /// along the top edge and a faint dark one along the bottom, and a white line glyph (stroke 2).
     /// </summary>
     public static Border FeatureTile(string icon, double size, ModulePalette palette, double glyph, double radius)
     {
-        var mark = Icons.Create(icon, glyph, White(1), 2.1);
+        var mark = Icons.Create(icon, glyph, White(1), 2);
         mark.HorizontalAlignment = HorizontalAlignment.Center;
         mark.VerticalAlignment = VerticalAlignment.Center;
         var g = new Grid();

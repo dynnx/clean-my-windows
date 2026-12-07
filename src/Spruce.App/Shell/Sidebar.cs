@@ -19,14 +19,14 @@ namespace Spruce.App.Shell;
 /// <summary>
 /// The sidebar (DESIGN.md §1.8, §2; CleanMyMac 2024 Smart Care; mockup app.css .side): 232 px, no panel of its own
 /// (the window gradient runs through it, with a near-clear shade and a 1 px white 7% line on its right edge), no
-/// header. One 44 px row per module 10 px apart: a 23 px white icon (the rendered image in assets\art\sidebar when
-/// there is one, else the white line glyph) and a 14 px medium name. The selected row is a 12 px rounded pill, white
+/// header. One 50 px row per module 10 px apart: a 26 px white icon (the rendered image in assets\art\sidebar when
+/// there is one, else the white line glyph) and a 15.5 px medium name. The selected row is a 12 px rounded pill, white
 /// 11% → 7.5% left to right with a 1 px white 15% rim. Tweaks and Recommendations (with its count) sit at the
 /// bottom. Settings, sound and snow live in the title bar (<see cref="TitleBarTools"/>).
 /// </summary>
 public sealed partial class Sidebar : UserControl
 {
-    public const double RowHeight = 44;
+    public const double RowHeight = 50;
     private static readonly string SideArtDir = System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "art", "sidebar");
 
     private readonly ShellViewModel _shell;
@@ -36,7 +36,7 @@ public sealed partial class Sidebar : UserControl
     {
         _shell = shell;
         var root = Ui.Rows(Ui.Auto, Ui.Star(), Ui.Auto);
-        root.Padding = new Thickness(11, 51, 13, 12);
+        root.Padding = new Thickness(10, 51, 9, 12);
 
         var main = new StackPanel { Spacing = 10 };
         var bottom = new StackPanel { Spacing = 10, Margin = new Thickness(0, 10, 0, 0) };
@@ -65,8 +65,8 @@ public sealed partial class Sidebar : UserControl
     {
         var file = System.IO.Path.Combine(SideArtDir, key + ".png");
         if (File.Exists(file))
-            return new Image { Width = 23, Height = 23, Stretch = Stretch.Uniform, Source = new BitmapImage(new Uri(file)) { DecodePixelWidth = 64 } };
-        var glyph = Icons.Create(glyphKey, 23, Ui.White(0.9), 1.7);
+            return new Image { Width = 26, Height = 26, Stretch = Stretch.Uniform, Source = new BitmapImage(new Uri(file)) { DecodePixelWidth = 64 } };
+        var glyph = Icons.Create(glyphKey, 26, Ui.White(0.9), 1.7);
         glyph.HorizontalAlignment = HorizontalAlignment.Center;
         glyph.VerticalAlignment = VerticalAlignment.Center;
         return glyph;
@@ -74,11 +74,11 @@ public sealed partial class Sidebar : UserControl
 
     private static Grid RowContent(string iconKey, string glyphKey, UIElement label, UIElement? trailing, double iconGap = 15)
     {
-        var icon = new Grid { Width = 23, Height = 23, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new Grid { Width = 26, Height = 26, VerticalAlignment = VerticalAlignment.Center };
         icon.Children.Add(SideIcon(iconKey, glyphKey));
         var g = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
         g.Height = RowHeight;
-        g.Padding = new Thickness(16, 0, 8, 0);
+        g.Padding = new Thickness(16, 0, 6, 0);
         g.Children.Add(icon.At(0, 0));
         if (label is FrameworkElement fe) fe.Margin = new Thickness(iconGap, 0, 0, 0);
         g.Children.Add(((FrameworkElement)label).At(0, 1));
@@ -89,20 +89,29 @@ public sealed partial class Sidebar : UserControl
     private static TextBlock Label(string text) => new()
     {
         Text = text,
-        FontSize = 14,
+        FontSize = 15.5,
         FontWeight = FontWeights.Medium,
         Foreground = Ui.White(1),
         VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
 
-    /// <summary>"Recommendations" plus its badge only just fit the row: a 12 px icon gap, 5 px before the badge and
-    /// slightly tighter tracking (mockup .side-reco).</summary>
-    private static TextBlock RecoLabel()
+    /// <summary>"Recommendations" plus its badge only just fit the row: a 10 px icon gap, 4 px before the badge and
+    /// tighter tracking (mockup .side-reco). If a font or a translation is still wider, the word shrinks a little
+    /// instead of being cut.</summary>
+    private static FrameworkElement RecoLabel()
     {
         var t = Label(Loc.T("Recommendations"));
-        t.CharacterSpacing = -12;
-        return t;
+        t.CharacterSpacing = -20;
+        t.TextTrimming = TextTrimming.None;
+        return new Viewbox
+        {
+            Child = t,
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
     }
 
     /// <summary>The selected pill: white 11% → 7.5% left to right.</summary>
@@ -149,12 +158,12 @@ public sealed partial class Sidebar : UserControl
             Height = 18,
             CornerRadius = new CornerRadius(9),
             Padding = new Thickness(6, 0, 6, 0),
-            Margin = new Thickness(5, 0, 0, 0),
+            Margin = new Thickness(4, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Background = Ui.White(0.16),
             Child = count,
         };
-        var b = Ui.Plain(RowContent("recommendations", "bulb", RecoLabel(), badge, iconGap: 12), radius: 12);
+        var b = Ui.Plain(RowContent("recommendations", "bulb", RecoLabel(), badge, iconGap: 10), radius: 12);
         b.BorderThickness = new Thickness(1);
         Ui.Style(b, Ui.Transparent, Ui.White(0.05), Ui.White(0.04), Ui.White(1), Ui.Transparent);
         AutomationProperties.SetName(b, Loc.T("Recommendations"));

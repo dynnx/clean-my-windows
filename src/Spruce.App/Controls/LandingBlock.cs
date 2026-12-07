@@ -9,14 +9,14 @@ namespace Spruce.App.Controls;
 
 /// <summary>
 /// The right-hand column of a landing screen (CleanMyMac 2024 Smart Care layout, mockup app.css .fl-land): the module
-/// name in regular weight (40/46), one sentence at 72% white (16/22, at most 315 wide), then three feature rows (a
-/// 25 px lavender tile with a white line glyph + a 14 px semibold label, 22 apart), then optional extras (Cleanup's
+/// name in regular weight (46/52), one sentence at 72% white (17.5/24, at most 350 wide), then three feature rows (a
+/// 30 px lavender tile with a white line glyph + a 16.5 px semibold label, 54 px pitch), then optional extras (Cleanup's
 /// "Undo cleanup", Space Lens's drive chips). Left-aligned. Type steps down on small windows (<see cref="Fit"/>).
 /// </summary>
 public sealed class LandingBlock
 {
     private readonly (string Icon, string Label)[] _features;
-    private readonly StackPanel _featureRows = new() { Spacing = 22, Margin = new Thickness(0, 36, 0, 0) };
+    private readonly StackPanel _featureRows = new() { Spacing = 24, Margin = new Thickness(0, 40, 0, 0) };
     private readonly List<(Grid Host, string Icon)> _tiles = [];
     private readonly List<TextBlock> _labels = [];
 
@@ -29,13 +29,13 @@ public sealed class LandingBlock
         Root.Children.Add(Sub);
         foreach (var (icon, label) in _features)
         {
-            var host = new Grid { Width = 25, Height = 25 };
+            var host = new Grid { Width = 30, Height = 30 };
             _tiles.Add((host, icon));
-            var text = new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Body, Foreground = Ui.White(1), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var text = new TextBlock { Text = label, FontSize = 16.5, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Body, Foreground = Ui.White(1), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             _labels.Add(text);
             var row = Ui.Columns(Ui.Auto, Ui.Star());
-            row.Height = 25;
-            row.ColumnSpacing = 18;
+            row.Height = 30;
+            row.ColumnSpacing = 20;
             row.Children.Add(host.At(0, 0));
             row.Children.Add(text.At(0, 1));
             _featureRows.Children.Add(row);
@@ -46,9 +46,9 @@ public sealed class LandingBlock
 
     public StackPanel Root { get; } = new() { Spacing = 0, HorizontalAlignment = HorizontalAlignment.Left };
 
-    public TextBlock Title { get; } = new() { FontSize = 40, FontWeight = FontWeights.Normal, FontFamily = Ui.Display, Foreground = Ui.White(1), CharacterSpacing = -12, LineHeight = 46, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
+    public TextBlock Title { get; } = new() { FontSize = 46, FontWeight = FontWeights.Normal, FontFamily = Ui.Display, Foreground = Ui.White(1), CharacterSpacing = -12, LineHeight = 52, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
 
-    public TextBlock Sub { get; } = new() { FontSize = 16, FontFamily = Ui.Body, Foreground = Ui.White(0.72), Margin = new Thickness(0, 10, 0, 0), MaxWidth = 315, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 22, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
+    public TextBlock Sub { get; } = new() { FontSize = 17.5, FontFamily = Ui.Body, Foreground = Ui.White(0.72), Margin = new Thickness(0, 10, 0, 0), MaxWidth = 350, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 24, LineStackingStrategy = LineStackingStrategy.BlockLineHeight };
 
     /// <summary>Holds extras under the feature rows; its own visibility belongs to the landing, not to the extra.</summary>
     public Border Extra { get; } = new() { Margin = new Thickness(0, 26, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
@@ -66,21 +66,23 @@ public sealed class LandingBlock
         foreach (var (host, icon) in _tiles)
         {
             host.Children.Clear();
-            host.Children.Add(Ui.FeatureTile(icon, 25, palette, 14, 7.5));
+            host.Children.Add(Ui.FeatureTile(icon, 30, palette, 17, 9));
         }
     }
 
     /// <summary>Steps the type down when the window is small (content area <paramref name="width"/> × <paramref name="height"/>).</summary>
     public void Fit(double width, double height)
     {
-        bool small = width < 760 || height < 540;
-        Title.FontSize = small ? 34 : 40;
-        Title.LineHeight = small ? 40 : 46;
-        Sub.FontSize = small ? 15 : 16;
-        Sub.LineHeight = small ? 21 : 22;
-        _featureRows.Margin = new Thickness(0, small ? 26 : 36, 0, 0);
-        _featureRows.Spacing = small ? 16 : 22;
-        foreach (var l in _labels) l.FontSize = small ? 13.5 : 14;
+        // The minimum window (960 x 640, content 728 x 592) keeps the full sizes, as the mockup does; only a smaller
+        // area (the tour never makes one) steps down.
+        bool small = width < 700 || height < 560;
+        Title.FontSize = small ? 38 : 46;
+        Title.LineHeight = small ? 44 : 52;
+        Sub.FontSize = small ? 16 : 17.5;
+        Sub.LineHeight = small ? 22 : 24;
+        _featureRows.Margin = new Thickness(0, small ? 28 : 40, 0, 0);
+        _featureRows.Spacing = small ? 18 : 24;
+        foreach (var l in _labels) l.FontSize = small ? 15 : 16.5;
     }
 
     /// <summary>Three things each module does, from FEATURES.md (icon key, label); same icons as mockup S.landingCopy.</summary>
