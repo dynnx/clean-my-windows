@@ -1,0 +1,130 @@
+[
+    {
+        "id": "ClipchampClipchamp",
+        "name": "Clipchamp.Clipchamp"
+    },
+    {
+        "id": "MicrosoftBingNews",
+        "name": "Microsoft.BingNews"
+    },
+    {
+        "id": "MicrosoftBingSearch",
+        "name": "Microsoft.BingSearch"
+    },
+    {
+        "id": "MicrosoftBingWeather",
+        "name": "Microsoft.BingWeather"
+    },
+    {
+        "id": "MicrosoftCopilot",
+        "name": "Microsoft.Copilot"
+    },
+    {
+        "id": "MicrosoftGamingApp",
+        "name": "Microsoft.GamingApp"
+    },
+    {
+        "id": "MicrosoftGetHelp",
+        "name": "Microsoft.GetHelp"
+    },
+    {
+        "id": "MicrosoftMicrosoftOfficeHub",
+        "name": "Microsoft.MicrosoftOfficeHub"
+    },
+    {
+        "id": "MicrosoftMicrosoftSolitaireCollection",
+        "name": "Microsoft.MicrosoftSolitaireCollection"
+    },
+    {
+        "id": "MicrosoftMicrosoftStickyNotes",
+        "name": "Microsoft.MicrosoftStickyNotes"
+    },
+    {
+        "id": "MicrosoftOutlookForWindows",
+        "name": "Microsoft.OutlookForWindows"
+    },
+    {
+        "id": "MicrosoftPaint",
+        "name": "Microsoft.Paint"
+    },
+    {
+        "id": "MicrosoftPowerAutomateDesktop",
+        "name": "Microsoft.PowerAutomateDesktop"
+    },
+    {
+        "id": "MicrosoftScreenSketch",
+        "name": "Microsoft.ScreenSketch"
+    },
+    {
+        "id": "MicrosoftTodos",
+        "name": "Microsoft.Todos"
+    },
+    {
+        "id": "MicrosoftWindowsPhotos",
+        "name": "Microsoft.Windows.Photos"
+    },
+    {
+        "id": "MicrosoftWindowsAlarms",
+        "name": "Microsoft.WindowsAlarms"
+    },
+    {
+        "id": "MicrosoftWindowsCalculator",
+        "name": "Microsoft.WindowsCalculator"
+    },
+    {
+        "id": "MicrosoftWindowsCamera",
+        "name": "Microsoft.WindowsCamera"
+    },
+    {
+        "id": "MicrosoftWindowsFeedbackHub",
+        "name": "Microsoft.WindowsFeedbackHub"
+    },
+    {
+        "id": "MicrosoftWindowsNotepad",
+        "name": "Microsoft.WindowsNotepad"
+    },
+    {
+        "id": "MicrosoftWindowsSoundRecorder",
+        "name": "Microsoft.WindowsSoundRecorder"
+    },
+    {
+        "id": "MicrosoftWindowsTerminal",
+        "name": "Microsoft.WindowsTerminal"
+    },
+    {
+        "id": "MicrosoftXboxTCUI",
+        "name": "Microsoft.Xbox.TCUI"
+    },
+    {
+        "id": "MicrosoftXboxGamingOverlay",
+        "name": "Microsoft.XboxGamingOverlay"
+    },
+    {
+        "id": "MicrosoftXboxIdentityProvider",
+        "name": "Microsoft.XboxIdentityProvider"
+    },
+    {
+        "id": "MicrosoftXboxSpeechToTextOverlay",
+        "name": "Microsoft.XboxSpeechToTextOverlay"
+    },
+    {
+        "id": "MicrosoftYourPhone",
+        "name": "Microsoft.YourPhone"
+    },
+    {
+        "id": "MicrosoftZuneMusic",
+        "name": "Microsoft.ZuneMusic"
+    },
+    {
+        "id": "MicrosoftCorporationIIQuickAssist",
+        "name": "MicrosoftCorporationII.QuickAssist"
+    },
+    {
+        "id": "MicrosoftWindowsClientWebExperience",
+        "name": "MicrosoftWindows.Client.WebExperience"
+    },
+    {
+        "id": "MicrosoftWindowsCrossDevice",
+        "name": "MicrosoftWindows.CrossDevice"
+    }
+]

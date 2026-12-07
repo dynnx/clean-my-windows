@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="Spruce.Catalog.Tests/Spruce.Catalog.Tests.csproj" />
+  <Project Path="Spruce.Core.Tests/Spruce.Core.Tests.csproj" />
+  <Project Path="Spruce.Core/Spruce.Core.csproj" />
+  <Project Path="Spruce.Helper/Spruce.Helper.csproj" />
+  <Project Path="Spruce.Ipc.Tests/Spruce.Ipc.Tests.csproj" />
+  <Project Path="Spruce.Ipc/Spruce.Ipc.csproj" />
+  <Project Path="Spruce.Presentation.Tests/Spruce.Presentation.Tests.csproj" />
+  <Project Path="Spruce.Presentation/Spruce.Presentation.csproj" />
+  <Project Path="Spruce.Windows/Spruce.Windows.csproj" />
+</Solution>

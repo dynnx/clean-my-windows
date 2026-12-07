@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spruce — PC care for Windows (mockup)</title>
+<meta name="claude:search" content="A click-through mockup of a Windows PC cleaning and care app, in the style of a Mac cleaner utility. Pick a module in the sidebar (Smart Care, Cleanup, Protection, Performance, Applications, My Clutter, Space Lens, Tweaks), press the big round Scan button, review the result cards and run the clean. Each module has a full-window colour gradient. A holiday theme adds falling snow, a string of lights, snow caps and sleigh-bell sounds.">
+
+<style>
+  :root{
+    --font: "Segoe UI Variable Display","Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
+    --spring: cubic-bezier(.2,.9,.25,1.15);
+    --ease: cubic-bezier(.4,0,.2,1);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:var(--font);background:#0c0d11;color:#fff;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;-webkit-font-smoothing:antialiased}
+  .stage{width:1100px;height:720px;transform-origin:center;flex:none}
+  .win{position:relative;width:1100px;height:720px;border-radius:10px;overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);isolation:isolate}
+  .bg{position:absolute;inset:0;transition:opacity .4s var(--ease)}
+  .bg::after{content:"";position:absolute;left:calc(232px + (100% - 232px)/2 - 260px);top:70px;width:520px;height:420px;
+    background:radial-gradient(closest-side,rgba(255,255,255,.22),rgba(255,255,255,0));pointer-events:none}
+
+  /* title bar */
+  .titlebar{position:absolute;left:0;right:0;top:0;height:32px;display:flex;align-items:center;z-index:5}
+  .titlebar .name{padding-left:16px;font-size:12px;font-weight:600;opacity:.85;letter-spacing:.01em;display:flex;gap:8px;align-items:center}
+  .caps{margin-left:auto;display:flex;height:100%}
+  .caps span{width:46px;height:100%;display:grid;place-items:center;font-size:11px;opacity:.85}
+  .caps span:hover{background:rgba(255,255,255,.12)}
+  .caps span:last-child:hover{background:#c42b1c}
+
+  /* holiday lights */
+  .lights{position:absolute;left:232px;right:0;top:30px;height:30px;z-index:6;pointer-events:none;opacity:0;transition:opacity .6s}
+  .holiday .lights{opacity:1}
+  .bulb{animation:twinkle var(--d) ease-in-out infinite alternate;animation-delay:var(--dl)}
+  @keyframes twinkle{from{opacity:.7}to{opacity:1}}
+
+  /* sidebar */
+  .side{position:absolute;left:0;top:0;bottom:0;width:232px;padding:44px 10px 14px;z-index:4;
+    background:rgba(0,0,0,.20);backdrop-filter:blur(30px) saturate(1.3);-webkit-backdrop-filter:blur(30px) saturate(1.3);
+    border-right:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column}
+  .grp{font-size:11px;font-weight:600;color:rgba(255,255,255,.55);padding:14px 12px 6px}
+  .row{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:10px;font-size:13.5px;
+    color:rgba(255,255,255,.92);cursor:default;transition:background .15s}
+  .row:hover{background:rgba(255,255,255,.08)}
+  .row.on{background:rgba(255,255,255,.18);font-weight:600}
+  .row svg{width:20px;height:20px;flex:none}
+  .side .foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:0 4px}
+  .seg{display:flex;background:rgba(0,0,0,.22);border-radius:9px;padding:2px;font-size:11.5px}
+  .seg button{flex:1;border:0;background:none;color:rgba(255,255,255,.8);font:inherit;padding:5px 0;border-radius:7px;cursor:pointer}
+  .seg button.on{background:rgba(255,255,255,.22);color:#fff;font-weight:600}
+  .foot label{font-size:11px;color:rgba(255,255,255,.6);padding:4px 4px 0}
+
+  /* main */
+  .main{position:absolute;left:232px;right:0;top:32px;bottom:0;z-index:3;display:flex;flex-direction:column;align-items:center}
+  .hero{display:flex;flex-direction:column;align-items:center;transition:transform .45s var(--spring);margin-top:46px}
+  .illo{width:260px;height:260px;transition:width .45s var(--spring),height .45s var(--spring);animation:drift 6s ease-in-out infinite}
+  .illo svg{width:100%;height:100%;overflow:visible}
+  @keyframes drift{0%,100%{transform:translateY(-6px)}50%{transform:translateY(6px)}}
+  .scanning .illo{animation:wobble 1.2s ease-in-out infinite}
+  @keyframes wobble{0%,100%{transform:translateY(-3px) rotate(-1.5deg)}50%{transform:translateY(3px) rotate(1.5deg)}}
+  .results .illo,.running .illo{width:140px;height:140px}
+  .results .hero,.running .hero{margin-top:14px}
+  h1{font-size:34px;font-weight:600;letter-spacing:-.01em;margin-top:18px;text-align:center}
+  .sub{font-size:15px;color:rgba(255,255,255,.82);margin-top:8px;text-align:center;max-width:520px;line-height:1.4}
+  .results h1,.running h1{font-size:26px;margin-top:10px}
+  .fadeup{animation:fadeup .45s var(--ease) both}
+  @keyframes fadeup{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .pop{animation:pop .4s var(--spring) both}
+  @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+
+  .cards{display:flex;gap:14px;margin-top:22px;min-height:150px}
+  .card{width:200px;height:150px;border-radius:18px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);
+    padding:16px 16px 14px;display:flex;flex-direction:column;opacity:0;transform:translateY(24px);position:relative}
+  .card.in{animation:cardin .5s var(--spring) forwards;animation-delay:var(--dl)}
+  @keyframes cardin{to{opacity:1;transform:none}}
+  .card .k{font-size:12.5px;font-weight:600;color:rgba(255,255,255,.75)}
+  .card .v{font-size:30px;font-weight:600;margin-top:10px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .card .v small{font-size:15px;font-weight:600;margin-left:4px;opacity:.85}
+  .card .s{font-size:13px;color:rgba(255,255,255,.8);margin-top:2px}
+  .card .r{margin-top:auto;font-size:13px;color:rgba(255,255,255,.92);font-weight:600}
+  .card .tick{position:absolute;right:14px;top:14px;width:22px;height:22px;border-radius:50%;background:#fff;color:#1a7f4e;
+    display:grid;place-items:center;transform:scale(0);transition:transform .35s var(--spring)}
+  .card.done .tick{transform:scale(1)}
+  .cap{position:absolute;left:10px;right:10px;top:-7px;height:12px;pointer-events:none}
+
+  /* scan button */
+  .dock{position:absolute;bottom:34px;left:0;right:0;display:flex;flex-direction:column;align-items:center}
+  .btnwrap{position:relative;width:176px;height:176px;display:grid;place-items:center}
+  .breath{position:absolute;width:152px;height:152px;border-radius:50%;border:2px solid rgba(255,255,255,.55);
+    animation:breathe 2.4s ease-in-out infinite;pointer-events:none}
+  @keyframes breathe{0%{transform:scale(1);opacity:.35}100%{transform:scale(1.08);opacity:0}}
+  .scanning .breath,.running .breath{display:none}
+  .ring{position:absolute;inset:0;transform:rotate(-90deg);pointer-events:none;opacity:0;transition:opacity .2s}
+  .scanning .ring,.running .ring{opacity:1}
+  .ring circle{fill:none;stroke-width:4;stroke-linecap:round}
+  .big{position:relative;width:132px;height:132px;border-radius:50%;border:0;cursor:pointer;color:#fff;
+    font:600 17px var(--font);background:rgba(255,255,255,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 8px 24px rgba(0,0,0,.18);
+    transition:transform .25s var(--spring),background .2s}
+  .big:hover{background:rgba(255,255,255,.28)}
+  .big:active{transform:scale(.94);transition-duration:.09s}
+  .snowcap{position:absolute;left:50%;top:18px;width:110px;height:30px;margin-left:-55px;pointer-events:none;
+    transform-origin:50% 100%;transition:transform .5s var(--ease),opacity .5s}
+  .snowcap.puff{transform:translateY(-14px) scale(1.1);opacity:0}
+  .ticker{height:18px;margin-top:10px;font-size:12px;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums;
+    max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* done */
+  .donewrap{display:none;flex-direction:column;align-items:center;margin-top:120px}
+  .isdone .hero,.isdone .cards{display:none}
+  .isdone .donewrap{display:flex}
+  .check{width:120px;height:120px}
+  .check circle{fill:rgba(255,255,255,.18);stroke:rgba(255,255,255,.5);stroke-width:2}
+  .check path{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:80}
+  .isdone .check path{animation:draw .5s .1s var(--ease) forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  .donewrap h1{font-size:38px}
+
+  canvas#snow{position:absolute;inset:0;z-index:7;pointer-events:none}
+  .note{position:fixed;bottom:10px;left:0;right:0;text-align:center;font-size:12px;color:rgba(255,255,255,.45)}
+  .note b{color:rgba(255,255,255,.7);font-weight:600}
+
+  @media (prefers-reduced-motion: reduce){
+    .illo,.scanning .illo,.breath,.bulb{animation:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="win" id="win">
+    <div class="bg" id="bgA"></div>
+    <div class="bg" id="bgB" style="opacity:0"></div>
+
+    <svg class="lights" id="lights" viewBox="0 0 868 30" preserveAspectRatio="none"></svg>
+
+    <div class="titlebar">
+      <div class="name"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2l5 7h-3l4 6h-3l4 6H5l4-6H6l4-6H7z" fill="#fff" opacity=".95"/></svg>Spruce</div>
+      <div class="caps"><span>&#x2014;</span><span>&#x25A2;</span><span>&#x2715;</span></div>
+    </div>
+
+    <nav class="side" id="side"></nav>
+
+    <main class="main" id="main">
+      <div class="hero" id="hero">
+        <div class="illo" id="illo"></div>
+        <h1 id="title"></h1>
+        <p class="sub" id="sub"></p>
+      </div>
+      <div class="cards" id="cards"></div>
+      <div class="donewrap" id="donewrap">
+        <svg class="check" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56"/><path d="M36 62 l16 16 l32 -34"/></svg>
+        <h1 id="doneTitle">Well done!</h1>
+        <p class="sub" id="doneSub"></p>
+      </div>
+      <div class="dock">
+        <div class="btnwrap" id="btnwrap">
+          <div class="breath"></div>
+          <svg class="ring" viewBox="0 0 176 176"><circle cx="88" cy="88" r="80" stroke="rgba(255,255,255,.18)"/><circle id="prog" cx="88" cy="88" r="80" stroke="#fff" stroke-dasharray="502.65" stroke-dashoffset="502.65"/></svg>
+          <button class="big" id="big">Scan</button>
+          <svg class="snowcap" id="snowcap" viewBox="0 0 110 30"></svg>
+        </div>
+        <div class="ticker" id="ticker"></div>
+      </div>
+    </main>
+
+    <canvas id="snow" width="1100" height="720"></canvas>
+  </div>
+</div>
+<div class="note">Mockup of the planned app. <b>Click anywhere once</b> to turn sound on · Holiday theme and sound switches are bottom-left</div>
+
+<script>
+/* ---------------- data ---------------- */
+const MODULES = [
+  {id:'smart', grp:'', name:'Smart Care', title:'Smart Care', sub:'Clean up, protect and speed up your PC with one scan.',
+   g:['#3B1E8F','#C2378B'], h:['#0F3D2E','#B3122E'], run:'Run',
+   cards:[{k:'Cleanup',v:4.21,u:'GB',s:'junk to remove'},{k:'Protection',t:'Safe',s:'No threats found'},{k:'Performance',v:3,u:'tasks',s:'to speed things up'},{k:'Applications',v:5,u:'updates',s:'ready to install'}],
+   done:c=>'4.21 GB freed · 3 tasks run · 5 apps updated'},
+  {id:'cleanup', grp:'', name:'Cleanup', title:'Cleanup', sub:'Remove system junk, caches and Windows Update leftovers.',
+   g:['#0B6E4F','#35C27E'], h:['#0B4A36','#2E9C6A'], run:'Clean',
+   cards:[{k:'System junk',v:2.84,u:'GB',s:'temp files, logs, dumps'},{k:'Recycle Bin',v:1.12,u:'GB',s:'214 items'},{k:'Browser caches',v:640,u:'MB',s:'Edge, Chrome'}],
+   done:()=>'4.60 GB freed'},
+  {id:'protection', grp:'', name:'Protection', title:'Protection', sub:'Check for malware with Microsoft Defender and clear privacy traces.',
+   g:['#7A1230','#F0525E'], h:['#5E0B1D','#D7263D'], run:'Protect',
+   cards:[{k:'Malware',t:'Safe',s:'No threats found'},{k:'Privacy',v:12,u:'items',s:'telemetry, ad ID, history'},{k:'Definitions',t:'Today',s:'Defender is up to date'}],
+   done:()=>'12 privacy items cleared · No threats'},
+  {id:'performance', grp:'', name:'Performance', title:'Performance', sub:'Trim startup items and run maintenance to keep things fast.',
+   g:['#1A2A8C','#7B5CFF'], h:['#0D1B4C','#3D63DD'], run:'Run',
+   cards:[{k:'Startup items',v:14,u:'',s:'6 can be turned off'},{k:'Background apps',v:9,u:'',s:'running right now'},{k:'Maintenance',v:4,u:'tasks',s:'DNS, icon cache, TRIM…'}],
+   done:()=>'6 startup items off · 4 tasks run'},
+  {id:'applications', grp:'', name:'Applications', title:'Applications', sub:'Uninstall apps fully, remove built-in extras and update everything.',
+   g:['#0B4F9C','#27B4E8'], h:['#123A63','#5AB6E6'], run:'Review',
+   cards:[{k:'Updates',v:5,u:'apps',s:'via winget'},{k:'Built-in extras',v:11,u:'apps',s:'can be removed'},{k:'Leftovers',v:860,u:'MB',s:'from removed apps'}],
+   done:()=>'5 apps updated · 860 MB of leftovers removed'},
+  {id:'clutter', grp:'', name:'My Clutter', title:'My Clutter', sub:'Find large and old files, duplicates and similar photos.',
+   g:['#0E5A6B','#3FD1C1'], h:['#103F44','#58C9B9'], run:'Review',
+   cards:[{k:'Large & old',v:18.4,u:'GB',s:'42 files'},{k:'Duplicates',v:3.1,u:'GB',s:'318 copies'},{k:'Similar photos',v:96,u:'',s:'in 31 groups'}],
+   done:()=>'21.5 GB moved to the Recycle Bin'},
+  {id:'lens', grp:'Tools', name:'Space Lens', title:'Space Lens', sub:'See what takes up space on your drives, at a glance.',
+   g:['#8A3B0B','#F5A524'], h:['#6B2A06','#E8A33D'], run:'Review',
+   cards:[{k:'Drive C:',v:412,u:'GB',s:'of 1 TB used'},{k:'Biggest folder',t:'Games',s:'186 GB'},{k:'Downloads',v:38,u:'GB',s:'1,204 items'}],
+   done:()=>'Map ready'},
+  {id:'tweaks', grp:'', name:'Tweaks', title:'Tweaks', sub:'Taskbar, Start, Explorer, right-click menu and Windows Update, your way.',
+   g:['#2B2F3A','#5B6578'], h:['#22262E','#4A5160'], run:'Apply',
+   cards:[{k:'Suggested',v:8,u:'',s:'common favourites'},{k:'Taskbar',v:31,u:'',s:'settings'},{k:'Explorer',v:24,u:'',s:'settings'}],
+   done:()=>'8 tweaks applied · Undo any time in Settings'},
+];
+
+const PATHS = ['C:\\Windows\\Temp\\','C:\\Users\\Pilot\\AppData\\Local\\Temp\\','C:\\Windows\\SoftwareDistribution\\Download\\',
+  'C:\\Users\\Pilot\\AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Cache\\','C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue\\',
+  'C:\\Users\\Pilot\\AppData\\Local\\D3DSCache\\','C:\\Windows\\Logs\\CBS\\','C:\\Users\\Pilot\\Downloads\\',
+  'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\','C:\\Users\\Pilot\\AppData\\Local\\NVIDIA\\DXCache\\',
+  'Microsoft Defender · checking running processes','winget · checking 84 packages for updates','C:\\$Recycle.Bin\\'];
+const FILES = ['a3f9e1c2.tmp','~DF8C21.tmp','cache_data_0','f_00a3b1','WER-81234.wer','CBS.log','setup_2025.exe','index-dir','dxcache_7.bin','Spotify','OneDriveSetup.exe','thumbcache_256.db'];
+
+/* ---------------- icons ---------------- */
+const ICON = {
+  smart:'<path d="M4 5h16v10H4z" rx="2" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 19h6M12 15v4" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>',
+  cleanup:'<circle cx="9" cy="14" r="5" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="16.5" cy="8" r="3.2" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="17" cy="16.5" r="2" fill="none" stroke="#fff" stroke-width="1.7"/>',
+  protection:'<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/>',
+  performance:'<path d="M4 16a8 8 0 1116 0" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><path d="M12 16l4-5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>',
+  applications:'<rect x="4" y="4" width="7" height="7" rx="2" fill="none" stroke="#fff" stroke-width="1.7"/><rect x="13" y="4" width="7" height="7" rx="2" fill="none" stroke="#fff" stroke-width="1.7"/><rect x="4" y="13" width="7" height="7" rx="2" fill="none" stroke="#fff" stroke-width="1.7"/><rect x="13" y="13" width="7" height="7" rx="2" fill="none" stroke="#fff" stroke-width="1.7"/>',
+  clutter:'<path d="M3 7h6l2 2h10v10H3z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/>',
+  lens:'<circle cx="10.5" cy="10.5" r="6" fill="none" stroke="#fff" stroke-width="1.7"/><path d="M15 15l5 5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>',
+  tweaks:'<path d="M5 7h14M5 12h14M5 17h14" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="7" r="2" fill="#fff"/><circle cx="15" cy="12" r="2" fill="#fff"/><circle cx="8" cy="17" r="2" fill="#fff"/>',
+};
+
+/* ---------------- illustrations (original clay-style SVG) ---------------- */
+function defs(acc){
+  return `<defs>
+   <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe3f0"/></linearGradient>
+   <linearGradient id="acc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${acc[1]}"/><stop offset="1" stop-color="${acc[0]}"/></linearGradient>
+   <radialGradient id="gloss" cx=".3" cy=".25" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+   <radialGradient id="bub" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".55" stop-color="#e9fff4" stop-opacity=".55"/><stop offset="1" stop-color="#bdf5d8" stop-opacity=".35"/></radialGradient>
+   <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity=".22"/></filter>
+  </defs>`;
+}
+const HAT = `<g class="hat" transform="translate(168 18) rotate(18)">
+   <path d="M-34 34 C-26 -6 6 -22 30 -4 C40 4 44 18 44 30 Z" fill="#d42a3a"/>
+   <path d="M-34 34 C-26 -6 6 -22 30 -4" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3"/>
+   <rect x="-42" y="26" width="92" height="18" rx="9" fill="#fff"/><circle cx="46" cy="32" r="11" fill="#fff"/></g>`;
+function illo(id, acc, holiday){
+  const D = defs(acc);
+  switch(id){
+  case 'smart': return `<svg viewBox="0 0 260 260">${D}<g filter="url(#soft)">
+      <rect x="40" y="40" width="180" height="128" rx="22" fill="url(#body)"/>
+      <rect x="52" y="52" width="156" height="104" rx="12" fill="url(#acc)"/>
+      <rect x="52" y="52" width="156" height="104" rx="12" fill="url(#gloss)" opacity=".55"/>
+      <path d="M112 168h36l8 34h-52z" fill="#d9dded"/><rect x="88" y="200" width="84" height="14" rx="7" fill="url(#body)"/>
+      <g transform="translate(150 92) rotate(28)"><rect x="-4" y="-34" width="8" height="52" rx="4" fill="#f4c27a"/>
+      <path d="M-16 16h32l6 26h-44z" fill="#fff"/><path d="M-12 26h24M-14 34h28" stroke="${acc[0]}" stroke-width="2.5" opacity=".5"/></g>
+      <circle cx="98" cy="98" r="7" fill="#fff" opacity=".9"/><circle cx="84" cy="120" r="4" fill="#fff" opacity=".7"/></g>${holiday?HAT:''}</svg>`;
+  case 'cleanup': return `<svg viewBox="0 0 260 260">${D}<g filter="url(#soft)">
+      <circle cx="108" cy="146" r="66" fill="url(#acc)"/><circle cx="108" cy="146" r="66" fill="url(#bub)"/>
+      <circle cx="182" cy="92" r="40" fill="url(#acc)" opacity=".9"/><circle cx="182" cy="92" r="40" fill="url(#bub)"/>
+      <circle cx="190" cy="178" r="24" fill="url(#acc)" opacity=".85"/><circle cx="190" cy="178" r="24" fill="url(#bub)"/>
+      <circle cx="80" cy="60" r="14" fill="url(#bub)"/></g></svg>`;
+  case 'protection': return `<svg viewBox="0 0 260 260">${D}<g filter="url(#soft)">
+      <path d="M130 26l82 32v58c0 56-36 98-82 120-46-22-82-64-82-120V58z" fill="url(#body)"/>
+      <path d="M130 44l64 25v47c0 45-28 79-64 97-36-18-64-52-64-97V69z" fill="url(#acc)"/>
+      <path d="M130 44l64 25v47c0 45-28 79-64 97-36-18-64-52-64-97V69z" fill="url(#gloss)" opacity=".5"/>
+      <rect x="104" y="114" width="52" height="44" rx="10" fill="#fff"/><path d="M114 114v-12a16 16 0 0132 0v12" fill="none" stroke="#fff" stroke-width="9"/>
+      <circle cx="130" cy="134" r="6" fill="${acc[0]}"/></g></svg>`;
+  case 'performance': return `<svg viewBox="0 0 260 260">${D}<g filter="url(#soft)">
+      <path d="M30 170a100 100 0 01200 0z" fill="url(#body)"/><path d="M48 170a82 82 0 01164 0z" fill="url(#acc)"/>
+      <path d="M48 170a82 82 0 01164 0z" fill="url(#gloss)" opacity=".5"/>
+      ${[0,1,2,3,4,5,6].map(i=>{const a=Math.PI*(1-i/6);return `<line x1="${130+64*Math.cos(a)}" y1="${170-64*Math.sin(a)}" x2="${130+74*Math.cos(a)}" y2="${170-74*Math.sin(a)}" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".85"/>`}).join('')}
+      <g class="needle" style="transform-origin:130px 170px;transform:rotate(-50deg);transition:transform .6s var(--spring)"><path d="M126 170l4-74 4 74z" fill="#fff"/></g>
+      <circle cx="130" cy="170" r="14" fill="#fff"/><rect x="40" y="176" width="180" height="22" rx="11" fill="url(#body)"/></g></svg>`;
+  case 'applications': { let t=''; const cols=['#fff',acc[1],'#ffd166',acc[0],'#fff','#8be9fd','#ff8fa3','#fff',acc[1]];
+      for(let i=0;i<9;i++){const x=58+(i%3)*50,y=58+Math.floor(i/3)*50;t+=`<rect x="${x}" y="${y}" width="42" height="42" rx="12" fill="${cols[i]}"/><rect x="${x}" y="${y}" width="42" height="42" rx="12" fill="url(#gloss)" opacity=".6"/>`}
+      return `<svg viewBox="0 0 260 260">${D}<g filter="url(#soft)"><rect x="44" y="44" width="172" height="172" rx="34" fill="url(#body)"/>${t}</g></svg>`;}
+  case 'clutter': return `<svg viewBox="0 0 260 260">${D}<g filter="url(#soft)">
+      <path d="M50 78h52l12 12h96v110H50z" fill="${acc[0]}" opacity=".55" transform="translate(14 -26)"/>
+      <path d="M50 78h52l12 12h96v110H50z" fill="url(#body)" transform="translate(7 -13)"/>
+      <path d="M50 78h52l12 12h96v110H50z" fill="url(#acc)"/><path d="M50 104h160v96H50z" fill="url(#gloss)" opacity=".5"/>
+      <rect x="96" y="140" width="68" height="10" rx="5" fill="#fff" opacity=".85"/></g></svg>`;
+  case 'lens': return `<svg viewBox="0 0 260 260">${D}<g filter="url(#soft)">
+      <circle cx="112" cy="112" r="80" fill="url(#body)"/>
+      <circle cx="112" cy="112" r="66" fill="none" stroke="url(#acc)" stroke-width="22" stroke-dasharray="180 40 90 30 75"/>
+      <circle cx="112" cy="112" r="40" fill="none" stroke="${acc[1]}" stroke-width="16" stroke-dasharray="110 30 60" opacity=".8"/>
+      <circle cx="112" cy="112" r="80" fill="url(#gloss)" opacity=".5"/>
+      <path d="M170 170l46 46" stroke="url(#body)" stroke-width="26" stroke-linecap="round"/></g></svg>`;
+  default: return `<svg viewBox="0 0 260 260">${D}<g filter="url(#soft)"><rect x="40" y="50" width="180" height="160" rx="30" fill="url(#body)"/>
+      ${[0,1,2].map(i=>`<rect x="68" y="${88+i*40}" width="124" height="12" rx="6" fill="#cfd5e4"/><rect x="68" y="${88+i*40}" width="${[80,40,104][i]}" height="12" rx="6" fill="url(#acc)"/><circle cx="${68+[80,40,104][i]}" cy="${94+i*40}" r="13" fill="#fff" stroke="#dfe3f0" stroke-width="2"/>`).join('')}</g></svg>`;
+  }
+}
+
+/* ---------------- state ---------------- */
+const $ = id => document.getElementById(id);
+let cur = MODULES[0], state = 'idle', timer = null, holidayMode = 'auto', soundOn = true, bgFlip = false;
+const isDecember = () => { const d = new Date(), m = d.getMonth(), day = d.getDate(); return m === 11 || (m === 0 && day <= 6); };
+const holiday = () => holidayMode === 'on' || (holidayMode === 'auto' && isDecember());
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------------- sidebar ---------------- */
+function buildSide(){
+  let h = '';
+  MODULES.forEach(m => {
+    if (m.grp) h += `<div class="grp">${m.grp}</div>`;
+    h += `<div class="row" data-id="${m.id}"><svg viewBox="0 0 24 24">${ICON[m.id]}</svg>${m.name}</div>`;
+  });
+  h += `<div class="foot">
+    <label>Holiday theme</label>
+    <div class="seg" id="segH"><button data-v="auto">Automatic</button><button data-v="on">Always</button><button data-v="off">Off</button></div>
+    <label>Sound</label>
+    <div class="seg" id="segS"><button data-v="1">On</button><button data-v="0">Off</button></div></div>`;
+  $('side').innerHTML = h;
+  $('side').querySelectorAll('.row').forEach(r => r.onclick = () => { sfx.tock(); select(MODULES.find(m => m.id === r.dataset.id)); });
+  $('segH').querySelectorAll('button').forEach(b => b.onclick = () => { holidayMode = b.dataset.v; sfx.tock(); applyTheme(); });
+  $('segS').querySelectorAll('button').forEach(b => b.onclick = () => { soundOn = b.dataset.v === '1'; refreshSegs(); sfx.tock(); });
+}
+function refreshSegs(){
+  $('segH').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === holidayMode));
+  $('segS').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === soundOn));
+  $('side').querySelectorAll('.row').forEach(r => r.classList.toggle('on', r.dataset.id === cur.id));
+}
+
+/* ---------------- render ---------------- */
+function grad(m){ const c = holiday() ? m.h : m.g; return `linear-gradient(135deg, ${c[0]} 0%, ${c[1]} 100%)`; }
+function paintBg(){
+  const on = bgFlip ? $('bgB') : $('bgA'), off = bgFlip ? $('bgA') : $('bgB');
+  off.style.background = grad(cur); off.style.opacity = 1; on.style.opacity = 0; bgFlip = !bgFlip;
+}
+function setState(s){
+  state = s;
+  const main = $('main');
+  main.className = 'main ' + ({idle:'', scanning:'scanning', results:'results', running:'running', done:'isdone'}[s]);
+  $('big').textContent = {idle:'Scan', scanning:'Stop', results:cur.run, running:'0%', done:'Done'}[s];
+}
+function select(m){
+  clearInterval(timer); cur = m; setState('idle'); bits.length = 0;
+  paintBg(); refreshSegs();
+  const acc = holiday() ? m.h : m.g;
+  $('illo').innerHTML = illo(m.id, acc, holiday()); $('illo').firstElementChild.classList.add('pop');
+  $('title').textContent = m.title; replay($('title'), 'fadeup');
+  $('sub').textContent = holiday() && m.id === 'smart' ? 'Clean up, protect and speed up your PC — ready for the holidays.' : m.sub;
+  replay($('sub'), 'sub fadeup'); $('sub').style.animationDelay = '.06s';
+  $('cards').innerHTML = ''; $('ticker').textContent = ''; setProg(0);
+}
+function replay(el, cls){ el.className = ''; void el.offsetWidth; el.className = cls; }
+function applyTheme(){
+  document.body.classList.toggle('holiday', holiday());
+  $('win').classList.toggle('holiday', holiday());
+  if (!holiday()) bits.length = 0;
+  buildLights(); buildCap(); select(cur);
+}
+function setProg(p){ $('prog').style.strokeDashoffset = 502.65 * (1 - p); }
+
+/* ---------------- flow ---------------- */
+function startScan(){
+  sfx.scan(); setState('scanning'); setProg(0);
+  const needle = document.querySelector('.needle');
+  let p = 0, t0 = performance.now(), dur = 4200;
+  timer = setInterval(() => {
+    p = Math.min(1, (performance.now() - t0) / dur); setProg(p);
+    const path = PATHS[Math.floor(Math.random() * PATHS.length)];
+    $('ticker').textContent = path.includes('·') ? path : path + FILES[Math.floor(Math.random() * FILES.length)];
+    if (needle) needle.style.transform = `rotate(${-80 + 160 * Math.random()}deg)`;
+    if (Math.random() < .45) sfx.tick();
+    if (p >= 1){ clearInterval(timer); showResults(); }
+  }, 60);
+}
+function stopScan(){ clearInterval(timer); select(cur); }
+function fmt(v){ return v >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString() : v.toFixed(2); }
+function showResults(){
+  sfx.found(); setState('results'); $('ticker').textContent = ''; setProg(0);
+  const needle = document.querySelector('.needle'); if (needle) needle.style.transform = 'rotate(55deg)';
+  $('title').textContent = cur.id === 'smart' ? 'Your PC is ready for care' : cur.title + ': scan complete';
+  $('sub').textContent = 'Here is what we found. Review anything before you ' + cur.run.toLowerCase() + '.';
+  const capSvg = holiday() ? `<svg class="cap" viewBox="0 0 180 12" preserveAspectRatio="none">${capPath(180,12)}</svg>` : '';
+  $('cards').innerHTML = cur.cards.map((c, i) => `<div class="card" style="--dl:${i * 70}ms">${capSvg}
+      <div class="tick"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="k">${c.k}</div><div class="v" data-v="${c.v ?? ''}">${c.t ?? fmt(c.v)}${c.u ? `<small>${c.u}</small>` : ''}</div>
+      <div class="s">${c.s}</div><div class="r">Review ›</div></div>`).join('');
+  requestAnimationFrame(() => $('cards').querySelectorAll('.card').forEach(c => c.classList.add('in')));
+}
+function run(){
+  sfx.sweep(); setState('running');
+  const cards = [...$('cards').querySelectorAll('.card')];
+  let i = 0; const per = 900;
+  const step = () => {
+    if (i >= cards.length){ setTimeout(finish, 250); return; }
+    const card = cards[i], v = card.querySelector('.v'), from = parseFloat(v.dataset.v);
+    const t0 = performance.now();
+    const anim = now => {
+      const p = Math.min(1, (now - t0) / per);
+      const all = (i + p) / cards.length; setProg(all); $('big').textContent = Math.round(all * 100) + '%';
+      if (!isNaN(from)) v.firstChild.textContent = fmt(from * (1 - p));
+      if (p < 1) requestAnimationFrame(anim); else { card.classList.add('done'); sfx.tick(1.6); i++; step(); }
+    };
+    requestAnimationFrame(anim);
+  };
+  step();
+}
+function finish(){
+  setState('done'); setProg(0);
+  $('doneTitle').textContent = holiday() ? 'Merry and clean!' : 'Well done!';
+  $('doneSub').textContent = cur.done();
+  replay($('doneTitle'), 'fadeup'); replay($('doneSub'), 'sub fadeup');
+  sfx.done(); if (holiday()) confetti();
+}
+$('big').onclick = () => {
+  ({idle: startScan, scanning: stopScan, results: run, running: () => {}, done: () => { sfx.tock(); select(cur); }})[state]();
+};
+
+/* ---------------- holiday: lights + snow caps ---------------- */
+function buildLights(){
+  const cols = ['#fff3d6','#e53946','#2fb36b','#f6c445'];
+  let s = '<path d="M0 6 ' + Array.from({length: 18}, (_, i) => `Q ${i * 50 + 25} 16 ${(i + 1) * 50} 6`).join(' ') + '" fill="none" stroke="#1c1f1c" stroke-width="1.5"/>';
+  for (let i = 0; i < 35; i++){
+    const x = 12 + i * 25, y = 10 + 3.5 * Math.sin((x % 50) / 50 * Math.PI);
+    s += `<g class="bulb" style="--d:${2 + Math.random() * 3}s;--dl:${-Math.random() * 5}s"><rect x="${x - 2}" y="${y - 2}" width="4" height="4" fill="#2a2d2a"/>
+      <ellipse cx="${x}" cy="${y + 6}" rx="3.6" ry="5" fill="${cols[i % 4]}"/><ellipse cx="${x - 1}" cy="${y + 4.5}" rx="1.1" ry="1.8" fill="#fff" opacity=".7"/></g>`;
+  }
+  $('lights').innerHTML = s;
+}
+function capPath(w, h){
+  let d = `M0 ${h} `; const n = 7;
+  for (let i = 0; i < n; i++){ const x0 = i * w / n, x1 = (i + 1) * w / n, top = h * (.05 + .35 * Math.abs(Math.sin(i * 1.7))); d += `Q ${(x0 + x1) / 2} ${top - h * .3} ${x1} ${h * .55} `; }
+  return `<path d="${d} L ${w} ${h} Z" fill="#fff" opacity=".96"/>`;
+}
+let capGrow = 0;
+function buildCap(){ $('snowcap').innerHTML = holiday() ? capPath(110, 30) : ''; capGrow = 0; }
+$('btnwrap').addEventListener('mouseenter', () => {
+  if (!holiday() || capGrow < .25) return;
+  $('snowcap').classList.add('puff'); sfx.poof();
+  setTimeout(() => { capGrow = 0; $('snowcap').classList.remove('puff'); }, 520);
+});
+
+/* ---------------- snow (3 layers) + confetti ---------------- */
+const cv = $('snow'), cx = cv.getContext('2d');
+const flakes = [], bits = [];
+function seedSnow(){
+  flakes.length = 0;
+  for (let i = 0; i < 130; i++){
+    const layer = i < 60 ? 0 : i < 105 ? 1 : 2;
+    flakes.push({x: Math.random() * 1100, y: Math.random() * 720, layer, r: [1.2, 2.2, 3.4][layer] * (0.7 + Math.random() * .6),
+      v: [20, 36, 58][layer] * (0.8 + Math.random() * .4), a: Math.random() * 6.28, sw: 10 + Math.random() * 18, o: [.45, .7, .95][layer]});
+  }
+}
+function confetti(){
+  for (let i = 0; i < 90; i++) bits.push({x: 232 + Math.random() * 868, y: -20 - Math.random() * 200, v: 160 + Math.random() * 160,
+    rot: Math.random() * 6.28, vr: (Math.random() - .5) * 6, kind: Math.random() < .5 ? 'star' : 'flake',
+    c: ['#fff', '#f6c445', '#e53946', '#2fb36b'][i % 4], s: 6 + Math.random() * 6, life: 1.5});
+}
+function star(x, y, r, rot){
+  cx.save(); cx.translate(x, y); cx.rotate(rot); cx.beginPath();
+  for (let i = 0; i < 10; i++){ const rr = i % 2 ? r * .45 : r, a = i * Math.PI / 5; cx.lineTo(Math.sin(a) * rr, -Math.cos(a) * rr); }
+  cx.closePath(); cx.fill(); cx.restore();
+}
+function flakeShape(x, y, r, rot){
+  cx.save(); cx.translate(x, y); cx.rotate(rot); cx.lineWidth = 1.6; cx.lineCap = 'round';
+  for (let i = 0; i < 6; i++){ cx.rotate(Math.PI / 3); cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(0, r); cx.moveTo(0, r * .55); cx.lineTo(r * .25, r * .75); cx.moveTo(0, r * .55); cx.lineTo(-r * .25, r * .75); cx.stroke(); }
+  cx.restore();
+}
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  cx.clearRect(0, 0, 1100, 720);
+  if (holiday() && !reduceMotion){
+    for (const f of flakes){
+      f.y += f.v * dt; f.a += dt * .8; const x = f.x + Math.sin(f.a) * f.sw;
+      if (f.y > 730){ f.y = -10; f.x = Math.random() * 1100; }
+      cx.globalAlpha = f.o; cx.fillStyle = '#fff';
+      if (f.layer === 0){ cx.filter = 'blur(1px)'; } else cx.filter = 'none';
+      cx.beginPath(); cx.arc(x, f.y, f.r, 0, 6.283); cx.fill();
+    }
+    cx.filter = 'none';
+    if (capGrow < 1){ capGrow = Math.min(1, capGrow + dt / 60); }
+    $('snowcap').style.transform = $('snowcap').classList.contains('puff') ? '' : `scaleY(${.25 + .75 * capGrow})`;
+  }
+  for (let i = bits.length - 1; i >= 0; i--){
+    const b = bits[i]; b.y += b.v * dt; b.rot += b.vr * dt; b.life -= dt * .45;
+    if (b.y > 740 || b.life <= 0){ bits.splice(i, 1); continue; }
+    cx.globalAlpha = Math.min(1, b.life * 1.5); cx.fillStyle = b.c; cx.strokeStyle = b.c;
+    b.kind === 'star' ? star(b.x, b.y, b.s, b.rot) : flakeShape(b.x, b.y, b.s, b.rot);
+  }
+  cx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- sound (synthesised live; the real app ships recorded WAVs) ---------------- */
+const sfx = (() => {
+  let ac = null, master = null, noiseBuf = null;
+  const ready = () => {
+    if (!soundOn) return false;
+    if (!ac){
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = .55;
+      const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === 'suspended') ac.resume();
+    return true;
+  };
+  const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + dec); };
+  const tone = (f, t, dur, peak, type = 'sine', dest = master) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
+    env(g, t, .005, peak, dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .05);
+  };
+  const bell = (f, t, peak = .18, dur = 1.1) => { // bell / marimba blend: inharmonic partials
+    [[1, 1], [2.01, .45], [3.01, .22], [4.2, .12]].forEach(([m, a]) => tone(f * m, t, dur / (m * .7 + .3), peak * a));
+  };
+  const celesta = (f, t, peak = .16) => { tone(f, t, .9, peak); tone(f * 2, t, .35, peak * .35); tone(f * 4.01, t, .12, peak * .12); };
+  const noise = (t, dur, peak, f0, f1, q = 1, type = 'bandpass', pan = 0) => {
+    const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const bf = ac.createBiquadFilter(); bf.type = type; bf.Q.value = q;
+    bf.frequency.setValueAtTime(f0, t); bf.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ac.createGain(); env(g, t, dur * .35, peak, dur * .65);
+    const p = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    s.connect(bf); bf.connect(g);
+    if (p){ p.pan.setValueAtTime(pan, t); g.connect(p); p.connect(master); } else g.connect(master);
+    s.start(t); s.stop(t + dur + .05); return p;
+  };
+  const sleigh = (t, len = .35, peak = .05) => { // short shake of sleigh bells
+    for (let i = 0; i < 9; i++){
+      const tt = t + Math.random() * len;
+      [2380, 3410, 4970, 6230].forEach(f => tone(f * (0.97 + Math.random() * .06), tt, .07 + Math.random() * .05, peak * (0.6 + Math.random() * .4)));
+      noise(tt, .06, peak * .5, 7000, 9000, 2, 'highpass');
+    }
+  };
+  const N = n => 440 * Math.pow(2, (n - 69) / 12);
+  return {
+    tock(){ if (!ready()) return; const t = ac.currentTime; tone(N(84), t, .05, .07, 'triangle'); noise(t, .04, .03, 2500, 1800, 3); },
+    tick(mul = 1){ if (!ready()) return; const t = ac.currentTime; tone(2200 * mul * (0.9 + Math.random() * .25), t, .025, .018, 'sine'); },
+    scan(){ if (!ready()) return; const t = ac.currentTime;
+      noise(t, .6, .16, 400, 3000, .9); tone(N(40), t, .25, .22, 'sine');
+      if (holiday()) sleigh(t + .05, .4, .05); },
+    found(){ if (!ready()) return; const t = ac.currentTime;
+      if (holiday()){ celesta(N(76), t, .2); celesta(N(83), t + .18, .2); }
+      else { bell(N(76), t, .16, .8); bell(N(83), t + .18, .16, .9); } },
+    sweep(){ if (!ready()) return; const t = ac.currentTime; noise(t, .5, .12, 900, 5000, .7, 'bandpass', -.8);
+      const p = noise(t + .02, .5, .06, 1200, 6000, .7, 'bandpass', -.8); if (p) p.pan.linearRampToValueAtTime(.8, t + .5); },
+    done(){ if (!ready()) return; const t = ac.currentTime;
+      if (holiday()){ // original 4-bar jingle: celesta + sleigh bells + soft pizzicato bass
+        const mel = [[79,0],[76,.18],[79,.36],[84,.54],[83,.9],[79,1.08],[81,1.26],[77,1.44],[76,1.8],[79,1.98],[84,2.16],[88,2.34],[86,2.7],[84,3.0]];
+        mel.forEach(([n, d]) => celesta(N(n), t + d, n === 84 && d === 3.0 ? .2 : .15));
+        [[48,0],[55,.9],[53,1.8],[48,2.7]].forEach(([n, d]) => { tone(N(n), t + d, .5, .14, 'triangle'); });
+        [0, .9, 1.8, 2.7].forEach(d => sleigh(t + d, .3, .035));
+        noise(t + 3.0, 1.2, .03, 6000, 9000, 1, 'highpass');
+      } else {
+        [72, 76, 79, 84].forEach((n, i) => bell(N(n), t + i * .11, .14, 1.2));
+        noise(t + .4, 1.0, .025, 6000, 9000, 1, 'highpass');
+      } },
+    poof(){ if (!ready()) return; noise(ac.currentTime, .12, .05, 1500, 600, .8, 'lowpass'); },
+  };
+})();
+
+/* ---------------- boot ---------------- */
+function fit(){ const s = Math.min(1, (innerWidth - 24) / 1100, (innerHeight - 48) / 720); $('stage').style.transform = `scale(${s})`; }
+addEventListener('resize', fit); fit();
+buildSide(); seedSnow(); applyTheme(); requestAnimationFrame(frame);
+addEventListener('pointerdown', () => sfx.tick(.001), {once: true});
+</script>
+</body>
+</html>

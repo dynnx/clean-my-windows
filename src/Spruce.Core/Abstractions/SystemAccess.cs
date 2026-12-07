@@ -1,0 +1,96 @@
+namespace Spruce.Core.Abstractions;
+
+// Everything Spruce does to Windows goes through these interfaces.
+// Spruce.Windows implements them for real; Spruce.Core.Tests has in-memory fakes,
+// so apply → undo can be proven on any machine.
+
+public enum RegHive { HKLM, HKCU, HKCR, HKU }
+public enum RegValueKind { DWord, QWord, String, ExpandString, MultiString, Binary }
+
+/// <summary>A registry value. Data is uint/ulong for DWord/QWord, string, string[] or byte[].</summary>
+public sealed record RegValue(RegValueKind Kind, object Data);
+
+public interface IRegistry
+{
+    RegValue? GetValue(RegHive hive, string path, string name);
+    void SetValue(RegHive hive, string path, string name, RegValue value); // creates the key if missing
+    void DeleteValue(RegHive hive, string path, string name);              // no-op if missing
+    bool KeyExists(RegHive hive, string path);
+    void CreateKey(RegHive hive, string path);
+    void DeleteKey(RegHive hive, string path);                              // recursive, no-op if missing
+}
+
+public enum ServiceStartup { Automatic, AutomaticDelayed, Manual, Disabled }
+
+public interface IServiceControl
+{
+    ServiceStartup? GetStartup(string serviceName);   // null = service not installed
+    void SetStartup(string serviceName, ServiceStartup startup);
+    bool IsRunning(string serviceName);
+    void Stop(string serviceName);
+    void Start(string serviceName);
+}
+
+public interface IScheduledTasks
+{
+    bool? IsEnabled(string taskPath);   // null = task not present. taskPath like \Microsoft\Windows\Autochk\Proxy
+    void SetEnabled(string taskPath, bool enabled);
+}
+
+public sealed record AppxPackage(string Name, string PackageFullName, string? DisplayName, long? SizeBytes, bool IsFramework, bool IsProvisioned);
+
+public interface IAppxPackages
+{
+    IReadOnlyList<AppxPackage> ListInstalled();
+    void Remove(string name, bool alsoDeprovision);   // name = Package Name, e.g. Microsoft.BingNews
+    Task<bool> ReinstallAsync(string name, CancellationToken ct); // from the Store (winget msstore source)
+}
+
+public sealed record ProcessResult(int ExitCode, string StdOut, string StdErr);
+
+public interface IProcessRunner
+{
+    /// <summary>Runs an executable with arguments (never through a shell string).</summary>
+    Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct);
+}
+
+public sealed record FileEntry(string Path, long SizeBytes, DateTimeOffset LastWriteUtc, DateTimeOffset LastAccessUtc, bool IsDirectory);
+
+public interface IFileSystem
+{
+    string ExpandEnvironment(string path);          // %WINDIR% etc.
+    bool DirectoryExists(string path);
+    bool FileExists(string path);
+    /// <summary>Lists files (not directories) under root that match pattern. Skips reparse points. Never throws on access denied: skips.</summary>
+    IEnumerable<FileEntry> EnumerateFiles(string root, string pattern, bool recursive);
+    /// <summary>Expands wildcards in directory segments, e.g. %LOCALAPPDATA%\Google\Chrome\User Data\*\Cache.</summary>
+    IEnumerable<string> ExpandDirectoryGlob(string pathWithWildcards);
+    bool TryDeleteFile(string path);                // false if in use / denied
+    bool TryDeleteEmptyDirectory(string path);
+    bool TryMoveToHolding(string path, string holdingRoot, out string? heldPath); // for the 7-day undo hold
+}
+
+public interface IRestorePoints
+{
+    Task<bool> CreateAsync(string description, CancellationToken ct);
+    DateTimeOffset? LastCreatedUtc();
+}
+
+public sealed record OsInfo(int Build, int Ubr, string Edition, bool IsServer, bool IsLaptop, bool IsArm64);
+
+public interface ISystemInfo
+{
+    OsInfo Os { get; }
+    bool IsElevated { get; }
+}
+
+/// <summary>Bundle handed to the engine. Every member is required.</summary>
+public sealed record SystemAccess(
+    IRegistry Registry,
+    IServiceControl Services,
+    IScheduledTasks Tasks,
+    IAppxPackages Appx,
+    IProcessRunner Processes,
+    IFileSystem Files,
+    IRestorePoints RestorePoints,
+    ISystemInfo Info);
