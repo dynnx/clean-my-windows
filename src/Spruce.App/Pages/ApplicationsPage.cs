@@ -34,7 +34,7 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
         var setSearch = Ui.TwoWay(search, t => u.SearchText = t);
         Binder.On(u, nameof(UninstallerViewModel.SearchText), () => setSearch(u.SearchText));
         var sort = new Segmented();
-        sort.SetItems([(nameof(AppSort.Name), Loc.T("SortName")), (nameof(AppSort.Size), Loc.T("SortSize")), (nameof(AppSort.LastUsed), Loc.T("SortLastUsed"))]);
+        sort.SetItems(new (string Key, string Label)[] { (nameof(AppSort.Name), Loc.T("SortName")), (nameof(AppSort.Size), Loc.T("SortSize")), (nameof(AppSort.LastUsed), Loc.T("SortLastUsed")) });
         sort.SelectionChanged += (_, k) => { if (Enum.TryParse<AppSort>(k, out var v)) u.Sort = v; };
         Binder.On(u, nameof(UninstallerViewModel.Sort), () => sort.Select(u.Sort.ToString()));
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };

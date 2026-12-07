@@ -47,7 +47,7 @@ public sealed partial class ProtectionPage(ShellViewModel shell, ProtectionViewM
 
         // Scan controls.
         var kind = new Segmented();
-        kind.SetItems([(nameof(DefenderScanKind.Quick), Loc.T("QuickScan")), (nameof(DefenderScanKind.Full), Loc.T("FullScan"))]);
+        kind.SetItems(new (string Key, string Label)[] { (nameof(DefenderScanKind.Quick), Loc.T("QuickScan")), (nameof(DefenderScanKind.Full), Loc.T("FullScan")) });
         kind.SelectionChanged += (_, k) => { if (Enum.TryParse<DefenderScanKind>(k, out var v)) m.ScanKind = v; };
         Binder.On(m, nameof(MalwareViewModel.ScanKind), () => kind.Select(m.ScanKind.ToString()));
         var scan = Ui.Pill(Loc.T("Scan"), PillKind.White, m.ScanCommand, "search", height: 36);
