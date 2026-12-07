@@ -35,7 +35,9 @@ public sealed partial class ScanButton : UserControl
     private readonly Button _button = new();
     private readonly Grid _face = new() { Width = Core, Height = Core };
     private readonly Ellipse _body = new() { Width = Core, Height = Core, StrokeThickness = 1.5 };
-    private readonly Grid _light = new() { Width = Wrap + 116, Height = Wrap + 116, IsHitTestVisible = false };
+    // The full box, and every gradient below ends inside it (centre ± radius within 0..1): a radial brush is cut off
+    // at its rectangle, which showed as a hard-edged box around the glow on Windows.
+    private readonly Grid _light = new() { Width = Box, Height = Box, IsHitTestVisible = false };
     private readonly Ellipse _breath = new() { Width = Halo, Height = Halo, Stroke = Ui.White(0.66), StrokeThickness = 1, IsHitTestVisible = false };
     private readonly Ellipse _rim = new() { Width = Wrap, Height = Wrap, Stroke = Ui.White(0.10), StrokeThickness = 1, IsHitTestVisible = false };
     private readonly Ellipse _track = new() { Width = RingRadius * 2, Height = RingRadius * 2, Stroke = Ui.White(0.14), StrokeThickness = 4.5, IsHitTestVisible = false };
@@ -69,6 +71,10 @@ public sealed partial class ScanButton : UserControl
         _button.Content = _face;
         _button.Width = Core;
         _button.Height = Core;
+        // WinUI's Button style defaults to HorizontalAlignment=Left: without this the face sat 74 px left of its ring
+        // and light, which are centred in the 280 px box.
+        _button.HorizontalAlignment = HorizontalAlignment.Center;
+        _button.VerticalAlignment = VerticalAlignment.Center;
         _button.Padding = new Thickness(0);
         _button.CornerRadius = new CornerRadius(Core / 2);
         _button.BorderThickness = new Thickness(0);
@@ -163,8 +169,8 @@ public sealed partial class ScanButton : UserControl
         _body.Stroke = _rimBrush;
 
         _light.Children.Clear();
-        _light.Children.Add(new Rectangle { Fill = Light(Color.FromArgb(255, 255, 128, 64), 0.42, 0.27, 0.64, 0.36, 0.34) });
-        _light.Children.Add(new Rectangle { Fill = Light(Color.FromArgb(255, 70, 110, 255), 0.46, 0.74, 0.34, 0.34, 0.34) });
+        _light.Children.Add(new Rectangle { Fill = Light(Color.FromArgb(255, 255, 128, 64), 0.42, 0.31, 0.62, 0.30, 0.30) });
+        _light.Children.Add(new Rectangle { Fill = Light(Color.FromArgb(255, 70, 110, 255), 0.46, 0.69, 0.38, 0.30, 0.30) });
         _light.Children.Add(new Rectangle { Fill = Light(b1, 0.40, 0.5, 0.5, 0.5, 0.5) });
     }
 

@@ -4,6 +4,7 @@ Post pass for the 3D art (plain python3 + Pillow, run with python3 -I):
   python3 -I tools/blender/post.py glow IN.png MASK.png        soft warm glow around the fairy-light bulbs (in place)
   python3 -I tools/blender/post.py webp IN.png OUT.webp SIZE  resized WebP copy (quality 85) when cwebp is missing
   python3 -I tools/blender/post.py icon IN.png OUT.png SIZE   high-quality downscale for the sidebar glyphs
+  python3 -I tools/blender/post.py edges IN.png               fade the alpha to 0 at the frame edge (in place)
 
 Cycles has no bloom, and a transparent film drops any glow the compositor makes outside the objects. heroes.py renders
 a second fast pass with only the bulb cores visible (everything else a holdout, so hidden bulbs stay hidden); its
@@ -71,11 +72,37 @@ def icon(src, dst, size):
     out.save(dst)
 
 
+def edges(src, band=0.08, floor=6):
+    """Shadow catcher and haze leave a little alpha all the way to the frame edge (up to ~35/255), which shows as a
+    faint square behind the art on a dark background. Fade alpha to 0 over the outer `band` of the frame (smoothstep)
+    and drop the near-transparent noise below `floor`."""
+    im = Image.open(src).convert('RGBA')
+    w, h = im.size
+    bw, bh = max(1, int(w * band)), max(1, int(h * band))
+
+    def ramp(n, b):
+        out = []
+        for i in range(n):
+            d = min(i, n - 1 - i)
+            t = min(1.0, d / b)
+            out.append(t * t * (3 - 2 * t))
+        return out
+
+    rx, ry = ramp(w, bw), ramp(h, bh)
+    mask = Image.new('L', (w, h))
+    mask.putdata([int(255 * rx[x] * ry[y]) for y in range(h) for x in range(w)])
+    a = ImageChops.multiply(im.getchannel('A'), mask).point(lambda v: 0 if v < floor else v)
+    im.putalpha(a)
+    im.save(src, optimize=True)
+
+
 if __name__ == '__main__':
     cmd = sys.argv[1]
     if cmd == 'glow':
         n = glow(sys.argv[2], sys.argv[3])
         print(f'glow: {n} bulb pixels')
+    elif cmd == 'edges':
+        edges(sys.argv[2])
     elif cmd == 'webp':
         webp(sys.argv[2], sys.argv[3], int(sys.argv[4]))
     elif cmd == 'icon':

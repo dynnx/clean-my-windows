@@ -79,6 +79,7 @@ if [[ $DO_HEROES == 1 ]]; then
       else
         blend heroes.py --key "$key" --out "$png" --res "$RES" --samples "$SAMPLES"
       fi
+      python3 -I "$TOOLS/post.py" edges "$png"
       webp "$png" "$OUT_WEB/$key$variant.webp" 640
       echo "hero    $key$variant  $(( $(date +%s) - t0 )) s"
     done
