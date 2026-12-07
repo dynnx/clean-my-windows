@@ -31,12 +31,13 @@ public class HolidayTests
         var (shell, sound, _, _) = TestEnv.Shell(FakeClock.On(y, m, d));
         Assert.Equal(expected, shell.IsHoliday);
         Assert.Equal(expected, shell.ShowSnow);
-        Assert.Equal(expected, shell.ShowLights);
+        Assert.False(shell.ShowLights); // CleanMyMac's Christmas edition: fairy lights on the art only
         Assert.Equal(expected, sound.HolidayLayer);
         var smart = ModuleCatalog.Get(ModuleId.Smart);
-        Assert.Equal(expected ? smart.Holiday.From : smart.Normal.From, shell.GradientFrom);
-        Assert.Equal(expected ? "#8E2335" : "#612091", shell.GradientFrom);
-        Assert.Equal(expected ? "#0A2A1F" : "#10033D", shell.GradientTo);
+        // The holiday theme keeps each module's own colours, as CleanMyMac's Christmas edition does.
+        Assert.Equal(smart.Normal.From, shell.GradientFrom);
+        Assert.Equal("#612091", shell.GradientFrom);
+        Assert.Equal("#10033D", shell.GradientTo);
     }
 
     [Fact]
@@ -76,12 +77,12 @@ public class HolidayTests
         Assert.True(shell.ShowSnow);
         shell.SnowEnabled = false;
         Assert.False(shell.ShowSnow);
-        Assert.True(shell.ShowLights);
+        Assert.False(shell.ShowLights);
         shell.SnowEnabled = true;
         shell.SystemReduceMotion = true;
         Assert.False(shell.ShowSnow);
         Assert.False(shell.LightsTwinkle);
-        Assert.True(shell.ShowLights);
+        Assert.False(shell.ShowLights);
         shell.SystemReduceMotion = false;
         shell.ReduceMotion = true;
         Assert.False(shell.ShowSnow);

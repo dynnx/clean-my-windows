@@ -52,7 +52,9 @@ public sealed record ModuleDescriptor(
     ModulePalette Normal,
     ModulePalette Holiday)
 {
-    public ModulePalette PaletteFor(bool holiday) => holiday ? Holiday : Normal;
+    /// <summary>CleanMyMac's Christmas edition keeps each module's own colours and dresses only the art, so the holiday
+    /// theme does too (owner 2026-12-07: copy it 1:1). <see cref="Holiday"/> is kept for a possible opt-in later.</summary>
+    public ModulePalette PaletteFor(bool holiday) => Normal;
 
     /// <summary>Landing sentence; the holiday copy ends "…ready for the holidays." (DESIGN.md §7.1).</summary>
     public string SubFor(bool holiday) =>

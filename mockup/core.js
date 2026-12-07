@@ -147,7 +147,7 @@ S.modules = [
   { id: 'lens', name: 'Space Lens', group: 'main', icon: ICONS.lens },
   { id: 'tweaks', name: 'Tweaks', group: 'bottom', icon: ICONS.tweaks }
 ];
-S.modules.forEach(m => { m.pal = PAL[m.id]; m.colors = { normal: P3(m.pal.normal), holiday: P3(m.pal.holiday) }; });
+S.modules.forEach(m => { m.pal = PAL[m.id]; m.colors = { normal: P3(m.pal.normal), holiday: P3(m.pal.normal) }; });
 const modById = id => S.modules.find(m => m.id === id);
 S.module = modById;
 
@@ -411,7 +411,8 @@ S.mark = (o) => {
 let bgFlip = false, lastBg = '';
 function cols(id) { const m = modById(id || S.current) || S.modules[0]; return m.colors[S.state.holiday ? 'holiday' : 'normal']; }
 S.colors = cols;
-function palOf(id) { const m = modById(id || S.current) || S.modules[0]; return m.pal[S.state.holiday ? 'holiday' : 'normal']; }
+/* CleanMyMac's Christmas edition keeps each module's colours and dresses only the art (owner 2026-12-07), so holiday uses the normal palette. */
+function palOf(id) { const m = modById(id || S.current) || S.modules[0]; return m.pal.normal; }
 S.pal = palOf;
 const hexRgb = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
 const mixHex = (a, b, t) => { const x = hexRgb(a), y = hexRgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
@@ -479,7 +480,7 @@ S.winRect = el => {
 /* Rendered 3D art from the Blender lane (mockup/art3d). Listed here because a page opened from disk cannot ask
    whether a file exists without logging an error: add a key once its file is in the folder.
    land: <key>.webp and <key>-holiday.webp (landing art); side: sidebar-<key>.webp (96 x 96 sidebar icons). */
-S.art3d = S.art3d || { land: [], side: [] };
+S.art3d = S.art3d || { land: ['applications-holiday','applications','cleanup-holiday','cleanup','clutter-holiday','clutter','lens-holiday','lens','performance-holiday','performance','privacy-holiday','privacy','protection-holiday','protection','smart-holiday','smart','tweaks-holiday','tweaks'], side: ['applications','cleanup','clutter','lens','performance','protection','recommendations','settings','smart','tweaks'] };
 S.art3dSrc = (key, holiday) => {
   const k = holiday && S.art3d.land.includes(key + '-holiday') ? key + '-holiday' : key;
   return S.art3d.land.includes(k) ? `art3d/${k}.webp` : null;

@@ -169,7 +169,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
     /// <summary>Draw the Win2D snow layer.</summary>
     public bool ShowSnow => IsHoliday && SnowEnabled && !EffectiveReduceMotion;
     /// <summary>String of lights along the window top.</summary>
-    public bool ShowLights => IsHoliday;
+    /// <summary>The string of bulbs across the top is off: CleanMyMac's Christmas edition puts its fairy lights on the art only.</summary>
+    public bool ShowLights => false;
     public bool LightsTwinkle => IsHoliday && !EffectiveReduceMotion;
     /// <summary>Santa hat on the icon, tray icon and Smart Care art.</summary>
     public bool ShowSantaHat => IsHoliday;

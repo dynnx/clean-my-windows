@@ -11,10 +11,12 @@ namespace Spruce.App.Controls;
 
 /// <summary>
 /// One module illustration from assets\art with idle / scanning / done swaps (DESIGN.md §4, assets/README.md).
-/// Order of preference for a picture: the shaded 512 px PNG for that exact state, the shaded PNG of the idle state,
-/// then the SVG through SvgImageSource. Direct2D's SVG renderer has no filters or SMIL, so an SVG draws flat; the
-/// shaded idle PNG plus a code-driven scanning motion reads closer to the prototype. Files have a 32-unit margin
-/// on every side, so the art box is 1.2 × the design size (260 → 312, 140 → 168).
+/// Order of preference for a picture: the Blender render in assets\art\3d (1024 px, idle and scanning, the module
+/// art with no state; tools/render-art.sh), then the shaded 512 px PNG for that exact state, the shaded PNG of the
+/// idle state, then the SVG through SvgImageSource. The scanning state reuses the 3D render and the code-driven
+/// drift/pulse animates it. "done" and the named pictures (gift, tree…) have no render and keep their PNG/SVG.
+/// Direct2D's SVG renderer has no filters or SMIL, so an SVG draws flat. Files have a margin on every side (32 of
+/// 384 units in the SVGs, about 10% in the renders), so the art box is 1.2 × the design size (260 → 312, 140 → 168).
 /// </summary>
 public sealed partial class ArtView : UserControl
 {
@@ -126,6 +128,13 @@ public sealed partial class ArtView : UserControl
     public static string? Resolve(string key, string? state, bool holiday)
     {
         var h = holiday ? "-holiday" : "";
+        if (state is null or "idle" or "scanning")
+        {
+            var render = Path.Combine(ArtDir, "3d", $"{key}{h}.png");
+            if (File.Exists(render)) return render;
+            render = Path.Combine(ArtDir, "3d", $"{key}.png");
+            if (File.Exists(render)) return render;
+        }
         var png = Path.Combine(ArtDir, "png");
         // No state: a named picture (gift, tree…) or a module's idle art. The onboarding sheet and the holiday
         // greeting ask for module keys ("smart") with no state; those files only exist as "<key>-idle".
@@ -168,7 +177,9 @@ public sealed partial class ArtView : UserControl
             }
             else
             {
-                var bmp = new BitmapImage { DecodePixelWidth = 512 };
+                // Decode at the size it is drawn (renders are 1024 px): art box × display scale, at least 512.
+                var scale = XamlRoot?.RasterizationScale ?? 2.0;
+                var bmp = new BitmapImage { DecodePixelWidth = (int)Math.Clamp(Math.Ceiling(ArtSize * scale), 512, 1024) };
                 await bmp.SetSourceAsync(stream);
                 if (id == _loadId) _image.Source = bmp;
             }
