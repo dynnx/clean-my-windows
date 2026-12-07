@@ -30,6 +30,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
     private readonly XamlControlsXamlMetaDataProvider _provider = new();
     private readonly string[] _args;
     private readonly UISettings _uiSettings = new();
+    private static readonly QuietCheck Quiet = WindowsQuiet.Create();
     private DispatcherQueueTimer? _clockTimer;
     private ServiceProvider? _container;
 
@@ -76,6 +77,8 @@ public sealed partial class App : Application, IXamlMetadataProvider
     {
         var options = new ClientOptions();
         var media = new MediaSoundService(Path.Combine(AppContext.BaseDirectory, "assets", "sounds"));
+        // Quiet during Windows' first-run quiet time, presentation mode or a full-screen app or game (not Focus: see QuietCheck).
+        media.IsQuiet = () => Quiet.IsQuiet;
         Media = media;
         Sound = media;
 
@@ -124,10 +127,14 @@ public sealed partial class App : Application, IXamlMetadataProvider
         Window = window;
         window.Activate();
 
-        Tray = new TrayHost(shell, window);
+        // One tray icon per process (and Program allows one process).
+        Tray ??= new TrayHost(shell, window);
         Tray.Create();
 
         await shell.InitializeAsync();
+
+        // Scheduled care has no Windows task yet: look once at start-up for a missed run.
+        Tray.CheckScheduleSoon();
 
         // The holiday window (1 Dec – 6 Jan) is re-checked every half hour and whenever the window comes back.
         _clockTimer = window.DispatcherQueue.CreateTimer();

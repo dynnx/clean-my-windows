@@ -589,7 +589,7 @@
     "module": "protection",
     "group": "Privacy",
     "name": "Turn off location services",
-    "description": "Apps and Windows can no longer use this PC's location. Find my device, weather and maps fall back to manual locations.",
+    "description": "Apps and Windows can no longer use this PC's location, for every account. Set time zone automatically, Find my device, weather and maps stop using it, so set your time zone by hand when you travel.",
     "risk": "moderate",
     "kind": "toggle",
     "restart": "reboot",
@@ -598,8 +598,6 @@
       "id": "DblLocTrack"
     },
     "presets": [
-      "gentle",
-      "balanced",
       "thorough"
     ],
     "steps": [
@@ -1013,7 +1011,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$p=Join-Path $env:SystemRoot 'Installer\\Razer'; New-Item -ItemType Directory -Force -Path $p | Out-Null; icacls $p /deny '*S-1-1-0:(W)' | Out-Null; exit $LASTEXITCODE"
+          "$p=Join-Path $env:SystemRoot 'Installer\\Razer'; $i=Join-Path $env:SystemRoot 'System32\\icacls.exe'; New-Item -ItemType Directory -Force -Path $p | Out-Null; & $i $p /deny '*S-1-1-0:(W)' | Out-Null; exit $LASTEXITCODE"
         ],
         "undoArgs": [
           "-NoProfile",
@@ -1021,7 +1019,15 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$p=Join-Path $env:SystemRoot 'Installer\\Razer'; if (Test-Path -LiteralPath $p) { icacls $p /remove:d '*S-1-1-0' | Out-Null; exit $LASTEXITCODE }"
+          "$p=Join-Path $env:SystemRoot 'Installer\\Razer'; $i=Join-Path $env:SystemRoot 'System32\\icacls.exe'; if (Test-Path -LiteralPath $p) { & $i $p /remove:d '*S-1-1-0' | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }; if (-not (Get-ChildItem -LiteralPath $p -Force)) { Remove-Item -LiteralPath $p -Force } }; exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'Installer\\Razer'; if (-not (Test-Path -LiteralPath $p)) { exit 1 }; try { $d = (Get-Acl -LiteralPath $p).Access | Where-Object { \"$($_.AccessControlType)\" -eq 'Deny' -and $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-1-0' } } catch { exit 2 }; if ($d) { exit 0 }; exit 1"
         ]
       }
     ]
@@ -1048,7 +1054,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$p=Join-Path $env:ProgramFiles 'LogiDownloadAssistant'; New-Item -ItemType Directory -Force -Path $p | Out-Null; icacls $p /deny '*S-1-1-0:(W)' | Out-Null; exit $LASTEXITCODE"
+          "$p=Join-Path $env:ProgramFiles 'LogiDownloadAssistant'; $i=Join-Path $env:SystemRoot 'System32\\icacls.exe'; New-Item -ItemType Directory -Force -Path $p | Out-Null; & $i $p /deny '*S-1-1-0:(W)' | Out-Null; exit $LASTEXITCODE"
         ],
         "undoArgs": [
           "-NoProfile",
@@ -1056,7 +1062,15 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$p=Join-Path $env:ProgramFiles 'LogiDownloadAssistant'; if (Test-Path -LiteralPath $p) { icacls $p /remove:d '*S-1-1-0' | Out-Null; exit $LASTEXITCODE }"
+          "$p=Join-Path $env:ProgramFiles 'LogiDownloadAssistant'; $i=Join-Path $env:SystemRoot 'System32\\icacls.exe'; if (Test-Path -LiteralPath $p) { & $i $p /remove:d '*S-1-1-0' | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }; if (-not (Get-ChildItem -LiteralPath $p -Force)) { Remove-Item -LiteralPath $p -Force } }; exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:ProgramFiles 'LogiDownloadAssistant'; if (-not (Test-Path -LiteralPath $p)) { exit 1 }; try { $d = (Get-Acl -LiteralPath $p).Access | Where-Object { \"$($_.AccessControlType)\" -eq 'Deny' -and $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-1-0' } } catch { exit 2 }; if ($d) { exit 0 }; exit 1"
         ]
       }
     ]

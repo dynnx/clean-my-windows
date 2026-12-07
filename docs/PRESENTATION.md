@@ -27,7 +27,7 @@ any thread. Services must not touch view-models directly.
 Sound: `ISoundService.IsEnabled` and `.HolidayLayer` are kept in step by the shell (Sound switch, holiday state).
 View-models call `Play(...)` unconditionally; the implementation must no-op when `IsEnabled` is false and add the
 sleigh-bell/celesta layer when `HolidayLayer` is true (DESIGN.md §6, §7.2). It should also stay silent while Windows
-Focus is on.
+Focus is on; today it does not (see Quiet below: the notification-state API does not report Focus).
 
 ## VM map
 
@@ -44,7 +44,7 @@ ShellViewModel  (INavigation)
 │    ├─ ClutterViewModel          Flow, TabReview : ReviewViewModel (per tab)
 │    ├─ SpaceLensViewModel        (no Flow) drives, sunburst tree, breadcrumb
 │    └─ TweaksViewModel           (no Flow) groups, search, expert gate, pending changes
-├─ Settings : SettingsViewModel              Appearance (= the shell), History (undo)
+├─ Settings : SettingsViewModel              Appearance (= the shell), Schedule, History (undo)
 ├─ Onboarding : OnboardingViewModel          first-run pages
 ├─ Tray : TrayViewModel                      tray flyout tiles
 └─ Recommendations, RecommendationsCount
@@ -178,6 +178,17 @@ All tool VMs expose `Message` (show as a toast) and play Sweep → Done / Error.
   `HolidayModes` for the segmented control. `History` (`HistoryEntryViewModel`: `Title`, `Detail`, `ModuleName`,
   `WhenText`, `IsUndone`, `CanUndo`, `UndoCommand`), `HasHistory`, `Message`. `LoadAsync()` runs when the sheet opens
   and whenever the history changes. `ShowOnboardingAgainCommand`.
+- **ScheduleSettingsViewModel** (`Settings.Schedule`, Settings › Scheduled care) — `Frequency` (`Off` / `Weekly` /
+  `Monthly`, default Weekly), `Day` (default Sunday), `Hour` (0–23, default 19), `NotifyOnly` (default **on**),
+  `OnBattery` (default off), `IsOn`, `NextRun`, `NextRunText` ("Next check: Sunday, December 13 at 7:00 PM. Spruce will tell you the check is due and wait; …", the
+  same sentence whatever `NotifyOnly` says, because nothing scans or cleans on its own until the scheduled task exists).
+  Lists for the controls: `Frequencies`, `Days` (Monday first), `Hours` (8, 12, 17, 19, 21, plus a stored hour that
+  isn't one of them); labels: `FrequencyLabel`, `DayLabel`, `HourLabel` ("7:00 PM"). Weekly = every `Day`; monthly =
+  the first `Day` of each month (`NextAfter`). Saved at once through `PreferencesViewModel` (new `AppSettings`
+  fields `Schedule*`; old settings files get the defaults), so it never overwrites the other preferences. Changing
+  frequency, day or hour restarts the count from now. `CheckDue()` is the start-up check while there is no Windows
+  scheduled task: true once per missed scheduled time since `ScheduleLastChecked` (the first check only starts the
+  count; a clock that went back restarts it); show `DueTitle` / `DueMessage`. It never scans or cleans.
 - **OnboardingViewModel** — `Pages`, `Index`, `Current` (`Title`, `Body`, `ArtKey`, `NextLabel`), `PageNumberText`,
   `NextCommand` (finishes on the last page), `BackCommand`, `SkipCommand`. Finishing sets `OnboardingSeen`.
 - **TrayViewModel** — call `StartAsync()` when the flyout opens and `Stop()` when it closes. `Tiles` (2 × 2: CPU,
@@ -186,6 +197,15 @@ All tool VMs expose `Message` (show as a toast) and play Sweep → Done / Error.
   upload), `HistoryMax` (y-scale). `Notices` (Recycle Bin over 5 GB, disk over 90 % full, Defender off),
   `DefenderOk`, `FreeRamCommand` + `Message`, `SmartCareCommand` (opens the app on Smart Care and starts a scan),
   `OpenAppCommand`.
+
+## Quiet
+
+`Infrastructure.QuietCheck(queryState, millis, cacheMillis = 5000)` turns Windows' notification state
+(`SHQueryUserNotificationState`, queried by the app) into "keep quiet": Busy, full-screen Direct3D, presentation
+mode and first-run quiet time (`QUNS_QUIET_TIME`, the first hour after a user's first sign-in following a clean
+install or upgrade) are quiet; everything else, or a failed query, is not. Asked at most every 5 seconds. This is
+**not** Focus / Do not disturb, which `SHQueryUserNotificationState` does not report; muting for Focus is open and
+needs another source, checked on Windows.
 
 ## Formatting
 

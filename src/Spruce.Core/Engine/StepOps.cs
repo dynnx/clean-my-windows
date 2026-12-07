@@ -6,6 +6,9 @@ namespace Spruce.Core.Engine;
 
 internal enum StepClass { On, Off, Ignore, Unknown }
 
+/// <summary>A step's program was cut off part-way (time limit): it may have changed some, all or nothing.</summary>
+public sealed class CommandInterruptedException(string message) : Exception(message);
+
 /// <summary>Per-step-type capture, classification, apply and restore. All system access goes through SystemAccess.</summary>
 internal static class StepOps
 {
@@ -58,7 +61,12 @@ internal static class StepOps
             var full = rel.Length == 0 ? path : path.TrimEnd('\\') + "\\" + rel;
             var values = new List<RegNamedValue>();
             foreach (var name in reg.GetValueNames(hive, full).Order(StringComparer.OrdinalIgnoreCase))
-                if (reg.GetValue(hive, full, name) is { } v) values.Add(new RegNamedValue(name, RegValueData.From(v)));
+                if (reg.GetValue(hive, full, name) is { } v)
+                {
+                    if (v.Kind == RegValueKind.Other)
+                        throw new NotSupportedException($@"{hive}\{full} holds a registry value of a type Spruce can't record exactly ({(name.Length == 0 ? "(Default)" : name)}), so the key was left as it is.");
+                    values.Add(new RegNamedValue(name, RegValueData.From(v)));
+                }
             result.Add(new RegKeySnapshot(rel, values));
             foreach (var child in reg.GetSubKeyNames(hive, full).Order(StringComparer.OrdinalIgnoreCase))
                 queue.Enqueue(rel.Length == 0 ? child : rel + "\\" + child);
@@ -235,10 +243,18 @@ internal static class StepOps
         if (k.DefaultValue is not null) reg.SetValue(k.Hive, k.Path, "", new RegValue(RegValueKind.String, k.DefaultValue));
     }
 
+    /// <summary>Runs a catalogue command to the end. Stop (<paramref name="ct"/>) is deliberately NOT passed to the program:
+    /// killing DISM, Enable-WindowsOptionalFeature or a half-finished icacls/service script leaves servicing or a feature
+    /// half-installed. The engine checks Stop before and after each step instead. Only the step's own time limit kills it,
+    /// and that is reported as <see cref="CommandInterruptedException"/> (outcome unknown), never as a plain failure.</summary>
     private static async Task RunCommandAsync(SystemAccess sys, string file, IReadOnlyList<string> args, int timeoutSeconds, CancellationToken ct)
     {
+        _ = ct;
         var exe = sys.Files.ExpandEnvironment(file);
-        var res = await sys.Processes.RunAsync(exe, args, TimeSpan.FromSeconds(Math.Max(1, timeoutSeconds)), ct).ConfigureAwait(false);
+        var res = await sys.Processes.RunAsync(exe, args, TimeSpan.FromSeconds(Math.Max(1, timeoutSeconds)), CancellationToken.None).ConfigureAwait(false);
+        if (res.TimedOut)
+            throw new CommandInterruptedException($"{Path.GetFileName(exe.Replace('\\', '/'))} ran past its {Math.Max(1, timeoutSeconds)} s limit and was stopped part-way, "
+                + "so Spruce can't tell what it changed. Use the restore point made before the run if something looks wrong.");
         if (res.ExitCode != 0)
         {
             var msg = string.IsNullOrWhiteSpace(res.StdErr) ? res.StdOut : res.StdErr;

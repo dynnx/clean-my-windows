@@ -103,17 +103,25 @@ public sealed class UndoJournal
         lock (_gate) AppendLocked(runId, new StepResultRecord(entryId, ok, error, after));
     }
 
+    /// <summary>The step was cut off part-way (stopped, or its program timed out and was killed): outcome unknown.</summary>
+    public void AppendInterrupted(string runId, int entryId, string error)
+    {
+        lock (_gate) AppendLocked(runId, new StepResultRecord(entryId, false, error, null, Interrupted: true));
+    }
+
     public void MarkUndone(string runId, int entryId, bool ok, string? error)
     {
         lock (_gate) AppendLocked(runId, new UndoneRecord(entryId, _clock.GetUtcNow(), ok, error));
     }
 
-    /// <summary>All runs, newest first.</summary>
+    /// <summary>All runs, newest first. Ordered by Seq (it only ever grows), not by the clock: the clock can go back
+    /// (a dead CMOS battery, a manual change, RealTimeIsUniversal) and an older run must never sort as newer.
+    /// Journals written before Seq existed (Seq 0) fall back to their time.</summary>
     public IReadOnlyList<JournalRun> ListRuns()
     {
         lock (_gate)
             return _runs.Keys.Select(BuildLocked).OfType<JournalRun>()
-                .OrderByDescending(r => r.TimeUtc).ThenByDescending(r => r.Seq).ToList();
+                .OrderByDescending(r => r.Seq).ThenByDescending(r => r.TimeUtc).ToList();
     }
 
     public JournalRun? GetRun(string runId)
@@ -143,6 +151,60 @@ public sealed class UndoJournal
         return null;
     }
 
+    /// <summary>
+    /// Whether another tweak Spruce turned ON (and that is still on: its newest record for this target is an ON that
+    /// wasn't undone) changed the same thing <paramref name="target"/> describes (the same registry value or key,
+    /// service, task or Store app). Turning this tweak off then leaves it alone: privacy.copilot and privacy.windows-ai
+    /// both set TurnOffWindowsCopilot, and turning one off must not switch Copilot back on under the other.
+    /// </summary>
+    public string? HeldByOtherTweak(string tweakId, StepState target, string? ownerSid = null)
+    {
+        var key = TargetKey(target);
+        if (key is null) return null;
+        var seen = new HashSet<string>(StringComparer.Ordinal) { tweakId };
+        foreach (var run in ListRuns())
+            foreach (var e in run.Entries.Reverse())
+            {
+                if (seen.Contains(e.TweakId) || TargetKey(e.Prior) != key) continue;
+                if (IsPerUser(e.Prior) && !string.Equals(run.OwnerSid, ownerSid, StringComparison.OrdinalIgnoreCase)) continue;
+                seen.Add(e.TweakId);
+                // Only while the value is still what that tweak left: if this tweak overwrote it later (prefer-ipv4 on,
+                // then ipv6-off on), turning this one off must put the other tweak's value back.
+                if (e.TurnOn && !e.Undone && e.Ok != false && e.After is { } left && SameTargetState(left, target)) return e.TweakName;
+            }
+        return null;
+    }
+
+    /// <summary>Before and after are the same in every way undo could restore (keys excluded: their trees can differ).</summary>
+    private static bool NothingChanged(StepState prior, StepState after) => (prior, after) switch
+    {
+        (RegistryValueState x, RegistryValueState y) => SameTargetState(x, y) && x.MissingKeyFrom == y.MissingKeyFrom,
+        (ServiceState x, ServiceState y) => x.Startup == y.Startup && x.Running == y.Running,
+        (TaskState x, TaskState y) => x.Enabled == y.Enabled,
+        (AppxState x, AppxState y) => x.Present == y.Present,
+        _ => false,
+    };
+
+    private static bool SameTargetState(StepState a, StepState b) => (a, b) switch
+    {
+        (RegistryValueState x, RegistryValueState y) => x.Value is null ? y.Value is null : x.Value.SameAs(y.Value),
+        (RegistryKeyState x, RegistryKeyState y) => x.Exists == y.Exists,
+        (ServiceState x, ServiceState y) => x.Startup == y.Startup,
+        (TaskState x, TaskState y) => x.Enabled == y.Enabled,
+        (AppxState x, AppxState y) => x.Present == y.Present,
+        _ => false,
+    };
+
+    private static string? TargetKey(StepState s) => s switch
+    {
+        RegistryValueState v => $"v|{v.Hive}|{v.Path.Trim('\\')}|{v.Name}".ToUpperInvariant(),
+        RegistryKeyState k => $"k|{k.Hive}|{k.Path.Trim('\\')}".ToUpperInvariant(),
+        ServiceState svc => $"s|{svc.Name}".ToUpperInvariant(),
+        TaskState t => $"t|{t.Path}".ToUpperInvariant(),
+        AppxState a => $"a|{a.Package}".ToUpperInvariant(),
+        _ => null,
+    };
+
     /// <summary>True for state that lives in one account's hive (HKCU), as opposed to the machine.</summary>
     public static bool IsPerUser(StepState s) => s switch
     {
@@ -171,6 +233,15 @@ public sealed class UndoJournal
         {
             ct.ThrowIfCancellationRequested();
             if (e.Undone) { skipped++; continue; }
+            if (e.After is { } same && NothingChanged(e.Prior, same))
+            {
+                // The step left things exactly as it found them (an OFF that left a value another tweak still holds):
+                // nothing to put back, and a later change by the user is not this run's to report.
+                MarkUndone(runId, e.EntryId, true, null);
+                restored++;
+                progress?.Report(++done / (double)todo.Count);
+                continue;
+            }
             try
             {
                 // Undo never overwrites a change made after this run: if the setting no longer looks the way this run
@@ -232,7 +303,7 @@ public sealed class UndoJournal
             results.TryGetValue(s.EntryId, out var res);
             undone.TryGetValue(s.EntryId, out var u);
             return new JournalEntry(s.EntryId, s.TweakId, s.TweakName, s.StepIndex, s.TurnOn, s.Prior, s.Description, s.TimeUtc,
-                res?.Ok, res?.Error, res?.After, u?.Ok == true, u?.Ok == true ? u.TimeUtc : null, u is { Ok: false } ? u.Error : null);
+                res is { Interrupted: true } ? null : res?.Ok, res?.Error, res?.After, u?.Ok == true, u?.Ok == true ? u.TimeUtc : null, u is { Ok: false } ? u.Error : null);
         }).OrderBy(e => e.EntryId).ToList();
         return new JournalRun(header.RunId, header.TimeUtc, header.Title, entries, header.Seq, header.OwnerSid);
     }

@@ -42,6 +42,15 @@ public sealed class PreferencesViewModel : ObservableObject
     public bool OnboardingSeen { get => _s.OnboardingSeen; set => Set(_s with { OnboardingSeen = value }, _s.OnboardingSeen != value); }
     public int HolidayGreetingSeenYear { get => _s.HolidayGreetingSeenYear; set => Set(_s with { HolidayGreetingSeenYear = value }, _s.HolidayGreetingSeenYear != value); }
 
+    // Scheduled care (ScheduleSettingsViewModel). Kept here so every write goes through the one snapshot: a second
+    // copy of AppSettings saved elsewhere would overwrite the other preferences.
+    public ScheduleFrequency ScheduleFrequency { get => _s.ScheduleFrequency; set => Set(_s with { ScheduleFrequency = value }, _s.ScheduleFrequency != value); }
+    public DayOfWeek ScheduleDay { get => _s.ScheduleDay; set => Set(_s with { ScheduleDay = value }, _s.ScheduleDay != value); }
+    public int ScheduleHour { get => _s.ScheduleHour; set => Set(_s with { ScheduleHour = value }, _s.ScheduleHour != value); }
+    public bool ScheduleNotifyOnly { get => _s.ScheduleNotifyOnly; set => Set(_s with { ScheduleNotifyOnly = value }, _s.ScheduleNotifyOnly != value); }
+    public bool ScheduleOnBattery { get => _s.ScheduleOnBattery; set => Set(_s with { ScheduleOnBattery = value }, _s.ScheduleOnBattery != value); }
+    public DateTimeOffset? ScheduleLastChecked { get => _s.ScheduleLastChecked; set => Set(_s with { ScheduleLastChecked = value }, _s.ScheduleLastChecked != value); }
+
     private void Set(AppSettings next, bool changed, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
         if (!changed) return;

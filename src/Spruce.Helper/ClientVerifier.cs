@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 using Spruce.Ipc;
 
 namespace Spruce.Helper;
@@ -72,8 +73,8 @@ internal sealed class ClientVerifier
             return Deny($"Could not open client process {pid}.", new ClientIdentity((int)pid, null, null));
 
         var image = ImagePath(process);
-        var (user, sid, isAdmin) = ProcessUser(process);
-        var identity = new ClientIdentity((int)pid, image, user, sid, isAdmin);
+        var (user, sid, isAdmin, isElevated) = ProcessUser(process);
+        var identity = new ClientIdentity((int)pid, image, user, sid, isAdmin, isElevated);
 
         // Same process still on the pipe, and still alive (we hold its handle, so its id can't be reused now).
         if (!NativeMethods.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var pidAgain) || pidAgain != pid
@@ -127,27 +128,55 @@ internal sealed class ClientVerifier
 
     /// <summary>Account that owns the verified client process (read from its token, which SYSTEM may query).
     /// Taken from the same process handle as the image path, so identity and image always describe one process.</summary>
-    private static unsafe (string? User, string? Sid, bool IsAdmin) ProcessUser(Microsoft.Win32.SafeHandles.SafeProcessHandle process)
+    private static unsafe (string? User, string? Sid, bool IsAdmin, bool IsElevated) ProcessUser(Microsoft.Win32.SafeHandles.SafeProcessHandle process)
     {
-        if (!NativeMethods.OpenProcessToken(process, NativeMethods.TOKEN_QUERY, out var token)) return (null, null, false);
+        if (!NativeMethods.OpenProcessToken(process, NativeMethods.TOKEN_QUERY, out var token)) return (null, null, false, false);
         using (token)
         {
             try
             {
                 using var id = new WindowsIdentity(token.DangerousGetHandle());
-                // An administrator's unelevated client carries a filtered ("limited") token: Administrators is deny-only
-                // there, so IsInRole says no. The elevation type tells an admin's split token from a standard user's.
                 int type = 0;
-                var isAdmin = NativeMethods.GetTokenInformation(token, NativeMethods.TokenElevationType, &type, sizeof(int), out _)
-                    && type is NativeMethods.TokenElevationTypeFull or NativeMethods.TokenElevationTypeLimited;
-                if (!isAdmin && type == NativeMethods.TokenElevationTypeDefault)
-                    isAdmin = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator); // UAC off, or the built-in Administrator
-                return (id.Name, id.User?.Value, isAdmin);
+                if (!NativeMethods.GetTokenInformation(token, NativeMethods.TokenElevationType, &type, sizeof(int), out _))
+                    return (id.Name, id.User?.Value, false, false);
+                switch (type)
+                {
+                    case NativeMethods.TokenElevationTypeLimited:
+                        // A split token's limited half has Administrators deny-only, so IsInRole says no. A split token is
+                        // NOT proof of admin: Backup Operators, Network Configuration Operators and other privileged
+                        // groups get one too. Membership is read from the linked full token instead.
+                        return (id.Name, id.User?.Value, LinkedTokenIsAdmin(token), false);
+                    default:
+                        // Full (elevated) or Default (UAC off, the built-in Administrator, or a plain standard user).
+                        var admin = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+                        return (id.Name, id.User?.Value, admin, admin);
+                }
             }
             catch (Exception e) when (e is ArgumentException or UnauthorizedAccessException or System.Security.SecurityException)
             {
-                return (null, null, false);
+                return (null, null, false, false);
             }
+        }
+    }
+
+    /// <summary>Whether the full token linked to a limited (split) token has Administrators enabled.</summary>
+    private static unsafe bool LinkedTokenIsAdmin(SafeAccessTokenHandle limited)
+    {
+        nint linked = 0;
+        if (!NativeMethods.GetTokenInformation(limited, NativeMethods.TokenLinkedToken, &linked, (uint)sizeof(nint), out _) || linked == 0)
+            return false;
+        try
+        {
+            using var full = new WindowsIdentity(linked);
+            return new WindowsPrincipal(full).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+        catch (Exception e) when (e is ArgumentException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return false;
+        }
+        finally
+        {
+            NativeMethods.CloseHandle(linked);
         }
     }
 

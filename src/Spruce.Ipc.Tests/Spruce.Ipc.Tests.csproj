@@ -20,5 +20,15 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Spruce.Ipc\Spruce.Ipc.csproj" />
+    <ProjectReference Include="..\Spruce.Core\Spruce.Core.csproj" />
+  </ItemGroup>
+
+  <!-- The helper's platform-neutral hold rules (owner check, manifest checks, path checks). Spruce.Helper itself is a
+       Windows service and can't be referenced from here; this one file has no Windows or Spruce.Core dependency. -->
+  <ItemGroup>
+    <Compile Include="..\Spruce.Helper\HoldingRules.cs" Link="Linked\HoldingRules.cs" />
+    <!-- Who may change what (Spruce.Core + Spruce.Ipc only), and the helper's junk scan store (Spruce.Ipc only). -->
+    <Compile Include="..\Spruce.Helper\HelperPolicy.cs" Link="Linked\HelperPolicy.cs" />
+    <Compile Include="..\Spruce.Helper\JunkScanStore.cs" Link="Linked\JunkScanStore.cs" />
   </ItemGroup>
 </Project>

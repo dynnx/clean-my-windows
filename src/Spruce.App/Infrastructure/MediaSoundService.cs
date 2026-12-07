@@ -27,7 +27,8 @@ public sealed class MediaSoundService : ISoundService, IDisposable
     public bool IsEnabled { get; set; } = true;
     public bool HolidayLayer { get; set; }
 
-    /// <summary>Optional extra mute (e.g. Windows Focus / quiet hours), checked on every play.</summary>
+    /// <summary>Extra mute checked on every play. App wires it to Windows' notification state (WindowsQuiet:
+    /// first-run quiet time, presentation mode, full-screen apps and games; not Focus), cached for 5 seconds.</summary>
     public Func<bool>? IsQuiet { get; set; }
 
     public void Play(SoundEvent sound)
@@ -59,7 +60,7 @@ public sealed class MediaSoundService : ISoundService, IDisposable
     /// <summary>Switch on/off sounds (the shared Toggle event plays the "on" sound).</summary>
     public void PlayToggle(bool on)
     {
-        if (!IsEnabled || _disposed) return;
+        if (!IsEnabled || _disposed || (IsQuiet?.Invoke() ?? false)) return;
         try { Rent(on ? "toggle-on" : "toggle-off", 2)?.Play(); }
         catch (Exception) { }
     }

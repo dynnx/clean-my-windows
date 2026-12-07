@@ -16,6 +16,12 @@ internal sealed class HelperState
     public UndoJournal Journal { get; }
     /// <summary>Serialises journal access between a running change and concurrent list/detect reads.</summary>
     public SemaphoreSlim JournalGate { get; } = new(1, 1);
+    /// <summary>Held while the helper runs programs as SYSTEM that must not overlap: tweak runs and undo, detect commands,
+    /// DISM junk scans and cleans, maintenance jobs. Always taken last (after JournalGate), so the two can't deadlock.</summary>
+    public SemaphoreSlim ProgramGate { get; } = new(1, 1);
+    /// <summary>One Defender scan at a time. Kept apart from the change lock: a full scan takes hours and must not leave
+    /// every administrator's changes "busy" for that long.</summary>
+    public SemaphoreSlim DefenderGate { get; } = new(1, 1);
     public JunkScanStore Scans { get; }
     public TimeProvider Time { get; }
 

@@ -9,8 +9,9 @@ namespace Spruce.Windows;
 /// <summary>
 /// Runs an executable with an argument list (ProcessStartInfo.ArgumentList: each argument is quoted by .NET,
 /// never passed through cmd.exe). Output is read as UTF-8. On timeout the whole process tree is killed and the
-/// result comes back with exit code -1 and a note in StdErr; on cancellation the tree is killed and
-/// OperationCanceledException is thrown.
+/// result comes back with exit code -1, TimedOut = true and a note in StdErr; on cancellation the tree is killed and
+/// OperationCanceledException is thrown. Callers that run servicing programs (DISM, SFC, feature installs) pass
+/// CancellationToken.None so Stop never kills them part-way.
 /// </summary>
 /// <remarks>A bare file name that exists in System32 is run from System32, so an elevated process never picks up a
 /// same-named file from the working folder or PATH. Other bare names (winget) resolve through PATH as usual.
@@ -39,6 +40,7 @@ public sealed class WinProcessRunner : IProcessRunner
             WorkingDirectory = Environment.SystemDirectory,
         };
         foreach (var a in args) psi.ArgumentList.Add(a ?? string.Empty);
+        if (IsWindowsPowerShell(psi.FileName)) PinPowerShellSearchPaths(psi);
 
         using var p = new Process { StartInfo = psi };
         try
@@ -70,7 +72,7 @@ public sealed class WinProcessRunner : IProcessRunner
             ct.ThrowIfCancellationRequested();
             var so = outTask.IsCompletedSuccessfully ? outTask.Result : "";
             var se = errTask.IsCompletedSuccessfully ? errTask.Result : "";
-            return new ProcessResult(FailedExitCode, so, se + $"{Environment.NewLine}[spruce] timed out after {timeout.TotalSeconds:0}s; process killed");
+            return new ProcessResult(FailedExitCode, so, se + $"{Environment.NewLine}[spruce] timed out after {timeout.TotalSeconds:0}s; process killed", TimedOut: true);
         }
 
         // The process exited; its pipes close unless a child still holds them. Give that a bounded wait.
@@ -78,6 +80,21 @@ public sealed class WinProcessRunner : IProcessRunner
         var stdout = outTask.IsCompletedSuccessfully ? outTask.Result : "";
         var stderr = errTask.IsCompletedSuccessfully ? errTask.Result : "";
         return new ProcessResult(p.ExitCode, stdout, stderr);
+    }
+
+    private static bool IsWindowsPowerShell(string file) =>
+        Path.IsPathFullyQualified(file) && string.Equals(file, Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Catalogue scripts run as SYSTEM in the helper. A machine PATH or PSModulePath entry an ordinary user can
+    /// write to (C:\Python311, a tool's module folder) would let a planted icacls.exe or a planted Dism module run as
+    /// SYSTEM. Windows PowerShell gets only Windows' own folders for both, whatever the machine environment says.</summary>
+    private static void PinPowerShellSearchPaths(ProcessStartInfo psi)
+    {
+        var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var sys = Environment.SystemDirectory;
+        var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        psi.Environment["PATH"] = string.Join(';', sys, win, Path.Combine(sys, "Wbem"), Path.Combine(sys, @"WindowsPowerShell\v1.0"));
+        psi.Environment["PSModulePath"] = string.Join(';', Path.Combine(pf, @"WindowsPowerShell\Modules"), Path.Combine(sys, @"WindowsPowerShell\v1.0\Modules"));
     }
 
     internal static string Resolve(string fileName)

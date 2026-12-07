@@ -33,6 +33,12 @@ internal static partial class NativeMethods
     public const int TokenElevationTypeDefault = 1;
     public const int TokenElevationTypeFull = 2;
     public const int TokenElevationTypeLimited = 3;
+    /// <summary>TOKEN_LINKED_TOKEN: the other half of a split (UAC) token; for a limited token, the full one.</summary>
+    public const int TokenLinkedToken = 19;
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CloseHandle(nint handle);
 
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

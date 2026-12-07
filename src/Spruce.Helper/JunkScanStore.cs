@@ -9,7 +9,9 @@ namespace Spruce.Helper;
 internal sealed class JunkScanStore(TimeProvider time)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
-    private const int MaxScans = 8;
+    private const int MaxScans = 32;
+    /// <summary>Per account: one user's new scans only ever push out that user's own older scans, never someone else's.</summary>
+    private const int MaxScansPerOwner = 2;
 
     public sealed record Entry(string Token, string OwnerSid, DateTimeOffset ExpiresUtc, IReadOnlyDictionary<string, object> Items);
 
@@ -18,6 +20,13 @@ internal sealed class JunkScanStore(TimeProvider time)
     public Entry Add(string ownerSid, IReadOnlyDictionary<string, object> items)
     {
         Prune();
+        while (_scans.Values.Count(e => string.Equals(e.OwnerSid, ownerSid, StringComparison.OrdinalIgnoreCase)) >= MaxScansPerOwner)
+        {
+            var own = _scans.Values.Where(e => string.Equals(e.OwnerSid, ownerSid, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(e => e.ExpiresUtc).FirstOrDefault();
+            if (own is null) break;
+            _scans.TryRemove(own.Token, out _);
+        }
         while (_scans.Count >= MaxScans)
         {
             var oldest = _scans.Values.OrderBy(e => e.ExpiresUtc).FirstOrDefault();

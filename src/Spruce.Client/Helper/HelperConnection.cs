@@ -28,9 +28,17 @@ public sealed class HelperConnection : IHelperConnection
 
     public HelperConnection(Func<CancellationToken, Task<(HelperClient Client, HelloResult Hello)>> connect) => _connect = connect;
 
-    /// <summary>The real named pipe (\\.\pipe\Spruce.Helper.v1), owner-checked on Windows.</summary>
+    /// <summary>The real named pipe (\\.\pipe\Spruce.Helper.v1), checked on Windows: owned by SYSTEM or Administrators
+    /// and served by the SpruceHelper service's process. Debug builds only: SPRUCE_DEV_HELPER=1 drops the second check
+    /// for a helper run by hand (Helper/DevHelper.cs); Release builds have no such switch.</summary>
     public static HelperConnection ForPipe(ClientOptions options) =>
-        new(ct => NamedPipeTransport.ConnectClientAsync(options.ClientVersion, options.ConnectTimeout, ct, options.PipeName));
+        new(ct =>
+        {
+#if DEBUG
+            if (DevHelper.Enabled) return DevHelper.ConnectClientAsync(options, ct);
+#endif
+            return NamedPipeTransport.ConnectClientAsync(options.ClientVersion, options.ConnectTimeout, ct, options.PipeName);
+        });
 
     public async Task<HelloResult> HelloAsync(CancellationToken ct)
     {

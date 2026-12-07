@@ -42,7 +42,7 @@ public sealed partial class HistoryEntryViewModel : ObservableObject
     private Task UndoAsync() => _owner.UndoAsync(this);
 }
 
-/// <summary>Settings sheet: appearance (bound to the shell), expert mode, undo history, onboarding.</summary>
+/// <summary>Settings sheet: appearance (bound to the shell), expert mode, scheduled care, undo history, onboarding.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IHistoryService _history;
@@ -55,11 +55,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         _history = history;
         _clock = clock;
         _sound = sound;
+        Schedule = new ScheduleSettingsViewModel(shell.Preferences, clock);
         _history.Changed += (_, _) => _ = LoadAsync();
     }
 
     /// <summary>Bind the switches to Appearance.HolidayMode / SnowEnabled / SoundEnabled / ReduceMotion / ExpertMode.</summary>
     public ShellViewModel Appearance { get; }
+
+    /// <summary>Settings › Scheduled care.</summary>
+    public ScheduleSettingsViewModel Schedule { get; }
 
     public IReadOnlyList<HolidayMode> HolidayModes { get; } = [HolidayMode.Auto, HolidayMode.On, HolidayMode.Off];
 

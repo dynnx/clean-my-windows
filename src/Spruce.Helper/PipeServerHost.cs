@@ -22,6 +22,17 @@ internal sealed class PipeServerHost(
 {
     /// <summary>Concurrent connections (UI, tray, Smart Care runner...). Small on purpose.</summary>
     public const int MaxInstances = 4;
+    /// <summary>Verified connections one account may hold at once (UI + tray + one more), so one signed-in user can't
+    /// take every slot from the others.</summary>
+    public const int MaxPerAccount = 3;
+    /// <summary>Rejected connections written to the audit log per minute; past it one summary line is written instead, so
+    /// a connect/reject loop can't roll the log over and erase earlier evidence.</summary>
+    public const int MaxRejectionAuditsPerMinute = 20;
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _perAccount = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lock _rejectGate = new();
+    private DateTimeOffset _rejectWindow;
+    private int _rejectCount;
     private const int BufferBytes = 64 * 1024;
 
     private static readonly SessionOptions Options = new();
@@ -93,14 +104,48 @@ internal sealed class PipeServerHost(
         var verdict = verifier.Verify(pipe);
         if (!verdict.Allowed)
         {
-            server.Audit.Record(new AuditEntry(server.Time.GetUtcNow(), verdict.Identity, 0, "connect", "rejected", verdict.Reason));
+            AuditRejection(verdict.Identity, verdict.Reason);
             await HelperSession.RejectAsync(pipe, IpcErrorCode.Unauthorized, "This program may not use the Spruce helper.", ct).ConfigureAwait(false);
             return;
         }
 
-        var sys = SystemFactory.Create(verdict.Identity.UserSid);
-        var handler = new HelperOperations(state, sys, new CoreEngineAdapter(state, sys, SystemFactory.Create));
-        await new HelperSession(pipe, handler, server, verdict.Identity, Options).RunAsync(ct).ConfigureAwait(false);
+        var account = verdict.Identity.UserSid!;
+        if (_perAccount.AddOrUpdate(account, 1, (_, n) => n + 1) > MaxPerAccount)
+        {
+            _perAccount.AddOrUpdate(account, 0, (_, n) => n - 1);
+            AuditRejection(verdict.Identity, "too many connections from this account");
+            await HelperSession.RejectAsync(pipe, IpcErrorCode.Busy, "Spruce is already connected too many times. Close other Spruce windows and try again.", ct).ConfigureAwait(false);
+            return;
+        }
+        try
+        {
+            var sys = SystemFactory.Create(verdict.Identity.UserSid);
+            var handler = new HelperOperations(state, sys, new CoreEngineAdapter(state, sys, SystemFactory.Create));
+            await new HelperSession(pipe, handler, server, verdict.Identity, Options).RunAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _perAccount.AddOrUpdate(account, 0, (_, n) => Math.Max(0, n - 1));
+        }
+    }
+
+    private void AuditRejection(ClientIdentity who, string reason)
+    {
+        var now = server.Time.GetUtcNow();
+        string? detail = reason;
+        lock (_rejectGate)
+        {
+            if (now - _rejectWindow >= TimeSpan.FromMinutes(1) || now < _rejectWindow)
+            {
+                if (_rejectCount > MaxRejectionAuditsPerMinute)
+                    server.Audit.Record(new AuditEntry(now, ClientIdentity.Unknown, 0, "connect", "rejected",
+                        $"{_rejectCount - MaxRejectionAuditsPerMinute} more rejected connections in the last minute (not logged one by one)"));
+                _rejectWindow = now;
+                _rejectCount = 0;
+            }
+            if (++_rejectCount > MaxRejectionAuditsPerMinute) detail = null;
+        }
+        if (detail is not null) server.Audit.Record(new AuditEntry(now, who, 0, "connect", "rejected", detail));
     }
 
     private static NamedPipeServerStream Create(bool firstInstance) =>

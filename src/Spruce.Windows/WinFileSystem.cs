@@ -15,6 +15,11 @@ public sealed class WinFileSystem : IFileSystem
 {
     public string ExpandEnvironment(string path) => Environment.ExpandEnvironmentVariables(path ?? "");
 
+    /// <summary>Paths of files that were found on disk (scan results) are used exactly as they are: never expanded. A user
+    /// can name a file "x\%USERNAME%\f" in Windows\Temp; expanding it would make the cleaner act on a different path
+    /// (possibly a junction) from the one every check looked at. Only catalogue roots are expanded, once, at scan time.</summary>
+    private static string Literal(string path) => path ?? "";
+
     public bool DirectoryExists(string path) => Directory.Exists(ExpandEnvironment(path));
 
     public bool FileExists(string path) => File.Exists(ExpandEnvironment(path));
@@ -68,7 +73,7 @@ public sealed class WinFileSystem : IFileSystem
     {
         try
         {
-            var info = new FileInfo(Path.GetFullPath(ExpandEnvironment(path)));
+            var info = new FileInfo(Path.GetFullPath(Literal(path)));
             if (!info.Exists || (info.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0) return null;
             return new FileEntry(info.FullName, info.Length, new DateTimeOffset(info.LastWriteTimeUtc), new DateTimeOffset(info.LastAccessTimeUtc),
                 false, new DateTimeOffset(info.CreationTimeUtc));
@@ -83,7 +88,7 @@ public sealed class WinFileSystem : IFileSystem
     /// <summary>Deletes by handle after verifying the opened object's final path is this path (see SafeFileOps).</summary>
     public bool TryDeleteFile(string path)
     {
-        try { return SafeFileOps.TryDeleteFile(Path.GetFullPath(ExpandEnvironment(path))); }
+        try { return SafeFileOps.TryDeleteFile(Path.GetFullPath(Literal(path))); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
                                        or System.Security.SecurityException)
         {
@@ -93,7 +98,7 @@ public sealed class WinFileSystem : IFileSystem
 
     public bool TryDeleteEmptyDirectory(string path)
     {
-        try { return SafeFileOps.TryDeleteEmptyDirectory(Path.GetFullPath(ExpandEnvironment(path))); }
+        try { return SafeFileOps.TryDeleteEmptyDirectory(Path.GetFullPath(Literal(path))); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return false;
@@ -112,7 +117,7 @@ public sealed class WinFileSystem : IFileSystem
         heldPath = null;
         try
         {
-            var full = Path.GetFullPath(ExpandEnvironment(path));
+            var full = Path.GetFullPath(Literal(path));
             var hold = Path.GetFullPath(ExpandEnvironment(holdingRoot));
             var isDir = Directory.Exists(full);
             if (!isDir && !File.Exists(full)) return false;

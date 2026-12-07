@@ -1,15 +1,39 @@
 namespace Spruce.Ipc;
 
+/// <summary>Who may use an operation, as the helper enforces it. Per-item rules (tweak risk, HKCU-only steps, scan
+/// tokens bound to the scanning account) come on top of this.</summary>
+public enum OpAccess
+{
+    /// <summary>Any verified caller.</summary>
+    AnyCaller,
+    /// <summary>Any verified caller, but only on what their own account made (runs, holds); an administrator reaches
+    /// everyone's. Someone else's item answers notFound, so its existence isn't revealed.</summary>
+    OwnOrAdmin,
+    /// <summary>Only a caller whose account is in Administrators (elevated or not).</summary>
+    AdminOnly,
+}
+
 /// <summary>Per-op facts the server enforces.</summary>
 public static class OpInfo
 {
-    /// <summary>Ops that change the machine (or are heavy enough to serialize). Only one runs at a time across all clients.</summary>
+    /// <summary>Ops that change the machine (or are heavy enough to serialize). Only one runs at a time across all clients.
+    /// A Defender scan is not one: a full scan takes hours, and any caller may start one, so holding the change lock for
+    /// it would leave every administrator's changes "busy" (the helper runs one scan at a time on its own lock).</summary>
     public static bool IsMutating(HelperRequest request) => request switch
     {
         ApplyTweaksRequest or UndoRunRequest or UndoTweakRequest or CleanJunkRequest or RunMaintenanceRequest
-            or CreateRestorePointRequest or DefenderScanRequest or RemoveThreatsRequest or RemoveAppxRequest
-            or ReinstallAppxRequest or TrimStandbyMemoryRequest => true,
+            or CreateRestorePointRequest or RemoveThreatsRequest or RemoveAppxRequest
+            or ReinstallAppxRequest or TrimStandbyMemoryRequest or RestoreHoldingRequest => true,
         _ => false,
+    };
+
+    /// <summary>Admin needs per op (docs/HELPER.md §3). The handlers enforce these; this table is what the UI reads to
+    /// decide what to offer a standard account.</summary>
+    public static OpAccess Access(HelperRequest request) => request switch
+    {
+        ListRunsRequest or UndoRunRequest or UndoTweakRequest or ListHoldingsRequest or RestoreHoldingRequest => OpAccess.OwnOrAdmin,
+        RunMaintenanceRequest => OpAccess.AdminOnly,
+        _ => OpAccess.AnyCaller,
     };
 
     /// <summary>The wire name ("op") of a message type.</summary>

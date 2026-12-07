@@ -17,20 +17,30 @@
     "steps": [
       {
         "type": "command",
-        "file": "%SystemRoot%\\System32\\netsh.exe",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "args": [
-          "interface",
-          "teredo",
-          "set",
-          "state",
-          "disabled"
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\netsh.exe') interface teredo set state disabled; exit $LASTEXITCODE"
         ],
         "undoArgs": [
-          "interface",
-          "teredo",
-          "set",
-          "state",
-          "default"
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\netsh.exe') interface teredo set state default; exit $LASTEXITCODE"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try { $t = \"$((Get-NetTeredoConfiguration -ErrorAction Stop).Type)\" } catch { exit 2 }; if ($t -eq 'Disabled') { exit 0 }; if ($t) { exit 1 }; exit 2"
         ]
       }
     ]

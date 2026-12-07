@@ -12,7 +12,8 @@ namespace Spruce.App.Tray;
 /// <summary>
 /// The notification-area icon (DESIGN.md §2.8, mockup 49 / 61): left click opens the live flyout, right click a short
 /// menu (Open Spruce, Smart Care, Quit). The icon wears a Santa hat in the holiday season and follows the taskbar's
-/// light or dark theme.
+/// light or dark theme. At start-up it also tells the user when a scheduled Smart Care was missed
+/// (<see cref="CheckScheduleSoon"/>; the real Windows scheduled task is a later item).
 /// </summary>
 public sealed partial class TrayHost : IDisposable
 {
@@ -29,8 +30,10 @@ public sealed partial class TrayHost : IDisposable
         _window = window;
     }
 
+    /// <summary>Creates the icon. Calling it again does nothing, so there is never a second icon.</summary>
     public void Create()
     {
+        if (_icon is not null) return;
         var menu = new MenuFlyout();
         menu.Items.Add(Item(Loc.T("OpenSpruce"), _window.ShowFromTray));
         menu.Items.Add(Item(Loc.T("SmartCare"), () => { _window.ShowFromTray(); _ = _shell.StartSmartCareAsync(); }));
@@ -80,6 +83,26 @@ public sealed partial class TrayHost : IDisposable
         {
             App.Sound?.Play(Spruce.Presentation.Models.SoundEvent.Open);
             _flyout.ShowNearCursor();
+        }
+    }
+
+    /// <summary>
+    /// A few seconds after start-up (the icon is in the notification area by then), asks Settings › Scheduled care
+    /// whether a run was missed since the last check and, if so, shows a notification. Nothing is scanned or cleaned
+    /// here, whatever the "only notify" switch says: the user opens Spruce and reviews.
+    /// </summary>
+    public async void CheckScheduleSoon()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            if (_icon is null) return;
+            var schedule = _shell.Settings.Schedule;
+            if (schedule.CheckDue()) ShowBalloon(schedule.DueTitle, schedule.DueMessage);
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write("schedule-check", e);
         }
     }
 

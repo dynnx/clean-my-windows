@@ -32,6 +32,11 @@ public sealed class JunkScanner
 
     public PathGuard Guard => _guard;
 
+    /// <summary>Files kept per rule. A folder an ordinary user filled with millions of empty files would otherwise hold
+    /// millions of entries in memory (in the helper, as SYSTEM, for up to 30 minutes per scan). Past this the rule stops
+    /// and says it was only partly scanned; cleaning it again picks up the rest.</summary>
+    public int MaxFilesPerRule { get; init; } = 100_000;
+
     /// <summary>Why Windows is waiting for a restart, or null. Rules marked WaitsForRestart are not scanned while it says so.</summary>
     public Func<string?>? PendingRestart { get; init; }
 
@@ -103,12 +108,15 @@ public sealed class JunkScanner
         var scanned = new HashSet<string>(WinPath.Comparer);
         long size = 0;
         var tick = 0;
+        var capped = false;
         foreach (var root in usable)
         {
+            if (capped) break;
             if (!_fs.DirectoryExists(root)) continue;
             foreach (var f in _fs.EnumerateFiles(root, rule.Pattern, rule.Recursive))
             {
                 ct.ThrowIfCancellationRequested();
+                if (files.Count >= MaxFilesPerRule) { capped = true; break; }
                 if (f.IsDirectory) continue;
                 if (!WinPath.TryNormalize(f.Path, out var n) || !WinPath.IsStrictlyUnder(n, root)) continue;
                 if (rule.MinAgeHours > 0 && f.NewestUtc > cutoff) continue; // newer of creation and write: unzipped files keep old write times
@@ -129,7 +137,11 @@ public sealed class JunkScanner
             SizeBytes = size,
             ItemCount = files.Count,
             Roots = usable,
-            Note = refusals.Count > 0 ? "Some locations were skipped: " + string.Join("; ", refusals) : null,
+            Note = string.Join(" ", new[]
+            {
+                refusals.Count > 0 ? "Some locations were skipped: " + string.Join("; ", refusals) : null,
+                capped ? $"Only the first {MaxFilesPerRule:N0} files were scanned; clean, then scan again for the rest." : null,
+            }.Where(n => n is not null)) is { Length: > 0 } note ? note : null,
             ScannedPaths = scanned,
         };
     }

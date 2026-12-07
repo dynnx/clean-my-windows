@@ -5,9 +5,11 @@ namespace Spruce.Core.Abstractions;
 // so apply → undo can be proven on any machine.
 
 public enum RegHive { HKLM, HKCU, HKCR, HKU }
-public enum RegValueKind { DWord, QWord, String, ExpandString, MultiString, Binary }
+/// <summary>Other = a type Spruce can't write back exactly (REG_NONE, REG_LINK, REG_RESOURCE_LIST, REG_DWORD_BIG_ENDIAN…),
+/// Data = its raw bytes. Such a value is never journaled: a step that would have to record one is refused.</summary>
+public enum RegValueKind { DWord, QWord, String, ExpandString, MultiString, Binary, Other }
 
-/// <summary>A registry value. Data is uint/ulong for DWord/QWord, string, string[] or byte[].</summary>
+/// <summary>A registry value. Data is uint/ulong for DWord/QWord, string, string[] or byte[] (Binary and Other).</summary>
 public sealed record RegValue(RegValueKind Kind, object Data);
 
 public interface IRegistry
@@ -48,7 +50,8 @@ public interface IAppxPackages
     Task<bool> ReinstallAsync(string name, CancellationToken ct); // from the Store (winget msstore source)
 }
 
-public sealed record ProcessResult(int ExitCode, string StdOut, string StdErr);
+/// <summary>TimedOut = the program ran past its time limit and was killed: whatever it was doing may be half done.</summary>
+public sealed record ProcessResult(int ExitCode, string StdOut, string StdErr, bool TimedOut = false);
 
 public interface IProcessRunner
 {

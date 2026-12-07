@@ -10,8 +10,9 @@ namespace Spruce.Client.Services;
 
 /// <summary>
 /// Applications. In-process, as the user: the installed-apps list, leftovers, each app's own uninstaller (it asks
-/// for admin rights itself when it needs them), winget updates and installs (winget asks per package). Through the
-/// helper: built-in Store app removal (a journaled catalog run, so it can be undone), reinstall, and Windows features.
+/// for admin rights itself when it needs them), winget updates and installs (winget asks per package), and built-in
+/// Store apps (removal is a catalog run in the user's own journal, so it can be undone; reinstall from the Store).
+/// Through the helper: Windows features.
 /// </summary>
 public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
 {
@@ -181,21 +182,34 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
             Recommended.Contains(c.Package), c.Tweak.Description)).ToList();
     }
 
+    /// <summary>Removes built-in Store apps for this account, as this user (Store apps are per account; the SYSTEM helper
+    /// can't see them). Each removal is a catalog tweak journaled in the user's own journal, so the history's Undo
+    /// reinstalls it from the Store. Never deprovisioned (docs/ENGINE.md): other accounts and new accounts keep the app,
+    /// and undo can put back exactly what was removed. The result says so.</summary>
     public async Task<M.OperationResult> RemoveBuiltInAsync(IReadOnlyCollection<string> ids, IProgress<double>? progress, CancellationToken ct)
     {
         var names = ids.Select(id => Mapping.StripVerb(rt.Catalog.Tweak(id)?.Name ?? id)).ToList();
         var r = await rt.Tweaks.ApplyAsync(ids.Select(id => (id, true)).ToList(), M.ModuleId.Applications,
             $"Removed {Format.Plural(ids.Count, "built-in app")}", string.Join(", ", names), progress, ct).ConfigureAwait(false);
-        return new M.OperationResult(r.Ok, r.Failed, r.Restart, r.HistoryId, r.Failed > 0 ? $"{Format.Plural(r.Failed, "app")} couldn't be removed." : null);
+        var notes = new List<string>();
+        if (r.Failed > 0) notes.Add($"{Format.Plural(r.Failed, "app")} couldn't be removed.");
+        if (r.Ok > 0) notes.Add(BuiltInScopeNote(rt.System.Core.Info.IsElevated));
+        return new M.OperationResult(r.Ok, r.Failed, r.Restart, r.HistoryId, notes.Count > 0 ? string.Join(" ", notes) : null);
     }
 
+    /// <summary>Store apps are removed for the signed-in account only. Removing one for every account (deprovisioning)
+    /// needs administrator rights, and even then Spruce doesn't, so that the undo can bring back exactly what it took.</summary>
+    public static string BuiltInScopeNote(bool elevated) => elevated
+        ? "Removed for your account. Other accounts on this PC keep these apps."
+        : "Removed for your account only: removing apps for every account on this PC needs administrator rights. Other accounts keep them.";
+
+    /// <summary>Reinstalls from the Microsoft Store (winget, msstore source), as this user.</summary>
     public async Task<M.OperationResult> ReinstallBuiltInAsync(string id, CancellationToken ct)
     {
         var entry = rt.Catalog.BuiltInApps().FirstOrDefault(b => b.Tweak.Id == id);
         if (entry.Tweak is null) throw new InvalidOperationException("Spruce doesn't know that app.");
-        var r = await rt.Helper.CallAsync((c, t) => c.ReinstallAppxAsync([entry.Package], null, t), ct).ConfigureAwait(false);
-        var o = r.Outcomes.FirstOrDefault();
-        if (o is null || !o.Ok) throw new InvalidOperationException(o?.Error ?? "The Microsoft Store couldn't reinstall it.");
+        if (!await rt.System.Core.Appx.ReinstallAsync(entry.Package, ct).ConfigureAwait(false))
+            throw new InvalidOperationException("The Microsoft Store couldn't reinstall it. Check the internet connection, or get it from the Microsoft Store app.");
         return new M.OperationResult(1, 0);
     }
 

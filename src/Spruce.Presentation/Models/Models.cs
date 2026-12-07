@@ -188,4 +188,20 @@ public sealed record AppSettings(
     bool ReduceMotion = false,
     bool ExpertMode = false,
     bool OnboardingSeen = false,
-    int HolidayGreetingSeenYear = 0);
+    int HolidayGreetingSeenYear = 0,
+    ScheduleFrequency ScheduleFrequency = ScheduleFrequency.Weekly,
+    DayOfWeek ScheduleDay = DayOfWeek.Sunday,
+    int ScheduleHour = 19,
+    bool ScheduleNotifyOnly = true,
+    bool ScheduleOnBattery = false,
+    DateTimeOffset? ScheduleLastChecked = null);
+
+/// <summary>Settings › Scheduled care: how often Smart Care runs in the background.</summary>
+public enum ScheduleFrequency
+{
+    Off,
+    /// <summary>Every week on <see cref="AppSettings.ScheduleDay"/>.</summary>
+    Weekly,
+    /// <summary>The first <see cref="AppSettings.ScheduleDay"/> of every month.</summary>
+    Monthly,
+}

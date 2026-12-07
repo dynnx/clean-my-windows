@@ -55,11 +55,11 @@ Check the files: `node tools/render-sounds.mjs --check` reads each WAV back and 
 
 ## Pictures (`art/`)
 
-Standalone SVG files exported from the prototype's art (`mockup/art.js`): soft clay 3D, key light top left. Each file has its own `xmlns`, uses no CSS, no CSS variables, no fonts from the page and no external links; every gradient and filter is defined inside the file.
+78 standalone SVG files exported from the prototype's art (`mockup/art.js`): soft clay 3D, key light top left. Each file has its own `xmlns`, uses no CSS, no CSS variables, no fonts from the page and no external links; every gradient and filter is defined inside the file.
 
 **Module pictures:** `<module>-<state>.svg` and `<module>-<state>-holiday.svg`
 
-- module: `smart`, `cleanup`, `protection`, `performance`, `applications`, `clutter`, `lens`, `tweaks`
+- module: `smart`, `cleanup`, `protection`, `privacy`, `performance`, `applications`, `clutter`, `lens`, `tweaks` (every id in `S.artModules`; `privacy` is the prototype's window-blind picture for the privacy page, beyond the eight in DESIGN.md)
 - state: `idle` (still), `scanning` (SMIL loop motion inside the SVG), `done` (one-shot badge pop)
 - `-holiday`: Santa hat, snow caps, holly and baubles, as in DESIGN.md §7.1
 
@@ -67,6 +67,6 @@ Standalone SVG files exported from the prototype's art (`mockup/art.js`): soft c
 
 **Size.** The pictures are drawn on a 320-unit box. In the prototype they draw outside it (the Santa hat sits above the monitor), so each file has a 32-unit margin on every side: `viewBox="-32 -32 384 384"`. To match the prototype, draw a file at 1.2 × the art size in DESIGN.md §2 (260 px at rest → 312 px; 140 px on results → 168 px), centred on the same point. The tray marks have no margin.
 
-**Previews:** `art/png/` holds 512 px PNGs of every idle module picture (plain and holiday) and every named picture, rendered in headless Chrome on a transparent background (the white tray mark on a dark one). They are for checking only; the app should use the SVGs or its own rasters. The export script also checks that every file is well formed, that every `url(#id)` points to a defined id, and that no shape falls outside the viewBox.
+**Previews:** `art/png/` holds 512 px PNGs (42 files) of every idle module picture (plain and holiday) and every named picture, rendered in headless Chrome on a transparent background (the white tray mark on a dark one). They are for checking only; the app should use the SVGs or its own rasters. The export script also checks that every file is well formed, that every `url(#id)` points to a defined id, and that no shape falls outside the viewBox.
 
 **Renderer note.** The clay look uses SVG filters (`feGaussianBlur`, `feOffset`, `feComposite`, `feFlood`, `feMerge`) and the scanning state uses SMIL. WinUI's `SvgImageSource` (Direct2D SVG) supports neither, so it would draw flat shapes with no shading. Either draw them through a renderer that supports filters (WebView2, or a rasteriser at build time) or ship pre-rendered PNG sequences per state, as DESIGN.md §4 already plans with Lottie.

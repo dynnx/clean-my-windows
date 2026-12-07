@@ -141,6 +141,11 @@ public sealed class CatalogRoundTripTests : IDisposable
 
     private static bool HasReadableSteps(TweakDefinition t) => t.Steps.Any(s => s is not CommandStep);
 
+    /// <summary>Every step can report its state: registry/service/task/appx steps directly, command steps through
+    /// DetectArgs. For these toggles DetectAsync must give a definite On/Off answer.</summary>
+    private static bool FullyDetectable(TweakDefinition t) =>
+        t.Steps.Count > 0 && t.Steps.OfType<CommandStep>().All(c => c.DetectArgs is not null);
+
     private static List<string> CommandArgs(FakeSystem sys) =>
         sys.Processes.Calls.Where(c => !IsDetect(c.Args)).Select(c => string.Join(' ', c.Args)).ToList();
 
@@ -172,6 +177,7 @@ public sealed class CatalogRoundTripTests : IDisposable
         AssertClean(on, id);
         Assert.Equal(HasReadableSteps(t) ? TweakState.On : TweakState.Unknown, rig.Engine.Detect(t));
         if (HasReadableSteps(t)) Assert.NotEqual(before, rig.Sys.Snapshot());
+        if (FullyDetectable(t)) Assert.Equal(TweakState.On, await rig.Engine.DetectAsync(t));
 
         var commands = t.Steps.OfType<CommandStep>().ToList();
         Assert.Equal(Joined(commands.Select(c => c.Args)), CommandArgs(rig.Sys));
@@ -186,6 +192,7 @@ public sealed class CatalogRoundTripTests : IDisposable
         Assert.Equal(before, rig.Sys.Snapshot());
         Assert.Equal(Joined(Enumerable.Reverse(commands).Select(c => c.UndoArgs!)), CommandArgs(rig.Sys));
         if (HasReadableSteps(t)) Assert.Equal(TweakState.Off, rig.Engine.Detect(t));
+        if (FullyDetectable(t)) Assert.Equal(TweakState.Off, await rig.Engine.DetectAsync(t));
     }
 
     [Theory]
@@ -220,6 +227,7 @@ public sealed class CatalogRoundTripTests : IDisposable
         var off = await rig.Engine.ApplyAsync([new TweakChange(t, false)], Options);
         AssertClean(off, id);
         if (HasReadableSteps(t)) Assert.Equal(TweakState.Off, rig.Engine.Detect(t));
+        if (FullyDetectable(t)) Assert.Equal(TweakState.Off, await rig.Engine.DetectAsync(t));
         var commands = t.Steps.OfType<CommandStep>().ToList();
         Assert.Equal(Joined(Enumerable.Reverse(commands).Select(c => c.UndoArgs!)), CommandArgs(rig.Sys));
 
@@ -229,6 +237,7 @@ public sealed class CatalogRoundTripTests : IDisposable
         Assert.Equal(onSnap, rig.Sys.Snapshot());
         Assert.Equal(Joined(commands.Select(c => c.Args)), CommandArgs(rig.Sys));
         if (HasReadableSteps(t)) Assert.Equal(TweakState.On, rig.Engine.Detect(t));
+        if (FullyDetectable(t)) Assert.Equal(TweakState.On, await rig.Engine.DetectAsync(t));
     }
 
     [Theory]

@@ -38,18 +38,30 @@
     "steps": [
       {
         "type": "command",
-        "file": "%SystemRoot%\\System32\\bcdedit.exe",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "args": [
-          "/set",
-          "{current}",
-          "bootmenupolicy",
-          "legacy"
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\bcdedit.exe') /set '{current}' bootmenupolicy legacy; exit $LASTEXITCODE"
         ],
         "undoArgs": [
-          "/set",
-          "{current}",
-          "bootmenupolicy",
-          "standard"
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\bcdedit.exe') /set '{current}' bootmenupolicy standard; exit $LASTEXITCODE"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$o = & (Join-Path $env:SystemRoot 'System32\\bcdedit.exe') /enum '{current}'; if ($LASTEXITCODE) { exit 2 }; if ($o -match '^bootmenupolicy\\s+Legacy\\s*$') { exit 0 }; exit 1"
         ]
       }
     ]
@@ -144,7 +156,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$ErrorActionPreference='Stop'; $r=Join-Path $env:ProgramData 'Spruce\\RegistryBackup'; md -Force $r | Out-Null; icacls $r /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }; $d=Join-Path $r (Get-Date -Format yyyyMMdd-HHmmss); md $d | Out-Null; foreach ($k in 'SOFTWARE','SYSTEM') { reg.exe export \"HKLM\\$k\" (Join-Path $d \"$k.reg\") /y | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE } }; dir -LiteralPath $r -Directory | sort Name -Descending | select -Skip 5 | Remove-Item -Recurse -Force; exit 0"
+          "$ErrorActionPreference='Stop'; $r=Join-Path $env:ProgramData 'Spruce\\RegistryBackup'; $w=Join-Path $env:SystemRoot 'System32'; md -Force $r | Out-Null; & (Join-Path $w 'icacls.exe') $r /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }; $d=Join-Path $r (Get-Date -Format yyyyMMdd-HHmmss); md $d | Out-Null; foreach ($k in 'SOFTWARE','SYSTEM') { & (Join-Path $w 'reg.exe') export \"HKLM\\$k\" (Join-Path $d \"$k.reg\") /y | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE } }; dir -LiteralPath $r -Directory | sort Name -Descending | select -Skip 5 | Remove-Item -Recurse -Force; exit 0"
         ],
         "timeoutSeconds": 900
       }
@@ -301,7 +313,7 @@
     "module": "performance",
     "group": "Maintenance",
     "name": "Repair Windows Update",
-    "description": "Stops the update services, renames the update download cache and catroot2 so Windows rebuilds them, and starts the services again.",
+    "description": "Stops the update services, renames the update download cache and catroot2 so Windows rebuilds them, and starts the services again. Refused while Windows is waiting for a restart; only the newest backup folders are kept.",
     "risk": "moderate",
     "kind": "action",
     "source": {
@@ -317,9 +329,9 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$ErrorActionPreference='Stop'; $s='wuauserv','bits','cryptsvc'; try { Stop-Service -Name $s -Force; $t=Get-Date -Format yyyyMMddHHmmss; Rename-Item -LiteralPath (Join-Path $env:SystemRoot 'SoftwareDistribution') -NewName ('SoftwareDistribution.bak-' + $t); Rename-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\\catroot2') -NewName ('catroot2.bak-' + $t) } catch { Start-Service -Name $s -ErrorAction SilentlyContinue; Write-Error $_ -ErrorAction Continue; exit 1 }; Start-Service -Name $s; exit 0"
+          "$ErrorActionPreference='Stop'; $k='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion'; if ((Test-Path \"$k\\Component Based Servicing\\RebootPending\") -or (Test-Path \"$k\\WindowsUpdate\\Auto Update\\RebootRequired\")) { Write-Output 'Windows is waiting for a restart. Restart the PC, then run this again.'; exit 3 }; $s='wuauserv','bits','cryptsvc'; try { Stop-Service $s -Force; $t=Get-Date -f yyyyMMddHHmmss; foreach ($d in \"$env:SystemRoot\\SoftwareDistribution\",\"$env:SystemRoot\\System32\\catroot2\") { Get-Item \"$d.bak-*\" -EA 0 | Remove-Item -Recurse -Force -EA 0; Rename-Item -LiteralPath $d ((Split-Path $d -Leaf)+'.bak-'+$t) } } finally { Start-Service $s -EA 0 }; exit 0"
         ],
-        "timeoutSeconds": 600
+        "timeoutSeconds": 1800
       }
     ]
   }

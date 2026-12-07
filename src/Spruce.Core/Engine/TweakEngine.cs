@@ -78,6 +78,7 @@ public sealed class TweakEngine
         if (t.Os.MinBuild is { } min && os.Build < min) return false;
         if (t.Os.MaxBuild is { } max && os.Build > max) return false;
         if (t.Os.LaptopOnly == true && !os.IsLaptop) return false;
+        if (t.Os.DesktopOnly == true && os.IsLaptop) return false;
         return true;
     }
 
@@ -86,11 +87,18 @@ public sealed class TweakEngine
     {
         if (!IsApplicable(t)) return TweakState.NotApplicable;
         if (t.Kind == TweakKind.Action) return TweakState.Unknown;
-        var classes = t.Steps.Select(s => StepOps.Classify(s, StepOps.Capture(s, _sys))).ToList();
+        var classes = t.Steps.Select(ClassifyNow).ToList();
         return Combine(classes);
     }
 
-    /// <summary>Like Detect, but also runs each CommandStep's DetectArgs (exit code 0 = ON).</summary>
+    /// <summary>A value Spruce can't record (REG_NONE and other odd types) reads as "can't tell", not as an error.</summary>
+    private StepClass ClassifyNow(TweakStep s)
+    {
+        try { return StepOps.Classify(s, StepOps.Capture(s, _sys)); }
+        catch (NotSupportedException) { return StepClass.Unknown; }
+    }
+
+    /// <summary>Like Detect, but also runs each CommandStep's DetectArgs (exit 0 = ON, 1 = OFF, else can't tell).</summary>
     public async Task<TweakState> DetectAsync(TweakDefinition t, CancellationToken ct = default)
     {
         if (!IsApplicable(t)) return TweakState.NotApplicable;
@@ -102,12 +110,17 @@ public sealed class TweakEngine
             {
                 var res = await _sys.Processes.RunAsync(_sys.Files.ExpandEnvironment(c.File), detect,
                     TimeSpan.FromSeconds(Math.Max(1, Math.Min(c.TimeoutSeconds, 30))), ct).ConfigureAwait(false);
-                classes.Add(res.ExitCode == 0 ? StepClass.On : StepClass.Off);
+                classes.Add(DetectClass(res));
             }
-            else classes.Add(StepOps.Classify(s, StepOps.Capture(s, _sys)));
+            else classes.Add(ClassifyNow(s));
         }
         return Combine(classes);
     }
+
+    /// <summary>Detect exit codes: 0 = ON, 1 = OFF. Anything else (DISM busy, a timeout, a script that threw, a program
+    /// that couldn't start) is "can't tell": never read as OFF, or turning a feature off would be skipped as already done.</summary>
+    internal static StepClass DetectClass(ProcessResult res) =>
+        res.TimedOut ? StepClass.Unknown : res.ExitCode switch { 0 => StepClass.On, 1 => StepClass.Off, _ => StepClass.Unknown };
 
     private static TweakState Combine(IReadOnlyList<StepClass> classes)
     {
@@ -142,7 +155,12 @@ public sealed class TweakEngine
                 changes.Select(c => new ChangeResult(c.Tweak.Id, c.Tweak.Name, c.TurnOn, ChangeStatus.Skipped, [], RestartNeed.None)).ToList(), [],
                 $"Expert mode is off. Turn it on in Settings to change: {string.Join(", ", expert)}.");
 
-        var applicable = changes.Where(c => IsApplicable(c.Tweak)).ToList();
+        // The per-change gate runs first: a refused change must not cause a restore point (on a full shadow store that
+        // pushes out the oldest point, and the next real run within 24 h would then "reuse" a point it never needed).
+        var refusals = new Dictionary<int, string>();
+        for (var i = 0; i < changes.Count; i++)
+            if (IsApplicable(changes[i].Tweak) && options.Gate?.Invoke(changes[i]) is { } why) refusals[i] = why;
+        var applicable = changes.Where((c, i) => IsApplicable(c.Tweak) && !refusals.ContainsKey(i)).ToList();
 
         var rp = RestorePointUse.NotNeeded;
         if (applicable.Count > 0 && NeedsRestorePoint(applicable))
@@ -182,7 +200,7 @@ public sealed class TweakEngine
                 results.Add(new ChangeResult(change.Tweak.Id, change.Tweak.Name, change.TurnOn, ChangeStatus.NotApplicable, [], RestartNeed.None));
                 continue;
             }
-            if (options.Gate?.Invoke(change) is { } refusal)
+            if (refusals.TryGetValue(i, out var refusal))
             {
                 results.Add(new ChangeResult(change.Tweak.Id, change.Tweak.Name, change.TurnOn, ChangeStatus.Failed,
                     [new StepFailure(-1, "", refusal)], RestartNeed.None));
@@ -190,7 +208,9 @@ public sealed class TweakEngine
             }
             try
             {
-                results.Add(await ApplyOneAsync(runId, change, options.OwnerSid, ct).ConfigureAwait(false));
+                var (result, stopped) = await ApplyOneAsync(runId, change, options.OwnerSid, ct).ConfigureAwait(false);
+                results.Add(result);
+                if (stopped) cancelled = true;
             }
             catch (OperationCanceledException)
             {
@@ -209,19 +229,23 @@ public sealed class TweakEngine
         return new ApplyResult(runId, outcome, rp, results, restarts, null);
     }
 
-    private async Task<ChangeResult> ApplyOneAsync(string runId, TweakChange change, string? ownerSid, CancellationToken ct)
+    /// <summary>Applies one change. Stop is checked between steps (a running program is never killed for it); a change
+    /// stopped part-way reports what did happen (PartiallyApplied, with its restart need) and Stopped = true.</summary>
+    private async Task<(ChangeResult Result, bool Stopped)> ApplyOneAsync(string runId, TweakChange change, string? ownerSid, CancellationToken ct)
     {
         var t = change.Tweak;
         if (!change.TurnOn && t.Kind == TweakKind.Action)
-            return new ChangeResult(t.Id, t.Name, false, ChangeStatus.Failed, [new StepFailure(-1, "", "An action runs once; it has no off state.")], RestartNeed.None);
+            return (new ChangeResult(t.Id, t.Name, false, ChangeStatus.Failed, [new StepFailure(-1, "", "An action runs once; it has no off state.")], RestartNeed.None), false);
 
         var failures = new List<StepFailure>();
         var succeeded = 0;
+        var changedSomething = false;
+        var stopped = false;
         // OFF walks the steps backwards, mirroring how they were applied.
         var order = change.TurnOn ? Enumerable.Range(0, t.Steps.Count) : Enumerable.Range(0, t.Steps.Count).Reverse();
         foreach (var idx in order)
         {
-            ct.ThrowIfCancellationRequested();
+            if (ct.IsCancellationRequested) { stopped = true; break; }
             var step = t.Steps[idx];
             var description = StepOps.Describe(step, change.TurnOn);
             StepState prior;
@@ -237,19 +261,52 @@ public sealed class TweakEngine
                 continue; // never change what we couldn't record
             }
 
+            // Looked up before this step's own record is written, so it finds the earlier ON.
+            var journalPrior = change.TurnOn ? null : _journal.FindPriorForTurningOff(t.Id, idx, s => StepOps.IsOnState(step, s), ownerSid);
+
+            // OFF only takes back what is still this tweak's: a step whose current state is not its ON state was changed
+            // since (by the user, Windows, or another toggle writing the same value, e.g. ipv6-off and prefer-ipv4 both
+            // set DisabledComponents). Restoring the old prior then would silently undo that other change.
+            // Likewise a value another tweak that is still on also set (copilot / windows-ai) stays as it is.
+            if (!change.TurnOn && step is not CommandStep
+                && (StepOps.Classify(step, prior) == StepClass.Off || _journal.HeldByOtherTweak(t.Id, prior, ownerSid) is not null))
+            {
+                // Journaled as an OFF that changed nothing (after = prior), so this tweak's history shows it off.
+                var leftId = _journal.AppendStep(runId, t.Id, t.Name, idx, change.TurnOn, prior, description + " (left as it is)");
+                _journal.AppendResult(runId, leftId, true, null, prior);
+                succeeded++;
+                continue;
+            }
+
+            // A command step Spruce found already done when it turned the tweak on (a feature Windows or the user had
+            // enabled) is not reversed by turning the tweak off: Spruce never changed it.
+            if (!change.TurnOn && step is CommandStep && journalPrior is CommandState { AlreadyDone: true } && prior is CommandState offPrior)
+            {
+                var keepId = _journal.AppendStep(runId, t.Id, t.Name, idx, change.TurnOn, offPrior with { AlreadyDone = true }, description);
+                _journal.AppendResult(runId, keepId, true, null, null);
+                succeeded++;
+                continue;
+            }
+
             // A command whose detect says the target state already holds is not run: nothing changes, and undo will
             // then not reverse a state the user had before Spruce (a feature they enabled themselves stays enabled).
-            if (step is CommandStep { DetectArgs: { } detect } cmd && prior is CommandState cmdPrior
-                && await TargetAlreadyHoldsAsync(cmd, detect, change.TurnOn, ct).ConfigureAwait(false))
+            // "Can't tell" (DISM busy, a timeout) runs the step as asked.
+            bool alreadyHolds;
+            try
+            {
+                alreadyHolds = step is CommandStep { DetectArgs: { } detect } cmd
+                               && await TargetAlreadyHoldsAsync(cmd, detect, change.TurnOn, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { stopped = true; break; } // Stop during the (read-only) detect: nothing ran
+            if (alreadyHolds && prior is CommandState cmdPrior)
             {
                 var skipId = _journal.AppendStep(runId, t.Id, t.Name, idx, change.TurnOn, cmdPrior with { AlreadyDone = true }, description);
                 _journal.AppendResult(runId, skipId, true, null, null);
                 succeeded++;
                 continue;
             }
+            if (ct.IsCancellationRequested) { stopped = true; break; }
 
-            // Looked up before this step's own record is written, so it finds the earlier ON.
-            var journalPrior = change.TurnOn ? null : _journal.FindPriorForTurningOff(t.Id, idx, s => StepOps.IsOnState(step, s), ownerSid);
             var entryId = _journal.AppendStep(runId, t.Id, t.Name, idx, change.TurnOn, prior, description);
             try
             {
@@ -259,11 +316,23 @@ public sealed class TweakEngine
                 try { after = step is CommandStep ? null : StepOps.Capture(step, _sys); } catch (Exception e) when (e is not OperationCanceledException) { }
                 _journal.AppendResult(runId, entryId, true, null, after);
                 succeeded++;
+                changedSomething = true;
+            }
+            catch (CommandInterruptedException e)
+            {
+                // Cut off part-way: may have changed something. Journaled as interrupted (outcome unknown), so undo and
+                // OFF never treat it as "failed, nothing to reverse".
+                _journal.AppendInterrupted(runId, entryId, e.Message);
+                failures.Add(new StepFailure(idx, description, e.Message));
+                changedSomething = true;
             }
             catch (OperationCanceledException)
             {
-                _journal.AppendResult(runId, entryId, false, "Stopped", null);
-                throw;
+                _journal.AppendInterrupted(runId, entryId, "Stopped while this step ran.");
+                failures.Add(new StepFailure(idx, description, "Stopped while this step ran."));
+                changedSomething = true;
+                stopped = true;
+                break;
             }
             catch (Exception e)
             {
@@ -272,8 +341,14 @@ public sealed class TweakEngine
             }
         }
 
-        var status = failures.Count == 0 ? ChangeStatus.Applied : succeeded == 0 ? ChangeStatus.Failed : ChangeStatus.PartiallyApplied;
-        return new ChangeResult(t.Id, t.Name, change.TurnOn, status, failures, t.Restart);
+        if (stopped) failures.Add(new StepFailure(-1, "", "Stopped"));
+        var status = failures.Count == 0 ? ChangeStatus.Applied
+            : succeeded == 0 && !changedSomething ? ChangeStatus.Failed
+            : ChangeStatus.PartiallyApplied;
+        // A change stopped after some steps ran still needs its restart (a telemetry change cut short after the policy
+        // and DiagTrack steps needs the reboot just the same).
+        var restart = status == ChangeStatus.Failed ? RestartNeed.None : t.Restart;
+        return (new ChangeResult(t.Id, t.Name, change.TurnOn, status, failures, restart), stopped);
     }
 
     private async Task<bool> TargetAlreadyHoldsAsync(CommandStep c, IReadOnlyList<string> detect, bool turnOn, CancellationToken ct)
@@ -282,7 +357,7 @@ public sealed class TweakEngine
         {
             var res = await _sys.Processes.RunAsync(_sys.Files.ExpandEnvironment(c.File), detect,
                 TimeSpan.FromSeconds(Math.Max(1, Math.Min(c.TimeoutSeconds, 60))), ct).ConfigureAwait(false);
-            return turnOn ? res.ExitCode == 0 : res.ExitCode != 0;
+            return DetectClass(res) == (turnOn ? StepClass.On : StepClass.Off);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

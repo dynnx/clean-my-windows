@@ -13,7 +13,8 @@ public class TweakHistoryTests
     public async Task Tweaks_list_hides_not_applicable_and_applies_as_one_undoable_run()
     {
         await using var env = new TestEnv();
-        var ids = env.Rt.Catalog.Toggles(Module.Tweaks).Select(t => t.Id).ToList();
+        // Machine-wide tweaks: the helper reads and changes them (per-user ones run in-process, see LocalTweakTests).
+        var ids = env.Rt.Catalog.Toggles(Module.Tweaks).Where(t => TweakRouting.Route(t) == TweakRoute.Helper).Select(t => t.Id).ToList();
         Assert.True(ids.Count >= 3);
         env.Helper.Handle = (r, _) => Task.FromResult<HelperResult>(r switch
         {

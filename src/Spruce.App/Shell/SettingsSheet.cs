@@ -13,7 +13,7 @@ namespace Spruce.App.Shell;
 
 /// <summary>
 /// Settings (DESIGN.md §2.7, mockup 44–47): a sheet with a short section list on the left — General, Appearance,
-/// Undo history, About — and the section on the right. Everything writes straight to the view-models (saved at once).
+/// Scheduled care, Undo history, About — and the section on the right. Everything writes straight to the view-models (saved at once).
 /// </summary>
 public sealed partial class SettingsSheet : UserControl
 {
@@ -34,6 +34,7 @@ public sealed partial class SettingsSheet : UserControl
         nav.Children.Add(new TextBlock { Text = Loc.T("Settings"), FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(1), Margin = new Thickness(10, 0, 0, 14) });
         Add(nav, "general", Loc.T("SettingsGeneral"), "gear", General());
         Add(nav, "appearance", Loc.T("SettingsAppearance"), "snow", Appearance());
+        Add(nav, "schedule", Loc.T("ScheduledCare"), "calendar", Schedule());
         Add(nav, "undo", Loc.T("UndoHistory"), "undo", Undo());
         Add(nav, "about", Loc.T("SettingsAbout"), "info", About());
 
@@ -69,7 +70,7 @@ public sealed partial class SettingsSheet : UserControl
         _sections[key] = (b, page);
     }
 
-    /// <summary>Shows one section ("general", "appearance", "undo", "about").</summary>
+    /// <summary>Shows one section ("general", "appearance", "schedule", "undo", "about").</summary>
     public void ShowSection(string key)
     {
         if (!_sections.ContainsKey(key)) key = "general";
@@ -82,6 +83,7 @@ public sealed partial class SettingsSheet : UserControl
             Ui.Style(nav, on ? Ui.White(0.14) : Ui.Transparent, on ? Ui.White(0.18) : Ui.White(0.07), Ui.White(0.1), Ui.White(1), Ui.Transparent);
         }
         if (key == "undo") _ = _vm.LoadAsync();
+        if (key == "schedule") _vm.Schedule.Refresh();
     }
 
     // ---------------- sections ----------------
@@ -93,15 +95,18 @@ public sealed partial class SettingsSheet : UserControl
         return s;
     }
 
-    /// <summary>A setting row: title, one-line explanation, control on the right.</summary>
-    private static Grid SettingRow(string title, string detail, FrameworkElement control)
+    /// <summary>A setting row: title, one-line explanation (optional), control on the right.</summary>
+    private static Grid SettingRow(string title, string? detail, FrameworkElement control)
     {
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(Ui.Text(title, 14, 1, semibold: true));
-        var d = Ui.Text(detail, 12.5, 0.7);
-        d.TextWrapping = TextWrapping.WrapWholeWords;
-        d.TextTrimming = TextTrimming.None;
-        texts.Children.Add(d);
+        if (!string.IsNullOrEmpty(detail))
+        {
+            var d = Ui.Text(detail, 12.5, 0.7);
+            d.TextWrapping = TextWrapping.WrapWholeWords;
+            d.TextTrimming = TextTrimming.None;
+            texts.Children.Add(d);
+        }
         var g = Ui.Columns(Ui.Star(), Ui.Auto);
         g.ColumnSpacing = 16;
         g.Children.Add(texts.At(0, 0));
@@ -176,6 +181,83 @@ public sealed partial class SettingsSheet : UserControl
         s.Children.Add(motionRow);
         s.Children.Add(systemNote);
         return Ui.Scroll(s);
+    }
+
+    /// <summary>
+    /// Scheduled care (mockup extras.js "schedule"): how often, day and time, notify-only (the default), on battery,
+    /// and the next-check note. There is no Windows scheduled task yet: the tray checks at start-up (TrayHost).
+    /// </summary>
+    private ScrollViewer Schedule()
+    {
+        var vm = _vm.Schedule;
+        var s = Section(Loc.T("ScheduledCare"));
+
+        var frequency = new Segmented();
+        frequency.SetItems(vm.Frequencies.Select(f => (f.ToString(), ScheduleSettingsViewModel.FrequencyLabel(f))));
+        frequency.SelectionChanged += (_, key) =>
+        {
+            if (Enum.TryParse<ScheduleFrequency>(key, out var f)) vm.Frequency = f;
+        };
+        s.Children.Add(SettingRow(Loc.T("ScheduleRun"), Loc.T("ScheduleRunDetail"), frequency));
+
+        var day = Combo(Loc.T("ScheduleDay"), vm.Days.Select(ScheduleSettingsViewModel.DayLabel), 130);
+        day.SelectionChanged += (_, _) => { if (day.SelectedIndex >= 0) vm.Day = vm.Days[day.SelectedIndex]; };
+        var time = Combo(Loc.T("ScheduleTime"), vm.Hours.Select(ScheduleSettingsViewModel.HourLabel), 116);
+        time.SelectionChanged += (_, _) => { if (time.SelectedIndex >= 0) vm.Hour = vm.Hours[time.SelectedIndex]; };
+        var when = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        when.Children.Add(day);
+        when.Children.Add(time);
+        s.Children.Add(SettingRow(Loc.T("ScheduleDayAndTime"), null, when));
+
+        var notify = Ui.Switch(Loc.T("ScheduleNotifyOnly"));
+        var setNotify = Ui.TwoWay(notify, v => vm.NotifyOnly = v);
+        s.Children.Add(SettingRow(Loc.T("ScheduleNotifyOnly"), Loc.T("ScheduleNotifyOnlyDetail"), notify));
+
+        var battery = Ui.Switch(Loc.T("ScheduleOnBattery"));
+        var setBattery = Ui.TwoWay(battery, v => vm.OnBattery = v);
+        s.Children.Add(SettingRow(Loc.T("ScheduleOnBattery"), Loc.T("ScheduleOnBatteryDetail"), battery));
+
+        var next = Ui.Text("", 12.5, 0.75);
+        next.TextWrapping = TextWrapping.WrapWholeWords;
+        next.TextTrimming = TextTrimming.None;
+        s.Children.Add(next);
+        var startup = Ui.Text(Loc.T("ScheduleStartupNote"), 12.5, 0.75);
+        startup.TextWrapping = TextWrapping.WrapWholeWords;
+        startup.TextTrimming = TextTrimming.None;
+        s.Children.Add(Ui.Card(startup, 12, 0.08, new Thickness(14, 10, 14, 10)));
+
+        _binder.On(vm, [nameof(ScheduleSettingsViewModel.Frequency), nameof(ScheduleSettingsViewModel.Day), nameof(ScheduleSettingsViewModel.Hour),
+            nameof(ScheduleSettingsViewModel.NotifyOnly), nameof(ScheduleSettingsViewModel.OnBattery), nameof(ScheduleSettingsViewModel.NextRunText)], () =>
+        {
+            frequency.Select(vm.Frequency.ToString());
+            Pick(day, IndexOf(vm.Days, vm.Day));
+            Pick(time, IndexOf(vm.Hours, vm.Hour));
+            day.IsEnabled = time.IsEnabled = notify.IsEnabled = battery.IsEnabled = vm.IsOn;
+            setNotify(vm.NotifyOnly);
+            setBattery(vm.OnBattery);
+            next.Text = vm.NextRunText;
+        });
+        return Ui.Scroll(s);
+    }
+
+    private static ComboBox Combo(string name, IEnumerable<string> items, double minWidth)
+    {
+        var c = new ComboBox { MinWidth = minWidth, CornerRadius = new CornerRadius(10), VerticalAlignment = VerticalAlignment.Center };
+        foreach (var item in items) c.Items.Add(item);
+        AutomationProperties.SetName(c, name);
+        return c;
+    }
+
+    private static void Pick(ComboBox box, int index)
+    {
+        if (box.SelectedIndex != index) box.SelectedIndex = index;
+    }
+
+    private static int IndexOf<T>(IReadOnlyList<T> list, T value)
+    {
+        for (int i = 0; i < list.Count; i++)
+            if (EqualityComparer<T>.Default.Equals(list[i], value)) return i;
+        return -1;
     }
 
     private Grid Undo()

@@ -160,8 +160,11 @@ public sealed class WinRegistry : IRegistry
         (RegistryValueKind.String, string s) => new RegValue(RegValueKind.String, s),
         (RegistryValueKind.ExpandString, string s) => new RegValue(RegValueKind.ExpandString, s),
         (RegistryValueKind.MultiString, string[] m) => new RegValue(RegValueKind.MultiString, m),
-        (_, byte[] b) => new RegValue(RegValueKind.Binary, b),   // Binary, None, Unknown and malformed values
-        (_, string s) => new RegValue(RegValueKind.String, s),
+        (RegistryValueKind.Binary, byte[] b) => new RegValue(RegValueKind.Binary, b),
+        // REG_NONE, REG_LINK, REG_RESOURCE_LIST, REG_DWORD_BIG_ENDIAN…: kept apart from Binary so they are never
+        // journaled and later written back as a different type (the engine refuses steps that would record one).
+        (_, byte[] b) => new RegValue(RegValueKind.Other, b),
+        (_, string s) => new RegValue(RegValueKind.Other, System.Text.Encoding.Unicode.GetBytes(s)),
         _ => null,
     };
 

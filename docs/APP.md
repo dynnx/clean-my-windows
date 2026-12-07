@@ -37,9 +37,10 @@ on the Mac (below). What this means in practice:
 
 ```
 App.cs                 composition root: demo or real services, shell view-model, window, tray, holiday clock
-Program.cs             entry point
+Program.cs             entry point, single instance (AppInstance key "Spruce.Main")
 Infrastructure/        Binder, RowFactory, Ui (fonts, colours, pills, cards, badges, tiles), Icons (line icons),
-                       Motion (Composition animations), Loc (strings), MediaSoundService (sounds)
+                       Motion (Composition animations), Loc (strings), MediaSoundService (sounds),
+                       WindowsQuiet (full-screen / quiet-time state for the sounds)
 Controls/              Backdrop (animated gradient + drifting light + grain), ArtView, ScanButton,
                        ModuleFlowControl (landing → scanning → results → review → running → done),
                        ResultCardView, ReviewPane, Holiday (snow, confetti, lights, snow caps), small controls
@@ -54,6 +55,13 @@ Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); mak
 
 ### Startup
 
+0. Single instance (`Program.Main`, before the app starts): `AppInstance.FindOrRegisterForKey("Spruce.Main")`.
+   A second launch calls `AllowSetForegroundWindow` for the running process, hands it the activation with
+   `RedirectActivationToAsync` (waited for with `CoWaitForMultipleObjects`, at most 10 s) and exits, so there is
+   never a second window or tray icon. The running Spruce gets `AppInstance.Activated` and calls
+   `MainWindow.BringToFront` (shows the window from the tray, restores it, `SetForegroundWindow`). If the instancing
+   API fails, the app starts normally and the error goes to `app.log`. `TrayHost.Create` is also a no-op the second
+   time, so one process has one icon.
 1. `--demo` on the command line, or no working helper (`HelperAvailability.DetectAsync`), registers
    `DemoServices` and shows the helper's banner text as a toast. Otherwise `services.AddSpruceClient(options)`.
 2. Sound (`MediaSoundService`), the settings store (`ClientOptions.SettingsPath`) and the clock are registered
@@ -61,7 +69,12 @@ Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); mak
 3. `ShellViewModel` gets `SystemReduceMotion` from `UISettings.AnimationsEnabled` (and follows changes on 19041+).
 4. The main window opens, then the tray icon. The holiday state is rechecked every 30 minutes and whenever the
    window is activated.
-5. Startup failures are written to `%LocalAppData%\Spruce\logs\app.log` and shown in a plain window.
+5. Scheduled care: about 4 s after start-up `TrayHost.CheckScheduleSoon` asks
+   `Settings.Schedule.CheckDue()` whether a scheduled time passed since the last check and, if so, shows a tray
+   notification ("Scheduled care … Open Spruce to scan"). This start-up check never scans or cleans, even with
+   "Only notify" off. **A real Windows scheduled task (running Smart Care at the chosen time, on battery or not,
+   cleaning safe items when "Only notify" is off) is a later item**; until then the Settings page says so.
+6. Startup failures are written to `%LocalAppData%\Spruce\logs\app.log` and shown in a plain window.
 
 ### Window
 
@@ -82,6 +95,12 @@ Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); mak
 - Sounds: a pool of `MediaPlayer`s, one per WAV in `assets\sounds`; holiday variants of scan / found / sweep / done
   replace the plain ones in the season. Ticks are throttled and slightly varied. The players are kept off the
   system media controls.
+- Quiet: `MediaSoundService.IsQuiet` is wired to `WindowsQuiet` (`SHQueryUserNotificationState`, cached 5 s through
+  `QuietCheck`). Busy (full-screen app), full-screen Direct3D, presentation mode and first-run quiet time
+  (`QUNS_QUIET_TIME`: the first hour after a user's first sign-in following a clean install or upgrade) mute every
+  sound, switch sounds included. **Focus / Do not disturb is not detected**: the API has no documented value for it,
+  so with Focus on and no full-screen app the sounds still play. Muting for Focus needs another source, to be
+  checked on a Windows machine.
 
 ## Build on Windows
 
@@ -116,7 +135,7 @@ Verified on the Mac (2026-12-07):
 - The app type-checks for x64 and ARM64 with 0 warnings and 0 errors (warnings are errors in this repo).
 - `src/Spruce.slnx` still builds; `src/Spruce.Windows.slnx` lists all 12 projects.
 - `app.manifest`, `Strings.resw`, the project file and `Spruce.Windows.slnx` are well-formed XML; the workflow is
-  valid YAML; 174 string keys used and defined.
+  valid YAML; 185 string keys used and defined.
 - The build output contains `assets\art`, `assets\sounds`, `catalog\`, the icons and the strings.
 
 Not verified (needs Windows):
@@ -131,8 +150,10 @@ Not verified (needs Windows):
 
 Known gaps:
 
-- No single-instance check: a second launch opens a second window and tray icon.
-- Focus assist / "do not disturb" does not mute sounds yet (`MediaSoundService.IsQuiet` is the hook).
 - Sidebar group titles come from `ModuleCatalog` (Cleanup, Protection, Speed, …), not the prototype's Care / Tools.
-- The prototype's Settings → Schedule section has no view-model yet, so it is not shown.
+- Scheduled care is saved and shown (Settings › Scheduled care), but there is no Windows scheduled task yet: the
+  app only notifies at start-up about a missed run. "Also run on battery" and "Only notify" off are stored for that
+  later task and do nothing today.
+- Single instance and the quiet check are type-checked only; the redirect and `SetForegroundWindow` need a Windows
+  run to confirm.
 - `assets\` is copied next to the app but not next to the helper.

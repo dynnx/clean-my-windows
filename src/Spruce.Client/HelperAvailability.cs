@@ -65,6 +65,14 @@ public static class HelperAvailability
     {
         options ??= new ClientOptions();
         var service = QueryService();
+#if DEBUG
+        // A helper run by hand: the service is stopped (or not installed) on purpose, so only the pipe decides.
+        if (Helper.DevHelper.Enabled)
+        {
+            Helper.DevHelper.Warn($"ignoring the {ServiceName} service state ({service}).");
+            service = HelperState.Running;
+        }
+#endif
         if (service is HelperState.NotInstalled or HelperState.Stopped) return Evaluate(service, null, null);
         await using var conn = HelperConnection.ForPipe(options);
         try

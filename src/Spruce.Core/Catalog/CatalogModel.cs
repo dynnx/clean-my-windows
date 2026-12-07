@@ -15,7 +15,8 @@ public enum TweakKind { Toggle, Action }
 public enum RestartNeed { None, Explorer, SignOut, Reboot }
 
 public sealed record SourceRef(string Repo, string? Id);   // repo: "vukilis" | "spruce". Never "winhance" for copied data.
-public sealed record OsRange(int? MinBuild, int? MaxBuild, bool? LaptopOnly);
+/// <summary>DesktopOnly: not offered on laptops/tablets (hibernate is a laptop's safety net when the battery runs flat).</summary>
+public sealed record OsRange(int? MinBuild, int? MaxBuild, bool? LaptopOnly, bool? DesktopOnly = null);
 
 public sealed record TweakDefinition
 {
@@ -61,7 +62,7 @@ public sealed record AppxStep(string Package) : TweakStep;
 
 /// <summary>Runs a fixed program with fixed arguments. Use only when no declarative step fits.
 /// UndoArgs null = cannot be undone (the engine then requires a restore point first).
-/// DetectArgs: optional; exit code 0 means "already ON".</summary>
+/// DetectArgs: exit code 0 = ON, 1 = OFF, anything else (or a timeout) = can't tell. Required on toggles.</summary>
 public sealed record CommandStep(string File, IReadOnlyList<string> Args, IReadOnlyList<string>? UndoArgs = null,
     IReadOnlyList<string>? DetectArgs = null, int TimeoutSeconds = 120) : TweakStep;
 

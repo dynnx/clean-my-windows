@@ -10,7 +10,11 @@ namespace Spruce.Helper;
 /// SYSTEM or Administrators was made by someone else (a pre-creation attack): it is moved aside, never trusted.</summary>
 internal static class SecureDirectory
 {
-    public static void Ensure(string path, ILogger log)
+    /// <param name="checkContents">Also check everything already inside (the journal): a file or folder that anyone but
+    /// SYSTEM, Administrators or TrustedInstaller owns or can write was not written by the helper, so it is renamed out
+    /// of the way (the journal only reads run-*.jsonl) and never loaded. A planted run could otherwise name another
+    /// account's or HKLM's "prior" value and have the helper write it as SYSTEM on undo.</param>
+    public static void Ensure(string path, ILogger log, bool checkContents = false)
     {
         var dir = new DirectoryInfo(path);
         if (dir.Exists)
@@ -34,6 +38,30 @@ internal static class SecureDirectory
         if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint) || !IsTrustedOwner(dir))
             throw new UnauthorizedAccessException($"{path} is not owned by SYSTEM or Administrators after setup. Refusing to use it.");
         dir.SetAccessControl(security);
+        if (checkContents) QuarantineUntrusted(dir, log);
+    }
+
+    private static void QuarantineUntrusted(DirectoryInfo dir, ILogger log)
+    {
+        var stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+        var options = new EnumerationOptions { RecurseSubdirectories = false, AttributesToSkip = 0, IgnoreInaccessible = false };
+        foreach (var e in dir.EnumerateFileSystemInfos("*", options).ToList())
+        {
+            if (e.Name.StartsWith("untrusted-", StringComparison.OrdinalIgnoreCase)) continue;
+            bool bad;
+            try
+            {
+                bad = e.Attributes.HasFlag(FileAttributes.ReparsePoint) || Writable(e is DirectoryInfo d
+                    ? d.GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner)
+                    : ((FileInfo)e).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner));
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { bad = true; }
+            if (!bad) continue;
+            var aside = Path.Combine(dir.FullName, $"untrusted-{stamp}-{e.Name}");
+            log.LogWarning("{Path} in a helper data folder is owned or writable by someone else; renamed to {Aside} and ignored", e.FullName, aside);
+            if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) { e.Delete(); continue; } // the link only, never its target
+            if (e is FileInfo f) f.MoveTo(aside); else ((DirectoryInfo)e).MoveTo(aside);
+        }
     }
 
     private static DirectorySecurity Build()

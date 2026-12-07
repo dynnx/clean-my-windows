@@ -1,4 +1,3 @@
-using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
 using Spruce.Presentation.Services;
 
@@ -15,20 +14,14 @@ public sealed class ClientCleanService(ClientRuntime rt) : ICleanService
         return new CleanResult(r.FreedBytes, r.ItemsCleaned, r.Held is null ? 0 : rt.Options.HoldDays, r.HistoryId);
     }
 
-    public Task<IReadOnlyList<HeldCleanup>> GetHeldAsync(CancellationToken ct) =>
-        Task.Run(() => rt.Holding.List(rt.Time.GetUtcNow()), ct);
+    /// <summary>Held cleanups on both sides (the user's own hold and the helper's), one row per cleanup.</summary>
+    public Task<IReadOnlyList<HeldCleanup>> GetHeldAsync(CancellationToken ct) => rt.Holds.ListAsync(ct);
 
+    /// <summary>Puts back the files of one held cleanup (<see cref="State.HeldRef"/> id), wherever they are held.</summary>
     public async Task RestoreAsync(string heldId, CancellationToken ct)
     {
-        var r = await Task.Run(() => rt.Holding.Restore(heldId), ct).ConfigureAwait(false);
-        var entry = rt.History.All().FirstOrDefault(h => h.UndoKind == State.UndoKind.HeldCleanup && h.UndoArg == heldId);
-        if (entry is not null && r.Conflicts == 0 && r.Failed == 0)
-        {
-            rt.History.MarkUndone(entry.Id);
-            rt.RaiseHistoryChanged();
-        }
-        if (r.Conflicts > 0 || r.Failed > 0)
-            throw new InvalidOperationException(
-                $"Put back {Format.Plural(r.Restored, "file")}. {Format.Plural(r.Conflicts + r.Failed, "file")} couldn't go back because something new is in their place or they are in use; they stay held.");
+        var r = await rt.Holds.RestoreAsync(heldId, ct).ConfigureAwait(false);
+        if (r.Stuck > 0) throw new InvalidOperationException(CleanupHolds.StuckMessage(r));
+        rt.Holds.MarkRestored(heldId);
     }
 }

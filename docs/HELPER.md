@@ -45,7 +45,7 @@ or `null` required value is `malformedJson`.
 | `undoTweak` | `runId`, `tweakId` | `undo` | yes |
 | `listRuns` | (none) | `runList`: `runs[]` of `{runId, startedUtc, kind, itemCount, undone}` | no |
 | `scanJunk` | `ruleIds[]` | `junkScan`: `scanToken`, `expiresUtc`, `items[]` of `{itemId, ruleId, name, group, status, sizeBytes, fileCount, defaultSelected, samplePaths[], note}` | no |
-| `cleanJunk` | `scanToken`, `itemIds[]` | `clean`: `freedBytes`, `filesRemoved`, `filesSkipped`, `failedItemIds[]` | yes |
+| `cleanJunk` | `scanToken`, `itemIds[]` | `clean`: `freedBytes`, `filesRemoved`, `filesSkipped`, `failedItemIds[]`, `holdRunId` (the run id of the hold this clean moved files into, `null` when it held nothing; the client links its history entry to exactly this hold) | yes |
 | `runMaintenance` | `actionId` (see §2.3) | `maintenance`: `actionId`, `ok`, `exitCode`, `summary`, `restart` | yes |
 | `createRestorePoint` | (none) | `restorePoint`: `created`, `reusedRecent`, `lastCreatedUtc` | yes |
 | `defenderStatus` | (none) | `defenderStatus` | no |
@@ -54,6 +54,8 @@ or `null` required value is `malformedJson`.
 | `removeAppx` | `names[]` (package Names, e.g. `Microsoft.BingNews`) | `appx`: `outcomes[]` of `{name, ok, error}` | yes |
 | `reinstallAppx` | `names[]` | `appx` | yes |
 | `trimStandbyMemory` | (none) | `ok` | yes |
+| `listHoldings` | (none) | `holdingList`: `holdings[]` of `{runId, heldUtc, expiresUtc, itemCount, totalBytes, items[], itemsTruncated}`; `items[]` of `{itemId, originalPath, sizeBytes}` (at most 200 per hold; `originalPath` is `null` for callers who are not administrators) | no |
+| `restoreHolding` | `runId`, `itemIds[]` (optional; absent, `null` or empty = the whole hold) | `holdingRestore`: `runId`, `restored`, `occupied`, `failed`, `remaining`, `problems[]` of `{itemId, error}` | yes |
 | `cancel` | `targetId` | `ok` (`ok:false` when no such request is in flight) | no |
 
 Example:
@@ -76,6 +78,17 @@ Error codes: `badRequest`, `unknownOp`, `malformedJson`, `frameTooLarge`, `malfo
 
 `restorePointFailed` on `applyTweaks` means nothing was changed: ask the user, then resend with
 `continueWithoutRestorePoint: true`.
+
+`hello` lists the capability `holdings` when the helper answers `listHoldings` and `restoreHolding`. Older helpers answer
+them with `unknownOp`.
+
+### 2.2 Who may call what (`OpInfo.Access`)
+
+| Access | Ops |
+|---|---|
+| Any verified caller | everything not listed below (per-item rules still apply: tweak risk and HKCU-only steps, scan tokens bound to the scanning account) |
+| Own or admin | `listRuns`, `undoRun`, `undoTweak`, `listHoldings`, `restoreHolding`: a caller reaches what their own account made; an administrator reaches everyone's. Someone else's run or hold answers `notFound`, exactly like a missing one |
+| Admin only | `runMaintenance` |
 
 ### 2.3 Maintenance ids
 
@@ -105,7 +118,7 @@ does them without elevation.
 3. Rate limit per connection: burst 30, then 10 requests a second (`rateLimited`). 50 rejections in a row closes the pipe.
 4. At most 8 requests in flight per connection (`tooManyInFlight`).
 5. **One changing operation at a time across the whole helper** (all connections). A second one gets `busy` at once;
-   read-only requests (`detectTweaks`, `listRuns`, `scanJunk`, `defenderStatus`) keep working meanwhile.
+   read-only requests (`detectTweaks`, `listRuns`, `listHoldings`, `scanJunk`, `defenderStatus`) keep working meanwhile.
 6. Oversize or broken framing: one connection-level error, then the pipe closes (the byte stream can't be trusted).
    Malformed JSON, an unknown op or a bad body inside a good frame gets an error for that id and the connection stays up.
 7. `cancel` cancels the target's token. The client's call ends at once with `OperationCanceledException`; whatever the
@@ -126,6 +139,58 @@ does them without elevation.
 | Store apps | Name must be the package of an `appx` step in the catalog, and never one of the protected set (Store, App Installer, Windows Security, shell hosts, frameworks) |
 | Maintenance | Id must be in the fixed table (§2.3) |
 | Restore point | Fixed description "Spruce: before changes"; reuses one made in the last 24 h |
+| Holdings | Run id must name a hold folder whose manifest gives the caller's account as owner (administrators: any hold). Item ids must come from that hold. See §3.1 for how files go back |
+
+### 3.1 The 7-day hold (`HelperHoldings.cs`, `HoldingRules.cs`, `HeldFileMover.cs`)
+
+`cleanJunk` deletes caches outright and moves everything else (logs, crash dumps, WER reports, Windows Temp) to
+`%ProgramData%\Spruce\holding\<run>\` (PLAN.md §5 rule 2), keeping each file's full path underneath
+(`C:\Windows\Temp\x.tmp` → `<run>\C\Windows\Temp\x.tmp`, or `x (2).tmp` when that name was taken). Run folders older
+than 7 days (by creation time) are purged at the start of the next `cleanJunk`.
+
+Each run folder has `spruce-hold.json`, written by the helper only:
+
+```json
+{"version":1,"ownerSid":"S-1-5-21-...-1001","heldUtc":"2026-12-07T10:15:00+00:00",
+ "items":[{"id":"h0","original":"C:\\Windows\\Temp\\x.tmp","held":"C\\Windows\\Temp\\x.tmp","sizeBytes":1024}]}
+```
+
+* Before any file moves, the manifest is written with the owner and `items: null` ("not sealed"); after the moves it
+  is rewritten with the full list. A cleanup cut short (cancelled, service stopped) therefore still belongs to its
+  owner; its items are read from the files on disk. Their ids are `f` plus 16 hex digits of a SHA-256 of the file's
+  path inside the run folder (case-insensitive), so an id stays the same after other items of the hold are restored.
+* A hold made before manifests existed has no owner: only administrators see or restore it.
+* The manifest is trusted only if every item is a plain local path (`X:\...`, no `..`, streams, wildcards, device or
+  UNC forms, no name ending in a dot or space), its held path stays inside the run folder, and the held file sits in
+  the folder that mirrors the original's folder (only the file name may differ). Anything else and the run is read
+  from disk instead.
+
+`restoreHolding` puts each picked item back, one at a time, with progress stage `restoring`:
+
+1. Refused outright: a path that fails the checks above, or one inside `%ProgramData%\Spruce` or the install folder.
+2. Something (file, folder, or a link, even a broken one) already at the original path: the item stays held and
+   counts as `occupied`. Nothing is ever written over.
+3. A file held on another drive than the one it came from is not put back (it fails and stays held): a copy would be
+   a new file owned by SYSTEM with its destination's permissions instead of its own. The hold (`%ProgramData%`) and
+   the helper's rules (`%SystemRoot%`) are on the system drive, so this does not come up on a normal PC.
+4. The drive root is opened by path; every folder below it is opened with `NtCreateFile` **relative to the handle of
+   its parent**, by its single name, with `FILE_OPEN_REPARSE_POINT` (a link at that name is opened as itself, never
+   followed). A missing folder (the cleaner removes emptied ones) is created the same way (`FILE_CREATE`); a name raced
+   in meanwhile is opened, not followed. Each folder must be a plain directory whose final path
+   (`GetFinalPathNameByHandle`) is exactly the expected one, and its handle is kept open **without**
+   `FILE_SHARE_DELETE` until the move is done, so none of them can be renamed or deleted meanwhile.
+5. The held file is opened by handle (not a link, one hard link, at exactly its held path) and renamed through that
+   handle with `NtSetInformationFile(FileRenameInformation)`: `RootDirectory` is the pinned original folder's handle,
+   the name is the leaf name only, `ReplaceIfExists` is off. No full path is resolved after the pin, so turning a
+   pinned (empty) folder into a mount point afterwards — which needs only "create files" on it, and share modes don't
+   stop it — can't redirect the file. As a second safeguard the moved file's final path must then be exactly the
+   original path; otherwise it is renamed straight back into the hold and the item fails.
+6. Restored items leave the manifest; when nothing is left the run folder is removed. A cancelled restore keeps the
+   manifest in step with what is still held.
+
+`listHoldings` leaves out holds past their 7 days and items whose held file is gone. Original paths go to
+administrators only: ordinary users can't list `Windows\Temp` or the WER queues, the same reason `scanJunk` gives them
+no `samplePaths`. They still get item ids, sizes and counts, and can restore their own holds.
 
 ## 4. Security model
 
@@ -174,6 +239,7 @@ Each connection gets its own `SystemAccess` built for the caller's account SID (
   one JSON object per line, rolled to `audit.1.log` at 10 MB.
 * Every registry, service, task and Store-app change made by `applyTweaks` is journaled with its old value by
   `Spruce.Core`'s `UndoJournal` before it is made.
+* Held files and their `spruce-hold.json` manifests live under `holding` (§3.1), with the same access list.
 
 ## 5. Threat model: a local user without admin rights
 
@@ -190,12 +256,16 @@ Each connection gets its own `SystemAccess` built for the caller's account SID (
 | Pre-create `%ProgramData%\Spruce` or plant files in the journal | Folder moved aside unless owned by SYSTEM/Administrators; protected access list applied |
 | Reach the pipe from the network | NETWORK SID denied |
 | Make the helper run as their own account via impersonation | The UI connects at Identification level; the helper never impersonates |
+| List or restore another account's held files | `notFound`: a hold is reachable by the account that cleaned it and by administrators only; original paths go to administrators only |
+| Swap a folder under `Windows\Temp` for a junction, or turn a folder the restore just recreated into a mount point, so a restore (as SYSTEM) writes into `System32` | Every folder on the way is opened relative to its parent's handle without following links, checked by final path, and held open without delete sharing until the move ends; the rename names its target relative to the pinned folder's handle (no path is resolved again), never replaces anything, and is undone if the moved file's final path isn't the original path (§3.1) |
+| Pre-create the original file (or a link at its name) to make the restore overwrite or follow it | The item stays held (`occupied`); the rename runs with `ReplaceIfExists` off. Files are never copied back across drives |
 
 Residual risks, listed so they are tracked:
 
 * Code injection into the genuine UI (above) is accepted; it is bounded by the operation list.
-* Undo history is machine-wide. A second user on the same PC can list and undo runs made by the first. A run that
-  changed `HKCU` values and is undone from another user's session writes to that user's hive.
+* Undo history and held files are per account, but an administrator can list and undo any account's runs and restore
+  any account's holds. A run that changed `HKCU` values goes back into the hive of the account it was made for,
+  whoever undoes it.
 * `defenderScan` and `removeThreats` act machine-wide for any verified caller.
 * If the UI ships as MSIX, its exe lives under `C:\Program Files\WindowsApps\...`, outside the helper's folder; the
   install-folder rule then needs a package-family check instead (installer lane).
@@ -227,6 +297,36 @@ reg add HKLM\SOFTWARE\Policies\Spruce\Helper /v AllowUnsignedClients /t REG_DWOR
 reg delete HKLM\SOFTWARE\Policies\Spruce\Helper /f
 ```
 
+### Running the helper as a console process (development)
+
+`Host.CreateApplicationBuilder` + `AddWindowsService` run the same exe as a plain console app when it is not started by
+the service manager, so a Debug build can be run under a debugger. Needed for that:
+
+1. Stop the installed service first (`sc.exe stop SpruceHelper`): the helper refuses to share the pipe name
+   (`FILE_FLAG_FIRST_PIPE_INSTANCE`) and exits if the name is taken.
+2. Run it as **LocalSystem**, e.g. `psexec -s -i "C:\dev\spruce\bin\Spruce.Helper.exe"` (Sysinternals). An elevated
+   administrator console is not enough: the pipe's security descriptor sets SYSTEM as owner, which an administrator
+   process may not assign, and per-user steps write to `HKU\<caller SID>`, which needs SYSTEM's rights anyway.
+3. Put `Spruce.exe` (the UI) in the **same folder** as `Spruce.Helper.exe`: the caller check requires the client image
+   inside the helper's own folder, in every build. In Debug, set `AllowUnsignedClients = 1` (above) for unsigned dev
+   builds. A Debug helper only warns when that folder is user-writable; Release refuses to start.
+4. `DOTNET_ENVIRONMENT=Development` (set by `launchSettings.json` under `dotnet run`) loads `appsettings.Development.json`.
+   Logs go to the console as well as the Event Log.
+
+The UI will still refuse this helper: `NamedPipeTransport.ConnectAsync` accepts the pipe only when its server process
+id is the process id the service manager reports for `SpruceHelper`, and a console process isn't that. That check
+stays, and **there is no client-side bypass today**: no code reads a dev variable, so a UI build of either
+configuration cannot talk to a console helper. Test a console helper from a small harness that calls
+`NamedPipeTransport.ConnectClientAsync(..., requirePrivilegedServer: false)` (as `Spruce.Ipc.Tests` does) instead. *Planned, not built:* an environment variable
+`SPRUCE_DEV_HELPER=1`, honoured by Debug builds only (inside `#if DEBUG`, compiled out of Release), that would skip
+only the service-process-id comparison while keeping `requirePrivilegedServer` and the "pipe owned by SYSTEM or
+Administrators" check.
+
+The published helper finds its catalogue next to itself: `Spruce.Helper.csproj` copies `catalog\**\*.json` to the build
+and publish output (`dotnet publish src/Spruce.Helper -c Release -r win-x64 --self-contained false -o <dir>` gives
+`<dir>\catalog\junk\*.json`, `<dir>\catalog\tweaks\*.json` and `<dir>\catalog\shortcuts.json`). The helper reads nothing
+from `assets\`.
+
 The helper logs to the Windows Event Log (Application log, source `Spruce.Helper`: `AddWindowsService` uses the
 application name) and to the audit log above.
 
@@ -236,6 +336,9 @@ application name) and to the audit log above.
 oversize, zero, negative and truncated frames; malformed JSON, deep nesting, wrong bodies and unknown ops (with the
 request id kept); hello rules and version mismatch; hello timeout; many requests in flight with progress interleaved
 on one connection; cancellation reaching the handler and freeing the change gate; `busy` across connections; rate limit;
+`listHoldings`/`restoreHolding` shapes, wire format, `busy` for a restore while a change runs, and the hold rules
+compiled in from `Spruce.Helper/HoldingRules.cs` (owner check, admin-only original paths, manifest tampering, path
+checks, item selection, 200-item cap);
 in-flight cap; fault messages not leaking; progress throttling; the connection-level `unauthorized` path; and the real
 named-pipe transport (on macOS/Linux .NET maps it to a Unix socket, so the Windows access list and caller check need a
 Windows run: see the orchestrator report).

@@ -37,12 +37,19 @@ public class FramingTests
         new ResultMessage(new RunListResult([new RunSummary("run-1", DateTimeOffset.UnixEpoch, "tweaks", 3, false)])) { Id = 6 },
         new ResultMessage(new JunkScanResult("AbCdEfGhIjKlMnOpQrStUv", DateTimeOffset.UnixEpoch, [new JunkItem("i1", "junk.windows-temp", "Temp", "System junk", JunkItemStatus.AppRunning, 1234, 5, true, [@"C:\Windows\Temp"], "Close Chrome to clean this")])) { Id = 7 },
         new ResultMessage(new CleanResult(1234, 5, 1, ["i2"])) { Id = 8 },
+        new ResultMessage(new CleanResult(1234, 5, 1, [], "20261207-101500-a1b2c3")) { Id = 8 },
         new ResultMessage(new MaintenanceResult("maint.flush-dns", true, 0, "ok", RestartKind.None)) { Id = 9 },
         new ResultMessage(new RestorePointResult(false, true, DateTimeOffset.UnixEpoch)) { Id = 10 },
         new ResultMessage(new DefenderStatusResult(true, true, null, "1.1", null)) { Id = 11 },
         new ResultMessage(new DefenderThreatsResult([new ThreatInfo(9, "EICAR", "Severe", ["file:C:\\x"], true)])) { Id = 12 },
         new ResultMessage(new AppxResult([new AppxOutcome("Microsoft.BingNews", true, null)])) { Id = 14 },
         new ResultMessage(new OkResult(true, null)) { Id = 16 },
+        new ListHoldingsRequest { Id = 19 },
+        new RestoreHoldingRequest("20261207-101500-a1b2c3") { Id = 20 },
+        new RestoreHoldingRequest("20261207-101500-a1b2c3", ["h0", "h3"]) { Id = 21 },
+        new ResultMessage(new HoldingListResult([new HoldingInfo("20261207-101500-a1b2c3", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(7),
+            3, 4096, [new HeldItemInfo("h0", @"C:\Windows\Temp\x.tmp", 1024), new HeldItemInfo("h1", null, 3072)], ItemsTruncated: true)])) { Id = 19 },
+        new ResultMessage(new HoldingRestoreResult("20261207-101500-a1b2c3", 1, 1, 0, 1, [new HeldItemOutcome("h3", "Something is at the original place again.")])) { Id = 21 },
     };
 
     [Theory]

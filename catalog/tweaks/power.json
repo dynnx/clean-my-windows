@@ -50,10 +50,13 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$v = (Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power' -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled; if ($v -eq 0) { exit 0 } else { exit 1 }"
+          "try { $v = (Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power' -Name HibernateEnabled -ErrorAction Stop).HibernateEnabled } catch { exit 2 }; if ($v -eq 0) { exit 0 }; if ($v -eq 1) { exit 1 }; exit 2"
         ]
       }
-    ]
+    ],
+    "os": {
+      "desktopOnly": true
+    }
   },
   {
     "id": "power.laptop-hibernate",
@@ -139,7 +142,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$o = powercfg /duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61; if ($o -match '([0-9a-fA-F-]{36})') { powercfg /setactive $Matches[1]; exit $LASTEXITCODE } else { exit 1 }"
+          "$pc = Join-Path $env:SystemRoot 'System32\\powercfg.exe'; $o = & $pc /duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61; if ($o -match '([0-9a-fA-F-]{36})') { & $pc /setactive $Matches[1]; exit $LASTEXITCODE } else { exit 1 }"
         ]
       }
     ]
@@ -220,7 +223,7 @@
     "group": "Power",
     "name": "Use classic S3 sleep instead of Modern Standby",
     "description": "Turns off Modern Standby so the PC uses traditional sleep, if its firmware supports S3.",
-    "risk": "moderate",
+    "risk": "expert",
     "kind": "toggle",
     "restart": "reboot",
     "source": {

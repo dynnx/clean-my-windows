@@ -13,7 +13,7 @@ builder.Services.AddSingleton<FileAuditLog>(sp =>
 {
     var log = sp.GetRequiredService<ILogger<FileAuditLog>>();
     foreach (var dir in new[] { HelperPaths.DataRoot, HelperPaths.JournalDir, HelperPaths.HoldingDir, HelperPaths.AuditDir })
-        SecureDirectory.Ensure(dir, log);
+        SecureDirectory.Ensure(dir, log, checkContents: dir == HelperPaths.JournalDir);
     return new FileAuditLog(HelperPaths.AuditDir, log);
 });
 builder.Services.AddSingleton<IHelperAuditLog>(sp => sp.GetRequiredService<FileAuditLog>());

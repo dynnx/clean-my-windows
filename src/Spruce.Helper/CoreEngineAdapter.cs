@@ -30,7 +30,7 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
     private sealed record Kept(string ItemId, JunkFinding Finding);
 
     /// <summary>How long cleaned system files stay in %ProgramData%\Spruce\holding before they are purged (PLAN.md §5 rule 2).</summary>
-    public static readonly TimeSpan HoldFor = TimeSpan.FromDays(7);
+    public static readonly TimeSpan HoldFor = HoldingRules.HoldFor;
 
     private TweakEngine Engine() => new(sys.Access, state.Journal, state.Time);
 
@@ -40,15 +40,32 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
     private static bool MaySee(Spruce.Core.Journal.JournalRun run, ClientIdentity caller) =>
         caller.IsAdmin || (run.OwnerSid is not null && string.Equals(run.OwnerSid, caller.UserSid, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>How long a detect that has to run programs waits for a running change (or another detect) to finish.</summary>
+    public static readonly TimeSpan ProgramGateWait = TimeSpan.FromSeconds(30);
+
+    private static bool RunsPrograms(TweakDefinition t) => t.Steps.Any(s => s is CommandStep { DetectArgs: not null });
+
     public async Task<TweakStatesResult> DetectAsync(IReadOnlyList<TweakDefinition> tweaks, RequestContext ctx)
     {
         var engine = Engine();
         var states = new List<TweakState>(tweaks.Count);
+        // Detect commands (PowerShell, DISM queries) run as SYSTEM: one detect at a time across all callers, and never
+        // beside a change, a servicing job or a DISM scan (a DISM query during Enable-WindowsOptionalFeature or
+        // /RestoreHealth can make that fail). When the programs can't run now, those tweaks read "can't tell".
+        var needsPrograms = tweaks.Any(RunsPrograms);
+        var haveGate = needsPrograms && await state.ProgramGate.WaitAsync(ProgramGateWait, ctx.CancellationToken).ConfigureAwait(false);
+        try
+        {
         for (var i = 0; i < tweaks.Count; i++)
         {
             ctx.CancellationToken.ThrowIfCancellationRequested();
             var t = tweaks[i];
             ctx.Progress.Report(new OperationProgress(i / (double)tweaks.Count, "detecting", t.Name));
+            if (RunsPrograms(t) && !haveGate)
+            {
+                states.Add(new TweakState(t.Id, TweakStatus.Unknown, "Another change is running. Check again when it finishes."));
+                continue;
+            }
             try
             {
                 states.Add(new TweakState(t.Id, Map(await engine.DetectAsync(t, ctx.CancellationToken).ConfigureAwait(false)), null));
@@ -58,6 +75,11 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
             {
                 states.Add(new TweakState(t.Id, TweakStatus.Unknown, Short(e.Message)));
             }
+        }
+        }
+        finally
+        {
+            if (haveGate) state.ProgramGate.Release();
         }
         ctx.Progress.Report(new OperationProgress(1, "detecting"));
         return new TweakStatesResult(states);
@@ -72,15 +94,25 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
         await state.JournalGate.WaitAsync(ctx.CancellationToken).ConfigureAwait(false);
         try
         {
+            await state.ProgramGate.WaitAsync(ctx.CancellationToken).ConfigureAwait(false);
+            try
+            {
             r = await Engine().ApplyAsync(
                 changes.Select(c => new CoreChange(c.Tweak, c.On)).ToList(),
                 new ApplyOptions
                 {
-                    Title = "Tweaks", ExpertMode = expertMode, ContinueWithoutRestorePoint = continueWithoutRestorePoint,
+                    // Skipping the restore point is a choice only an elevated administrator can make for the machine.
+                    Title = "Tweaks", ExpertMode = expertMode,
+                    ContinueWithoutRestorePoint = continueWithoutRestorePoint && ctx.Client.IsAdmin && ctx.Client.IsElevated,
                     OwnerSid = ctx.Client.UserSid,
-                    Gate = c => HelperPolicy.Refusal(c.Tweak, ctx.Client),
+                    Gate = c => HelperPolicy.Refusal(c.Tweak, c.TurnOn, ctx.Client),
                 },
                 progress, ctx.CancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                state.ProgramGate.Release();
+            }
         }
         finally
         {
@@ -121,9 +153,18 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
             var target = owner is not null && !string.Equals(owner, ctx.Client.UserSid, StringComparison.OrdinalIgnoreCase) && systemFor is not null
                 ? systemFor(owner) : sys;
             var engine = new TweakEngine(target.Access, state.Journal, state.Time);
-            var r = tweakId is null
-                ? await engine.UndoRunAsync(runId, progress, ctx.CancellationToken).ConfigureAwait(false)
-                : await engine.UndoTweakAsync(runId, tweakId, progress, ctx.CancellationToken).ConfigureAwait(false);
+            Spruce.Core.Journal.UndoResult r;
+            await state.ProgramGate.WaitAsync(ctx.CancellationToken).ConfigureAwait(false);
+            try
+            {
+                r = tweakId is null
+                    ? await engine.UndoRunAsync(runId, progress, ctx.CancellationToken).ConfigureAwait(false)
+                    : await engine.UndoTweakAsync(runId, tweakId, progress, ctx.CancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                state.ProgramGate.Release();
+            }
             return new IpcUndoResult(r.RunId, r.Restored, r.Skipped,
                 r.Failures.Select(f => new TweakOutcome(f.TweakId, false, Short(f.Error))).ToList());
         }
@@ -159,9 +200,20 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
         // File names inside Windows\Temp and the WER queues are not listable by ordinary users: only administrators
         // get paths back; everyone else gets rule names, sizes and counts.
         var admin = ctx.Client.IsAdmin;
-        var report = await scanner.ScanAsync(rules,
-            new SyncProgress<JunkScanProgress>(p => ctx.Progress.Report(new OperationProgress(p.Fraction, "scanning", admin ? p.CurrentPath ?? p.RuleName : p.RuleName))),
-            ctx.CancellationToken).ConfigureAwait(false);
+        // Handler rules run DISM (/AnalyzeComponentStore, up to 15 minutes): never beside a change or another scan.
+        var gated = rules.Any(r => r.Handler != JunkHandler.Files);
+        if (gated) await state.ProgramGate.WaitAsync(ctx.CancellationToken).ConfigureAwait(false);
+        JunkScanReport report;
+        try
+        {
+            report = await scanner.ScanAsync(rules,
+                new SyncProgress<JunkScanProgress>(p => ctx.Progress.Report(new OperationProgress(p.Fraction, "scanning", admin ? p.CurrentPath ?? p.RuleName : p.RuleName))),
+                ctx.CancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (gated) state.ProgramGate.Release();
+        }
 
         var items = new List<JunkItem>(report.Findings.Count);
         var keep = new Dictionary<string, object>(StringComparer.Ordinal);
@@ -180,6 +232,23 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
     public async Task<CleanResult> CleanJunkAsync(IReadOnlyList<object> kept, RequestContext ctx)
     {
         var picked = kept.Cast<Kept>().ToList();
+        // Windows.old, the component store and the other handler rules change the whole machine (and removing
+        // Windows.old takes away the way back to the previous Windows): administrators only.
+        if (!ctx.Client.IsAdmin && picked.Any(p => p.Finding.Rule.Handler != JunkHandler.Files))
+            throw new HelperException(IpcErrorCode.NotAllowed, HelperPolicy.NeedsAdmin);
+        await state.ProgramGate.WaitAsync(ctx.CancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await CleanPickedAsync(picked, ctx).ConfigureAwait(false);
+        }
+        finally
+        {
+            state.ProgramGate.Release();
+        }
+    }
+
+    private async Task<CleanResult> CleanPickedAsync(List<Kept> picked, RequestContext ctx)
+    {
         PurgeExpiredHolds();
         var handlers = JunkHandlers.CreateDefault(sys.Access, sys.RecycleBin, sys.ReparseProbe);
         var admin = ctx.Client.IsAdmin;
@@ -191,13 +260,22 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
         var toHold = picked.Where(p => JunkHolding.ShouldHold(p.Finding.Rule)).ToList();
         var direct = picked.Where(p => !JunkHolding.ShouldHold(p.Finding.Rule)).ToList();
         var results = new List<RuleCleanResult>();
+        string? holdRunId = null;
         if (toHold.Count > 0)
         {
             var holdRoot = Path.Combine(HelperPaths.HoldingDir,
                 state.Time.GetUtcNow().UtcDateTime.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..6]);
             var holder = new JunkCleaner(sys.Access.Files, sys.ReparseProbe, handlers, sys.RunningApps,
                 new CleanOptions { HoldingRoot = holdRoot, PendingRestart = PendingRestart });
-            results.AddRange((await holder.CleanAsync(toHold.Select(p => p.Finding), report, ctx.CancellationToken).ConfigureAwait(false)).Rules);
+            // The manifest names the cleaning account first (so a cleanup cut short is still theirs to restore), then
+            // lists every held file with its original path once the moves are done (listHoldings / restoreHolding).
+            var heldAt = state.Time.GetUtcNow();
+            HelperHoldings.Begin(holdRoot, ctx.Client.UserSid, heldAt);
+            var held = await holder.CleanAsync(toHold.Select(p => p.Finding), report, ctx.CancellationToken).ConfigureAwait(false);
+            HelperHoldings.Seal(holdRoot, ctx.Client.UserSid, heldAt, held.HeldItems ?? []);
+            // Seal removes a run that held nothing; otherwise the caller is told which hold is theirs.
+            if (Directory.Exists(holdRoot)) holdRunId = Path.GetFileName(holdRoot);
+            results.AddRange(held.Rules);
         }
         if (direct.Count > 0)
         {
@@ -208,7 +286,7 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
 
         var failedRules = results.Where(x => x.Error is not null).Select(x => x.RuleId).ToHashSet(StringComparer.Ordinal);
         return new CleanResult(results.Sum(x => x.FreedBytes), results.Sum(x => x.RemovedFiles), results.Sum(x => x.Skipped.Count),
-            picked.Where(p => failedRules.Contains(p.Finding.Rule.Id)).Select(p => p.ItemId).ToList());
+            picked.Where(p => failedRules.Contains(p.Finding.Rule.Id)).Select(p => p.ItemId).ToList(), holdRunId);
     }
 
     /// <summary>Deletes hold folders older than <see cref="HoldFor"/>. The holding folder is SYSTEM/Administrators-only, so

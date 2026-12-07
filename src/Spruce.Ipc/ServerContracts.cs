@@ -4,7 +4,12 @@ namespace Spruce.Ipc;
 /// UserSid is the caller's account (from its token): the helper uses it so per-user settings land in that user's hive.
 /// IsAdmin: the account is a member of Administrators (elevated or not), read from its token by the transport. Anything
 /// that changes the machine for every user requires it.</summary>
-public sealed record ClientIdentity(int ProcessId, string? ImagePath, string? UserName, string? UserSid = null, bool IsAdmin = false)
+/// <summary>IsAdmin: the account is in Administrators (an unelevated admin included: checked on its linked full token,
+/// never inferred from a split token alone, since Backup Operators and other privileged groups get split tokens too).
+/// IsElevated: the client process itself runs with that full token (it went through a UAC prompt). Expert changes and
+/// skipping the restore point need IsElevated: an unelevated admin process can be driven by any program at the same
+/// integrity level, so without it the helper would be a silent UAC bypass.</summary>
+public sealed record ClientIdentity(int ProcessId, string? ImagePath, string? UserName, string? UserSid = null, bool IsAdmin = false, bool IsElevated = false)
 {
     public static readonly ClientIdentity Unknown = new(0, null, null);
 }

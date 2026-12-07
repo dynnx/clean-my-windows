@@ -46,6 +46,10 @@ public static partial class RequestValidator
             DefenderScanRequest r => Enum.IsDefined(r.Kind) ? null : "Invalid scan kind.",
             RemoveAppxRequest r => Packages(r.Names),
             ReinstallAppxRequest r => Packages(r.Names),
+            ListHoldingsRequest => null,
+            RestoreHoldingRequest r => !IsValidId(r.RunId) ? "Invalid runId."
+                : r.ItemIds is null ? null
+                : Ids(r.ItemIds, "itemIds", allowEmpty: true),
             CancelRequest r => r.TargetId > 0 ? null : "Invalid targetId.",
             _ => "Unsupported request type.",
         };

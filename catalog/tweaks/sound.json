@@ -40,6 +40,14 @@
           "Bypass",
           "-Command",
           "Get-ChildItem -LiteralPath 'HKCU:\\AppEvents\\Schemes\\Apps' -Recurse | Where-Object PSChildName -eq '.Default' | ForEach-Object { $v = (Get-ItemProperty -LiteralPath $_.PSPath).'(default)'; $c = Join-Path (Split-Path $_.PSPath) '.Current'; if (Test-Path -LiteralPath $c) { Set-ItemProperty -LiteralPath $c -Name '(default)' -Value $v } }"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try { $n = @(Get-ChildItem -LiteralPath 'HKCU:\\AppEvents\\Schemes\\Apps' -Recurse -ErrorAction Stop | Where-Object PSChildName -eq '.Current' | Where-Object { (Get-ItemProperty -LiteralPath $_.PSPath).'(default)' }).Count } catch { exit 2 }; if ($n -eq 0) { exit 0 }; exit 1"
         ]
       }
     ]

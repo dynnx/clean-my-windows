@@ -2,9 +2,11 @@ using Spruce.Presentation.Models;
 
 namespace Spruce.Client.State;
 
-/// <summary>How an entry is undone. Journal runs are undone by the helper; held cleanups by moving files back;
-/// startup changes by switching the item back.</summary>
-public enum UndoKind { None, JournalRun, HeldCleanup, Startup }
+/// <summary>How an entry is undone. JournalRun: a helper journal run, undone by the helper. LocalRun: a run in the
+/// user's own journal (per-user tweaks, Store apps), undone here. SplitRun: one change made on both sides
+/// ("&lt;helper run&gt;|&lt;local run&gt;"). HeldCleanup: held files moved back (the local hold, the helper's, or both; see
+/// <see cref="HeldRef"/>). Startup: the item switched back.</summary>
+public enum UndoKind { None, JournalRun, HeldCleanup, Startup, LocalRun, SplitRun }
 
 /// <summary>One line of the user's undo history as stored on disk.</summary>
 public sealed record LocalHistoryRecord(
@@ -30,6 +32,9 @@ public sealed class LocalHistory(string path)
 
     /// <summary>Id for an entry backed by a helper journal run.</summary>
     public static string RunEntryId(string runId) => "run:" + runId;
+
+    /// <summary>Id for an entry backed only by a run in the user's own journal.</summary>
+    public static string LocalRunEntryId(string runId) => "lrun:" + runId;
 
     public IReadOnlyList<LocalHistoryRecord> All()
     {

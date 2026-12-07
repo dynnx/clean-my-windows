@@ -106,6 +106,7 @@ History entries record how they are undone (`UndoKind`):
 
 - `JournalRun`: entry id `run:<runId>`; the helper's `undoRun`. Runs that are in the journal but have no local line are merged into the list.
 - `HeldCleanup`: files go back from `%LocalAppData%\Spruce\Holding\<id>`. The full original path is kept in the held path (`C\Users\…`). A file whose place is taken stays held. Holds expire after 7 days.
+  System junk the helper cleaned is held by the helper (`listHoldings` / `restoreHolding`, docs/HELPER.md §3.1). `cleanJunk` names its hold (`holdRunId`), and the history entry links exactly that hold (`h:<runId>`, or `l:<id>|h:<runId>` when both sides held files); the client never guesses the hold from the list, which for an administrator includes other accounts' holds.
 - `Startup`: re-enables or disables the entry.
 - `None`: Recycle Bin moves (restore from the Recycle Bin), deleted caches, uninstalls and updates.
 
@@ -117,7 +118,6 @@ History entries record how they are undone (`UndoKind`):
 
 - `WinStartupItems` doesn't fill `Impact` and `WinInstalledApps` doesn't fill `LastUsed`. As a result, "high-impact startup" and "unused apps" are usually empty, and the uninstaller card falls back to "Installed apps" with no review.
 - The helper has no operations for: HKLM startup toggles, leftover removal outside the profile, Defender signature update, app uninstall and winget. These run as the user.
-- The helper's junk cleaner has no holding folder, so admin junk is deleted, not held.
 - `applyTweaks` with `ContinueWithoutRestorePoint` isn't offered in the UI. A failed restore point surfaces as `RestorePointFailedException`.
 - Defender's `EngineVersion` is shown as the definitions version. The detection time of a threat isn't reported, so "now" is shown.
 - Explorer-restart tweaks report `RestartNeeded = true`.

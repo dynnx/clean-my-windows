@@ -40,16 +40,30 @@
     "steps": [
       {
         "type": "command",
-        "file": "%SystemRoot%\\System32\\dism.exe",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "args": [
-          "/Online",
-          "/Set-ReservedStorageState",
-          "/State:Disabled"
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\dism.exe') /Online /Set-ReservedStorageState /State:Disabled; exit $LASTEXITCODE"
         ],
         "undoArgs": [
-          "/Online",
-          "/Set-ReservedStorageState",
-          "/State:Enabled"
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\dism.exe') /Online /Set-ReservedStorageState /State:Enabled; exit $LASTEXITCODE"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try { $s = \"$((Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState)\" } catch { exit 2 }; if ($s -eq 'Disabled') { exit 0 }; if ($s -eq 'Enabled') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 300
       }

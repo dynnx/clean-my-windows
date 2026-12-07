@@ -27,6 +27,9 @@ public sealed record RegValueData(RegValueKind Kind, ulong? Number = null, strin
         RegValueKind.String or RegValueKind.ExpandString => new(v.Kind, Text: (string)v.Data),
         RegValueKind.MultiString => new(v.Kind, Lines: ((IEnumerable<string>)v.Data).ToArray()),
         RegValueKind.Binary => new(v.Kind, Base64: Convert.ToBase64String((byte[])v.Data)),
+        // REG_NONE, REG_LINK, REG_RESOURCE_LIST…: written back as REG_BINARY they would change type, so they are never
+        // recorded, and the step that would have to record one fails before it changes anything.
+        RegValueKind.Other => throw new NotSupportedException("It holds a registry value of a type Spruce can't record exactly, so it was left as it is."),
         _ => throw new ArgumentOutOfRangeException(nameof(v)),
     };
 
@@ -100,7 +103,9 @@ public sealed record RunHeaderRecord(string RunId, DateTimeOffset TimeUtc, strin
 public sealed record StepRecord(int EntryId, string TweakId, string TweakName, int StepIndex, bool TurnOn,
     StepState Prior, string Description, DateTimeOffset TimeUtc) : JournalRecord;
 
-public sealed record StepResultRecord(int EntryId, bool Ok, string? Error, StepState? After) : JournalRecord;
+/// <summary>Interrupted = the step was stopped or timed out part-way (a program killed, or Stop pressed while it ran): it
+/// may have changed some, all or nothing. Read back as Ok = null, so undo never treats it as "failed, nothing to reverse".</summary>
+public sealed record StepResultRecord(int EntryId, bool Ok, string? Error, StepState? After, bool Interrupted = false) : JournalRecord;
 
 public sealed record UndoneRecord(int EntryId, DateTimeOffset TimeUtc, bool Ok, string? Error) : JournalRecord;
 

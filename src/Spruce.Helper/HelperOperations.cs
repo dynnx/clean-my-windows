@@ -10,8 +10,10 @@ namespace Spruce.Helper;
 /// NotFound and nothing runs. The session (Spruce.Ipc.HelperSession) has already checked shape, hello, rate and the
 /// one-change-at-a-time gate.
 /// </summary>
-internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHelperEngine engine) : IHelperHandler
+internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHelperEngine engine, HelperHoldings? holdings = null) : IHelperHandler
 {
+    private readonly HelperHoldings _holdings = holdings ?? new HelperHoldings(HelperPaths.HoldingDir, state.Time);
+
     public Task<HelperResult> HandleAsync(HelperRequest request, RequestContext ctx) => request switch
     {
         HelloRequest => Task.FromResult<HelperResult>(Hello()),
@@ -22,7 +24,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         ListRunsRequest => Wrap(engine.ListRunsAsync(ctx)),
         ScanJunkRequest r => ScanJunkAsync(r, ctx),
         CleanJunkRequest r => CleanJunkAsync(r, ctx),
-        RunMaintenanceRequest r => Wrap(MaintenanceActions.RunAsync(r.ActionId, sys.Access, ctx.Progress, RequireAdmin(ctx))),
+        RunMaintenanceRequest r => MaintenanceAsync(r, ctx),
         CreateRestorePointRequest => RestorePointAsync(ctx),
         DefenderStatusRequest => DefenderStatusAsync(ctx),
         DefenderScanRequest r => DefenderScanAsync(r, ctx),
@@ -31,6 +33,9 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         // nothing. The UI removes and reinstalls them itself, as the signed-in user.
         RemoveAppxRequest or ReinstallAppxRequest => throw new HelperException(IpcErrorCode.Unsupported, NotInServiceAppx.Reason),
         TrimStandbyMemoryRequest => Task.FromResult<HelperResult>(TrimStandby()),
+        // Held files: the caller's own holds, or every hold for an administrator (OpAccess.OwnOrAdmin, as undo).
+        ListHoldingsRequest => Task.Run<HelperResult>(() => _holdings.List(ctx.Client), ctx.CancellationToken),
+        RestoreHoldingRequest r => Task.Run<HelperResult>(() => _holdings.Restore(r, ctx), ctx.CancellationToken),
         _ => throw new HelperException(IpcErrorCode.Unsupported, "This helper cannot do that."),
     };
 
@@ -38,7 +43,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
 
     private HelloResult Hello()
     {
-        var caps = new List<string> { "tweaks", "runs", "junk", "maintenance", "restorePoint", "defender", "appx" };
+        var caps = new List<string> { "tweaks", "runs", "junk", "holdings", "maintenance", "restorePoint", "defender", "appx" };
         if (sys.Machine is not null) caps.Add("trimStandby");
         return new HelloResult(IpcConstants.ProtocolVersion, state.Version, caps, sys.Access.Info.IsElevated);
     }
@@ -74,6 +79,9 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         // Per-user rules (%TEMP%, %LOCALAPPDATA%) would expand to SYSTEM's profile here; the UI cleans those itself.
         if (rules.FirstOrDefault(x => !x.NeedsAdmin) is { } userRule)
             throw new HelperException(IpcErrorCode.NotAllowed, $"\"{userRule.Id}\" is cleaned by Spruce itself, not the helper.");
+        // Handler rules run DISM or Disk Cleanup as SYSTEM and clean machine-wide state (Windows.old): administrators only.
+        if (!ctx.Client.IsAdmin && rules.FirstOrDefault(x => x.Handler != JunkHandler.Files) is { } machineRule)
+            throw new HelperException(IpcErrorCode.NotAllowed, $"\"{machineRule.Name}\": " + HelperPolicy.NeedsAdmin);
         var (items, keep) = await engine.ScanJunkAsync(rules, ctx).ConfigureAwait(false);
         var entry = state.Scans.Add(Owner(ctx), keep);
         return new JunkScanResult(entry.Token, entry.ExpiresUtc, items);
@@ -92,10 +100,28 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
     private static CancellationToken RequireAdmin(RequestContext ctx) =>
         ctx.Client.IsAdmin ? ctx.CancellationToken : throw new HelperException(IpcErrorCode.NotAllowed, HelperPolicy.NeedsAdmin);
 
+    // ---- maintenance ----
+
+    private async Task<HelperResult> MaintenanceAsync(RunMaintenanceRequest r, RequestContext ctx)
+    {
+        var ct = RequireAdmin(ctx);
+        await state.ProgramGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await MaintenanceActions.RunAsync(r.ActionId, sys.Access, ctx.Progress, ct, state.Time).ConfigureAwait(false);
+        }
+        finally
+        {
+            state.ProgramGate.Release();
+        }
+    }
+
     // ---- restore point ----
 
     private async Task<HelperResult> RestorePointAsync(RequestContext ctx)
     {
+        // Open to every caller (the UI makes one before a standard user's own Store-app changes), but at most one new
+        // point per 24 hours: a recent one is reused, so nobody can churn the shadow store.
         var rp = sys.Access.RestorePoints;
         var last = rp.LastCreatedUtc();
         if (last is { } when && state.Time.GetUtcNow() - when < TimeSpan.FromHours(24))
@@ -118,8 +144,17 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
     private async Task<HelperResult> DefenderScanAsync(DefenderScanRequest r, RequestContext ctx)
     {
         var kind = r.Kind == DefenderScanType.Full ? DefenderScanKind.Full : DefenderScanKind.Quick;
-        await sys.Defender.ScanAsync(kind, new SyncProgress<double>(f => ctx.Progress.Report(new OperationProgress(f, "scanning"))),
-            ctx.CancellationToken).ConfigureAwait(false);
+        if (!state.DefenderGate.Wait(0))
+            throw new HelperException(IpcErrorCode.Busy, "A Defender scan is already running. Try again when it finishes.");
+        try
+        {
+            await sys.Defender.ScanAsync(kind, new SyncProgress<double>(f => ctx.Progress.Report(new OperationProgress(f, "scanning"))),
+                ctx.CancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            state.DefenderGate.Release();
+        }
         var threats = await sys.Defender.GetThreatsAsync(ctx.CancellationToken).ConfigureAwait(false);
         return new DefenderThreatsResult(threats.Select(t => new ThreatInfo(t.ThreatId, t.Name, t.Severity, t.Resources, t.Active)).ToList());
     }

@@ -1,3 +1,4 @@
+using Spruce.Client.Helper;
 using Spruce.Client.State;
 using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
@@ -9,7 +10,9 @@ namespace Spruce.Client.Services;
 /// Settings → Undo history. Entries come from the user's history file; entries backed by a helper journal run are
 /// undone by the helper (undoRun) and take their "undone" state from the journal, so undoing from another session
 /// shows up here too. Journal runs this user never recorded (another account, an older install) are listed as
-/// Tweaks entries. Held cleanups are undone by moving the files back; startup changes by switching the item back.
+/// Tweaks entries. Runs made here as the user (per-user tweaks, Store apps) are undone from the user's own journal; a
+/// change made on both sides is undone on both, this side first. Held cleanups are undone by moving the files back
+/// (from the user's own hold, the helper's, or both); startup changes by switching the item back.
 /// </summary>
 public sealed class ClientHistoryService : IHistoryService
 {
@@ -46,6 +49,9 @@ public sealed class ClientHistoryService : IHistoryService
                 seen.Add(runId);
                 if (byRun.TryGetValue(runId, out var run) && run.Undone) e = e with { Undone = true };
             }
+            // Its helper half is this entry's too (its "undone" state stays the entry's own: the local half may not be).
+            else if (r.UndoKind == UndoKind.SplitRun && r.UndoArg is { } split && split.IndexOf('|', StringComparison.Ordinal) is > 0 and var bar)
+                seen.Add(split[..bar]);
             list.Add(e);
         }
         foreach (var run in runs.Where(r => !seen.Contains(r.RunId)))
@@ -71,19 +77,32 @@ public sealed class ClientHistoryService : IHistoryService
             case UndoKind.JournalRun:
             {
                 var r = await _rt.Helper.CallAsync((c, t) => c.UndoRunAsync(rec.UndoArg, null, t), ct).ConfigureAwait(false);
-                if (r.Failures.Count > 0)
-                {
-                    _rt.RaiseHistoryChanged();
-                    throw new InvalidOperationException(
-                        $"Put back {Format.Plural(r.Restored, "change")}; {Format.Plural(r.Failures.Count, "change")} couldn't be undone: {r.Failures[0].Error} To go back fully, use System Restore (Spruce makes or reuses a restore point before bigger changes; small registry-only changes may not have one).");
-                }
+                ThrowIfIncomplete(r.Restored, r.Failures.Select(f => f.Error ?? "").ToList());
+                break;
+            }
+            case UndoKind.LocalRun:
+            {
+                var r = await _rt.LocalTweaks.UndoAsync(rec.UndoArg, ct).ConfigureAwait(false);
+                ThrowIfIncomplete(r.Restored, r.Failures.Select(f => f.Error).ToList());
+                break;
+            }
+            case UndoKind.SplitRun:
+            {
+                // Applied helper first, then here: undone the other way round.
+                var (helperRun, localRun) = SplitRun.Parse(rec.UndoArg);
+                var mine = await _rt.LocalTweaks.UndoAsync(localRun, ct).ConfigureAwait(false);
+                var errors = mine.Failures.Select(f => f.Error).ToList();
+                var restored = mine.Restored;
+                var theirs = await _rt.Helper.CallAsync((c, t) => c.UndoRunAsync(helperRun, null, t), ct).ConfigureAwait(false);
+                errors.AddRange(theirs.Failures.Select(f => f.Error ?? ""));
+                ThrowIfIncomplete(restored + theirs.Restored, errors);
                 break;
             }
             case UndoKind.HeldCleanup:
             {
-                var r = await Task.Run(() => _rt.Holding.Restore(rec.UndoArg), ct).ConfigureAwait(false);
-                if (r.Conflicts > 0 || r.Failed > 0)
-                    throw new InvalidOperationException($"Put back {Format.Plural(r.Restored, "file")}; {Format.Plural(r.Conflicts + r.Failed, "file")} couldn't go back and stay held.");
+                var r = await _rt.Holds.RestoreAsync(rec.UndoArg, ct).ConfigureAwait(false);
+                if (r.Stuck > 0)
+                    throw new InvalidOperationException($"Put back {Format.Plural(r.Restored, "file")}; {Format.Plural(r.Stuck, "file")} couldn't go back and stay held.");
                 break;
             }
             case UndoKind.Startup:
@@ -99,6 +118,14 @@ public sealed class ClientHistoryService : IHistoryService
         // Journal runs with no local line take their "undone" state from the journal itself.
         if (_rt.History.Find(entryId) is not null) _rt.History.MarkUndone(entryId);
         _rt.RaiseHistoryChanged();
+    }
+
+    private void ThrowIfIncomplete(int restored, IReadOnlyList<string> errors)
+    {
+        if (errors.Count == 0) return;
+        _rt.RaiseHistoryChanged();
+        throw new InvalidOperationException(
+            $"Put back {Format.Plural(restored, "change")}; {Format.Plural(errors.Count, "change")} couldn't be undone: {errors[0]} To go back fully, use System Restore (Spruce makes or reuses a restore point before bigger changes; small registry-only changes may not have one).");
     }
 }
 

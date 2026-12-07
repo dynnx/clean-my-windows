@@ -83,6 +83,15 @@ public sealed class HelperClient : IAsyncDisposable
     public Task<OkResult> TrimStandbyMemoryAsync(CancellationToken ct = default) =>
         SendAsync<OkResult>(new TrimStandbyMemoryRequest(), null, ct);
 
+    /// <summary>The 7-day holds of files the helper cleaned: the caller's own, or every hold for an administrator.</summary>
+    public Task<HoldingListResult> ListHoldingsAsync(CancellationToken ct = default) =>
+        SendAsync<HoldingListResult>(new ListHoldingsRequest(), null, ct);
+
+    /// <summary>Puts held files back. <paramref name="itemIds"/> null or empty = the whole hold.</summary>
+    public Task<HoldingRestoreResult> RestoreHoldingAsync(string runId, IReadOnlyList<string>? itemIds = null,
+        IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
+        SendAsync<HoldingRestoreResult>(new RestoreHoldingRequest(runId, itemIds), progress, ct);
+
     // ---- Core ----
 
     /// <summary>Sends a request (its Id is assigned here) and waits for its result.

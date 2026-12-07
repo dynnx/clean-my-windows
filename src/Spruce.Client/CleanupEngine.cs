@@ -39,7 +39,9 @@ internal sealed record CleanOutcome(long FreedBytes, int FilesRemoved, int Files
 /// <c>needsAdmin: false</c>: %TEMP%, browser caches, the Recycle Bin) are scanned and cleaned here, as the signed-in
 /// user, with Spruce.Core's JunkScanner / JunkCleaner; the helper runs as SYSTEM and would expand %LOCALAPPDATA% to
 /// its own profile. Rules that need admin (Windows temp, update leftovers, the component store, system logs) go to
-/// the helper (scanJunk → token → cleanJunk). Files the client cleans that aren't caches go to the 7-day hold.
+/// the helper (scanJunk → token → cleanJunk). Files that aren't caches go to the 7-day hold: the client's own
+/// (%LocalAppData%\Spruce\Holding) for user junk, the helper's for system junk; the cleanup's history entry and
+/// <see cref="M.HeldCleanup"/> name both (<see cref="HeldRef"/>).
 /// </summary>
 internal sealed class CleanupEngine(ClientRuntime rt)
 {
@@ -211,6 +213,8 @@ internal sealed class CleanupEngine(ClientRuntime rt)
             return list.Where(e => e.HelperItemId is not null).Sum(e => Math.Max(1, e.SizeBytes)) / (double)total;
         }
 
+        HoldingInfo? helperHold = null;
+
         // 1. Everything the helper scanned, in one call: its scan token works once.
         var helperPicked = picked.Where(e => e.HelperItemId is not null).ToList();
         if (helperPicked.Count > 0)
@@ -228,6 +232,12 @@ internal sealed class CleanupEngine(ClientRuntime rt)
             removed += r.FilesRemoved;
             skipped += r.FilesSkipped;
             failed.AddRange(r.FailedItemIds.Select(id => "h:" + id));
+            // Files the helper holds (not caches) go to a hold of their own, named in its reply. Only that hold is linked:
+            // an administrator lists every account's holds, so "the newest new one" could be someone else's cleanup.
+            // Null = nothing held, or the helper can't list holds: no "Undo" link then.
+            if (r.HoldRunId is { } holdRunId && helperPicked.Any(e => ShouldHold(e.Rule)))
+                helperHold = (await rt.Holds.HelperHoldsAsync(ct).ConfigureAwait(false))?
+                    .FirstOrDefault(h => string.Equals(h.RunId, holdRunId, StringComparison.Ordinal) && h.ItemCount > 0);
         }
 
         // 2. The user's own junk, card by card, here.
@@ -298,6 +308,10 @@ internal sealed class CleanupEngine(ClientRuntime rt)
                 if (heldFiles > 0) held = new M.HeldCleanup(Path.GetFileName(holdDir), now, heldBytes, heldFiles, manifest.ExpiresAt);
             }
         }
+
+        // One cleanup, one hold id (HeldRef): "Undo cleanup" and the history entry put back both halves.
+        if (helperHold is not null)
+            held = held is null ? CleanupHolds.FromHelper(helperHold) : CleanupHolds.Join(held, helperHold);
 
         var cleaned = picked.Count(e => !failed.Contains(e.ItemId));
         string? historyId = null;

@@ -249,7 +249,7 @@ public sealed partial class MainWindow : Window
 
     public SheetHost Sheets => _sheets;
 
-    /// <summary>Opens Settings at a section ("general", "appearance", "undo", "about").</summary>
+    /// <summary>Opens Settings at a section ("general", "appearance", "schedule", "undo", "about").</summary>
     public void OpenSettings(string section)
     {
         _shell.OpenSettingsCommand.Execute(null);
@@ -271,6 +271,21 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
     }
+
+    /// <summary>
+    /// A second launch of Spruce (Program.OnActivated): show the window and take the foreground. The second process
+    /// called AllowSetForegroundWindow for this one, so SetForegroundWindow is allowed here.
+    /// </summary>
+    public void BringToFront()
+    {
+        ShowFromTray();
+        try { SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)); }
+        catch (Exception e) { CrashLog.Write("bring-to-front", e); }
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(nint hwnd);
 
     public void CloseForReal()
     {

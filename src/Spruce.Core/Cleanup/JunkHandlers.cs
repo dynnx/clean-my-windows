@@ -80,7 +80,10 @@ public sealed partial class ComponentStoreHandler(IProcessRunner runner, IFileSy
 
     public async Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct)
     {
-        var res = await runner.RunAsync(Dism, ["/online", "/cleanup-image", "/startcomponentcleanup"], CleanupTimeout, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        // Never killed by Stop or a dropped connection: a DISM servicing run cut off part-way can damage the component
+        // store. Stop takes effect once it finishes; only the time limit ends it early.
+        var res = await runner.RunAsync(Dism, ["/online", "/cleanup-image", "/startcomponentcleanup"], CleanupTimeout, CancellationToken.None).ConfigureAwait(false);
         return res.ExitCode == 0
             ? new HandlerCleanResult(true, 0, null) // DISM doesn't report bytes; callers measure free space before and after
             : new HandlerCleanResult(false, 0, $"DISM exited with code {res.ExitCode}.");
@@ -224,7 +227,9 @@ public sealed class WindowsOldHandler(IProcessRunner runner, IFileSystem fs, IRe
         {
             foreach (var h in handlers)
                 registry.SetValue(RegHive.HKLM, VolumeCaches + "\\" + h, StateFlagsName, new RegValue(RegValueKind.DWord, 2u));
-            var res = await runner.RunAsync(cleanmgr, [$"/sagerun:{SageSlot}"], TimeSpan.FromHours(2), ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            // Not killed by Stop: Disk Cleanup removing a previous installation is left to finish.
+            var res = await runner.RunAsync(cleanmgr, [$"/sagerun:{SageSlot}"], TimeSpan.FromHours(2), CancellationToken.None).ConfigureAwait(false);
             if (res.ExitCode != 0) return new HandlerCleanResult(false, 0, $"Disk Cleanup exited with code {res.ExitCode}.");
         }
         finally

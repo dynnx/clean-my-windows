@@ -24,6 +24,8 @@ namespace Spruce.Ipc;
 [JsonDerivedType(typeof(RemoveAppxRequest), "removeAppx")]
 [JsonDerivedType(typeof(ReinstallAppxRequest), "reinstallAppx")]
 [JsonDerivedType(typeof(TrimStandbyMemoryRequest), "trimStandbyMemory")]
+[JsonDerivedType(typeof(ListHoldingsRequest), "listHoldings")]
+[JsonDerivedType(typeof(RestoreHoldingRequest), "restoreHolding")]
 [JsonDerivedType(typeof(CancelRequest), "cancel")]
 [JsonDerivedType(typeof(ResultMessage), "result")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
@@ -84,6 +86,15 @@ public sealed record ReinstallAppxRequest(IReadOnlyList<string> Names) : HelperR
 /// <summary>"Free up RAM": empties the standby list.</summary>
 public sealed record TrimStandbyMemoryRequest : HelperRequest;
 
+/// <summary>Lists the 7-day holds of files the helper cleaned (%ProgramData%\Spruce\holding): the caller's own, or every
+/// hold for an administrator.</summary>
+public sealed record ListHoldingsRequest : HelperRequest;
+
+/// <summary>Puts held files back where they were cleaned from. <paramref name="ItemIds"/> null or empty = every item of
+/// the hold. A file goes back only when nothing is at its original path now; it is never written over anything, and
+/// never through a link. Same owner rule as undo: the caller's own holds, or any hold for an administrator.</summary>
+public sealed record RestoreHoldingRequest(string RunId, IReadOnlyList<string>? ItemIds = null) : HelperRequest;
+
 /// <summary>Cancels an in-flight request on the same connection. Always answered with an OkResult;
 /// the target then ends with error "cancelled" (or its normal result if it finished first).</summary>
 public sealed record CancelRequest(long TargetId) : HelperRequest;
@@ -115,6 +126,8 @@ public sealed record ProgressMessage(double? Fraction, string? Stage, string? De
 [JsonDerivedType(typeof(DefenderStatusResult), "defenderStatus")]
 [JsonDerivedType(typeof(DefenderThreatsResult), "defenderThreats")]
 [JsonDerivedType(typeof(AppxResult), "appx")]
+[JsonDerivedType(typeof(HoldingListResult), "holdingList")]
+[JsonDerivedType(typeof(HoldingRestoreResult), "holdingRestore")]
 [JsonDerivedType(typeof(OkResult), "ok")]
 public abstract record HelperResult;
 
@@ -147,7 +160,10 @@ public sealed record JunkItem(string ItemId, string RuleId, string Name, string 
     bool DefaultSelected, IReadOnlyList<string> SamplePaths, string? Note);
 public sealed record JunkScanResult(string ScanToken, DateTimeOffset ExpiresUtc, IReadOnlyList<JunkItem> Items) : HelperResult;
 
-public sealed record CleanResult(long FreedBytes, int FilesRemoved, int FilesSkipped, IReadOnlyList<string> FailedItemIds) : HelperResult;
+/// <summary>HoldRunId: the run id of the hold this clean moved files into (listHoldings / restoreHolding), or null when
+/// it held nothing. The client links its history entry to exactly this hold, never to one it guesses from the list.</summary>
+public sealed record CleanResult(long FreedBytes, int FilesRemoved, int FilesSkipped, IReadOnlyList<string> FailedItemIds,
+    string? HoldRunId = null) : HelperResult;
 
 public sealed record MaintenanceResult(string ActionId, bool Ok, int? ExitCode, string? Summary, RestartKind Restart) : HelperResult;
 
@@ -161,5 +177,25 @@ public sealed record DefenderThreatsResult(IReadOnlyList<ThreatInfo> Threats) : 
 
 public sealed record AppxOutcome(string Name, bool Ok, string? Error);
 public sealed record AppxResult(IReadOnlyList<AppxOutcome> Outcomes) : HelperResult;
+
+/// <summary>One held file. OriginalPath is where it goes back to; it is null for callers who are not administrators
+/// (file names in Windows\Temp and the WER queues are not theirs to list: the same rule as scanJunk's samplePaths).</summary>
+public sealed record HeldItemInfo(string ItemId, string? OriginalPath, long SizeBytes);
+
+/// <summary>One cleanup's hold. ItemCount and TotalBytes cover every item; Items lists at most the first 200
+/// (ItemsTruncated says more exist; restoring with no item ids still restores all of them).</summary>
+public sealed record HoldingInfo(string RunId, DateTimeOffset HeldUtc, DateTimeOffset ExpiresUtc, int ItemCount, long TotalBytes,
+    IReadOnlyList<HeldItemInfo> Items, bool ItemsTruncated);
+
+public sealed record HoldingListResult(IReadOnlyList<HoldingInfo> Holdings) : HelperResult;
+
+/// <summary>Why one item was not put back (a plain sentence, never a path).</summary>
+public sealed record HeldItemOutcome(string ItemId, string Error);
+
+/// <summary>Restored: files put back. Occupied: left held because something is at the original path again. Failed:
+/// left held for another reason (in use, a link on the way, gone). Remaining: items still held in this run afterwards
+/// (0 = the hold is gone). Problems lists at most 200 of the items not put back.</summary>
+public sealed record HoldingRestoreResult(string RunId, int Restored, int Occupied, int Failed, int Remaining,
+    IReadOnlyList<HeldItemOutcome> Problems) : HelperResult;
 
 public sealed record OkResult(bool Ok, string? Detail) : HelperResult;

@@ -6,7 +6,7 @@ public sealed record ClientOptions
     /// <summary>catalog\tweaks and catalog\junk. The installer puts them next to Spruce.exe (the helper reads the same copy).</summary>
     public string CatalogDirectory { get; init; } = Path.Combine(AppContext.BaseDirectory, "catalog");
 
-    /// <summary>Per-user data: history, the 7-day cleanup hold, maintenance dates. %LocalAppData%\Spruce.</summary>
+    /// <summary>Per-user data: history, the user's own journal, the 7-day cleanup hold, maintenance dates. %LocalAppData%\Spruce.</summary>
     public string DataDirectory { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Spruce");
 
@@ -34,5 +34,7 @@ public sealed record ClientOptions
     public string SettingsPath => Path.Combine(DataDirectory, "settings.json");
     public string HistoryPath => Path.Combine(DataDirectory, "history.json");
     public string HoldingDirectory => Path.Combine(DataDirectory, "Holding");
+    /// <summary>The journal of changes made here as the user (per-user tweaks, Store apps): undo data for them.</summary>
+    public string JournalDirectory => Path.Combine(DataDirectory, "journal");
     public string MaintenanceDatesPath => Path.Combine(DataDirectory, "maintenance.json");
 }

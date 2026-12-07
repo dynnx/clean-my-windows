@@ -71,6 +71,16 @@ public sealed class ClientRuntime
     internal TweakGateway Tweaks => _tweaks ??= new TweakGateway(this);
     private TweakGateway? _tweaks;
 
+    /// <summary>Tweaks and Store-app steps that run here, as the user, with their own journal. Exactly one per runtime:
+    /// two journal objects over one folder would each miss the other's runs.</summary>
+    internal LocalTweaks LocalTweaks => LazyInitializer.EnsureInitialized(ref _localTweaks, ref _localTweaksGate, () => new LocalTweaks(this));
+    private LocalTweaks? _localTweaks;
+    private object? _localTweaksGate;
+
+    /// <summary>Held cleanups on both sides: this user's own hold and the helper's.</summary>
+    internal CleanupHolds Holds => _holds ??= new CleanupHolds(this);
+    private CleanupHolds? _holds;
+
     internal AppsState Apps { get; } = new();
 
     /// <summary>Files My Clutter listed (ids are "f:" + path).</summary>

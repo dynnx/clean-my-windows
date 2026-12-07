@@ -19,7 +19,8 @@
  *
  * Files:
  *   <module>-<state>.svg / <module>-<state>-holiday.svg
- *       module = smart cleanup protection performance applications clutter lens tweaks
+ *       module = every id in S.artModules: smart cleanup protection privacy performance
+ *                applications clutter lens tweaks (the eight in DESIGN.md are required)
  *       state  = idle scanning done
  *   <named>.svg / <named>-holiday.svg   for every picture in S.artNamed
  *   tray-icon-dark.svg / tray-icon-dark-holiday.svg   (dark mark for light taskbars)
@@ -58,7 +59,11 @@ const probe = sandbox();
 const MODULES = probe.artModules;
 const NAMED = probe.artNamed;
 const STATES = ['idle', 'scanning', 'done'];
-if (!Array.isArray(MODULES) || MODULES.length !== 8) throw new Error('art.js did not expose S.artModules');
+// the eight modules DESIGN.md names must be there; any extra module art.js adds (privacy, ...) is exported too
+const REQUIRED = ['smart', 'cleanup', 'protection', 'performance', 'applications', 'clutter', 'lens', 'tweaks'];
+if (!Array.isArray(MODULES)) throw new Error('art.js did not expose S.artModules');
+const lacking = REQUIRED.filter((id) => !MODULES.includes(id));
+if (lacking.length) throw new Error('art.js has no module art for ' + lacking.join(', '));
 if (!Array.isArray(NAMED) || !NAMED.length) throw new Error('art.js did not expose S.artNamed');
 
 function standalone(svg) {

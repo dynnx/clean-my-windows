@@ -1,6 +1,4 @@
 using Spruce.Core.Abstractions;
-using Spruce.Core.Catalog;
-using Spruce.Ipc;
 
 namespace Spruce.Helper;
 
@@ -43,25 +41,4 @@ internal sealed class NotInServiceAppx : IAppxPackages
     public IReadOnlyList<AppxPackage> ListInstalled() => throw new InvalidOperationException(Reason);
     public void Remove(string name, bool alsoDeprovision) => throw new InvalidOperationException(Reason);
     public Task<bool> ReinstallAsync(string name, CancellationToken ct) => throw new InvalidOperationException(Reason);
-}
-
-/// <summary>Who may change what through the helper. The pipe admits every interactive user, so each request is
-/// judged as if a standard user sent it.</summary>
-internal static class HelperPolicy
-{
-    public const string NeedsAdmin = "Only an administrator can change this, because it affects every account on this PC. Sign in with an administrator account and try again.";
-    public const string UserContext = "This setting has to run as you, not as the Spruce helper, and isn't available yet.";
-
-    /// <summary>Only HKCU registry steps: lands in the caller's own hive and nobody else's.</summary>
-    public static bool IsOwnAccountOnly(TweakDefinition t) =>
-        t.Steps.Count > 0 && t.Steps.All(s => s is RegistryStep { Hive: RegHive.HKCU } or RegistryKeyStep { Hive: RegHive.HKCU });
-
-    /// <summary>Why the helper refuses this change for this caller, or null.</summary>
-    public static string? Refusal(TweakDefinition t, ClientIdentity caller)
-    {
-        // Steps that act on "the current user" through a program or the Store would act on SYSTEM here.
-        if (!t.NeedsAdmin && t.Steps.Any(s => s is CommandStep or AppxStep)) return UserContext;
-        if (caller.IsAdmin) return null;
-        return t.Risk != Risk.Safe || !IsOwnAccountOnly(t) ? NeedsAdmin : null;
-    }
 }
