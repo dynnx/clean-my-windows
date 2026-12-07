@@ -1,5 +1,8 @@
+using System.Numerics;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Spruce.App.Infrastructure;
@@ -18,6 +21,10 @@ public sealed partial class ArtView : UserControl
     private static readonly string ArtDir = Path.Combine(AppContext.BaseDirectory, "assets", "art");
     private readonly Image _image = new() { Stretch = Stretch.Uniform };
     private readonly Grid _host = new();
+    private readonly Grid _sheenHost = new() { IsHitTestVisible = false };
+    private SpriteVisual? _sheen;
+    private CompositionMaskBrush? _sheenBrush;
+    private LoadedImageSurface? _sheenSurface;
     private string _current = "";
     private string _state = "idle";
     private int _loadId;
@@ -25,6 +32,7 @@ public sealed partial class ArtView : UserControl
     public ArtView(double size = 312)
     {
         _host.Children.Add(_image);
+        _host.Children.Add(_sheenHost);
         Content = _host;
         ArtSize = size;
         IsHitTestVisible = false;
@@ -46,6 +54,7 @@ public sealed partial class ArtView : UserControl
         {
             _current = file ?? "";
             _ = LoadAsync(file);
+            LoadSheenMask(file);
         }
         ApplyMotion();
     }
@@ -56,6 +65,62 @@ public sealed partial class ArtView : UserControl
         Motion.Drift(_host, _state == "scanning" ? 4 : 6, _state == "scanning" ? 2.4 : 6);
         if (_state == "scanning") Motion.Pulse(_host, _host.Width / 2, _host.Height / 2);
         else Motion.StopScale(_host);
+    }
+
+    /// <summary>
+    /// A specular sheen that follows the pointer (landing tilt, see ArtTilt): a white radial highlight masked to the
+    /// picture's own pixels, so only the art lights up. Its centre and opacity are expressions over the tilt property
+    /// set (Tilt.x/y move it ±32%, Tilt.z = pointer present fades it in). PNG art only; SVG has no mask.
+    /// </summary>
+    public void AttachSheen(CompositionPropertySet tilt)
+    {
+        if (_sheen is not null) return;
+        var c = ElementCompositionPreview.GetElementVisual(_sheenHost).Compositor;
+        var gradient = c.CreateRadialGradientBrush();
+        gradient.ColorStops.Add(c.CreateColorGradientStop(0f, global::Windows.UI.Color.FromArgb(150, 255, 255, 255)));
+        gradient.ColorStops.Add(c.CreateColorGradientStop(0.55f, global::Windows.UI.Color.FromArgb(40, 255, 255, 255)));
+        gradient.ColorStops.Add(c.CreateColorGradientStop(1f, global::Windows.UI.Color.FromArgb(0, 255, 255, 255)));
+        gradient.EllipseRadius = new Vector2(0.42f, 0.42f);
+        var center = c.CreateExpressionAnimation("Vector2(0.5 + p.Tilt.X * 0.32, 0.42 + p.Tilt.Y * 0.32)");
+        center.SetReferenceParameter("p", tilt);
+        gradient.StartAnimation("EllipseCenter", center);
+        _sheenBrush = c.CreateMaskBrush();
+        _sheenBrush.Source = gradient;
+        _sheen = c.CreateSpriteVisual();
+        _sheen.Brush = _sheenBrush;
+        var opacity = c.CreateExpressionAnimation("p.Tilt.Z * 0.55");
+        opacity.SetReferenceParameter("p", tilt);
+        _sheen.StartAnimation("Opacity", opacity);
+        _sheenHost.SizeChanged += (_, e) => { if (_sheen is not null) _sheen.Size = new Vector2((float)e.NewSize.Width, (float)e.NewSize.Height); };
+        ElementCompositionPreview.SetElementChildVisual(_sheenHost, _sheen);
+        LoadSheenMask(_current);
+    }
+
+    private void LoadSheenMask(string? file)
+    {
+        if (_sheenBrush is null || _sheen is null) return;
+        _sheenSurface?.Dispose();
+        _sheenSurface = null;
+        if (file is null || !file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
+        {
+            _sheen.IsVisible = false;
+            return;
+        }
+        try
+        {
+            var stream = File.OpenRead(file).AsRandomAccessStream();
+            var surface = LoadedImageSurface.StartLoadFromStream(stream);
+            surface.LoadCompleted += (_, _) => stream.Dispose();
+            _sheenSurface = surface;
+            var mask = _sheen.Compositor.CreateSurfaceBrush(surface);
+            mask.Stretch = CompositionStretch.Uniform;
+            _sheenBrush.Mask = mask;
+            _sheen.IsVisible = true;
+        }
+        catch (Exception)
+        {
+            _sheen.IsVisible = false;
+        }
     }
 
     public static string? Resolve(string key, string? state, bool holiday)

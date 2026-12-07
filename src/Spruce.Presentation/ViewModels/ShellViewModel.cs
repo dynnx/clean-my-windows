@@ -20,7 +20,7 @@ public sealed partial class ModuleItemViewModel : ObservableObject
     public ModuleDescriptor Descriptor { get; }
     public ModuleId Id => Descriptor.Id;
     public string Name => Descriptor.Name;
-    /// <summary>Sidebar group title ("" = no title, Smart Care sits on top alone).</summary>
+    /// <summary>The prototype's group ("" for Smart Care, "Care", "Tools"; mockup/core.js). The sidebar draws no group titles.</summary>
     public string Group => Descriptor.Group;
     public string IconKey => Descriptor.IconKey;
 

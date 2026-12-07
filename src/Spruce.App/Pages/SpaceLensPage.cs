@@ -59,15 +59,25 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
 
     // ---------------- landing / scanning ----------------
 
-    private StackPanel Landing()
+    /// <summary>
+    /// Landing in the CleanMyMac 2024 layout (tilting art left; title, sentence, feature rows and the drive chips
+    /// right; the round button half out of the bottom edge), then one column while scanning, like the other modules.
+    /// </summary>
+    private FlowStage Landing()
     {
-        _art = new ArtView(312) { HorizontalAlignment = HorizontalAlignment.Center };
+        _art = new ArtView(312) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -20, 0, -28) };
         _art.SetArt(vm.Descriptor.ArtKey, null, Shell.IsHoliday);
-        Binder.On(Shell, nameof(ShellViewModel.IsHoliday), () => _art.SetArt(vm.Descriptor.ArtKey, vm.State == LensState.Scanning ? "scanning" : null, Shell.IsHoliday));
+
+        var landing = new LandingBlock(vm.Descriptor.Id);
+        landing.Title.Text = vm.Descriptor.Title;
+        landing.Sub.Text = vm.Descriptor.Sub;
         var title = Ui.Title(vm.Descriptor.Title);
         var sub = Ui.Sentence(vm.Descriptor.Sub);
+        var texts = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 0, 24, 0) };
+        texts.Children.Add(title);
+        texts.Children.Add(sub);
 
-        var drives = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+        var drives = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
         Binder.OnCollection(vm.Drives, () =>
         {
             drives.Children.Clear();
@@ -81,14 +91,33 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
                 Ui.Style(b, on ? Ui.White(0.2) : Ui.White(0.08), on ? Ui.White(0.24) : Ui.White(0.13), Ui.White(0.1), Ui.White(1), on ? Ui.White(0.6) : Ui.White(0.12));
             }
         });
+        var usage = Ui.Text("", 13, 0.72);
+        Binder.On(vm, nameof(SpaceLensViewModel.SelectedDrive), () => usage.Text = vm.DriveUsageText ?? "");
+        var extra = new StackPanel { Spacing = 10 };
+        extra.Children.Add(drives);
+        extra.Children.Add(usage);
+        landing.SetExtra(extra);
 
-        var button = new ScanButton { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
-        button.SetPalette(Module.Descriptor.PaletteFor(Shell.IsHoliday));
-        Binder.On(Shell, nameof(ShellViewModel.IsHoliday), () => button.SetPalette(Module.Descriptor.PaletteFor(Shell.IsHoliday)));
+        var button = new ScanButton();
+        var buttonHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
+        buttonHost.Children.Add(button);
         var ticker = Ui.Text("", 12.5, 0.72);
         ticker.HorizontalAlignment = HorizontalAlignment.Center;
         ticker.FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas");
         ticker.MaxWidth = 560;
+        ticker.Height = 18;
+        ticker.Margin = new Thickness(0, 2, 0, 0);
+
+        var stage = new FlowStage(_art, null, texts, null, buttonHost, ticker, landing.Root);
+        stage.SizeChanged += (_, e) => landing.Fit(e.NewSize.Width, e.NewSize.Height);
+        Binder.On(Shell, nameof(ShellViewModel.IsHoliday), () =>
+        {
+            var palette = Module.Descriptor.PaletteFor(Shell.IsHoliday);
+            button.SetPalette(palette);
+            landing.SetPalette(palette);
+            _art.SetArt(vm.Descriptor.ArtKey, vm.State == LensState.Scanning ? "scanning" : null, Shell.IsHoliday);
+        });
+        bool first = true;
         Binder.On(vm, [nameof(SpaceLensViewModel.State), nameof(SpaceLensViewModel.Progress), nameof(SpaceLensViewModel.Ticker)], () =>
         {
             bool scanning = vm.State == LensState.Scanning;
@@ -96,31 +125,40 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
             button.Label = scanning ? Loc.T("Stop") : Loc.T("Scan");
             button.IsBusy = scanning;
             button.SetProgress(scanning ? vm.Progress : 0);
-            ticker.Text = scanning ? vm.Ticker : vm.DriveUsageText ?? "";
-            drives.Visibility = Ui.Show(!scanning);
+            ticker.Text = scanning ? vm.Ticker : "";
+            bool wasLanding = stage.IsLanding;
+            stage.SetLanding(!scanning, animate: !first, () =>
+            {
+                landing.Root.Visibility = Ui.Show(!scanning);
+                texts.Visibility = Ui.Show(scanning);
+                ticker.Visibility = Ui.Show(scanning);
+            });
+            if (scanning && wasLanding && !first) Motion.SlideIn(texts, 12, 360, 80);
+            first = false;
         });
-        Binder.On(vm, nameof(SpaceLensViewModel.SelectedDrive), () => { if (vm.State != LensState.Scanning) ticker.Text = vm.DriveUsageText ?? ""; });
+        return stage;
+    }
 
-        var s = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        s.Children.Add(_art);
-        s.Children.Add(title);
-        s.Children.Add(sub);
-        s.Children.Add(drives);
-        s.Children.Add(button);
-        s.Children.Add(ticker);
-        return s;
+    /// <summary>"Windows (C:)": the label once. Drive labels from the service already end with the root.</summary>
+    internal static string DriveText(DriveSummary d)
+    {
+        var root = d.Root.TrimEnd('\\');
+        return string.IsNullOrWhiteSpace(d.Label) ? root
+            : d.Label.Contains(root, StringComparison.OrdinalIgnoreCase) ? d.Label
+            : $"{d.Label} ({root})";
     }
 
     private Button DriveButton(DriveSummary d)
     {
         var s = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(12, 6, 14, 6) };
         s.Children.Add(Icons.Create("disk", 18, Ui.White(0.95)));
-        s.Children.Add(Ui.Text($"{d.Label} ({d.Root.TrimEnd('\\')})", 13.5, 1, semibold: true));
+        s.Children.Add(Ui.Text(DriveText(d), 13.5, 1, semibold: true));
         s.Children.Add(Ui.Text(Loc.F("FreeOf", Format.Bytes(d.FreeBytes)), 12.5, 0.7));
         var b = Ui.Plain(s, radius: 18);
+        b.HorizontalAlignment = HorizontalAlignment.Left;
         b.BorderThickness = new Thickness(1);
         b.Tag = d;
-        AutomationProperties.SetName(b, d.Label);
+        AutomationProperties.SetName(b, DriveText(d));
         b.Click += (_, _) => vm.SelectedDrive = d;
         return b;
     }

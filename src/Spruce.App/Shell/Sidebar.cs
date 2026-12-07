@@ -15,15 +15,16 @@ using Spruce.Presentation.ViewModels;
 namespace Spruce.App.Shell;
 
 /// <summary>
-/// The slim sidebar (DESIGN.md §1.8, §2): 232 px, in-app acrylic over the module colour (tint = module colour at
-/// 30%), a row per module (36 px, 20 px icon), group titles, the selected row on a white 18% pill with a short bar.
+/// The slim sidebar (DESIGN.md §1.8, §2; CleanMyMac 2024): 232 px, in-app acrylic over the module colour, a little
+/// darker than the page, one 46 px row per module with a 28 px glossy colour icon and a 15 px name, no group titles;
+/// the selected row is a rounded pill with a soft lighter fill and a faint rim.
 /// Bottom: Recommendations, Settings, and quick sound / snow switches.
 /// </summary>
 public sealed partial class Sidebar : UserControl
 {
     private readonly ShellViewModel _shell;
     private readonly Binder _binder = new();
-    private readonly AcrylicBrush _acrylic = new() { TintOpacity = 0.3, TintLuminosityOpacity = 0.25, FallbackColor = Ui.Hex("#2A1E55") };
+    private readonly AcrylicBrush _acrylic = new() { TintOpacity = 0.42, TintLuminosityOpacity = 0.22, FallbackColor = Ui.Hex("#2A1E55") };
 
     public Sidebar(ShellViewModel shell)
     {
@@ -49,20 +50,10 @@ public sealed partial class Sidebar : UserControl
         }
         root.Children.Add(header.At(0));
 
-        // Module rows, with group titles where the group changes.
-        var list = new StackPanel { Spacing = 2, Margin = new Thickness(0, 10, 0, 0) };
-        string? group = null;
+        // Module rows only, no group titles (CleanMyMac 2024): a tall row, a glossy colour icon, the name.
+        var list = new StackPanel { Spacing = 4, Margin = new Thickness(0, 8, 0, 0) };
         int index = 0;
-        foreach (var m in shell.Modules)
-        {
-            if (m.Group != group)
-            {
-                group = m.Group;
-                if (!string.IsNullOrEmpty(group))
-                    list.Children.Add(new TextBlock { Text = group, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(0.55), Margin = new Thickness(12, 14, 0, 4) });
-            }
-            list.Children.Add(Row(m, ++index));
-        }
+        foreach (var m in shell.Modules) list.Children.Add(Row(m, ++index));
         root.Children.Add(Ui.Scroll(list).At(1));
 
         root.Children.Add(RecommendationsCard().At(2));
@@ -73,38 +64,40 @@ public sealed partial class Sidebar : UserControl
 
         _binder.On(shell, nameof(ShellViewModel.CurrentPalette), () =>
         {
-            _acrylic.TintColor = Ui.Hex(shell.CurrentPalette.From);
+            _acrylic.TintColor = Ui.Mix(Ui.Hex(shell.CurrentPalette.From), Colors.Black, 0.18);
             _acrylic.FallbackColor = Ui.Mix(Ui.Hex(shell.CurrentPalette.From), Colors.Black, 0.25);
         });
     }
 
     private Button Row(ModuleItemViewModel m, int number)
     {
-        var bar = new Rectangle { Width = 3, Height = 16, RadiusX = 1.5, RadiusY = 1.5, Fill = Ui.White(0.95), VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBlock { Text = m.Name, FontSize = 14, Foreground = Ui.White(0.95), VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = m.Name, FontSize = 15, Foreground = Ui.White(0.95), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         var badge = Ui.Text("", 12.5, 0.7);
         badge.VerticalAlignment = VerticalAlignment.Center;
-        var g = Ui.Columns(Ui.Px(3), Ui.Auto, Ui.Star(), Ui.Auto);
+        var tile = new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
+        var g = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
         g.ColumnSpacing = 12;
-        g.Height = 36;
-        g.Padding = new Thickness(0, 0, 12, 0);
-        g.Children.Add(bar.At(0, 0));
-        var icon = Icons.Create(m.IconKey, 20, Ui.White(0.95));
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        g.Children.Add(icon.At(0, 1));
-        g.Children.Add(name.At(0, 2));
-        g.Children.Add(badge.At(0, 3));
+        g.Height = 46;
+        g.Padding = new Thickness(9, 0, 12, 0);
+        g.Children.Add(tile.At(0, 0));
+        g.Children.Add(name.At(0, 1));
+        g.Children.Add(badge.At(0, 2));
         var b = Ui.Plain(g, _shell.SelectModuleCommand, m.Id, 12);
         AutomationProperties.SetName(b, m.Name);
         AutomationProperties.SetAcceleratorKey(b, "Control+" + number);
         ToolTipService.SetToolTip(b, $"{m.Name}  (Ctrl+{number})");
+        _binder.On(m, nameof(ModuleItemViewModel.Palette), () =>
+        {
+            tile.Children.Clear();
+            tile.Children.Add(Ui.GlossTile(m.IconKey, 28, m.Palette, 16, 8));
+        });
         _binder.On(m, [nameof(ModuleItemViewModel.IsSelected), nameof(ModuleItemViewModel.Badge)], () =>
         {
             var on = m.IsSelected;
-            bar.Opacity = on ? 1 : 0;
             name.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
-            Ui.Style(b, on ? Ui.White(0.18) : Ui.Transparent, on ? Ui.White(0.22) : Ui.White(0.08), Ui.White(0.12), Ui.White(1), on ? Ui.White(0.12) : Ui.Transparent);
-            b.BorderThickness = new Thickness(on ? 1 : 0);
+            // Selected: a rounded pill with a soft lighter fill and a faint 1 px rim.
+            Ui.Style(b, on ? Ui.White(0.16) : Ui.Transparent, on ? Ui.White(0.2) : Ui.White(0.07), Ui.White(0.12), Ui.White(1), on ? Ui.White(0.16) : Ui.Transparent);
+            b.BorderThickness = new Thickness(1);
             badge.Text = m.Badge > 0 ? m.Badge.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
             AutomationProperties.SetItemStatus(b, on ? "Selected" : "");
         });

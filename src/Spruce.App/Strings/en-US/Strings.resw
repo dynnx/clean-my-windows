@@ -189,4 +189,26 @@
   <data name="VersionText" xml:space="preserve"><value>Version {0}</value></data>
   <data name="WelcomeDetail" xml:space="preserve"><value>See the short introduction again.</value></data>
   <data name="WelcomeTitle" xml:space="preserve"><value>Welcome</value></data>
+  <data name="ReviewSummaryCount" xml:space="preserve"><value>{0} selected of {1}</value></data>
+  <data name="FeatQuickScan" xml:space="preserve"><value>Quick scan</value></data>
+  <data name="FeatTuneUp" xml:space="preserve"><value>System tune-up</value></data>
+  <data name="FeatSecurity" xml:space="preserve"><value>Security check</value></data>
+  <data name="FeatSystemJunk" xml:space="preserve"><value>System junk</value></data>
+  <data name="FeatBrowserCaches" xml:space="preserve"><value>Browser caches</value></data>
+  <data name="FeatUpdateLeftovers" xml:space="preserve"><value>Update leftovers</value></data>
+  <data name="FeatMalware" xml:space="preserve"><value>Malware scan</value></data>
+  <data name="FeatPrivacy" xml:space="preserve"><value>Privacy settings</value></data>
+  <data name="FeatDefender" xml:space="preserve"><value>Defender status</value></data>
+  <data name="FeatStartup" xml:space="preserve"><value>Startup items</value></data>
+  <data name="FeatMaintenance" xml:space="preserve"><value>Maintenance tasks</value></data>
+  <data name="FeatPresets" xml:space="preserve"><value>Speed presets</value></data>
+  <data name="FeatUninstaller" xml:space="preserve"><value>Uninstaller</value></data>
+  <data name="FeatUpdater" xml:space="preserve"><value>Updater</value></data>
+  <data name="FeatBuiltIn" xml:space="preserve"><value>Built-in apps</value></data>
+  <data name="FeatLargeOld" xml:space="preserve"><value>Large &amp; old files</value></data>
+  <data name="FeatDuplicates" xml:space="preserve"><value>Duplicates</value></data>
+  <data name="FeatSimilarPhotos" xml:space="preserve"><value>Similar photos</value></data>
+  <data name="FeatFolderMap" xml:space="preserve"><value>Folder map</value></data>
+  <data name="FeatBiggest" xml:space="preserve"><value>Biggest items</value></data>
+  <data name="FeatSafeRemoval" xml:space="preserve"><value>Safe removal</value></data>
 </root>

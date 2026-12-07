@@ -23,6 +23,7 @@ public sealed partial class RingDial : UserControl
     public RingDial(double size = 46)
     {
         _size = size;
+        _text.FontSize = size >= 44 ? 13 : 11;
         var g = new Grid { Width = size, Height = size };
         g.Children.Add(new Ellipse { Width = size, Height = size, Stroke = Ui.White(0.25), StrokeThickness = 3.5 });
         var c = new Canvas { Width = size, Height = size };

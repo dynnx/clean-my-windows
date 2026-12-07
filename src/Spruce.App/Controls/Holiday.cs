@@ -176,20 +176,40 @@ public sealed partial class Confetti : UserControl, ISnapshotPaint
         _canvas.SizeChanged += (_, e) => { _w = (float)e.NewSize.Width; _h = (float)e.NewSize.Height; };
     }
 
-    public void Burst()
+    /// <summary>
+    /// With an <paramref name="origin"/> (window coordinates; the done check mark) the bits burst out of that point and
+    /// fall; without one they rain from the top of the window. The size comes from the window when the canvas has
+    /// never been shown (a collapsed canvas reports 0 × 0, which once sent the whole burst to the left edge).
+    /// </summary>
+    public void Burst(global::Windows.Foundation.Point? origin = null)
     {
         if (Motion.Reduced) return;
+        var host = Parent as FrameworkElement;
+        float w = _w > 0 ? _w : (float)(host?.ActualWidth > 0 ? host.ActualWidth : XamlRoot?.Size.Width ?? 1100);
         lock (_bits)
         {
             _bits.Clear();
             _age = 0;
-            var w = _w > 0 ? _w : (float)ActualWidth;
             for (int i = 0; i < 110; i++)
             {
+                Vector2 p, v;
+                if (origin is { } o)
+                {
+                    // Out of the check in every direction, a little more upward, then gravity takes over.
+                    double angle = _rnd.NextDouble() * Math.PI * 2;
+                    float speed = 160 + (float)_rnd.NextDouble() * 360;
+                    p = new Vector2((float)o.X + (float)(_rnd.NextDouble() - 0.5) * 24, (float)o.Y + (float)(_rnd.NextDouble() - 0.5) * 24);
+                    v = new Vector2((float)Math.Cos(angle) * speed, (float)Math.Sin(angle) * speed - 170);
+                }
+                else
+                {
+                    p = new Vector2(w * 0.5f + (float)(_rnd.NextDouble() - 0.5) * w * 0.7f, -20 - (float)_rnd.NextDouble() * 140);
+                    v = new Vector2((float)(_rnd.NextDouble() - 0.5) * 160, 140 + (float)_rnd.NextDouble() * 220);
+                }
                 _bits.Add(new Bit
                 {
-                    P = new Vector2(w * 0.5f + (float)(_rnd.NextDouble() - 0.5) * w * 0.7f, -20 - (float)_rnd.NextDouble() * 140),
-                    V = new Vector2((float)(_rnd.NextDouble() - 0.5) * 160, 140 + (float)_rnd.NextDouble() * 220),
+                    P = p,
+                    V = v,
                     Rot = (float)(_rnd.NextDouble() * Math.PI),
                     Spin = (float)(_rnd.NextDouble() - 0.5) * 6,
                     Size = 4 + (float)_rnd.NextDouble() * 5,
@@ -368,6 +388,13 @@ public sealed partial class SnowCap : UserControl
         HorizontalAlignment = HorizontalAlignment.Center;
         Visibility = Visibility.Collapsed;
         ElementCompositionPreview.SetIsTranslationEnabled(_cap, true);
+    }
+
+    /// <summary>Follows its host's width (result cards change width with the window).</summary>
+    public void SetWidth(double width)
+    {
+        Width = width;
+        _cap.Width = width;
     }
 
     /// <summary>Holiday on: show and start growing. Off: hide.</summary>

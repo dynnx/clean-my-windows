@@ -17,7 +17,9 @@ namespace Spruce.App.Tour;
 /// </summary>
 internal static class TourCapture
 {
-    public static async Task SaveAsync(FrameworkElement root, (FrameworkElement Element, ISnapshotPaint Paint)[] layers, Color? background, string path)
+    /// <param name="renderScale">More than 1 renders the element larger than it is on screen (the 360 px tray flyout
+    /// is captured at 2× so it reads next to the 1100 px window shots).</param>
+    public static async Task SaveAsync(FrameworkElement root, (FrameworkElement Element, ISnapshotPaint Paint)[] layers, Color? background, string path, double renderScale = 1)
     {
         var rtb = new RenderTargetBitmap();
         int width = 0, height = 0;
@@ -25,7 +27,15 @@ internal static class TourCapture
         for (int attempt = 0; attempt < 4 && (width == 0 || height == 0); attempt++)
         {
             if (attempt > 0) await Task.Delay(120);
-            await rtb.RenderAsync(root);
+            if (renderScale > 1 && root.ActualWidth > 0 && root.ActualHeight > 0)
+            {
+                var dips = root.XamlRoot?.RasterizationScale ?? 1;
+                await rtb.RenderAsync(root, (int)Math.Round(root.ActualWidth * dips * renderScale), (int)Math.Round(root.ActualHeight * dips * renderScale));
+            }
+            else
+            {
+                await rtb.RenderAsync(root);
+            }
             width = rtb.PixelWidth;
             height = rtb.PixelHeight;
         }

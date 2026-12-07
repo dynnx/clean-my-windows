@@ -306,10 +306,18 @@ public sealed partial class MainWindow : Window
         _settings?.ShowSection(section);
     }
 
-    /// <summary>Holiday confetti (done screen, greeting). Nothing when motion is reduced.</summary>
-    public void Celebrate()
+    /// <summary>Holiday confetti (done screen, greeting). Nothing when motion is reduced. With
+    /// <paramref name="from"/> (the done check mark) the burst starts at that element's centre.</summary>
+    public void Celebrate(FrameworkElement? from = null)
     {
-        if (!Motion.Reduced) _confetti.Burst();
+        if (Motion.Reduced) return;
+        global::Windows.Foundation.Point? origin = null;
+        if (from is { ActualWidth: > 0 })
+        {
+            try { origin = from.TransformToVisual(_root).TransformPoint(new global::Windows.Foundation.Point(from.ActualWidth / 2, from.ActualHeight / 2)); }
+            catch (ArgumentException) { origin = null; }
+        }
+        _confetti.Burst(origin);
     }
 
     public void ShowToast(string? text, string kind = "info") => _toast.Show(text, kind);

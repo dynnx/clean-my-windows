@@ -307,7 +307,7 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
             var f = flyout;
             await WaitFor("the tray flyout", () => f.IsShown && f.CaptureRoot.IsLoaded && f.CaptureRoot.ActualWidth > 0, TimeSpan.FromSeconds(5));
             await Settle(1500); // the live tiles get a few samples
-            await ShotAsync("tray", "flyout", f.CaptureRoot, f.SnapshotLayers, FlyoutBackground);
+            await ShotAsync("tray", "flyout", f.CaptureRoot, f.SnapshotLayers, FlyoutBackground, renderScale: 2);
         }
         catch (Exception e)
         {
@@ -321,10 +321,10 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
 
     // ---------------- capture ----------------
 
-    private async Task ShotAsync(string area, string state, FrameworkElement? root = null, (FrameworkElement, ISnapshotPaint)[]? layers = null, Color? background = null)
+    private async Task ShotAsync(string area, string state, FrameworkElement? root = null, (FrameworkElement, ISnapshotPaint)[]? layers = null, Color? background = null, double renderScale = 1)
     {
         var name = TourPlan.FileName(++_number, area, state);
-        await TourCapture.SaveAsync(root ?? window.CaptureRoot, layers ?? window.SnapshotLayers, background, Path.Combine(_dir, name));
+        await TourCapture.SaveAsync(root ?? window.CaptureRoot, layers ?? window.SnapshotLayers, background, Path.Combine(_dir, name), renderScale);
         _saved.Add(name);
         Log("saved " + name);
     }

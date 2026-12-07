@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Spruce.App.Infrastructure;
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.ViewModels;
 
 namespace Spruce.App.Controls;
@@ -24,17 +25,18 @@ public sealed partial class ReviewPane : UserControl
     {
         _vm = vm;
         var root = Ui.Rows(Ui.Auto, Ui.Star(), Ui.Auto);
-        root.RowSpacing = 14;
+        root.RowSpacing = 12;
 
         // ----- header: Back + title -----
         var back = Ui.Pill(Loc.T("Back"), PillKind.Secondary, vm.BackCommand, "chevL", height: 34);
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
         header.Children.Add(back);
-        header.Children.Add(new TextBlock { Text = title ?? Loc.F("DetailsTitle", vm.Title), FontSize = 26, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.White(1), VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Add(new TextBlock { Text = title ?? Loc.F("DetailsTitle", vm.Title), FontSize = 24, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.White(1), VerticalAlignment = VerticalAlignment.Center });
         root.Children.Add(header.At(0));
 
         // ----- body: two columns in one glass panel -----
         var body = Ui.Columns(Ui.Star(2), Ui.Star(3));
+        body.ColumnDefinitions[0].MaxWidth = 340;
         var left = BuildCategories();
         var right = BuildItems();
         body.Children.Add(left.At(0, 0));
@@ -47,19 +49,23 @@ public sealed partial class ReviewPane : UserControl
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(18),
         };
+        body.CornerRadius = new CornerRadius(17);
         root.Children.Add(panel.At(1));
 
-        // ----- footer -----
-        var summary = new TextBlock { FontSize = 14, Foreground = Ui.White(0.92), VerticalAlignment = VerticalAlignment.Center };
-        var meter = Ui.Meter(360);
-        meter.HorizontalAlignment = HorizontalAlignment.Left;
-        var info = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        // ----- footer: selection text over a thin meter on the left, the run button on the right -----
+        var summary = new TextBlock { FontSize = 13.5, Foreground = Ui.White(0.92), TextTrimming = TextTrimming.CharacterEllipsis };
+        var meter = Ui.Meter();
+        meter.MaxWidth = 240;
+        meter.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var info = new StackPanel { Spacing = 7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         info.Children.Add(summary);
         info.Children.Add(meter);
-        var run = Ui.Pill(vm.FooterText, PillKind.White, vm.RunCommand, "check", height: 46);
-        run.Padding = new Thickness(22, 0, 26, 0);
-        run.HorizontalAlignment = HorizontalAlignment.Right;
+        var run = Ui.Pill(vm.FooterText, PillKind.White, vm.RunCommand, "check", height: 44);
+        run.Padding = new Thickness(20, 0, 24, 0);
+        run.VerticalAlignment = VerticalAlignment.Center;
         var footer = Ui.Columns(Ui.Star(), Ui.Auto);
+        footer.ColumnSpacing = 20;
+        footer.MinHeight = 48;
         footer.Children.Add(info.At(0, 0));
         footer.Children.Add(run.At(0, 1));
         root.Children.Add(footer.At(2));
@@ -67,13 +73,18 @@ public sealed partial class ReviewPane : UserControl
         _binder.On(vm, [nameof(ReviewViewModel.SelectedCount), nameof(ReviewViewModel.TotalSelectedText), nameof(ReviewViewModel.FooterText)], () =>
         {
             var total = vm.AllItems.Count();
-            summary.Text = Loc.F("ReviewSummary", vm.SelectedCount, total, vm.TotalSelectedText);
+            bool sized = vm.AllItems.Any(i => i.SizeBytes > 0);
+            // Items with no size (privacy settings, tasks) say "6 selected of 10", not "…, 0 bytes".
+            summary.Text = sized
+                ? Loc.F("ReviewSummary", vm.SelectedCount, total, vm.TotalSelectedText)
+                : Loc.F("ReviewSummaryCount", vm.SelectedCount, total);
             meter.Value = total == 0 ? 0 : (double)vm.SelectedCount / total;
             Ui.SetPillLabel(run, vm.FooterText);
         });
 
+        // UserControl has no padding of its own: the margin goes on the content.
+        root.Margin = new Thickness(28, 4, 28, 16);
         Content = root;
-        Padding = new Thickness(32, 8, 32, 24);
     }
 
     public ReviewViewModel ViewModel => _vm;
@@ -81,9 +92,32 @@ public sealed partial class ReviewPane : UserControl
     private Grid BuildCategories()
     {
         var factory = RowFactory.For<CategoryRow, ReviewCategoryViewModel>(() => new CategoryRow(_vm), (row, cat, b) => row.Bind(cat, b));
-        var (scroller, _) = RowFactory.List(factory, _vm.Categories, 2, new Thickness(10));
+        var (scroller, _) = RowFactory.List(factory, _vm.Categories, 2, new Thickness(8, 8, 8, 16));
         var g = new Grid();
         g.Children.Add(scroller);
+        // More rows below: a soft shade at the bottom says the list scrolls (it is cut by the panel otherwise).
+        var more = new Rectangle
+        {
+            Height = 40,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed,
+            Fill = new LinearGradientBrush
+            {
+                StartPoint = new global::Windows.Foundation.Point(0.5, 0),
+                EndPoint = new global::Windows.Foundation.Point(0.5, 1),
+                GradientStops =
+                {
+                    new GradientStop { Color = Ui.WithAlpha(Microsoft.UI.Colors.Black, 0), Offset = 0 },
+                    new GradientStop { Color = Ui.WithAlpha(Microsoft.UI.Colors.Black, 0.22), Offset = 1 },
+                },
+            },
+        };
+        void Hint() => more.Visibility = Ui.Show(scroller.ScrollableHeight > 1 && scroller.VerticalOffset < scroller.ScrollableHeight - 1);
+        scroller.ViewChanged += (_, _) => Hint();
+        scroller.SizeChanged += (_, _) => Hint();
+        scroller.LayoutUpdated += (_, _) => Hint();
+        g.Children.Add(more);
         g.Children.Add(new Rectangle { Width = 1, Fill = Ui.White(0.12), HorizontalAlignment = HorizontalAlignment.Right });
         return g;
     }
@@ -119,12 +153,13 @@ public sealed partial class ReviewPane : UserControl
         // "Select all" for the shown category + column titles
         var all = new RoundCheck(Loc.T("SelectAll"));
         all.Click += (_, _) => _vm.SelectedCategory?.ToggleCommand.Execute(null);
-        var allRow = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Px(90), Ui.Px(110));
+        var allRow = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Px(ItemRow.SizeWidth), Ui.Px(ItemRow.DateWidth));
+        allRow.ColumnSpacing = 10;
         allRow.Padding = new Thickness(14, 0, 22, 6);
         allRow.Children.Add(all.At(0, 0));
         var allText = Ui.Text(Loc.T("SelectAll"), 13.5, 0.75);
         allText.VerticalAlignment = VerticalAlignment.Center;
-        allText.Margin = new Thickness(8, 0, 0, 0);
+        allText.Margin = new Thickness(0);
         allRow.Children.Add(allText.At(0, 1));
         var sizeHead = Ui.Text(Loc.T("ColumnSize"), 12.5, 0.6);
         sizeHead.HorizontalAlignment = HorizontalAlignment.Right;
@@ -154,6 +189,11 @@ public sealed partial class ReviewPane : UserControl
             var cat = _vm.SelectedCategory;
             name.Text = cat?.Name ?? "";
             note.Text = cat?.Note ?? "";
+            var (sizes, dates) = ItemRow.ColumnsFor(cat);
+            allRow.ColumnDefinitions[2].Width = Ui.Px(sizes ? ItemRow.SizeWidth : 0);
+            allRow.ColumnDefinitions[3].Width = Ui.Px(dates ? ItemRow.DateWidth : 0);
+            sizeHead.Visibility = Ui.Show(sizes);
+            dateHead.Visibility = Ui.Show(dates);
             note.Visibility = Ui.Show(!string.IsNullOrEmpty(cat?.Note));
             if (watched != cat)
             {
@@ -170,33 +210,34 @@ public sealed partial class ReviewPane : UserControl
         return g;
     }
 
-    /// <summary>Left column row: tri-state check, icon tile, name + note, selected size.</summary>
+    /// <summary>Left column row: tri-state check, icon tile, name + note, size (selected, else total) or "n of m".</summary>
     private sealed partial class CategoryRow : UserControl
     {
         private readonly ReviewViewModel _owner;
         private readonly RoundCheck _check = new();
-        private readonly Grid _tileHost = new() { Width = 34, Height = 34 };
-        private readonly TextBlock _name = Ui.Text("", 14.5, 1, semibold: true);
-        private readonly TextBlock _note = Ui.Text("", 12.5, 0.66);
-        private readonly TextBlock _size = Ui.Text("", 13.5, 0.92, semibold: true);
+        private readonly Grid _tileHost = new() { Width = 30, Height = 30 };
+        private readonly TextBlock _name = Ui.Text("", 13.5, 1, semibold: true);
+        private readonly TextBlock _note = Ui.Text("", 11.5, 0.62);
+        private readonly TextBlock _size = Ui.Text("", 12.5, 0.85, semibold: true);
         private readonly Button _button;
         private ReviewCategoryViewModel? _cat;
 
         public CategoryRow(ReviewViewModel owner)
         {
             _owner = owner;
-            var texts = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+            var texts = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
             texts.Children.Add(_name);
             texts.Children.Add(_note);
             _size.VerticalAlignment = VerticalAlignment.Center;
             var row = Ui.Columns(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
             row.ColumnSpacing = 10;
-            row.Padding = new Thickness(6, 8, 12, 8);
+            row.MinHeight = 46;
+            row.Padding = new Thickness(6, 6, 10, 6);
             row.Children.Add(_check.At(0, 0));
             row.Children.Add(_tileHost.At(0, 1));
             row.Children.Add(texts.At(0, 2));
             row.Children.Add(_size.At(0, 3));
-            _button = Ui.Plain(row);
+            _button = Ui.Plain(row, radius: 10);
             _button.Click += (_, _) => { if (_cat is not null) _owner.SelectedCategory = _cat; };
             _check.Click += (_, _) => _cat?.ToggleCommand.Execute(null);
             Content = _button;
@@ -209,13 +250,14 @@ public sealed partial class ReviewPane : UserControl
             _note.Text = cat.Note ?? "";
             _note.Visibility = Ui.Show(!string.IsNullOrEmpty(cat.Note));
             _tileHost.Children.Clear();
-            _tileHost.Children.Add(Ui.Tile(cat.IconKey, cat.Name, 34));
+            _tileHost.Children.Add(Ui.IconTile(ReviewIcons.ForCategory(cat), 30, 17, 0.2, 8));
             _check.SetName(cat.Name);
             AutomationProperties.SetName(_button, cat.Name);
             b.On(cat, [nameof(ReviewCategoryViewModel.IsChecked), nameof(ReviewCategoryViewModel.SelectedBytesText)], () =>
             {
                 _check.State = cat.IsChecked;
-                _size.Text = cat.SelectedBytes > 0 || cat.TotalBytes > 0 ? cat.SelectedBytesText : Loc.F("CountOfTotal", cat.SelectedCount, cat.Count);
+                _size.Text = SizeText(cat);
+                _size.Opacity = cat.SelectedCount > 0 ? 1 : 0.7;
             });
             b.On(_owner, nameof(ReviewViewModel.SelectedCategory), () =>
             {
@@ -224,46 +266,57 @@ public sealed partial class ReviewPane : UserControl
                 AutomationProperties.SetItemStatus(_button, on ? "Selected" : "");
             });
         }
+
+        /// <summary>Mockup: the selected size when some are chosen, the category's total when none; "n of m" without sizes.</summary>
+        internal static string SizeText(ReviewCategoryViewModel cat) =>
+            cat.TotalBytes <= 0 ? Loc.F("CountOfTotal", cat.SelectedCount, cat.Count)
+            : cat.SelectedCount > 0 ? cat.SelectedBytesText
+            : Format.Bytes(cat.TotalBytes);
     }
 
-    /// <summary>Right column row: check, icon or photo thumbnail, name + detail (path), Expert badge, size, date.</summary>
+    /// <summary>Right column row: check, icon or photo thumbnail, name + detail (paths trimmed in the middle), Expert
+    /// badge, size, date. The size and date columns close for a category that has none.</summary>
     private sealed partial class ItemRow : UserControl
     {
+        internal const double SizeWidth = 84, DateWidth = 104;
         private readonly RoundCheck _check = new();
-        private readonly Grid _tileHost = new() { Width = 34, Height = 34 };
-        private readonly TextBlock _name = Ui.Text("", 14, 1, semibold: true);
-        private readonly TextBlock _detail = Ui.Text("", 12.5, 0.62);
-        private readonly StackPanel _nameRow = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-        private readonly TextBlock _size = Ui.Text("", 13.5, 0.92, semibold: true);
-        private readonly TextBlock _date = Ui.Text("", 13, 0.7);
+        private readonly Grid _tileHost = new() { Width = 30, Height = 30 };
+        private readonly MiddleTrimText _name = new(13.5, 1, semibold: true);
+        private readonly MiddleTrimText _detail = new(12, 0.62);
+        private readonly TextBlock _size = Ui.Text("", 13, 0.92, semibold: true);
+        private readonly TextBlock _date = Ui.Text("", 12.5, 0.7);
         private readonly Border _expert = Ui.Badge(Loc.T("Expert"), "expert");
+        private readonly Grid _row;
         private ReviewItemViewModel? _item;
 
         public ItemRow()
         {
-            _nameRow.Children.Add(_name);
-            _nameRow.Children.Add(_expert);
-            _detail.TextTrimming = TextTrimming.CharacterEllipsis;
             var texts = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-            texts.Children.Add(_nameRow);
+            texts.Children.Add(_name);
             texts.Children.Add(_detail);
             _size.HorizontalAlignment = HorizontalAlignment.Right;
             _size.VerticalAlignment = VerticalAlignment.Center;
             _date.HorizontalAlignment = HorizontalAlignment.Right;
             _date.VerticalAlignment = VerticalAlignment.Center;
-            var row = Ui.Columns(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Px(90), Ui.Px(110));
-            row.ColumnSpacing = 10;
-            row.Padding = new Thickness(6, 7, 14, 7);
-            row.Children.Add(_check.At(0, 0));
-            row.Children.Add(_tileHost.At(0, 1));
-            row.Children.Add(texts.At(0, 2));
-            row.Children.Add(_size.At(0, 3));
-            row.Children.Add(_date.At(0, 4));
-            var button = Ui.Plain(row);
+            _row = Ui.Columns(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto, Ui.Px(SizeWidth), Ui.Px(DateWidth));
+            _row.ColumnSpacing = 10;
+            _row.MinHeight = 46;
+            _row.Padding = new Thickness(6, 6, 14, 6);
+            _row.Children.Add(_check.At(0, 0));
+            _row.Children.Add(_tileHost.At(0, 1));
+            _row.Children.Add(texts.At(0, 2));
+            _row.Children.Add(_expert.At(0, 3));
+            _row.Children.Add(_size.At(0, 4));
+            _row.Children.Add(_date.At(0, 5));
+            var button = Ui.Plain(_row, radius: 10);
             button.Click += (_, _) => Toggle();
             _check.Click += (_, _) => Toggle();
             Content = button;
         }
+
+        /// <summary>Whether a category's items have sizes and dates (the columns close otherwise).</summary>
+        internal static (bool Sizes, bool Dates) ColumnsFor(ReviewCategoryViewModel? cat) =>
+            cat is null ? (true, true) : (cat.TotalBytes > 0, cat.Items.Any(i => i.DateText is not null));
 
         private void Toggle()
         {
@@ -279,12 +332,21 @@ public sealed partial class ReviewPane : UserControl
             _size.Text = item.SizeText ?? "";
             _date.Text = item.DateText ?? "";
             _expert.Visibility = Ui.Show(item.IsExpert);
+            var (sizes, dates) = ColumnsFor(item.Category);
+            _row.ColumnDefinitions[4].Width = Ui.Px(sizes ? SizeWidth : 0);
+            _row.ColumnDefinitions[5].Width = Ui.Px(dates ? DateWidth : 0);
+            _size.Visibility = Ui.Show(sizes);
+            _date.Visibility = Ui.Show(dates);
             _tileHost.Children.Clear();
             _tileHost.Children.Add(item.IconKey is { } k && k.StartsWith("photo:", StringComparison.Ordinal)
-                ? PhotoThumb.Create(k[6..], 34)
-                : Ui.Tile(item.IconKey is { } key && key.StartsWith("path:", StringComparison.Ordinal) ? "file" : item.IconKey, item.Category.Name, 34));
+                ? PhotoThumb.Create(k[6..], 30)
+                : Ui.IconTile(ReviewIcons.ForItem(item), 30, 16, 0.12, 8));
             _check.SetName(item.Name);
-            b.On(item, nameof(ReviewItemViewModel.IsSelected), () => _check.State = item.IsSelected);
+            b.On(item, nameof(ReviewItemViewModel.IsSelected), () =>
+            {
+                _check.State = item.IsSelected;
+                _name.Opacity = item.IsSelected ? 1 : 0.7;
+            });
         }
     }
 }

@@ -15,26 +15,48 @@ public sealed partial class SmartCarePage(ShellViewModel shell, SmartCareViewMod
 {
     protected override FlowOptions FlowOptions() => new() { ArtKey = vm.Descriptor.ArtKey, ResultsExtra = Tips() };
 
-    private StackPanel Tips()
+    /// <summary>One row of tips that share the width (trimmed, never wider than the window).</summary>
+    private Grid Tips()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 0) };
+        var row = new Grid { ColumnSpacing = 10, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 1100, Margin = new Thickness(0, 4, 0, 0) };
         Binder.OnCollection(vm.Recommendations, () =>
         {
             row.Children.Clear();
+            row.ColumnDefinitions.Clear();
+            int i = 0;
             foreach (var r in vm.Recommendations)
             {
-                var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(12, 7, 14, 7) };
-                content.Children.Add(Icons.Create("bulb", 16, Ui.Brush("#FFD66B")));
-                content.Children.Add(Ui.Text(r.Title, 13, 0.95));
+                var content = Ui.Columns(Ui.Auto, Ui.Star());
+                content.ColumnSpacing = 8;
+                content.Padding = new Thickness(12, 7, 14, 7);
+                content.Children.Add(Icons.Create("bulb", 16, Ui.Brush("#FFD66B")).At(0, 0));
+                content.Children.Add(Ui.Text(r.Title, 13, 0.95).At(0, 1));
                 var b = Ui.Plain(content, vm.OpenRecommendationCommand, r, 18);
                 Ui.Style(b, Ui.White(0.1), Ui.White(0.16), Ui.White(0.08), Ui.White(1), Ui.White(0.14));
                 b.BorderThickness = new Thickness(1);
                 ToolTipService.SetToolTip(b, r.Detail);
                 AutomationProperties.SetName(b, r.Title);
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                Grid.SetColumn(b, i++);
                 row.Children.Add(b);
             }
         });
+        // Auto columns until the row is too wide for the window, then equal shares (each tip trims its text).
+        row.SizeChanged += (_, _) => FitTips(row);
         return row;
+    }
+
+    private static void FitTips(Grid row)
+    {
+        if (row.Parent is not FrameworkElement parent || row.ColumnDefinitions.Count == 0) return;
+        double room = parent.ActualWidth - row.Margin.Left - row.Margin.Right;
+        bool squeeze = row.DesiredSize.Width > room + 0.5;
+        foreach (var c in row.ColumnDefinitions)
+        {
+            var want = squeeze ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+            if (c.Width != want) c.Width = want;
+        }
+        if (squeeze) row.Width = Math.Max(0, room);
     }
 }
 

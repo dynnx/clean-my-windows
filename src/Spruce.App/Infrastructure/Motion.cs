@@ -83,6 +83,33 @@ public static class Motion
         v.StartAnimation("Translation", t);
     }
 
+    /// <summary>
+    /// "FLIP" move after a layout change: the element is already at its new place (<paramref name="to"/>, in some
+    /// shared parent's coordinates); it starts drawn at <paramref name="from"/> (offset and scale) and springs home.
+    /// </summary>
+    public static void FlipFrom(FrameworkElement e, global::Windows.Foundation.Rect from, global::Windows.Foundation.Rect to, float damping = 0.8f, int periodMs = 75)
+    {
+        if (Reduced || to.Width <= 0 || from.Width <= 0) return;
+        var v = V(e);
+        var c = v.Compositor;
+        ElementCompositionPreview.SetIsTranslationEnabled(e, true);
+        v.CenterPoint = new Vector3((float)e.ActualWidth / 2, (float)e.ActualHeight / 2, 0);
+        float s = (float)Math.Clamp(from.Width / to.Width, 0.2, 5);
+        var d = new Vector3((float)(from.X + from.Width / 2 - (to.X + to.Width / 2)), (float)(from.Y + from.Height / 2 - (to.Y + to.Height / 2)), 0);
+        v.Scale = new Vector3(s, s, 1);
+        v.Properties.InsertVector3("Translation", d);
+        var sc = c.CreateSpringVector3Animation();
+        sc.FinalValue = Vector3.One;
+        sc.DampingRatio = damping;
+        sc.Period = TimeSpan.FromMilliseconds(periodMs);
+        v.StartAnimation("Scale", sc);
+        var t = c.CreateSpringVector3Animation();
+        t.FinalValue = Vector3.Zero;
+        t.DampingRatio = damping;
+        t.Period = TimeSpan.FromMilliseconds(periodMs);
+        v.StartAnimation("Translation", t);
+    }
+
     /// <summary>Button press: squash to 0.94 for 90 ms, then spring back.</summary>
     public static void Squash(UIElement e, double centerX, double centerY)
     {

@@ -6,6 +6,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Spruce.Presentation.Infrastructure;
+using Windows.Foundation;
 using Windows.UI;
 
 namespace Spruce.App.Infrastructure;
@@ -212,6 +214,79 @@ public static class Ui
             Padding = new Thickness(8, 2, 8, 3),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = text, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = fg },
+        };
+    }
+
+    /// <summary>
+    /// A glossy colour tile (sidebar module icons, landing feature rows): the module gradient lifted toward white at
+    /// the top, a soft gloss over the upper half, a faint white rim and a white line glyph.
+    /// </summary>
+    public static Border GlossTile(string icon, double size, ModulePalette palette, double glyph = 0, double radius = 0)
+    {
+        var top = Mix(Hex(palette.To), Colors.White, 0.22);
+        var bottom = Mix(Hex(palette.From), Hex(palette.To), 0.35);
+        var g = new Grid();
+        g.Children.Add(new Border
+        {
+            Height = size * 0.52,
+            VerticalAlignment = VerticalAlignment.Top,
+            CornerRadius = new CornerRadius(radius > 0 ? radius : size * 0.28, radius > 0 ? radius : size * 0.28, size * 0.2, size * 0.2),
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new Point(0.5, 0),
+                EndPoint = new Point(0.5, 1),
+                GradientStops =
+                {
+                    new GradientStop { Color = WithAlpha(Colors.White, 0.34), Offset = 0 },
+                    new GradientStop { Color = WithAlpha(Colors.White, 0), Offset = 1 },
+                },
+            },
+        });
+        var mark = Icons.Create(icon, glyph > 0 ? glyph : size * 0.56, White(1), size >= 32 ? 1.8 : 1.7);
+        mark.HorizontalAlignment = HorizontalAlignment.Center;
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        g.Children.Add(mark);
+        return new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(radius > 0 ? radius : size * 0.28),
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new Point(0.2, 0),
+                EndPoint = new Point(0.8, 1),
+                GradientStops = { new GradientStop { Color = top, Offset = 0 }, new GradientStop { Color = bottom, Offset = 1 } },
+            },
+            BorderBrush = White(0.28),
+            BorderThickness = new Thickness(1),
+            Child = g,
+        };
+    }
+
+    /// <summary>A plain glass tile with a white line glyph (review categories and items, mockup .rv-cat .ci / .ri).</summary>
+    public static Border IconTile(string icon, double size, double glyph, double fill = 0.16, double radius = 8)
+    {
+        var mark = Icons.Create(icon, glyph, White(0.95), 1.7);
+        mark.HorizontalAlignment = HorizontalAlignment.Center;
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        return new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(radius),
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new Point(0.3, 0),
+                EndPoint = new Point(0.7, 1),
+                GradientStops =
+                {
+                    new GradientStop { Color = WithAlpha(Colors.White, fill + 0.14), Offset = 0 },
+                    new GradientStop { Color = WithAlpha(Colors.White, Math.Max(0.06, fill - 0.04)), Offset = 1 },
+                },
+            },
+            BorderBrush = White(0.14),
+            BorderThickness = new Thickness(1),
+            Child = mark,
         };
     }
 

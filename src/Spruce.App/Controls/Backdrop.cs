@@ -16,7 +16,7 @@ namespace Spruce.App.Controls;
 /// <summary>
 /// The full-window module colour (DESIGN.md §1.1, §3): a top-left → bottom-right three-stop gradient whose stops
 /// cross-fade over 400 ms when the module or the holiday state changes, two large soft light fields that drift
-/// slowly, and a faint film grain on top. All Composition, no Mica.
+/// slowly, a faint vignette toward the bottom right and a film grain on top. No Mica.
 /// </summary>
 public sealed partial class Backdrop : Grid
 {
@@ -31,11 +31,32 @@ public sealed partial class Backdrop : Grid
     {
         IsHitTestVisible = false;
         Children.Add(_gradientHost);
+        Children.Add(Vignette());
         Children.Add(_grain);
         _grain.CreateResources += (s, e) => _noise = MakeNoise(s);
         _grain.Draw += OnDrawGrain;
         Loaded += (_, _) => Build();
     }
+
+    /// <summary>A faint darkening toward the edges, strongest at the bottom right (mockup .bg-vignette, CleanMyMac
+    /// 2024). Plain XAML, so the screenshot tour sees it too.</summary>
+    private static Microsoft.UI.Xaml.Shapes.Rectangle Vignette() => new()
+    {
+        IsHitTestVisible = false,
+        Fill = new RadialGradientBrush
+        {
+            Center = new global::Windows.Foundation.Point(0.42, 0.34),
+            GradientOrigin = new global::Windows.Foundation.Point(0.42, 0.34),
+            RadiusX = 0.85,
+            RadiusY = 0.95,
+            GradientStops =
+            {
+                new GradientStop { Color = Color.FromArgb(0, 0, 0, 0), Offset = 0.5 },
+                new GradientStop { Color = Color.FromArgb(56, 0, 0, 0), Offset = 0.85 },
+                new GradientStop { Color = Color.FromArgb(92, 0, 0, 0), Offset = 1 },
+            },
+        },
+    };
 
     private void Build()
     {

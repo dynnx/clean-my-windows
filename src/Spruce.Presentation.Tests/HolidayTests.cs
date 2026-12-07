@@ -126,4 +126,11 @@ public class HolidayTests
         Assert.Equal("#808080", ModulePalette.Mix("#000000", "#FFFFFF", 0.5));
         Assert.Equal("#7F2B8D", ModuleCatalog.Get(ModuleId.Smart).Normal.Mid); // mix of #3B1E8F and #C2378B
     }
+
+    [Fact]
+    public void Module_groups_are_the_prototypes()
+    {
+        // mockup/core.js: Smart Care alone on top, then Care (five modules), then Tools.
+        Assert.Equal(["", "Care", "Care", "Care", "Care", "Care", "Tools", "Tools"], ModuleCatalog.All.Select(m => m.Group).ToArray());
+    }
 }

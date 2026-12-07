@@ -2,6 +2,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Spruce.App.Infrastructure;
 using Spruce.Presentation.ViewModels;
 
@@ -15,48 +16,61 @@ namespace Spruce.App.Controls;
 public sealed partial class ResultCardView : UserControl
 {
     private readonly ResultCardViewModel _card;
-    private readonly RingDial _ring = new();
+    private readonly RingDial _ring = new(38);
     private readonly TextBlock _value = new() { FontSize = 30, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.White(1), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _unit = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(0.85), Margin = new Thickness(5, 0, 0, 5), VerticalAlignment = VerticalAlignment.Bottom };
     private readonly Border _done;
     private readonly Binder _binder = new();
 
+    /// <summary>DESIGN.md §2: cards are 200 × 150 (a little wider on wide windows, narrower when five share a small one).</summary>
+    public const double MaxCardWidth = 212, CardHeight = 150;
+
     public ResultCardView(ResultCardViewModel card, Action<string>? onReview, bool holiday)
     {
         _card = card;
-        var stack = new StackPanel { Spacing = 4 };
+        // Rows: label (+ dial at the top right), big number, one line of detail, the link pinned to the bottom.
+        var g = Ui.Rows(Ui.Auto, Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
+
+        var labelRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
+        var icon = Icons.ForKey(card.Key);
+        if (icon is not null) labelRow.Children.Add(Icons.Create(icon, 15, Ui.White(0.85)));
+        labelRow.Children.Add(Ui.Text(card.Label, 13.5, 0.88, semibold: true));
+        var head = Ui.Columns(Ui.Star(), Ui.Auto);
+        head.ColumnSpacing = 6;
+        head.MinHeight = 22;
+        head.Children.Add(labelRow.At(0, 0));
         if (card.HasRing)
         {
             _ring.Set(card.Ring ?? 0);
-            _ring.HorizontalAlignment = HorizontalAlignment.Left;
-            _ring.Margin = new Thickness(0, 0, 0, 6);
-            stack.Children.Add(_ring);
+            _ring.VerticalAlignment = VerticalAlignment.Top;
+            _ring.Margin = new Thickness(0, -4, -4, -12);
+            head.Children.Add(_ring.At(0, 1));
         }
-        var labelRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-        var icon = Icons.ForKey(card.Key);
-        if (icon is not null) labelRow.Children.Add(Icons.Create(icon, 15, Ui.White(0.85)));
-        labelRow.Children.Add(Ui.Text(card.Label, 14, 0.88, semibold: true));
-        stack.Children.Add(labelRow);
+        g.Children.Add(head.At(0));
 
+        // The number shrinks to the card's width rather than being cut ("16.75 GB" in a narrow card).
         var valueRow = new StackPanel { Orientation = Orientation.Horizontal };
         valueRow.Children.Add(_value);
         valueRow.Children.Add(_unit);
-        stack.Children.Add(valueRow);
-        var sub = Ui.Text(card.Sub, 13, 0.72);
-        stack.Children.Add(sub);
+        var valueBox = new Viewbox { Child = valueRow, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Height = 38, Margin = new Thickness(0, 10, 0, 0) };
+        g.Children.Add(valueBox.At(1));
+        var sub = Ui.Text(card.Sub, 12.5, 0.72);
+        sub.Margin = new Thickness(0, 3, 0, 0);
+        g.Children.Add(sub.At(2));
 
         if (card.HasReview && onReview is not null)
         {
             var linkContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            linkContent.Children.Add(Ui.Text(Loc.T("ReviewDetails"), 13.5, 0.95, semibold: true));
+            linkContent.Children.Add(Ui.Text(Loc.T("ReviewDetails"), 13, 0.95, semibold: true));
             linkContent.Children.Add(Icons.Create("chevR", 12, Ui.White(0.9), 2));
             var link = Ui.Plain(linkContent, radius: 8);
             link.HorizontalAlignment = HorizontalAlignment.Left;
-            link.Padding = new Thickness(0, 4, 6, 4);
-            link.Margin = new Thickness(-2, 6, 0, 0);
+            link.Padding = new Thickness(0, 3, 6, 3);
+            link.Margin = new Thickness(-2, 0, 0, 0);
+            link.MinHeight = 0;
             AutomationProperties.SetName(link, Loc.F("ReviewDetailsFor", card.Label));
             link.Click += (_, _) => onReview(card.Key);
-            stack.Children.Add(link);
+            g.Children.Add(link.At(4));
         }
 
         _done = new Border
@@ -71,18 +85,19 @@ public sealed partial class ResultCardView : UserControl
             Visibility = Visibility.Collapsed,
         };
 
-        var cardBorder = Ui.Card(stack, padding: new Thickness(18, 16, 18, 14));
-        var host = new Grid { MinWidth = 150, MaxWidth = 230, Height = 186 };
-        cardBorder.MinHeight = 186;
+        var cardBorder = Ui.Card(g, padding: new Thickness(16, 14, 14, 10));
+        var host = new Grid { MaxWidth = MaxCardWidth, Height = CardHeight };
         host.Children.Add(cardBorder);
         var doneHost = new Grid { Margin = new Thickness(0, 12, 12, 0) };
         doneHost.Children.Add(_done);
         host.Children.Add(doneHost);
-        Cap = SnowCap.Attach(host, 200, -8);
+        Cap = SnowCap.Attach(host, 180, -8);
+        host.SizeChanged += (_, e) => Cap.SetWidth(Math.Max(60, e.NewSize.Width - 12));
         Cap.SetActive(holiday);
         Content = host;
         AutomationProperties.SetName(this, card.Label);
 
+        _binder.On(card, nameof(ResultCardViewModel.IsDone), () => _ring.Opacity = card.IsDone ? 0 : 1);
         _binder.On(card, [nameof(ResultCardViewModel.ValueText), nameof(ResultCardViewModel.UnitText), nameof(ResultCardViewModel.DisplayValue)], () =>
         {
             _value.Text = card.ValueText;

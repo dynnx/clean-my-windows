@@ -220,12 +220,21 @@ public sealed partial class TrayFlyout : Window
             if (dpi > 0) scale = dpi / 96.0;
         }
         catch (Exception) { scale = 1; }
-        var size = new SizeInt32((int)(W * scale), (int)(H * scale));
+        // The client area fits the content (tiles, battery, notices, buttons): a fixed outer size cut off the last
+        // button once the border took its share.
+        double height = H;
+        if (Content is FrameworkElement content)
+        {
+            content.Measure(new global::Windows.Foundation.Size(W, double.PositiveInfinity));
+            if (content.DesiredSize.Height > 100) height = Math.Clamp(content.DesiredSize.Height, 320, 720);
+        }
         TrayHost.GetCursorPos(out var p);
         var area = DisplayArea.GetFromPoint(new PointInt32(p.X, p.Y), DisplayAreaFallback.Nearest).WorkArea;
-        int x = Math.Clamp(p.X - size.Width / 2, area.X + 8, area.X + area.Width - size.Width - 8);
+        AppWindow.ResizeClient(new SizeInt32((int)(W * scale), (int)Math.Min(height * scale, area.Height - 16)));
+        var size = AppWindow.Size;
+        int x = Math.Clamp(p.X - size.Width / 2, area.X + 8, Math.Max(area.X + 8, area.X + area.Width - size.Width - 8));
         int y = p.Y > area.Y + area.Height / 2 ? area.Y + area.Height - size.Height - 8 : area.Y + 8;
-        AppWindow.MoveAndResize(new RectInt32(x, y, size.Width, size.Height));
+        AppWindow.Move(new PointInt32(x, y));
         AppWindow.Show();
         Activate();
         IsShown = true;

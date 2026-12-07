@@ -32,7 +32,8 @@ public abstract partial class ModulePage : UserControl
         Module = module;
         Sheets = sheets;
 
-        var root = Ui.Rows(Ui.Px(44), Ui.Star());
+        // The tab switch gets its own 44 px strip; a module without tabs gives that height to its screen.
+        var root = Ui.Rows(Ui.Px(module.Tabs.Count > 0 ? 44 : 0), Ui.Star());
         if (module.Tabs.Count > 0)
         {
             _segmented = new Segmented { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 24, 0) };
