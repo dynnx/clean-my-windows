@@ -1,0 +1,101 @@
+[
+  {
+    "id": "junk.edge-cache",
+    "name": "Microsoft Edge cache",
+    "group": "Browser caches",
+    "description": "Cached web pages, scripts and images for every Microsoft Edge profile. Cookies, history, passwords and sign-ins are not touched.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache",
+      "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache",
+      "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GPUCache",
+      "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Service Worker\\CacheStorage"
+    ],
+    "closesApp": true,
+    "appProcess": "msedge",
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.chrome-cache",
+    "name": "Google Chrome cache",
+    "group": "Browser caches",
+    "description": "Cached web pages, scripts and images for every Google Chrome profile. Cookies, history, passwords and sign-ins are not touched.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache",
+      "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache",
+      "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache",
+      "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Service Worker\\CacheStorage"
+    ],
+    "closesApp": true,
+    "appProcess": "chrome",
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.brave-cache",
+    "name": "Brave cache",
+    "group": "Browser caches",
+    "description": "Cached web pages, scripts and images for every Brave profile. Cookies, history, passwords and sign-ins are not touched.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Cache",
+      "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Code Cache",
+      "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\GPUCache",
+      "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Service Worker\\CacheStorage"
+    ],
+    "closesApp": true,
+    "appProcess": "brave",
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.opera-cache",
+    "name": "Opera cache",
+    "group": "Browser caches",
+    "description": "Cached web pages, scripts and images for every Opera profile. Cookies, history, passwords and sign-ins are not touched.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\Opera Software\\Opera Stable\\Cache",
+      "%LOCALAPPDATA%\\Opera Software\\Opera Stable\\Code Cache",
+      "%LOCALAPPDATA%\\Opera Software\\Opera Stable\\GPUCache",
+      "%LOCALAPPDATA%\\Opera Software\\Opera Stable\\Service Worker\\CacheStorage",
+      "%APPDATA%\\Opera Software\\Opera Stable\\Cache",
+      "%APPDATA%\\Opera Software\\Opera Stable\\Code Cache",
+      "%APPDATA%\\Opera Software\\Opera Stable\\GPUCache",
+      "%APPDATA%\\Opera Software\\Opera Stable\\Service Worker\\CacheStorage",
+      "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\Cache",
+      "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\Code Cache",
+      "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\GPUCache",
+      "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\Service Worker\\CacheStorage",
+      "%APPDATA%\\Opera Software\\Opera GX Stable\\Cache",
+      "%APPDATA%\\Opera Software\\Opera GX Stable\\Code Cache",
+      "%APPDATA%\\Opera Software\\Opera GX Stable\\GPUCache",
+      "%APPDATA%\\Opera Software\\Opera GX Stable\\Service Worker\\CacheStorage"
+    ],
+    "closesApp": true,
+    "appProcess": "opera",
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.firefox-cache",
+    "name": "Firefox cache",
+    "group": "Browser caches",
+    "description": "Cached web pages and images for every Firefox profile. Cookies, history, passwords and sign-ins are not touched.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2"
+    ],
+    "closesApp": true,
+    "appProcess": "firefox",
+    "source": {
+      "repo": "spruce"
+    }
+  }
+]

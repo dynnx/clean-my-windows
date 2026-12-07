@@ -1,0 +1,262 @@
+[
+  {
+    "id": "shortcut.control-panel",
+    "name": "Control Panel",
+    "description": "Open the classic Control Panel.",
+    "command": "control.exe",
+    "args": [],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelControl"
+    }
+  },
+  {
+    "id": "shortcut.programs-features",
+    "name": "Programs and Features",
+    "description": "Uninstall or change classic desktop programs.",
+    "command": "control.exe",
+    "args": [
+      "appwiz.cpl"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelPnF"
+    }
+  },
+  {
+    "id": "shortcut.network-connections",
+    "name": "Network Connections",
+    "description": "Manage network adapters and connections.",
+    "command": "control.exe",
+    "args": [
+      "ncpa.cpl"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelNetwork"
+    }
+  },
+  {
+    "id": "shortcut.power-options",
+    "name": "Power Options",
+    "description": "Choose and edit power plans.",
+    "command": "control.exe",
+    "args": [
+      "powercfg.cpl"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelPower"
+    }
+  },
+  {
+    "id": "shortcut.region",
+    "name": "Region",
+    "description": "Formats, location and system locale.",
+    "command": "control.exe",
+    "args": [
+      "intl.cpl"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelRegion"
+    }
+  },
+  {
+    "id": "shortcut.sound",
+    "name": "Sound",
+    "description": "Playback and recording devices and system sounds.",
+    "command": "control.exe",
+    "args": [
+      "mmsys.cpl"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelSound"
+    }
+  },
+  {
+    "id": "shortcut.system-properties",
+    "name": "System Properties",
+    "description": "Computer name, performance options, System Restore and environment variables.",
+    "command": "SystemPropertiesAdvanced.exe",
+    "args": [],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelSystem"
+    }
+  },
+  {
+    "id": "shortcut.user-accounts",
+    "name": "User Accounts",
+    "description": "Manage local user accounts.",
+    "command": "control.exe",
+    "args": [
+      "/name",
+      "Microsoft.UserAccounts"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelUser"
+    }
+  },
+  {
+    "id": "shortcut.windows-firewall",
+    "name": "Windows Defender Firewall",
+    "description": "Firewall settings and allowed apps.",
+    "command": "control.exe",
+    "args": [
+      "firewall.cpl"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelWindowsFirewall"
+    }
+  },
+  {
+    "id": "shortcut.date-time",
+    "name": "Date and Time",
+    "description": "Set the date, time and time zone.",
+    "command": "control.exe",
+    "args": [
+      "timedate.cpl"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelTimedate"
+    }
+  },
+  {
+    "id": "shortcut.device-manager",
+    "name": "Device Manager",
+    "description": "Hardware and drivers.",
+    "command": "mmc.exe",
+    "args": [
+      "devmgmt.msc"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelDeviceManager"
+    }
+  },
+  {
+    "id": "shortcut.explorer-options",
+    "name": "File Explorer Options",
+    "description": "Folder and view options.",
+    "command": "control.exe",
+    "args": [
+      "folders"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelExplorerOption"
+    }
+  },
+  {
+    "id": "shortcut.registry-editor",
+    "name": "Registry Editor",
+    "description": "View and edit the registry.",
+    "command": "regedit.exe",
+    "args": [],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelRegedit"
+    }
+  },
+  {
+    "id": "shortcut.task-scheduler",
+    "name": "Task Scheduler",
+    "description": "Scheduled tasks.",
+    "command": "mmc.exe",
+    "args": [
+      "taskschd.msc"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelScheduler"
+    }
+  },
+  {
+    "id": "shortcut.resource-monitor",
+    "name": "Resource Monitor",
+    "description": "Live CPU, memory, disk and network use per process.",
+    "command": "resmon.exe",
+    "args": [],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelResourceMonitor"
+    }
+  },
+  {
+    "id": "shortcut.system-configuration",
+    "name": "System Configuration",
+    "description": "Boot options and diagnostic startup (msconfig).",
+    "command": "msconfig.exe",
+    "args": [],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelSysConf"
+    }
+  },
+  {
+    "id": "shortcut.event-viewer",
+    "name": "Event Viewer",
+    "description": "Windows and app logs.",
+    "command": "mmc.exe",
+    "args": [
+      "eventvwr.msc"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelEvent"
+    }
+  },
+  {
+    "id": "shortcut.system-information",
+    "name": "System Information",
+    "description": "Detailed hardware and software summary.",
+    "command": "msinfo32.exe",
+    "args": [],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelSysInfo"
+    }
+  },
+  {
+    "id": "shortcut.disk-management",
+    "name": "Disk Management",
+    "description": "Partitions, volumes and drive letters.",
+    "command": "mmc.exe",
+    "args": [
+      "diskmgmt.msc"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelDiskManagement"
+    }
+  },
+  {
+    "id": "shortcut.computer-management",
+    "name": "Computer Management",
+    "description": "Disks, services, users and event logs in one place.",
+    "command": "mmc.exe",
+    "args": [
+      "compmgmt.msc"
+    ],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelComputer"
+    }
+  },
+  {
+    "id": "shortcut.advanced-user-accounts",
+    "name": "Advanced user accounts",
+    "description": "Set up automatic sign-in and manage passwords (netplwiz).",
+    "command": "netplwiz.exe",
+    "args": [],
+    "source": {
+      "repo": "vukilis",
+      "id": "PanelAutologin"
+    }
+  }
+]

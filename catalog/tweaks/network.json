@@ -1,0 +1,89 @@
+[
+  {
+    "id": "network.teredo-off",
+    "module": "performance",
+    "group": "Network",
+    "name": "Turn off Teredo tunnelling",
+    "description": "Turns off the IPv6-over-IPv4 tunnel. Can lower latency; a few older games and Xbox party chat may need it.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDisableTeredo"
+    },
+    "presets": [
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\netsh.exe",
+        "args": [
+          "interface",
+          "teredo",
+          "set",
+          "state",
+          "disabled"
+        ],
+        "undoArgs": [
+          "interface",
+          "teredo",
+          "set",
+          "state",
+          "default"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "network.prefer-ipv4",
+    "module": "performance",
+    "group": "Network",
+    "name": "Prefer IPv4 over IPv6",
+    "description": "Windows tries IPv4 first when a site has both addresses. IPv6 stays on.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblIPv46"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
+        "name": "DisabledComponents",
+        "valueKind": "dWord",
+        "value": 32,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "network.ipv6-off",
+    "module": "performance",
+    "group": "Network",
+    "name": "Turn off IPv6",
+    "description": "Turns off IPv6 on all adapters except loopback.",
+    "risk": "expert",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblIPv6"
+    },
+    "warning": "Microsoft does not support Windows without IPv6. Homegroup-style sharing, some VPNs and Xbox networking can break.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
+        "name": "DisabledComponents",
+        "valueKind": "dWord",
+        "value": 255,
+        "offDelete": true
+      }
+    ]
+  }
+]

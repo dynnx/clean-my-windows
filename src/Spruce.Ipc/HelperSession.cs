@@ -1,0 +1,321 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Threading.Channels;
+
+namespace Spruce.Ipc;
+
+/// <summary>Server side of one connection: reads requests, enforces the rules, runs handlers concurrently and
+/// pushes progress, results and errors back over a single ordered writer.
+/// Rules: hello first; request shape (<see cref="RequestValidator"/>); a per-connection rate limit; a cap on
+/// requests in flight; one changing operation at a time across the whole helper; every request journaled.</summary>
+public sealed class HelperSession
+{
+    private sealed record InFlight(CancellationTokenSource Cts);
+
+    private readonly Stream _stream;
+    private readonly IHelperHandler _handler;
+    private readonly HelperServerContext _server;
+    private readonly ClientIdentity _client;
+    private readonly SessionOptions _options;
+    private readonly Channel<HelperMessage> _outbound = Channel.CreateUnbounded<HelperMessage>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly ConcurrentDictionary<long, InFlight> _inFlight = new();
+    private readonly ConcurrentDictionary<long, Task> _running = new();
+    private long _runSeq;
+    private readonly TokenBucket _bucket;
+    private int _queuedProgress;
+    private bool _helloDone;
+
+    public HelperSession(Stream stream, IHelperHandler handler, HelperServerContext server, ClientIdentity client, SessionOptions? options = null)
+    {
+        _stream = stream;
+        _handler = handler;
+        _server = server;
+        _client = client;
+        _options = options ?? new SessionOptions();
+        _bucket = new TokenBucket(_options.RateBurst, _options.RatePerSecond, server.Time);
+    }
+
+    /// <summary>Sends one connection-level error (id 0) and returns. Used by the transport to refuse a client it could not verify.</summary>
+    public static async Task RejectAsync(Stream stream, IpcErrorCode code, string message, CancellationToken ct)
+    {
+        try
+        {
+            await FrameCodec.WriteMessageAsync(stream, new ErrorMessage(code, message), IpcConstants.MaxFrameBytes, ct).ConfigureAwait(false);
+        }
+        catch (IOException) { }
+    }
+
+    /// <summary>Runs until the client disconnects, breaks the framing, or <paramref name="ct"/> fires.
+    /// Returns only after every handler it started has finished (so the change gate is never left held).</summary>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var writer = Task.Run(() => WriteLoopAsync(session));
+        _server.Audit.Record(new AuditEntry(_server.Time.GetUtcNow(), _client, 0, "connect", "open", null));
+        try
+        {
+            await ReadLoopAsync(session.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            foreach (var f in _inFlight.Values) TryCancel(f.Cts);
+            try { await Task.WhenAll(_running.Values).ConfigureAwait(false); } catch (Exception) { /* each run reports its own errors */ }
+            _outbound.Writer.TryComplete();
+            try { await writer.ConfigureAwait(false); } catch (Exception) { }
+            session.Cancel();
+            _server.Audit.Record(new AuditEntry(_server.Time.GetUtcNow(), _client, 0, "connect", "close", null));
+        }
+    }
+
+    private async Task ReadLoopAsync(CancellationToken sessionToken)
+    {
+        using var helloTimer = new CancellationTokenSource(_options.HelloTimeout, _server.Time);
+        using var helloLinked = CancellationTokenSource.CreateLinkedTokenSource(sessionToken, helloTimer.Token);
+        var consecutiveRejections = 0;
+
+        while (!sessionToken.IsCancellationRequested)
+        {
+            byte[]? frame;
+            try
+            {
+                frame = await FrameCodec.ReadFrameAsync(_stream, _options.MaxRequestFrameBytes, _helloDone ? sessionToken : helloLinked.Token).ConfigureAwait(false);
+            }
+            catch (IpcProtocolException e)
+            {
+                // Oversize or broken framing: the byte stream can't be trusted any more. Say why, then hang up.
+                Reply(new ErrorMessage(e.Code, e.Message));
+                Audit(0, "frame", "rejected", e.Code.ToString());
+                return;
+            }
+            catch (OperationCanceledException) when (helloTimer.IsCancellationRequested && !_helloDone)
+            {
+                Reply(new ErrorMessage(IpcErrorCode.HelloRequired, "No hello received in time."));
+                return;
+            }
+            catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException)
+            {
+                return;
+            }
+            if (frame is null) return;
+
+            HelperMessage message;
+            try
+            {
+                message = IpcSerializer.Deserialize(frame);
+            }
+            catch (IpcProtocolException e)
+            {
+                Reply(new ErrorMessage(e.Code, e.Message) { Id = e.RequestId });
+                Audit(e.RequestId, "parse", "rejected", e.Code.ToString());
+                continue;
+            }
+
+            if (!_bucket.TryTake())
+            {
+                Reply(new ErrorMessage(IpcErrorCode.RateLimited, "Too many requests.") { Id = message.Id });
+                if (++consecutiveRejections >= _options.MaxConsecutiveRejections)
+                {
+                    Audit(message.Id, "rate", "disconnected", null);
+                    return;
+                }
+                continue;
+            }
+            consecutiveRejections = 0;
+
+            if (message is not HelperRequest request)
+            {
+                Reply(new ErrorMessage(IpcErrorCode.BadRequest, $"\"{OpInfo.OpName(message)}\" is sent by the helper, not to it.") { Id = message.Id });
+                continue;
+            }
+
+            await AcceptAsync(request).ConfigureAwait(false);
+        }
+    }
+
+    private async Task AcceptAsync(HelperRequest request)
+    {
+        var op = OpInfo.OpName(request);
+        if (RequestValidator.Validate(request) is { } problem)
+        {
+            Fail(request, op, IpcErrorCode.BadRequest, problem);
+            return;
+        }
+
+        if (request is HelloRequest hello)
+        {
+            if (_helloDone) { Fail(request, op, IpcErrorCode.BadRequest, "Hello was already sent."); return; }
+            if (hello.ProtocolVersion != IpcConstants.ProtocolVersion)
+            {
+                Fail(request, op, IpcErrorCode.VersionMismatch, $"Helper speaks protocol {IpcConstants.ProtocolVersion}, client sent {hello.ProtocolVersion}.");
+                return;
+            }
+            // Run inline so nothing else is accepted until hello has succeeded.
+            if (await ExecuteAsync(request, op, mutating: false, new CancellationTokenSource()).ConfigureAwait(false))
+                _helloDone = true;
+            return;
+        }
+
+        if (!_helloDone) { Fail(request, op, IpcErrorCode.HelloRequired, "Send hello first."); return; }
+
+        if (request is CancelRequest cancel)
+        {
+            var found = _inFlight.TryGetValue(cancel.TargetId, out var target);
+            if (found) TryCancel(target!.Cts);
+            Audit(request.Id, op, "ok", $"target={cancel.TargetId} found={found}");
+            Reply(new ResultMessage(new OkResult(found, found ? null : "No such request in flight.")) { Id = request.Id });
+            return;
+        }
+
+        if (_inFlight.ContainsKey(request.Id)) { Fail(request, op, IpcErrorCode.BadRequest, "That request id is already in flight."); return; }
+        if (_inFlight.Count >= _options.MaxInFlight) { Fail(request, op, IpcErrorCode.TooManyInFlight, "Too many requests in flight."); return; }
+
+        var mutating = OpInfo.IsMutating(request);
+        if (mutating && !_server.MutationGate.Wait(0))
+        {
+            Fail(request, op, IpcErrorCode.Busy, "Another change is running. Try again when it finishes.");
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        if (!_inFlight.TryAdd(request.Id, new InFlight(cts)))
+        {
+            if (mutating) _server.MutationGate.Release();
+            cts.Dispose();
+            Fail(request, op, IpcErrorCode.BadRequest, "That request id is already in flight.");
+            return;
+        }
+        // Track the run until it ends (a long-lived tray connection must not accumulate finished tasks).
+        var seq = Interlocked.Increment(ref _runSeq);
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _running[seq] = done.Task;
+        _ = Task.Run(async () =>
+        {
+            try { await ExecuteAsync(request, op, mutating, cts).ConfigureAwait(false); }
+            finally
+            {
+                _running.TryRemove(seq, out _);
+                done.SetResult();
+            }
+        });
+    }
+
+    /// <summary>Runs the handler and replies. Returns true on success.</summary>
+    private async Task<bool> ExecuteAsync(HelperRequest request, string op, bool mutating, CancellationTokenSource cts)
+    {
+        var progress = new SessionProgress(this, request.Id);
+        Audit(request.Id, op, "start", SafeJson(request));
+        HelperMessage reply;
+        string outcome;
+        try
+        {
+            var result = await _handler.HandleAsync(request, new RequestContext(_client, progress, cts.Token)).ConfigureAwait(false);
+            reply = new ResultMessage(result) { Id = request.Id };
+            outcome = "ok";
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            reply = new ErrorMessage(IpcErrorCode.Cancelled, "Cancelled.") { Id = request.Id };
+            outcome = "cancelled";
+        }
+        catch (HelperException e)
+        {
+            reply = new ErrorMessage(e.Code, e.Message) { Id = request.Id };
+            outcome = "error:" + e.Code;
+        }
+        catch (Exception e)
+        {
+            reply = new ErrorMessage(IpcErrorCode.Internal, "Internal helper error. Details are in the helper journal.") { Id = request.Id };
+            outcome = "fault:" + e;
+        }
+        finally
+        {
+            progress.Close();
+            _inFlight.TryRemove(request.Id, out _);
+            if (mutating) _server.MutationGate.Release();
+            cts.Dispose();
+        }
+        Audit(request.Id, op, "end", outcome);
+        Reply(reply);
+        return reply is ResultMessage;
+    }
+
+    private void Fail(HelperRequest request, string op, IpcErrorCode code, string message)
+    {
+        Audit(request.Id, op, "rejected", code + ": " + message);
+        Reply(new ErrorMessage(code, message) { Id = request.Id });
+    }
+
+    private void Reply(HelperMessage message) => _outbound.Writer.TryWrite(message);
+
+    private void Audit(long id, string op, string phase, string? detail) =>
+        _server.Audit.Record(new AuditEntry(_server.Time.GetUtcNow(), _client, id, op, phase, detail));
+
+    private static string SafeJson(HelperRequest r)
+    {
+        try { return JsonSerializer.Serialize<HelperMessage>(r, IpcSerializer.Options); }
+        catch (Exception) { return r.GetType().Name; }
+    }
+
+    private static void TryCancel(CancellationTokenSource cts)
+    {
+        try { cts.Cancel(); } catch (ObjectDisposedException) { }
+    }
+
+    private async Task WriteLoopAsync(CancellationTokenSource session)
+    {
+        try
+        {
+            await foreach (var message in _outbound.Reader.ReadAllAsync().ConfigureAwait(false))
+            {
+                if (message is ProgressMessage) Interlocked.Decrement(ref _queuedProgress);
+                var body = IpcSerializer.Serialize(message);
+                if (body.Length > IpcConstants.MaxFrameBytes)
+                    body = IpcSerializer.Serialize(new ErrorMessage(IpcErrorCode.Failed, "Result is too large to send.") { Id = message.Id });
+                await FrameCodec.WriteFrameAsync(_stream, body, IpcConstants.MaxFrameBytes, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException)
+        {
+            // Client went away: stop reading too, which cancels whatever is still running.
+            try { session.Cancel(); } catch (ObjectDisposedException) { }
+        }
+    }
+
+    private sealed class SessionProgress(HelperSession owner, long id) : IProgress<OperationProgress>
+    {
+        private readonly Lock _lock = new();
+        private long _lastSent;
+        private string? _lastStage;
+        private bool _closed;
+
+        public void Close()
+        {
+            lock (_lock) _closed = true;
+        }
+
+        public void Report(OperationProgress value)
+        {
+            var time = owner._server.Time;
+            lock (_lock)
+            {
+                if (_closed) return;
+                var now = time.GetTimestamp();
+                var final = value.Fraction >= 1.0;
+                var stageChanged = !string.Equals(value.Stage, _lastStage, StringComparison.Ordinal);
+                if (!final && !stageChanged && _lastSent != 0 && time.GetElapsedTime(_lastSent, now) < owner._options.ProgressInterval)
+                    return;
+                if (Interlocked.Increment(ref owner._queuedProgress) > owner._options.MaxQueuedProgress)
+                {
+                    Interlocked.Decrement(ref owner._queuedProgress);
+                    return;
+                }
+                _lastSent = now;
+                _lastStage = value.Stage;
+                var fraction = value.Fraction is { } f ? Math.Clamp(double.IsFinite(f) ? f : 0, 0, 1) : (double?)null;
+                owner.Reply(new ProgressMessage(fraction, Clip(value.Stage, 64), Clip(value.Detail, 512)) { Id = id });
+            }
+        }
+
+        private static string? Clip(string? s, int max) => s is null || s.Length <= max ? s : s[..max];
+    }
+}

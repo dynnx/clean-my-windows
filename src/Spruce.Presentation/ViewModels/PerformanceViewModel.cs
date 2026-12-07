@@ -1,0 +1,256 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Spruce.Presentation.Infrastructure;
+using Spruce.Presentation.Models;
+using Spruce.Presentation.Services;
+
+namespace Spruce.Presentation.ViewModels;
+
+public sealed partial class PerformanceViewModel : ModuleViewModelBase
+{
+    public PerformanceViewModel(ModuleContext context) : base(ModuleId.Performance, context)
+    {
+        Optimization = new OptimizationViewModel(context.Services.Performance, context.Sound);
+        Maintenance = new MaintenanceViewModel(context.Services.Performance, context.Sound, context.Clock);
+        Presets = new PresetsViewModel(context.Services.Performance, context.Sound);
+    }
+
+    public override IReadOnlyList<TabItem> Tabs { get; } =
+        [new("", "Overview"), new("optimization", "Optimization"), new("maintenance", "Maintenance"), new("presets", "Presets")];
+
+    public OptimizationViewModel Optimization { get; }
+    public MaintenanceViewModel Maintenance { get; }
+    public PresetsViewModel Presets { get; }
+
+    protected override Task OnTabSelectedAsync(string tab) => tab switch
+    {
+        "optimization" => Optimization.LoadAsync(),
+        "maintenance" => Maintenance.LoadAsync(),
+        "presets" => Presets.LoadAsync(),
+        _ => Task.CompletedTask,
+    };
+}
+
+public sealed partial class StartupItemViewModel : ObservableObject
+{
+    private readonly OptimizationViewModel _owner;
+    private bool _suppress;
+
+    internal StartupItemViewModel(StartupItem model, OptimizationViewModel owner)
+    {
+        Model = model;
+        _owner = owner;
+        _suppress = true;
+        IsEnabled = model.Enabled;
+        _suppress = false;
+    }
+
+    public StartupItem Model { get; }
+    public string Name => Model.Name;
+    public string Publisher => Model.Publisher;
+    public string Location => Model.Location;
+    public StartupImpact Impact => Model.Impact;
+    public string ImpactText => Model.Impact switch { StartupImpact.High => "High impact", StartupImpact.Medium => "Medium impact", StartupImpact.Low => "Low impact", _ => "No impact" };
+
+    [ObservableProperty] public partial bool IsEnabled { get; set; }
+    [ObservableProperty] public partial bool IsBusy { get; set; }
+
+    partial void OnIsEnabledChanged(bool value)
+    {
+        if (!_suppress) _ = _owner.SetEnabledAsync(this, value);
+    }
+
+    internal void Revert(bool value)
+    {
+        _suppress = true;
+        IsEnabled = value;
+        _suppress = false;
+    }
+}
+
+public sealed partial class OptimizationViewModel(IPerformanceService service, ISoundService sound) : ObservableObject
+{
+    public ObservableCollection<StartupItemViewModel> StartupItems { get; } = [];
+    public ObservableCollection<HeavyConsumer> HeavyConsumers { get; } = [];
+
+    [ObservableProperty] public partial bool IsLoading { get; set; }
+    [ObservableProperty] public partial string? Message { get; set; }
+
+    public int EnabledStartupCount => StartupItems.Count(s => s.IsEnabled);
+    public string StartupSummary => $"{Format.Plural(EnabledStartupCount, "app")} start with Windows";
+
+    public async Task LoadAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            var items = await service.GetStartupItemsAsync(CancellationToken.None);
+            StartupItems.Clear();
+            foreach (var i in items.OrderByDescending(i => i.Impact)) StartupItems.Add(new StartupItemViewModel(i, this));
+            await RefreshConsumersAsync();
+        }
+        catch (Exception e) { Message = e.Message; }
+        finally
+        {
+            IsLoading = false;
+            OnPropertyChanged(nameof(EnabledStartupCount));
+            OnPropertyChanged(nameof(StartupSummary));
+        }
+    }
+
+    [RelayCommand]
+    public async Task RefreshConsumersAsync()
+    {
+        var list = await service.GetHeavyConsumersAsync(CancellationToken.None);
+        HeavyConsumers.Clear();
+        foreach (var c in list.OrderByDescending(c => c.CpuPercent)) HeavyConsumers.Add(c);
+    }
+
+    internal async Task SetEnabledAsync(StartupItemViewModel item, bool enabled)
+    {
+        item.IsBusy = true;
+        sound.Play(SoundEvent.Toggle);
+        try { await service.SetStartupEnabledAsync(item.Model.Id, enabled, CancellationToken.None); }
+        catch (Exception e)
+        {
+            item.Revert(!enabled);
+            Message = e.Message;
+            sound.Play(SoundEvent.Error);
+        }
+        finally
+        {
+            item.IsBusy = false;
+            OnPropertyChanged(nameof(EnabledStartupCount));
+            OnPropertyChanged(nameof(StartupSummary));
+        }
+    }
+
+    [RelayCommand]
+    private async Task QuitAsync(HeavyConsumer? c)
+    {
+        if (c is null) return;
+        try
+        {
+            await service.QuitProcessAsync(c.ProcessId, CancellationToken.None);
+            HeavyConsumers.Remove(c);
+            Message = $"Quit {c.Name}.";
+        }
+        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+    }
+}
+
+public sealed partial class MaintenanceViewModel(IPerformanceService service, ISoundService sound, IClock clock) : ObservableObject
+{
+    public ObservableCollection<Selectable<MaintenanceTask>> Tasks { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand))]
+    public partial bool IsRunning { get; set; }
+
+    [ObservableProperty] public partial double Progress { get; set; }
+    [ObservableProperty] public partial string? Message { get; set; }
+    [ObservableProperty] public partial bool RestartNeeded { get; set; }
+
+    public static string LastRunText(MaintenanceTask t, DateTimeOffset now) => t.LastRun is { } d ? $"Last run {Format.Ago(d, now)}" : "Never run";
+    public string LastRunTextFor(MaintenanceTask t) => LastRunText(t, clock.Now);
+
+    public async Task LoadAsync()
+    {
+        if (Tasks.Count > 0) return;
+        try
+        {
+            foreach (var t in await service.GetMaintenanceTasksAsync(CancellationToken.None))
+            {
+                var row = new Selectable<MaintenanceTask>(t, t.Recommended);
+                row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(row.IsSelected)) RunCommand.NotifyCanExecuteChanged(); };
+                Tasks.Add(row);
+            }
+            RunCommand.NotifyCanExecuteChanged();
+        }
+        catch (Exception e) { Message = e.Message; }
+    }
+
+    private bool CanRun() => !IsRunning && Tasks.Any(t => t.IsSelected);
+
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private async Task RunAsync()
+    {
+        var picked = Tasks.Where(t => t.IsSelected).ToList();
+        IsRunning = true;
+        foreach (var t in picked) { t.Progress = 0; t.Status = "Waiting"; }
+        sound.Play(SoundEvent.Sweep);
+        try
+        {
+            var r = await service.RunMaintenanceAsync(picked.Select(t => t.Model.Id).ToList(), new UiProgress<RunProgress>(p =>
+            {
+                var row = picked.FirstOrDefault(t => t.Model.Id == p.CardKey);
+                if (row is null) return;
+                row.Progress = p.Fraction;
+                row.Status = p.Fraction >= 1 ? "Done" : "Running";
+                Progress = picked.Average(t => t.Progress);
+            }), CancellationToken.None);
+            var now = clock.Now;
+            foreach (var t in picked) { t.Model = t.Model with { LastRun = now }; t.Status = "Done"; t.IsSelected = false; }
+            RestartNeeded = r.RestartNeeded;
+            Message = $"Ran {Format.Plural(r.Succeeded, "task")}." + (r.RestartNeeded ? " Restart to finish." : "");
+            sound.Play(SoundEvent.Done);
+        }
+        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        finally { IsRunning = false; }
+    }
+}
+
+public sealed partial class PresetsViewModel(IPerformanceService service, ISoundService sound) : ObservableObject
+{
+    public ObservableCollection<PerformancePreset> Presets { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial PerformancePreset? SelectedPreset { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial bool IsApplying { get; set; }
+
+    /// <summary>Apply pressed once: show the confirmation sheet listing what will change.</summary>
+    [ObservableProperty] public partial bool IsConfirming { get; set; }
+    [ObservableProperty] public partial double Progress { get; set; }
+    [ObservableProperty] public partial string? Message { get; set; }
+    [ObservableProperty] public partial bool RestartNeeded { get; set; }
+
+    public async Task LoadAsync()
+    {
+        if (Presets.Count > 0) return;
+        try
+        {
+            foreach (var p in await service.GetPresetsAsync(CancellationToken.None)) Presets.Add(p);
+            SelectedPreset ??= Presets.FirstOrDefault();
+        }
+        catch (Exception e) { Message = e.Message; }
+    }
+
+    private bool CanApply() => SelectedPreset is not null && !IsApplying;
+
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    private async Task ApplyAsync()
+    {
+        if (SelectedPreset is null) return;
+        if (!IsConfirming) { IsConfirming = true; sound.Play(SoundEvent.Open); return; }
+        IsConfirming = false;
+        IsApplying = true;
+        sound.Play(SoundEvent.Sweep);
+        try
+        {
+            var r = await service.ApplyPresetAsync(SelectedPreset.Id, new UiProgress<double>(p => Progress = p), CancellationToken.None);
+            RestartNeeded = r.RestartNeeded || SelectedPreset.RestartAfter;
+            Message = $"{SelectedPreset.Name} applied: {Format.Plural(r.Succeeded, "change")}." + (RestartNeeded ? " Restart to finish." : "");
+            sound.Play(SoundEvent.Done);
+        }
+        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        finally { IsApplying = false; Progress = 0; }
+    }
+
+    [RelayCommand]
+    private void CancelConfirm() { IsConfirming = false; sound.Play(SoundEvent.Close); }
+}

@@ -1,0 +1,403 @@
+using Spruce.Core.Abstractions;
+using Spruce.Core.Catalog;
+using Spruce.Core.Journal;
+
+namespace Spruce.Core.Engine;
+
+internal enum StepClass { On, Off, Ignore, Unknown }
+
+/// <summary>Per-step-type capture, classification, apply and restore. All system access goes through SystemAccess.</summary>
+internal static class StepOps
+{
+    // ── capture ──
+
+    public static StepState Capture(TweakStep step, SystemAccess sys) => step switch
+    {
+        RegistryStep r => CaptureValue(sys.Registry, r.Hive, r.Path, r.Name),
+        RegistryKeyStep k => CaptureKey(sys.Registry, k.Hive, k.Path),
+        ServiceStep s => new ServiceState(s.Name, sys.Services.GetStartup(s.Name), SafeIsRunning(sys.Services, s.Name)),
+        ScheduledTaskStep t => new TaskState(t.Path, sys.Tasks.IsEnabled(t.Path)),
+        AppxStep a => CaptureAppx(sys.Appx, a.Package),
+        CommandStep c => new CommandState(c.File, c.Args, c.UndoArgs, c.TimeoutSeconds),
+        _ => throw new NotSupportedException($"Unknown step type {step.GetType().Name}"),
+    };
+
+    private static bool SafeIsRunning(IServiceControl svc, string name) =>
+        svc.GetStartup(name) is not null && svc.IsRunning(name);
+
+    public static RegistryValueState CaptureValue(IRegistry reg, RegHive hive, string path, string name)
+    {
+        var missing = TopMissingKey(reg, hive, path);
+        var v = missing is null ? reg.GetValue(hive, path, name) : null;
+        return new RegistryValueState(hive, path, name, v is null ? null : RegValueData.From(v), missing);
+    }
+
+    public static RegistryKeyState CaptureKey(IRegistry reg, RegHive hive, string path)
+    {
+        var missing = TopMissingKey(reg, hive, path);
+        if (missing is not null) return new RegistryKeyState(hive, path, false, null, missing);
+        var dv = reg.GetValue(hive, path, "");
+        return new RegistryKeyState(hive, path, true, dv is null ? null : RegValueData.From(dv), null, CaptureTree(reg, hive, path));
+    }
+
+    /// <summary>Keys the catalogue adds or removes hold a handful of entries. A tree bigger than this is refused (the step
+    /// then fails without changing anything) rather than journaled in part.</summary>
+    public const int MaxTreeKeys = 2000;
+
+    /// <summary>The key and everything below it, parents first.</summary>
+    public static IReadOnlyList<RegKeySnapshot> CaptureTree(IRegistry reg, RegHive hive, string path)
+    {
+        var result = new List<RegKeySnapshot>();
+        var queue = new Queue<string>();
+        queue.Enqueue("");
+        while (queue.Count > 0)
+        {
+            var rel = queue.Dequeue();
+            if (result.Count >= MaxTreeKeys)
+                throw new InvalidOperationException($@"{hive}\{path} holds more than {MaxTreeKeys} keys; Spruce won't change a key it can't fully record.");
+            var full = rel.Length == 0 ? path : path.TrimEnd('\\') + "\\" + rel;
+            var values = new List<RegNamedValue>();
+            foreach (var name in reg.GetValueNames(hive, full).Order(StringComparer.OrdinalIgnoreCase))
+                if (reg.GetValue(hive, full, name) is { } v) values.Add(new RegNamedValue(name, RegValueData.From(v)));
+            result.Add(new RegKeySnapshot(rel, values));
+            foreach (var child in reg.GetSubKeyNames(hive, full).Order(StringComparer.OrdinalIgnoreCase))
+                queue.Enqueue(rel.Length == 0 ? child : rel + "\\" + child);
+        }
+        return result;
+    }
+
+    private static void RestoreTree(IRegistry reg, RegHive hive, string path, IReadOnlyList<RegKeySnapshot> tree)
+    {
+        foreach (var node in tree)
+        {
+            var full = node.SubPath.Length == 0 ? path : path.TrimEnd('\\') + "\\" + node.SubPath;
+            if (!reg.KeyExists(hive, full)) reg.CreateKey(hive, full);
+            foreach (var v in node.Values) reg.SetValue(hive, full, v.Name, v.Value.ToRegValue());
+        }
+    }
+
+    private static AppxState CaptureAppx(IAppxPackages appx, string package)
+    {
+        var matches = appx.ListInstalled().Where(p => string.Equals(p.Name, package, StringComparison.OrdinalIgnoreCase)).ToList();
+        return new AppxState(package, matches.Count > 0, matches.Count > 0 ? matches : null);
+    }
+
+    /// <summary>The top-most key on the path that doesn't exist yet, or null when the full path exists.</summary>
+    public static string? TopMissingKey(IRegistry reg, RegHive hive, string path)
+    {
+        var parts = path.Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 1; i <= parts.Length; i++)
+        {
+            var prefix = string.Join('\\', parts.Take(i));
+            if (!reg.KeyExists(hive, prefix)) return prefix;
+        }
+        return null;
+    }
+
+    // ── classify ──
+
+    public static StepClass Classify(TweakStep step, StepState state)
+    {
+        switch (step, state)
+        {
+            case (RegistryStep r, RegistryValueState v):
+                var want = RegValueData.From(RegValues.FromJson(r.ValueKind, r.Value));
+                return want.SameAs(v.Value) ? StepClass.On : StepClass.Off;
+            case (RegistryKeyStep k, RegistryKeyState ks):
+                return ks.Exists == k.Present ? StepClass.On : StepClass.Off;
+            case (ServiceStep s, ServiceState ss):
+                if (ss.Startup is null) return StepClass.Ignore;
+                return ss.Startup == s.Startup ? StepClass.On : StepClass.Off;
+            case (ScheduledTaskStep t, TaskState ts):
+                if (ts.Enabled is null) return StepClass.Ignore;
+                return ts.Enabled == t.Enabled ? StepClass.On : StepClass.Off;
+            case (AppxStep, AppxState a):
+                return a.Present ? StepClass.Off : StepClass.On;
+            case (CommandStep, _):
+                return StepClass.Unknown;
+            default:
+                return StepClass.Unknown;
+        }
+    }
+
+    public static bool IsOnState(TweakStep step, StepState state) => Classify(step, state) == StepClass.On;
+
+    // ── describe (journal + UI) ──
+
+    public static string Describe(TweakStep step, bool turnOn) => step switch
+    {
+        RegistryStep r => turnOn
+            ? $"Set {r.Hive}\\{r.Path}\\{r.Name} = {RegValues.Describe(RegValues.FromJson(r.ValueKind, r.Value))}"
+            : $"Turn off {r.Hive}\\{r.Path}\\{r.Name}",
+        RegistryKeyStep k => (k.Present == turnOn ? "Create key " : "Delete key ") + $"{k.Hive}\\{k.Path}",
+        ServiceStep s => turnOn ? $"Service {s.Name} → {s.Startup}{(s.StopNow ? ", stop" : "")}" : $"Service {s.Name} → previous startup",
+        ScheduledTaskStep t => $"Task {t.Path} → {((turnOn ? t.Enabled : !t.Enabled) ? "enabled" : "disabled")}",
+        AppxStep a => turnOn ? $"Remove app {a.Package}" : $"Reinstall app {a.Package}",
+        CommandStep c => turnOn ? $"Run {c.File} {string.Join(' ', c.Args)}" : $"Run {c.File} {string.Join(' ', c.UndoArgs ?? [])}",
+        _ => step.GetType().Name,
+    };
+
+    // ── apply ──
+
+    /// <summary>Puts the step into its ON state.</summary>
+    public static async Task ApplyOnAsync(TweakStep step, SystemAccess sys, CancellationToken ct)
+    {
+        switch (step)
+        {
+            case RegistryStep r:
+                sys.Registry.SetValue(r.Hive, r.Path, r.Name, RegValues.FromJson(r.ValueKind, r.Value));
+                break;
+            case RegistryKeyStep k:
+                if (k.Present) CreateKeyWithDefault(sys.Registry, k);
+                else sys.Registry.DeleteKey(k.Hive, k.Path);
+                break;
+            case ServiceStep s:
+                if (sys.Services.GetStartup(s.Name) is null) break; // not installed on this PC: nothing to do
+                sys.Services.SetStartup(s.Name, s.Startup);
+                if (s.StopNow && sys.Services.IsRunning(s.Name)) sys.Services.Stop(s.Name);
+                break;
+            case ScheduledTaskStep t:
+                if (sys.Tasks.IsEnabled(t.Path) is null) break;
+                sys.Tasks.SetEnabled(t.Path, t.Enabled);
+                break;
+            case AppxStep a:
+                if (sys.Appx.ListInstalled().Any(p => string.Equals(p.Name, a.Package, StringComparison.OrdinalIgnoreCase)))
+                    sys.Appx.Remove(a.Package, alsoDeprovision: false); // stays re-installable for this user and new users
+                break;
+            case CommandStep c:
+                await RunCommandAsync(sys, c.File, c.Args, c.TimeoutSeconds, ct).ConfigureAwait(false);
+                break;
+            default:
+                throw new NotSupportedException(step.GetType().Name);
+        }
+    }
+
+    /// <summary>
+    /// Puts the step into its OFF state: the prior state Spruce recorded when it turned the step on, otherwise
+    /// OffValue / OffDelete when the catalogue says so, otherwise a cautious inverse.
+    /// </summary>
+    public static async Task ApplyOffAsync(TweakStep step, StepState? journalPrior, SystemAccess sys, CancellationToken ct)
+    {
+        if (step is CommandStep c)
+        {
+            if (c.UndoArgs is null)
+                throw new InvalidOperationException("This change can't be turned off on its own. Use the restore point made before it ran.");
+            await RunCommandAsync(sys, c.File, c.UndoArgs, c.TimeoutSeconds, ct).ConfigureAwait(false);
+            return;
+        }
+
+        // What was really there before Spruce changed it wins over the catalogue's generic OFF value: forcing an OFF
+        // value can be worse than the user's own setting (HVCI=1 on a PC whose drivers can't take it, location Allow
+        // over the user's Deny).
+        if (journalPrior is not null)
+        {
+            await RestoreAsync(journalPrior, ok: true, sys, ct, gentle: true).ConfigureAwait(false);
+            return;
+        }
+
+        switch (step)
+        {
+            case RegistryStep { OffValue: { } off } r:
+                sys.Registry.SetValue(r.Hive, r.Path, r.Name, RegValues.FromJson(r.ValueKind, off));
+                return;
+            case RegistryStep r:
+                // OffDelete, and Windows' default for almost every tweakable value (and every policy): "not set".
+                sys.Registry.DeleteValue(r.Hive, r.Path, r.Name);
+                return;
+            case RegistryKeyStep k:
+                if (k.Present) sys.Registry.DeleteKey(k.Hive, k.Path);
+                else CreateKeyWithDefault(sys.Registry, k);
+                return;
+            case ServiceStep s:
+                if (sys.Services.GetStartup(s.Name) is null) return;
+                // Without a recorded prior Spruce never changed this service (or the ON state was already Windows' own).
+                // Only a Disabled service is brought back, to Manual; nothing is ever promoted to Automatic by guesswork.
+                if (s.Startup == ServiceStartup.Disabled && sys.Services.GetStartup(s.Name) == ServiceStartup.Disabled)
+                    sys.Services.SetStartup(s.Name, ServiceStartup.Manual);
+                return;
+            case ScheduledTaskStep t:
+                if (sys.Tasks.IsEnabled(t.Path) is null) return;
+                sys.Tasks.SetEnabled(t.Path, !t.Enabled);
+                return;
+            case AppxStep a:
+                if (!sys.Appx.ListInstalled().Any(p => string.Equals(p.Name, a.Package, StringComparison.OrdinalIgnoreCase))
+                    && !await sys.Appx.ReinstallAsync(a.Package, ct).ConfigureAwait(false))
+                    throw new InvalidOperationException($"Couldn't reinstall {a.Package} from the Store.");
+                return;
+            default:
+                throw new NotSupportedException(step.GetType().Name);
+        }
+    }
+
+    private static void CreateKeyWithDefault(IRegistry reg, RegistryKeyStep k)
+    {
+        reg.CreateKey(k.Hive, k.Path);
+        if (k.DefaultValue is not null) reg.SetValue(k.Hive, k.Path, "", new RegValue(RegValueKind.String, k.DefaultValue));
+    }
+
+    private static async Task RunCommandAsync(SystemAccess sys, string file, IReadOnlyList<string> args, int timeoutSeconds, CancellationToken ct)
+    {
+        var exe = sys.Files.ExpandEnvironment(file);
+        var res = await sys.Processes.RunAsync(exe, args, TimeSpan.FromSeconds(Math.Max(1, timeoutSeconds)), ct).ConfigureAwait(false);
+        if (res.ExitCode != 0)
+        {
+            var msg = string.IsNullOrWhiteSpace(res.StdErr) ? res.StdOut : res.StdErr;
+            throw new InvalidOperationException($"{Path.GetFileName(exe.Replace('\\', '/'))} exited with code {res.ExitCode}{(string.IsNullOrWhiteSpace(msg) ? "" : ": " + msg.Trim())}");
+        }
+    }
+
+    /// <summary>Deletes keys from <paramref name="path"/> up to and including <paramref name="topCreated"/>, deepest first,
+    /// stopping at the first key that holds any value or subkey.</summary>
+    private static void PruneCreatedKeys(IRegistry reg, RegHive hive, string? path, string topCreated)
+    {
+        var top = topCreated.TrimEnd('\\');
+        for (var cur = path?.TrimEnd('\\'); !string.IsNullOrEmpty(cur); cur = WinParent(cur))
+        {
+            if (!cur.Equals(top, StringComparison.OrdinalIgnoreCase) && !cur.StartsWith(top + "\\", StringComparison.OrdinalIgnoreCase)) break;
+            if (reg.KeyExists(hive, cur))
+            {
+                if (reg.GetSubKeyNames(hive, cur).Count > 0 || reg.GetValueNames(hive, cur).Count > 0) break;
+                try { reg.DeleteKey(hive, cur); }
+                catch (ArgumentException) { break; } // the registry layer refuses broad keys: an empty one is left, harmlessly
+            }
+            if (cur.Equals(top, StringComparison.OrdinalIgnoreCase)) break;
+        }
+    }
+
+    private static bool SameTree(IReadOnlyList<RegKeySnapshot> a, IReadOnlyList<RegKeySnapshot> b)
+    {
+        if (a.Count != b.Count) return false;
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (!string.Equals(a[i].SubPath, b[i].SubPath, StringComparison.OrdinalIgnoreCase) || a[i].Values.Count != b[i].Values.Count) return false;
+            for (var j = 0; j < a[i].Values.Count; j++)
+                if (!string.Equals(a[i].Values[j].Name, b[i].Values[j].Name, StringComparison.OrdinalIgnoreCase) || !a[i].Values[j].Value.SameAs(b[i].Values[j].Value))
+                    return false;
+        }
+        return true;
+    }
+
+    private static string? WinParent(string path)
+    {
+        var i = path.TrimEnd('\\').LastIndexOf('\\');
+        return i <= 0 ? null : path[..i];
+    }
+
+    /// <summary>Whether the thing a step changed still looks the way the step left it (its recorded after-state).
+    /// False = someone changed it since (the user, Group Policy, another program or a later run). Null = can't tell.</summary>
+    public static bool? StillAsLeft(StepState after, SystemAccess sys)
+    {
+        switch (after)
+        {
+            case RegistryValueState a:
+                var now = CaptureValue(sys.Registry, a.Hive, a.Path, a.Name).Value;
+                return a.Value is null ? now is null : a.Value.SameAs(now);
+            case RegistryKeyState k:
+                return sys.Registry.KeyExists(k.Hive, k.Path) == k.Exists;
+            case ServiceState svc:
+                return sys.Services.GetStartup(svc.Name) == svc.Startup;
+            case TaskState t:
+                return sys.Tasks.IsEnabled(t.Path) == t.Enabled;
+            default:
+                return null;
+        }
+    }
+
+    // ── restore (undo) ──
+
+    /// <summary>Puts the system back to a recorded prior state. ok = the step's recorded outcome (null = unknown).
+    /// gentle = used when turning a toggle off long after it was applied: a key Spruce once created is left in place
+    /// (other values may live there by now) and only the value is removed. Undo uses the exact form.</summary>
+    public static async Task RestoreAsync(StepState prior, bool? ok, SystemAccess sys, CancellationToken ct, bool gentle = false, StepState? after = null)
+    {
+        switch (prior)
+        {
+            case RegistryValueState v:
+                if (v.MissingKeyFrom is not null && gentle)
+                {
+                    sys.Registry.DeleteValue(v.Hive, v.Path, v.Name);
+                }
+                else if (v.MissingKeyFrom is not null)
+                {
+                    // The key didn't exist: the change created it. Remove the value, then each key Spruce created, deepest
+                    // first, but only while it is empty: Group Policy, Intune or a later run may keep settings there now.
+                    sys.Registry.DeleteValue(v.Hive, v.Path, v.Name);
+                    PruneCreatedKeys(sys.Registry, v.Hive, v.Path, v.MissingKeyFrom);
+                }
+                else if (v.Value is null) sys.Registry.DeleteValue(v.Hive, v.Path, v.Name);
+                else sys.Registry.SetValue(v.Hive, v.Path, v.Name, v.Value.ToRegValue());
+                break;
+
+            case RegistryKeyState k:
+                if (k.Exists)
+                {
+                    if (!sys.Registry.KeyExists(k.Hive, k.Path)) sys.Registry.CreateKey(k.Hive, k.Path);
+                    if (k.Tree is not null) RestoreTree(sys.Registry, k.Hive, k.Path, k.Tree);
+                    if (k.DefaultValue is not null) sys.Registry.SetValue(k.Hive, k.Path, "", k.DefaultValue.ToRegValue());
+                    else sys.Registry.DeleteValue(k.Hive, k.Path, "");
+                }
+                else if (gentle)
+                {
+                    sys.Registry.DeleteKey(k.Hive, k.Path);
+                }
+                else
+                {
+                    // Undo of a key the step created: only if it still holds exactly what the step left there (its recorded
+                    // after-state), or, with no after-state, nothing beyond a (Default) value.
+                    if (sys.Registry.KeyExists(k.Hive, k.Path))
+                    {
+                        var unchanged = after is RegistryKeyState { Exists: true, Tree: { } leftTree }
+                            ? SameTree(leftTree, CaptureTree(sys.Registry, k.Hive, k.Path))
+                            : sys.Registry.GetSubKeyNames(k.Hive, k.Path).Count == 0 && sys.Registry.GetValueNames(k.Hive, k.Path).All(n => n.Length == 0);
+                        if (!unchanged)
+                            throw new InvalidOperationException($@"{k.Hive}\{k.Path} was left in place: other settings were added to it since.");
+                        sys.Registry.DeleteKey(k.Hive, k.Path);
+                    }
+                    if (k.MissingKeyFrom is not null) PruneCreatedKeys(sys.Registry, k.Hive, WinParent(k.Path), k.MissingKeyFrom);
+                }
+                break;
+
+            case ServiceState s:
+                if (s.Startup is null) break; // wasn't installed; nothing was changed
+                if (sys.Services.GetStartup(s.Name) is null) throw new InvalidOperationException($"Service {s.Name} is no longer installed.");
+                if (sys.Services.GetStartup(s.Name) != s.Startup) sys.Services.SetStartup(s.Name, s.Startup.Value);
+                if (s.Running && !sys.Services.IsRunning(s.Name)) sys.Services.Start(s.Name);
+                // Undo is exact: a service the change started (turning a toggle off restarts it) is stopped again.
+                else if (!s.Running && !gentle && sys.Services.IsRunning(s.Name)) sys.Services.Stop(s.Name);
+                break;
+
+            case TaskState t:
+                if (t.Enabled is null) break;
+                if (sys.Tasks.IsEnabled(t.Path) is null) throw new InvalidOperationException($"Task {t.Path} no longer exists.");
+                if (sys.Tasks.IsEnabled(t.Path) != t.Enabled) sys.Tasks.SetEnabled(t.Path, t.Enabled.Value);
+                break;
+
+            case AppxState a:
+                if (!a.Present)
+                {
+                    // Only turning a removal off reinstalls an app; undoing that removes it again (still re-installable).
+                    if (!gentle && sys.Appx.ListInstalled().Any(p => string.Equals(p.Name, a.Package, StringComparison.OrdinalIgnoreCase)))
+                        sys.Appx.Remove(a.Package, alsoDeprovision: false);
+                    break;
+                }
+                if (sys.Appx.ListInstalled().Any(p => string.Equals(p.Name, a.Package, StringComparison.OrdinalIgnoreCase))) break;
+                if (!await sys.Appx.ReinstallAsync(a.Package, ct).ConfigureAwait(false))
+                    throw new InvalidOperationException($"Couldn't reinstall {a.Package} from the Store.");
+                break;
+
+            case CommandState c:
+                if (c.AlreadyDone) break; // nothing was run: the target state was already there
+                if (ok == false) break; // the command failed, so there is nothing to reverse
+                if (ok is null)
+                    throw new InvalidOperationException($"Spruce stopped while {Path.GetFileName(c.File.Replace('\\', '/'))} was running, so it can't tell "
+                        + "whether it changed anything. It was not reversed blindly; use the restore point made before the run.");
+                if (c.ReverseArgs is null)
+                    throw new InvalidOperationException($"{c.File} {string.Join(' ', c.RanArgs)} can't be reversed. Use the restore point made before it ran.");
+                await RunCommandAsync(sys, c.File, c.ReverseArgs, c.TimeoutSeconds, ct).ConfigureAwait(false);
+                break;
+
+            default:
+                throw new NotSupportedException(prior.GetType().Name);
+        }
+    }
+}

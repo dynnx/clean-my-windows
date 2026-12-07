@@ -1,0 +1,458 @@
+[
+  {
+    "id": "look.dark-mode",
+    "module": "tweaks",
+    "group": "Look",
+    "name": "Use dark mode",
+    "description": "Windows and apps that follow the system theme switch to dark colours.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleDarkMode"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        "name": "AppsUseLightTheme",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        "name": "SystemUsesLightTheme",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "look.always-show-scrollbars",
+    "module": "tweaks",
+    "group": "Look",
+    "name": "Always show scrollbars",
+    "description": "Scrollbars stay visible instead of shrinking away when you're not using them.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleScrollbars"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Accessibility",
+        "name": "DynamicScrollbars",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "look.sign-in-blur-off",
+    "module": "tweaks",
+    "group": "Look",
+    "name": "Turn off the blur on the sign-in screen",
+    "description": "The sign-in screen shows your lock screen picture sharp instead of blurred.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleLoginBlur"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "DisableAcrylicBackgroundOnLogon",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "look.hide-settings-home",
+    "module": "tweaks",
+    "group": "Look",
+    "name": "Hide the Home page in Settings",
+    "description": "Settings opens straight to System instead of the Home page with account and Microsoft 365 cards.",
+    "risk": "safe",
+    "kind": "toggle",
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleHideSettingsHome"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+        "name": "SettingsPageVisibility",
+        "valueKind": "string",
+        "value": "hide:home",
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "input.mouse-acceleration-off",
+    "module": "tweaks",
+    "group": "Input",
+    "name": "Turn off mouse acceleration",
+    "description": "Turns off “Enhance pointer precision” so the pointer moves the same distance however fast you move the mouse.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleMouseAcceleration"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Mouse",
+        "name": "MouseSpeed",
+        "valueKind": "string",
+        "value": "0",
+        "offValue": "1"
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Mouse",
+        "name": "MouseThreshold1",
+        "valueKind": "string",
+        "value": "0",
+        "offValue": "6"
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Mouse",
+        "name": "MouseThreshold2",
+        "valueKind": "string",
+        "value": "0",
+        "offValue": "10"
+      }
+    ]
+  },
+  {
+    "id": "input.sticky-keys-shortcut-off",
+    "module": "tweaks",
+    "group": "Input",
+    "name": "Turn off the Sticky Keys shortcut",
+    "description": "Pressing Shift five times no longer asks to turn on Sticky Keys.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleSticky"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Accessibility\\StickyKeys",
+        "name": "Flags",
+        "valueKind": "string",
+        "value": "506",
+        "offValue": "510"
+      }
+    ]
+  },
+  {
+    "id": "input.numlock-on",
+    "module": "tweaks",
+    "group": "Input",
+    "name": "Turn on Num Lock at sign-in",
+    "description": "Num Lock is on when you sign in.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleNumLock"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Keyboard",
+        "name": "InitialKeyboardIndicators",
+        "valueKind": "string",
+        "value": "2",
+        "offValue": "0"
+      }
+    ]
+  },
+  {
+    "id": "snap.off",
+    "module": "tweaks",
+    "group": "Snap",
+    "name": "Turn off window snapping",
+    "description": "Dragging a window to a screen edge no longer resizes it.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleSnapWindow"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Desktop",
+        "name": "WindowArrangementActive",
+        "valueKind": "string",
+        "value": "0",
+        "offValue": "1"
+      }
+    ]
+  },
+  {
+    "id": "snap.layouts-flyout-off",
+    "module": "tweaks",
+    "group": "Snap",
+    "name": "Turn off snap layouts on the maximize button",
+    "description": "Hovering over the maximize button no longer shows the layout picker.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleSnapFlyout"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "EnableSnapAssistFlyout",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "snap.bar-off",
+    "module": "tweaks",
+    "group": "Snap",
+    "name": "Turn off snap layouts at the top of the screen",
+    "description": "Dragging a window to the top of the screen no longer shows the layout bar.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleSnapBar"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "EnableSnapBar",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "snap.suggestions-off",
+    "module": "tweaks",
+    "group": "Snap",
+    "name": "Turn off snap suggestions",
+    "description": "After snapping a window, Windows no longer suggests other windows to fill the space.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleSnapSuggestion"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "SnapAssist",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "system.verbose-logon",
+    "module": "tweaks",
+    "group": "Other",
+    "name": "Show detailed messages at sign-in and shutdown",
+    "description": "Shows what Windows is doing (“Applying group policy…”) instead of “Please wait”.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleVerboseLogon"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "VerboseStatus",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "system.detailed-bsod",
+    "module": "tweaks",
+    "group": "Other",
+    "name": "Show technical details on blue screens",
+    "description": "Stop errors show the error parameters instead of the sad face.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleDetailedBSoD"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+        "name": "DisplayParameters",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+        "name": "DisableEmoticon",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "system.utc-clock",
+    "module": "tweaks",
+    "group": "Other",
+    "name": "Keep the hardware clock in UTC (dual boot)",
+    "description": "Fixes the clock jumping by hours when you switch between Windows and Linux. Only for PCs that dual boot.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblUTC"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation",
+        "name": "RealTimeIsUniversal",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ],
+    "warning": "Only for PCs that also start Linux. On a PC that only runs Windows the clock is off by your time zone after a restart, which can break sign-in to work networks."
+  },
+  {
+    "id": "system.classic-alt-tab",
+    "module": "tweaks",
+    "group": "Other",
+    "name": "Show only windows in Alt+Tab",
+    "description": "Alt+Tab lists open windows only, without Microsoft Edge tabs.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblClassicAltTab"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "MultiTaskingAltTabFilter",
+        "valueKind": "dWord",
+        "value": 3,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "system.skip-lock-screen",
+    "module": "tweaks",
+    "group": "Other",
+    "name": "Skip the lock screen",
+    "description": "Starting or waking the PC goes straight to sign-in. Works on Pro, Enterprise and Education.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleLockScreen"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization",
+        "name": "NoLockScreen",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  }
+]

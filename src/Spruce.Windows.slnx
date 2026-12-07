@@ -1,0 +1,20 @@
+<!-- Everything in Spruce.slnx plus the WinUI app. Build this one on Windows; Spruce.slnx stays buildable on the Mac
+     (the app needs the Windows-only XAML/PRI/manifest tools). The app builds as x64 or ARM64 only. -->
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Project Path="Spruce.App/Spruce.App.csproj" />
+  <Project Path="Spruce.Catalog.Tests/Spruce.Catalog.Tests.csproj" />
+  <Project Path="Spruce.Client.Tests/Spruce.Client.Tests.csproj" />
+  <Project Path="Spruce.Client/Spruce.Client.csproj" />
+  <Project Path="Spruce.Core.Tests/Spruce.Core.Tests.csproj" />
+  <Project Path="Spruce.Core/Spruce.Core.csproj" />
+  <Project Path="Spruce.Helper/Spruce.Helper.csproj" />
+  <Project Path="Spruce.Ipc.Tests/Spruce.Ipc.Tests.csproj" />
+  <Project Path="Spruce.Ipc/Spruce.Ipc.csproj" />
+  <Project Path="Spruce.Presentation.Tests/Spruce.Presentation.Tests.csproj" />
+  <Project Path="Spruce.Presentation/Spruce.Presentation.csproj" />
+  <Project Path="Spruce.Windows/Spruce.Windows.csproj" />
+</Solution>

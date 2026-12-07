@@ -1,0 +1,326 @@
+[
+  {
+    "id": "maintenance.registry-periodic-backup",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Turn on automatic registry backups",
+    "description": "Windows again copies the registry hives to System32\\config\\RegBack during automatic maintenance, as before Windows 10 1803.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "FeatureRegBackup"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Configuration Manager",
+        "name": "EnablePeriodicBackup",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "maintenance.legacy-boot-menu",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Turn on the F8 boot menu",
+    "description": "Pressing F8 while the PC starts shows Advanced Boot Options (Safe Mode and others). Startup takes a moment longer.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "FeatureEnableLegacyRecovery"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\bcdedit.exe",
+        "args": [
+          "/set",
+          "{current}",
+          "bootmenupolicy",
+          "legacy"
+        ],
+        "undoArgs": [
+          "/set",
+          "{current}",
+          "bootmenupolicy",
+          "standard"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "maintenance.reset-network",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Reset network settings",
+    "description": "Resets Winsock and the TCP/IP stack and clears the DNS cache. Fixes many connection problems. Restart afterwards.",
+    "risk": "moderate",
+    "kind": "action",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "FixesNetwork"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\netsh.exe",
+        "args": [
+          "winsock",
+          "reset"
+        ]
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\netsh.exe",
+        "args": [
+          "int",
+          "ip",
+          "reset"
+        ]
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\ipconfig.exe",
+        "args": [
+          "/flushdns"
+        ]
+      }
+    ],
+    "warning": "Removes static IP addresses and custom DNS servers, and can remove VPN network entries. Write them down first if you set any."
+  },
+  {
+    "id": "maintenance.restart-audio",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Restart the sound service",
+    "description": "Restarts Windows Audio and its endpoint builder. Fixes sound that has stopped working.",
+    "risk": "safe",
+    "kind": "action",
+    "source": {
+      "repo": "vukilis",
+      "id": "FixesSound"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "Restart-Service -Name Audiosrv, AudioEndpointBuilder -Force"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "maintenance.registry-backup",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Back up the registry now",
+    "description": "Exports HKLM\\SOFTWARE and HKLM\\SYSTEM to %ProgramData%\\Spruce\\RegistryBackup, which only administrators can open. The 5 newest backups are kept.",
+    "risk": "safe",
+    "kind": "action",
+    "source": {
+      "repo": "vukilis",
+      "id": "RegistryBackup"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; $r=Join-Path $env:ProgramData 'Spruce\\RegistryBackup'; md -Force $r | Out-Null; icacls $r /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }; $d=Join-Path $r (Get-Date -Format yyyyMMdd-HHmmss); md $d | Out-Null; foreach ($k in 'SOFTWARE','SYSTEM') { reg.exe export \"HKLM\\$k\" (Join-Path $d \"$k.reg\") /y | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE } }; dir -LiteralPath $r -Directory | sort Name -Descending | select -Skip 5 | Remove-Item -Recurse -Force; exit 0"
+        ],
+        "timeoutSeconds": 900
+      }
+    ]
+  },
+  {
+    "id": "maintenance.flush-dns",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Flush the DNS cache",
+    "description": "Clears stored name lookups, which helps when a site moved or won't load.",
+    "risk": "safe",
+    "kind": "action",
+    "needsAdmin": true,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\ipconfig.exe",
+        "args": [
+          "/flushdns"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "maintenance.system-file-check",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Check and repair system files",
+    "description": "Runs System File Checker (sfc /scannow), which replaces damaged Windows files. Takes 10–30 minutes.",
+    "risk": "safe",
+    "kind": "action",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\sfc.exe",
+        "args": [
+          "/scannow"
+        ],
+        "timeoutSeconds": 3600
+      }
+    ]
+  },
+  {
+    "id": "maintenance.repair-image",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Repair the Windows image",
+    "description": "Runs DISM /RestoreHealth, which fixes the component store that System File Checker repairs from. Needs internet.",
+    "risk": "safe",
+    "kind": "action",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\dism.exe",
+        "args": [
+          "/Online",
+          "/Cleanup-Image",
+          "/RestoreHealth"
+        ],
+        "timeoutSeconds": 3600
+      }
+    ]
+  },
+  {
+    "id": "maintenance.rebuild-icon-cache",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Rebuild the icon cache",
+    "description": "Refreshes Windows' stored icons, which fixes blank or wrong file icons.",
+    "risk": "safe",
+    "kind": "action",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\ie4uinit.exe') -show"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "maintenance.optimize-drives",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Optimize drives",
+    "description": "Trims SSDs and defragments hard drives, the same as Windows' Optimize Drives tool.",
+    "risk": "safe",
+    "kind": "action",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\defrag.exe",
+        "args": [
+          "/C",
+          "/O",
+          "/H"
+        ],
+        "timeoutSeconds": 7200
+      }
+    ]
+  },
+  {
+    "id": "maintenance.scan-disk",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Scan the system drive for errors",
+    "description": "Runs an online check of the system drive's file system. Problems it can't fix online are queued for the next restart.",
+    "risk": "safe",
+    "kind": "action",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\chkdsk.exe') $env:SystemDrive /scan; exit $LASTEXITCODE"
+        ],
+        "timeoutSeconds": 3600
+      }
+    ]
+  },
+  {
+    "id": "maintenance.reset-windows-update",
+    "module": "performance",
+    "group": "Maintenance",
+    "name": "Repair Windows Update",
+    "description": "Stops the update services, renames the update download cache and catroot2 so Windows rebuilds them, and starts the services again.",
+    "risk": "moderate",
+    "kind": "action",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; $s='wuauserv','bits','cryptsvc'; try { Stop-Service -Name $s -Force; $t=Get-Date -Format yyyyMMddHHmmss; Rename-Item -LiteralPath (Join-Path $env:SystemRoot 'SoftwareDistribution') -NewName ('SoftwareDistribution.bak-' + $t); Rename-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\\catroot2') -NewName ('catroot2.bak-' + $t) } catch { Start-Service -Name $s -ErrorAction SilentlyContinue; Write-Error $_ -ErrorAction Continue; exit 1 }; Start-Service -Name $s; exit 0"
+        ],
+        "timeoutSeconds": 600
+      }
+    ]
+  }
+]

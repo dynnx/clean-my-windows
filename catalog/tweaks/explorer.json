@@ -1,0 +1,593 @@
+[
+  {
+    "id": "explorer.auto-folder-discovery-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Turn off automatic folder type detection",
+    "description": "File Explorer stops guessing a folder's type (Pictures, Music) from its contents, which makes large folders open faster.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblExplorerAutoDiscovery"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell",
+        "name": "FolderType",
+        "valueKind": "string",
+        "value": "NotSpecified",
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.show-extensions",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show file extensions",
+    "description": "Shows endings such as .exe and .pdf on file names.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleExt"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "HideFileExt",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.show-hidden-files",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show hidden files and folders",
+    "description": "File Explorer lists hidden files and folders, dimmed.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleHiddenFiles"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Hidden",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 2
+      }
+    ]
+  },
+  {
+    "id": "explorer.remove-home",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Remove Home from File Explorer",
+    "description": "Removes Home from the navigation pane and opens File Explorer to This PC.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "explorer",
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "DblRemoveHome"
+    },
+    "presets": [
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registryKey",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",
+        "present": false,
+        "defaultValue": "CLSID_MSGraphHomeFolder"
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "LaunchTo",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.remove-gallery",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Remove Gallery from File Explorer",
+    "description": "Removes Gallery from the navigation pane.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "explorer",
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "DblRemoveGallery"
+    },
+    "presets": [
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registryKey",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}",
+        "present": false,
+        "defaultValue": "{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}"
+      }
+    ]
+  },
+  {
+    "id": "explorer.file-copy-details",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Always show details when copying files",
+    "description": "The copy and move dialog opens with the speed graph and file details expanded.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\OperationStatusManager",
+        "name": "EnthusiastMode",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.long-paths",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Allow long file paths",
+    "description": "Apps that support it can use paths longer than 260 characters. File Explorer itself keeps the old limit.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleLongPaths"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "LongPathsEnabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.open-to-this-pc",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Open File Explorer to This PC",
+    "description": "New File Explorer windows open on This PC instead of Home or Quick access.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "LaunchTo",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.full-path-title",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show the full path in the title bar",
+    "description": "File Explorer shows the whole folder path in its title.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CabinetState",
+        "name": "FullPath",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.show-empty-drives",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show empty drives",
+    "description": "Card readers and drives with no media stay visible in This PC.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "HideDrivesWithNoMedia",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.show-protected-files",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show protected operating system files",
+    "description": "Shows files Windows marks as system files, such as desktop.ini. Deleting them can break things.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowSuperHidden",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.item-checkboxes",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Use check boxes to select items",
+    "description": "Each file gets a check box, which makes selecting several files easy with a mouse or touch.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "AutoCheckSelect",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.recent-files-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide recent files and frequent folders in Home",
+    "description": "Home and Quick access stop listing files and folders you used recently.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "name": "ShowRecent",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "name": "ShowFrequent",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.separate-process",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Open folder windows in a separate process",
+    "description": "A crash in one File Explorer window no longer takes down the taskbar and other windows. Uses a little more memory.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "SeparateProcess",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.compact-view",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Use compact view",
+    "description": "Reduces the space between items in File Explorer.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "UseCompactMode",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.sync-provider-ads-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide OneDrive and sync provider notices",
+    "description": "File Explorer stops showing banners that promote OneDrive and other sync providers.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowSyncProviderNotifications",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.no-shortcut-suffix",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Don't add “- Shortcut” to new shortcuts",
+    "description": "New shortcuts keep the original file's name.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\NamingTemplates",
+        "name": "ShortcutNameTemplate",
+        "valueKind": "string",
+        "value": "%s.lnk",
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.desktop-this-pc",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show This PC on the desktop",
+    "description": "Adds the This PC icon to the desktop.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+        "name": "{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.autoplay-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Turn off AutoPlay",
+    "description": "Inserting a USB drive, card or disc no longer opens a pop-up or starts anything.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\AutoplayHandlers",
+        "name": "DisableAutoplay",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.nav-expand-current",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Expand the navigation pane to the open folder",
+    "description": "The navigation pane follows the folder you're in.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "NavPaneExpandToCurrentFolder",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.nav-all-folders",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show all folders in the navigation pane",
+    "description": "Shows the desktop, user folder, Control Panel and Recycle Bin in the navigation pane.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "NavPaneShowAllFolders",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.remove-3d-objects",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Remove 3D Objects from This PC (Windows 10)",
+    "description": "Removes the 3D Objects folder entry from This PC. The folder and its files stay on disk.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "os": {
+      "maxBuild": 19045
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registryKey",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{0DB7E03F-FC29-4DC6-9020-FF41B59E513A}",
+        "present": false
+      },
+      {
+        "type": "registryKey",
+        "hive": "hklm",
+        "path": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{0DB7E03F-FC29-4DC6-9020-FF41B59E513A}",
+        "present": false
+      }
+    ]
+  }
+]

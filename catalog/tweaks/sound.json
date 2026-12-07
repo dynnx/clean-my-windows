@@ -1,0 +1,123 @@
+[
+  {
+    "id": "sound.windows-sounds-off",
+    "module": "tweaks",
+    "group": "Sound",
+    "name": "Turn off Windows sounds",
+    "description": "Switches the sound scheme to No Sounds, so Windows stops playing sounds for events such as errors and new mail.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblWindowsSound"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "AppEvents\\Schemes",
+        "name": "",
+        "valueKind": "string",
+        "value": ".None",
+        "offValue": ".Default"
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "Get-ChildItem -LiteralPath 'HKCU:\\AppEvents\\Schemes\\Apps' -Recurse | Where-Object PSChildName -eq '.Current' | ForEach-Object { Set-ItemProperty -LiteralPath $_.PSPath -Name '(default)' -Value '' }"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "Get-ChildItem -LiteralPath 'HKCU:\\AppEvents\\Schemes\\Apps' -Recurse | Where-Object PSChildName -eq '.Default' | ForEach-Object { $v = (Get-ItemProperty -LiteralPath $_.PSPath).'(default)'; $c = Join-Path (Split-Path $_.PSPath) '.Current'; if (Test-Path -LiteralPath $c) { Set-ItemProperty -LiteralPath $c -Name '(default)' -Value $v } }"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sound.ducking-off",
+    "module": "tweaks",
+    "group": "Sound",
+    "name": "Don't lower other sounds during calls",
+    "description": "Windows stops turning down other apps' volume when it detects a call.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblAutoAdjustVolume"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Multimedia\\Audio",
+        "name": "UserDuckingPreference",
+        "valueKind": "dWord",
+        "value": 3,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "sound.startup-sound-off",
+    "module": "tweaks",
+    "group": "Sound",
+    "name": "Turn off the startup sound",
+    "description": "Windows stops playing its sound when the PC starts.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Authentication\\LogonUI\\BootAnimation",
+        "name": "DisableStartupSound",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "sound.voice-activation-off",
+    "module": "tweaks",
+    "group": "Sound",
+    "name": "Stop apps listening for voice keywords",
+    "description": "Apps can no longer listen for a voice keyword such as “Hey Cortana” in the background.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy",
+        "name": "LetAppsActivateWithVoice",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  }
+]

@@ -1,5 +1,7 @@
 <Solution>
   <Project Path="Spruce.Catalog.Tests/Spruce.Catalog.Tests.csproj" />
+  <Project Path="Spruce.Client.Tests/Spruce.Client.Tests.csproj" />
+  <Project Path="Spruce.Client/Spruce.Client.csproj" />
   <Project Path="Spruce.Core.Tests/Spruce.Core.Tests.csproj" />
   <Project Path="Spruce.Core/Spruce.Core.csproj" />
   <Project Path="Spruce.Helper/Spruce.Helper.csproj" />

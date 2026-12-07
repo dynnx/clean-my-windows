@@ -1,0 +1,123 @@
+# Spruce.Client
+
+Spruce.Client is the real implementation of every service interface in `src/Spruce.Presentation/Services`. It is a class library (`net10.0-windows10.0.19041.0`) that the WinUI app composes in place of `DemoServices`.
+
+- **Reads** run in-process, as the signed-in user, over Spruce.Core and Spruce.Windows. These are scans, lists, states and sizes.
+- **Changes to the machine** go to the elevated helper (SpruceHelper service) through `Spruce.Ipc.HelperClient` over the named pipe. These are tweaks, privacy, presets, features, built-in apps, admin junk, maintenance and Defender.
+- **Changes to the user's own files** run in-process, as the user. These are user junk, the Recycle Bin, clutter, Space Lens, startup entries in HKCU or the user's Startup folder, leftovers, winget, and Defender signature updates.
+
+## Composition
+
+```csharp
+var status = await HelperAvailability.DetectAsync();           // service query + real hello over the pipe
+if (status.UseDemo)
+{
+    services = DemoServices.Create(...);                       // show status.BannerText once
+}
+else
+{
+    var sc = new ServiceCollection().AddSpruceClient();        // or AddSpruceClient(new ClientOptions { ... })
+    services = sc.BuildServiceProvider().GetRequiredService<SpruceServices>();
+}
+```
+
+`AddSpruceClient` registers everything with `TryAdd`. If you register any of these first, your registration is used instead:
+
+- `ISettingsStore` (default: `JsonFileSettingsStore` at `%LocalAppData%\Spruce\settings.json`)
+- `IClock`
+- `ISoundService` (default: silent)
+- `TimeProvider`
+- `SystemServices` (default: `WindowsSystem.Create()`)
+- `IHelperConnection` (default: the pipe)
+- `ClientCatalog` (default: `<app>\catalog`)
+- `IRecycleMover` (default: `SHFileOperationW` with undo)
+- `IStandbyProbe` (default: WMI)
+
+## HelperAvailability
+
+`HelperAvailability.QueryService()` reads the `SpruceHelper` Windows service. `DetectAsync()` then exchanges hello on the pipe. `Evaluate(service, hello, error)` is the pure decision:
+
+| State | Meaning | Banner |
+|---|---|---|
+| Running | service running and hello answered | none; `IsAvailable` |
+| NotInstalled | no service | "helper isn't installed … Reinstall Spruce" |
+| Stopped | stopped, paused or disabled | "service is stopped … Start it in Services" |
+| Pending | starting or stopping | "helper is starting. Reopen Spruce in a moment." |
+| Unreachable | running, but the pipe failed or refused the caller | "couldn't reach its helper", or "a different version" on a version mismatch |
+
+`HelperStatus.Capabilities` comes from hello. `Has("trimStandby")` and similar checks let the UI hide what the helper can't do.
+
+## Helper connection and errors
+
+`HelperConnection` opens the pipe lazily and reconnects after a disconnect. Failures are mapped as follows:
+
+- Connect failures, `Disconnected` and `Unauthorized` become `HelperUnavailableException`, with text from `HelperErrors.UnavailableText`.
+- `RestorePointFailed` becomes `RestorePointFailedException`. Nothing was changed.
+- Other codes become an `InvalidOperationException` with a sentence for people (Busy, Expired, RateLimited, Unsupported, Internal). The helper's own message is kept for NotAllowed, NotFound and Failed.
+
+## Routing
+
+| Area | Read | Change |
+|---|---|---|
+| Junk, `needsAdmin: false` (%TEMP%, browser/app caches, Recycle Bin, user crash dumps) | in-process `JunkScanner` | in-process `JunkCleaner`; non-cache files held 7 days |
+| Junk, `needsAdmin: true` (Windows temp, update downloads, component store, system logs) | helper `scanJunk` (token) | helper `cleanJunk`, one call per run (the token is single-use, 30 min) |
+| Tweaks, privacy, presets, features, built-in app removal | helper `detectTweaks` | helper `applyTweaks`: journaled run, undo with `undoRun` |
+| Built-in app reinstall | | helper `reinstallAppx` |
+| Maintenance | catalog plus local last-run dates | helper `runMaintenance` (`maint.*`), `trimStandby`; catalog actions via `applyTweaks`; icon cache rebuilt in-process |
+| Defender | helper `defenderStatus` (falls back to in-process) | helper scan and remove threats; signature update in-process |
+| Startup | in-process | in-process (HKLM / all-users entries throw "needs admin") |
+| Apps, leftovers, winget updates and installs | in-process | in-process (the app's own uninstaller, winget) |
+| Clutter, Space Lens | in-process | Recycle Bin, in-process; only paths the last scan listed |
+| Free RAM | WMI standby counters | helper `trimStandby` |
+| History | `%LocalAppData%\Spruce\history.json` plus helper `listRuns` | see Undo |
+
+Why user junk isn't sent to the helper: the helper runs as SYSTEM, so `%LOCALAPPDATA%` and `%TEMP%` would expand to SYSTEM's profile.
+
+## Ids
+
+Review item ids carry their source:
+
+| Prefix | Item |
+|---|---|
+| `u:<ruleId>` | junk cleaned by the client |
+| `h:<helperItemId>` | junk cleaned by the helper |
+| `mt:<id>` | maintenance task |
+| `st:<id>` | startup item |
+| `up:<wingetId>` | app update |
+| `app:<id>` | installed app |
+| `bi:<tweakId>` | built-in app |
+| `pv:<tweakId>` | privacy item |
+| `f:<path>` | clutter or Space Lens file (must have been listed by the last scan) |
+
+Card keys:
+
+| Module | Keys |
+|---|---|
+| Cleanup | `junk`, `browsers`, `recycle` |
+| Smart Care | `cleanup`, `protection`, `performance`, `applications`, `clutter` |
+| Protection | `threats`, `privacy` |
+| Performance | `maintenance`, `startup` |
+| Applications | `updater`, `uninstaller`, `builtin` |
+| My Clutter | `large`, `duplicates`, `photos`, `downloads` |
+
+## Undo
+
+History entries record how they are undone (`UndoKind`):
+
+- `JournalRun`: entry id `run:<runId>`; the helper's `undoRun`. Runs that are in the journal but have no local line are merged into the list.
+- `HeldCleanup`: files go back from `%LocalAppData%\Spruce\Holding\<id>`. The full original path is kept in the held path (`C\Users\…`). A file whose place is taken stays held. Holds expire after 7 days.
+- `Startup`: re-enables or disables the entry.
+- `None`: Recycle Bin moves (restore from the Recycle Bin), deleted caches, uninstalls and updates.
+
+## Tests
+
+`src/Spruce.Client.Tests` runs on macOS. It drives the real `HelperSession` (framing, hello, validation) over an in-memory pipe with a fake handler, and uses `Spruce.Core.Tests` fakes for the machine.
+
+## Known gaps
+
+- `WinStartupItems` doesn't fill `Impact` and `WinInstalledApps` doesn't fill `LastUsed`. As a result, "high-impact startup" and "unused apps" are usually empty, and the uninstaller card falls back to "Installed apps" with no review.
+- The helper has no operations for: HKLM startup toggles, leftover removal outside the profile, Defender signature update, app uninstall and winget. These run as the user.
+- The helper's junk cleaner has no holding folder, so admin junk is deleted, not held.
+- `applyTweaks` with `ContinueWithoutRestorePoint` isn't offered in the UI. A failed restore point surfaces as `RestorePointFailedException`.
+- Defender's `EngineVersion` is shown as the definitions version. The detection time of a threat isn't reported, so "now" is shown.
+- Explorer-restart tweaks report `RestartNeeded = true`.

@@ -1,0 +1,384 @@
+using System.Numerics;
+using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.Geometry;
+using Microsoft.Graphics.Canvas.UI.Xaml;
+using Microsoft.UI;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Spruce.App.Controls;
+using Spruce.App.Infrastructure;
+using Spruce.App.Shell;
+using Spruce.Presentation.Infrastructure;
+using Spruce.Presentation.Models;
+using Spruce.Presentation.ViewModels;
+using Windows.UI;
+
+namespace Spruce.App.Pages;
+
+/// <summary>
+/// Space Lens (mockup 36–40): pick a drive and scan (landing), then a Win2D sunburst of the current folder —
+/// hover names a segment, click a folder to zoom in, click the centre to zoom out — with a breadcrumb, a side list
+/// of the folder's children with check boxes, and "Review and remove" (moves to the Recycle Bin after a confirmation).
+/// </summary>
+public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewModel vm, SheetHost sheets) : ModulePage(shell, vm, sheets)
+{
+    private ArtView? _art;
+    private Binder _rowBinder = new();
+
+    protected override FrameworkElement CreateOverview()
+    {
+        var root = new Grid();
+        var landing = Landing();
+        var map = Map();
+        root.Children.Add(landing);
+        root.Children.Add(map);
+        Binder.On(vm, nameof(SpaceLensViewModel.State), () =>
+        {
+            bool isMap = vm.State == LensState.Map;
+            landing.Visibility = Ui.Show(!isMap);
+            if (isMap && map.Visibility != Visibility.Visible) Motion.SlideIn(map, 12, 360);
+            map.Visibility = Ui.Show(isMap);
+            _art?.SetArt(vm.Descriptor.ArtKey, vm.State == LensState.Scanning ? "scanning" : null, Shell.IsHoliday);
+        });
+        BindConfirm(vm, nameof(SpaceLensViewModel.IsConfirmingRemove), () => vm.IsConfirmingRemove,
+            () => SheetHost.Confirm(Loc.T("LensRemoveTitle"), Loc.F("LensRemoveBody", vm.SelectedText),
+                vm.EffectiveSelection().Select(n => $"{n.Path}  ({n.SizeText})"), Loc.T("MoveToRecycleBin"),
+                () => vm.RemoveSelectedCommand.Execute(null), () => vm.CancelRemoveCommand.Execute(null), danger: true, icon: "trash"),
+            () => vm.CancelRemoveCommand.Execute(null));
+        MessageText(vm, nameof(SpaceLensViewModel.Message), () => vm.Message);
+        return root;
+    }
+
+    public override void OnShown()
+    {
+        if (_art is not null && vm.State == LensState.Idle) Motion.SpringFrom(_art, 0.92f, 0, _art.ArtSize / 2, _art.ArtSize / 2, 0.8f, 60);
+    }
+
+    // ---------------- landing / scanning ----------------
+
+    private StackPanel Landing()
+    {
+        _art = new ArtView(312) { HorizontalAlignment = HorizontalAlignment.Center };
+        _art.SetArt(vm.Descriptor.ArtKey, null, Shell.IsHoliday);
+        Binder.On(Shell, nameof(ShellViewModel.IsHoliday), () => _art.SetArt(vm.Descriptor.ArtKey, vm.State == LensState.Scanning ? "scanning" : null, Shell.IsHoliday));
+        var title = Ui.Title(vm.Descriptor.Title);
+        var sub = Ui.Sentence(vm.Descriptor.Sub);
+
+        var drives = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+        Binder.OnCollection(vm.Drives, () =>
+        {
+            drives.Children.Clear();
+            foreach (var d in vm.Drives) drives.Children.Add(DriveButton(d));
+        });
+        Binder.On(vm, nameof(SpaceLensViewModel.SelectedDrive), () =>
+        {
+            foreach (var b in drives.Children.OfType<Button>())
+            {
+                bool on = b.Tag is DriveSummary d && d == vm.SelectedDrive;
+                Ui.Style(b, on ? Ui.White(0.2) : Ui.White(0.08), on ? Ui.White(0.24) : Ui.White(0.13), Ui.White(0.1), Ui.White(1), on ? Ui.White(0.6) : Ui.White(0.12));
+            }
+        });
+
+        var button = new ScanButton { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
+        button.SetPalette(Module.Descriptor.PaletteFor(Shell.IsHoliday));
+        Binder.On(Shell, nameof(ShellViewModel.IsHoliday), () => button.SetPalette(Module.Descriptor.PaletteFor(Shell.IsHoliday)));
+        var ticker = Ui.Text("", 12.5, 0.72);
+        ticker.HorizontalAlignment = HorizontalAlignment.Center;
+        ticker.FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas");
+        ticker.MaxWidth = 560;
+        Binder.On(vm, [nameof(SpaceLensViewModel.State), nameof(SpaceLensViewModel.Progress), nameof(SpaceLensViewModel.Ticker)], () =>
+        {
+            bool scanning = vm.State == LensState.Scanning;
+            button.Command = scanning ? vm.StopCommand : vm.ScanCommand;
+            button.Label = scanning ? Loc.T("Stop") : Loc.T("Scan");
+            button.IsBusy = scanning;
+            button.SetProgress(scanning ? vm.Progress : 0);
+            ticker.Text = scanning ? vm.Ticker : vm.DriveUsageText ?? "";
+            drives.Visibility = Ui.Show(!scanning);
+        });
+        Binder.On(vm, nameof(SpaceLensViewModel.SelectedDrive), () => { if (vm.State != LensState.Scanning) ticker.Text = vm.DriveUsageText ?? ""; });
+
+        var s = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        s.Children.Add(_art);
+        s.Children.Add(title);
+        s.Children.Add(sub);
+        s.Children.Add(drives);
+        s.Children.Add(button);
+        s.Children.Add(ticker);
+        return s;
+    }
+
+    private Button DriveButton(DriveSummary d)
+    {
+        var s = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(12, 6, 14, 6) };
+        s.Children.Add(Icons.Create("disk", 18, Ui.White(0.95)));
+        s.Children.Add(Ui.Text($"{d.Label} ({d.Root.TrimEnd('\\')})", 13.5, 1, semibold: true));
+        s.Children.Add(Ui.Text(Loc.F("FreeOf", Format.Bytes(d.FreeBytes)), 12.5, 0.7));
+        var b = Ui.Plain(s, radius: 18);
+        b.BorderThickness = new Thickness(1);
+        b.Tag = d;
+        AutomationProperties.SetName(b, d.Label);
+        b.Click += (_, _) => vm.SelectedDrive = d;
+        return b;
+    }
+
+    // ---------------- map ----------------
+
+    private Grid Map()
+    {
+        var crumbs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        Binder.OnCollection(vm.Breadcrumb, () =>
+        {
+            crumbs.Children.Clear();
+            for (int i = 0; i < vm.Breadcrumb.Count; i++)
+            {
+                if (i > 0) crumbs.Children.Add(Icons.Create("chevR", 12, Ui.White(0.6)));
+                var n = vm.Breadcrumb[i];
+                var b = Ui.Plain(Ui.Text(n.Name, 13.5, i == vm.Breadcrumb.Count - 1 ? 1 : 0.75, semibold: i == vm.Breadcrumb.Count - 1), vm.NavigateToCommand, n, 8);
+                b.Padding = new Thickness(8, 4, 8, 4);
+                crumbs.Children.Add(b);
+            }
+        });
+        var rescan = Ui.Pill(Loc.T("ScanAgain"), PillKind.Ghost, vm.ScanCommand, "refresh", height: 30);
+        var head = Ui.Columns(Ui.Star(), Ui.Auto);
+        head.Children.Add(crumbs.At(0, 0));
+        head.Children.Add(rescan.At(0, 1));
+        head.Margin = new Thickness(0, 0, 0, 10);
+
+        var sunburst = new Sunburst(vm) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        var hover = Ui.Text("", 13, 0.9);
+        hover.HorizontalAlignment = HorizontalAlignment.Center;
+        Binder.On(vm, [nameof(SpaceLensViewModel.Hovered), nameof(SpaceLensViewModel.Current)], () =>
+        {
+            var n = vm.Hovered ?? vm.Current;
+            hover.Text = n is null ? "" : $"{n.Name} · {n.SizeText}";
+            sunburst.Invalidate();
+        });
+        var left = Ui.Rows(Ui.Star(), Ui.Auto);
+        left.Children.Add(sunburst.At(0));
+        left.Children.Add(hover.At(1));
+
+        // Side list: the current folder's children.
+        var items = new StackPanel { Spacing = 4 };
+        void Rebuild()
+        {
+            _rowBinder.Dispose();
+            _rowBinder = new Binder();
+            items.Children.Clear();
+            if (vm.Current is null) return;
+            foreach (var n in vm.Current.Children.Take(200)) items.Children.Add(NodeRow(n));
+            sunburst.Invalidate();
+        }
+        Binder? currentBinder = null;
+        Binder.On(vm, nameof(SpaceLensViewModel.Current), () =>
+        {
+            currentBinder?.Dispose();
+            currentBinder = new Binder();
+            if (vm.Current is { } c) currentBinder.On(c, nameof(SpaceNodeViewModel.Children), Rebuild);
+            else Rebuild();
+        });
+        Binder.Hook(() => { }, () => currentBinder?.Dispose());
+        var side = Ui.Card(Ui.Scroll(items), 18, 0.1, new Thickness(10));
+        side.Width = 340;
+
+        var body = Ui.Columns(Ui.Star(), Ui.Auto);
+        body.ColumnSpacing = 18;
+        body.Children.Add(left.At(0, 0));
+        body.Children.Add(side.At(0, 1));
+
+        var (bar, summary, _, buttons) = FooterBar();
+        buttons.Children.Add(Ui.Pill(Loc.T("ReviewAndRemove"), PillKind.Danger, vm.RemoveSelectedCommand, "trash", height: 34));
+        Binder.OnCollection(vm.SelectedItems, () =>
+        {
+            summary.Text = vm.SelectedItems.Count == 0 ? Loc.T("LensTickHint") : Loc.F("LensSelected", vm.SelectedText);
+            sunburst.Invalidate();
+        });
+
+        var g = Ui.Rows(Ui.Auto, Ui.Star(), Ui.Auto);
+        g.Padding = new Thickness(28, 0, 28, 20);
+        g.Children.Add(head.At(0));
+        g.Children.Add(body.At(1));
+        g.Children.Add(bar.At(2));
+        g.Visibility = Visibility.Collapsed;
+        return g;
+    }
+
+    private Grid NodeRow(SpaceNodeViewModel n)
+    {
+        var g = Ui.Columns(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
+        g.ColumnSpacing = 10;
+        g.Padding = new Thickness(4, 4, 8, 4);
+        g.Background = Ui.Transparent;
+        var check = new RoundCheck();
+        BindCheck(check, _rowBinder, n, nameof(SpaceNodeViewModel.IsSelected), () => n.IsSelected, v => n.IsSelected = v, n.Name);
+        g.Children.Add(check.At(0, 0));
+        g.Children.Add(Icons.Create(n.IsFolder ? "folder" : "file", 18, Ui.White(0.85)).At(0, 1));
+        var name = Ui.Plain(Ui.Text(n.Name, 13.5, 0.95), n.HasChildren ? vm.ZoomInCommand : null, n, 8);
+        name.Padding = new Thickness(4, 3, 4, 3);
+        name.HorizontalAlignment = HorizontalAlignment.Left;
+        g.Children.Add(name.At(0, 2));
+        var size = Ui.Text("", 12.5, 0.75);
+        size.VerticalAlignment = VerticalAlignment.Center;
+        _rowBinder.On(n, nameof(SpaceNodeViewModel.SizeBytes), () => size.Text = n.SizeText);
+        g.Children.Add(size.At(0, 3));
+        g.PointerEntered += (_, _) => vm.Hovered = n;
+        g.PointerExited += (_, _) => { if (vm.Hovered == n) vm.Hovered = null; };
+        return g;
+    }
+}
+
+/// <summary>The Win2D sunburst: three rings around the current folder, hit-tested by angle and radius.</summary>
+public sealed partial class Sunburst : UserControl
+{
+    private const int Rings = 3;
+    private const float TwoPi = MathF.PI * 2;
+    private readonly SpaceLensViewModel _vm;
+    private readonly CanvasControl _canvas = new();
+    private readonly List<(SpaceNodeViewModel Node, int Depth, float Start, float Sweep)> _segments = [];
+    private float _cx, _cy, _r0, _ring;
+
+    public Sunburst(SpaceLensViewModel vm)
+    {
+        _vm = vm;
+        _canvas.Draw += OnDraw;
+        _canvas.PointerMoved += OnMoved;
+        _canvas.PointerExited += (_, _) => { if (_vm.Hovered is not null) _vm.Hovered = null; };
+        _canvas.Tapped += OnTapped;
+        _canvas.Unloaded += (_, _) => _canvas.RemoveFromVisualTree();
+        AutomationProperties.SetName(this, Loc.T("SunburstName"));
+        Content = _canvas;
+    }
+
+    public void Invalidate() => _canvas.Invalidate();
+
+    private void OnDraw(CanvasControl sender, CanvasDrawEventArgs args)
+    {
+        var ds = args.DrawingSession;
+        _segments.Clear();
+        var current = _vm.Current;
+        if (current is null) return;
+        var w = (float)sender.ActualWidth;
+        var h = (float)sender.ActualHeight;
+        _cx = w / 2;
+        _cy = h / 2;
+        var radius = MathF.Min(w, h) / 2 - 6;
+        _r0 = radius * 0.3f;
+        _ring = (radius - _r0) / Rings;
+
+        Collect(current, 0, -MathF.PI / 2, TwoPi, 0);
+
+        var selected = _vm.SelectedItems.ToHashSet();
+        foreach (var (node, depth, start, sweep) in _segments)
+        {
+            var inner = _r0 + depth * _ring + 1.5f;
+            var outer = inner + _ring - 3f;
+            var hue = HueFor(node, current);
+            var color = Ui.Hsl(hue, 0.62, 0.62 - depth * 0.08);
+            if (node == _vm.Hovered) color = Ui.Mix(color, Colors.White, 0.35);
+            using var geo = Segment(sender, inner, outer, start, sweep);
+            ds.FillGeometry(geo, Ui.WithAlpha(color, 0.92));
+            if (selected.Contains(node)) ds.DrawGeometry(geo, Colors.White, 2.5f);
+        }
+
+        // Centre: the current folder, click to go up.
+        var centreColor = _vm.Hovered is null ? Ui.WithAlpha(Colors.White, 0.16) : Ui.WithAlpha(Colors.White, 0.12);
+        ds.FillCircle(_cx, _cy, _r0 - 4, centreColor);
+        ds.DrawCircle(_cx, _cy, _r0 - 4, Ui.WithAlpha(Colors.White, 0.3), 1);
+        using var fmt = new Microsoft.Graphics.Canvas.Text.CanvasTextFormat
+        {
+            FontSize = 15,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            HorizontalAlignment = Microsoft.Graphics.Canvas.Text.CanvasHorizontalAlignment.Center,
+            VerticalAlignment = Microsoft.Graphics.Canvas.Text.CanvasVerticalAlignment.Center,
+            WordWrapping = Microsoft.Graphics.Canvas.Text.CanvasWordWrapping.NoWrap,
+        };
+        ds.DrawText(current.SizeText, new System.Numerics.Vector2(_cx, _cy - 9), Colors.White, fmt);
+        fmt.FontSize = 11.5f;
+        fmt.FontWeight = Microsoft.UI.Text.FontWeights.Normal;
+        ds.DrawText(current.Parent is null ? current.Name : Loc.T("ClickToGoUp"), new Vector2(_cx, _cy + 11), Ui.WithAlpha(Colors.White, 0.75), fmt);
+    }
+
+    private void Collect(SpaceNodeViewModel node, int depth, float start, float sweep, int guard)
+    {
+        if (depth >= Rings || guard > 4000) return;
+        if (node.SizeBytes <= 0) return;
+        float s = start;
+        foreach (var child in node.Children)
+        {
+            var childSweep = sweep * (float)((double)child.SizeBytes / node.SizeBytes);
+            if (childSweep < 0.006f) break; // children are sorted largest first: the rest are too thin to draw
+            _segments.Add((child, depth, s, childSweep));
+            if (child.HasChildren) Collect(child, depth + 1, s, childSweep, guard + _segments.Count);
+            s += childSweep;
+        }
+    }
+
+    private static double HueFor(SpaceNodeViewModel node, SpaceNodeViewModel current)
+    {
+        var top = node;
+        while (top.Parent is not null && top.Parent != current) top = top.Parent;
+        return Ui.StableHash(top.Name) % 360;
+    }
+
+    private CanvasGeometry Segment(ICanvasResourceCreator rc, float inner, float outer, float start, float sweep)
+    {
+        sweep = MathF.Min(sweep, TwoPi - 0.0005f);
+        var gap = sweep > 0.02f ? 0.004f : 0;
+        var a0 = start + gap;
+        var a1 = start + sweep - gap;
+        var large = a1 - a0 > MathF.PI ? CanvasArcSize.Large : CanvasArcSize.Small;
+        using var pb = new CanvasPathBuilder(rc);
+        pb.BeginFigure(Point(outer, a0));
+        pb.AddArc(Point(outer, a1), outer, outer, 0, CanvasSweepDirection.Clockwise, large);
+        pb.AddLine(Point(inner, a1));
+        pb.AddArc(Point(inner, a0), inner, inner, 0, CanvasSweepDirection.CounterClockwise, large);
+        pb.EndFigure(CanvasFigureLoop.Closed);
+        return CanvasGeometry.CreatePath(pb);
+    }
+
+    private Vector2 Point(float r, float a) => new(_cx + r * MathF.Cos(a), _cy + r * MathF.Sin(a));
+
+    private (SpaceNodeViewModel? Node, bool Centre) HitTest(global::Windows.Foundation.Point p)
+    {
+        var dx = (float)p.X - _cx;
+        var dy = (float)p.Y - _cy;
+        var dist = MathF.Sqrt(dx * dx + dy * dy);
+        if (dist < _r0) return (null, true);
+        var depth = (int)((dist - _r0) / MathF.Max(_ring, 1));
+        if (depth >= Rings) return (null, false);
+        var angle = MathF.Atan2(dy, dx);
+        foreach (var (node, d, start, sweep) in _segments)
+        {
+            if (d != depth) continue;
+            var rel = angle - start;
+            while (rel < 0) rel += TwoPi;
+            while (rel >= TwoPi) rel -= TwoPi;
+            if (rel <= sweep) return (node, false);
+        }
+        return (null, false);
+    }
+
+    private void OnMoved(object sender, PointerRoutedEventArgs e)
+    {
+        var (node, centre) = HitTest(e.GetCurrentPoint(_canvas).Position);
+        if (_vm.Hovered != node) _vm.Hovered = node;
+        ProtectedCursor = InputSystemCursor.Create(node?.HasChildren == true || (centre && _vm.Current?.Parent is not null) ? InputSystemCursorShape.Hand : InputSystemCursorShape.Arrow);
+    }
+
+    private void OnTapped(object sender, TappedRoutedEventArgs e)
+    {
+        var (node, centre) = HitTest(e.GetPosition(_canvas));
+        if (centre)
+        {
+            if (_vm.ZoomOutCommand.CanExecute(null)) _vm.ZoomOutCommand.Execute(null);
+        }
+        else if (node is not null)
+        {
+            if (node.HasChildren) _vm.ZoomInCommand.Execute(node);
+            else node.IsSelected = !node.IsSelected;
+        }
+    }
+}

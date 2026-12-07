@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AboutBody" xml:space="preserve"><value>Spruce keeps your PC clean, safe and quick. It shows you everything before it changes anything, makes a restore point before each run, and keeps a record of every change.</value></data>
+  <data name="AboutCredits" xml:space="preserve"><value>Tweak and preset data is adapted from Windows11-Optimizer-Debloater by vukilis, used under the MIT License.</value></data>
+  <data name="AboutPrivacy" xml:space="preserve"><value>Spruce sends nothing about you or your PC anywhere. Crash details stay in %LocalAppData%\Spruce\logs.</value></data>
+  <data name="AllTweaks" xml:space="preserve"><value>All tweaks</value></data>
+  <data name="ApplyAnyway" xml:space="preserve"><value>Apply anyway</value></data>
+  <data name="ApplyChanges" xml:space="preserve"><value>Apply changes</value></data>
+  <data name="ApplyPreset" xml:space="preserve"><value>Apply preset</value></data>
+  <data name="ApplyPresetBody" xml:space="preserve"><value>Spruce makes a restore point first. Every change is listed in Undo history and can be undone.</value></data>
+  <data name="ApplyPresetTitle" xml:space="preserve"><value>Apply {0}?</value></data>
+  <data name="Applying" xml:space="preserve"><value>Applying…</value></data>
+  <data name="AppsSelected" xml:space="preserve"><value>{0} apps selected</value></data>
+  <data name="Back" xml:space="preserve"><value>Back</value></data>
+  <data name="BuiltInSentence" xml:space="preserve"><value>Remove apps that came with Windows. Each one can be put back with Reinstall.</value></data>
+  <data name="BuiltInTitle" xml:space="preserve"><value>Built-in apps</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ChangesCount" xml:space="preserve"><value>{0} changes</value></data>
+  <data name="ChangesToApply" xml:space="preserve"><value>{0} changes to apply</value></data>
+  <data name="CheckingUpdates" xml:space="preserve"><value>Checking for updates…</value></data>
+  <data name="ClearSelection" xml:space="preserve"><value>Clear</value></data>
+  <data name="ClickToGoUp" xml:space="preserve"><value>Click to go up</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="ColumnModified" xml:space="preserve"><value>Modified</value></data>
+  <data name="ColumnSize" xml:space="preserve"><value>Size</value></data>
+  <data name="CountOfTotal" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="DemoData" xml:space="preserve"><value>Demo data</value></data>
+  <data name="DemoModeNote" xml:space="preserve"><value>Spruce is showing example data because its helper is not installed. Nothing on this PC is changed.</value></data>
+  <data name="DetailsTitle" xml:space="preserve"><value>{0}</value></data>
+  <data name="Discard" xml:space="preserve"><value>Discard</value></data>
+  <data name="Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Expert" xml:space="preserve"><value>Expert</value></data>
+  <data name="ExpertConfirmTitle" xml:space="preserve"><value>These changes are for experts</value></data>
+  <data name="ExpertMode" xml:space="preserve"><value>Expert mode</value></data>
+  <data name="ExpertModeConfirmBody" xml:space="preserve"><value>Expert items can break features of Windows or other apps. Turn this on only if you know what each change does. Every change can still be undone.</value></data>
+  <data name="ExpertModeConfirmTitle" xml:space="preserve"><value>Turn on Expert mode?</value></data>
+  <data name="ExpertModeDetail" xml:space="preserve"><value>Shows tweaks and privacy items that can break features. Off by default.</value></data>
+  <data name="FallingSnow" xml:space="preserve"><value>Falling snow</value></data>
+  <data name="FallingSnowDetail" xml:space="preserve"><value>Snow drifts over the window in the holiday season.</value></data>
+  <data name="FeaturesSentence" xml:space="preserve"><value>Turn optional parts of Windows on or off. Some need a restart.</value></data>
+  <data name="FeaturesTitle" xml:space="preserve"><value>Windows features</value></data>
+  <data name="FreeOf" xml:space="preserve"><value>{0} free</value></data>
+  <data name="FreeUpRam" xml:space="preserve"><value>Free up RAM</value></data>
+  <data name="Freeing" xml:space="preserve"><value>Freeing…</value></data>
+  <data name="FullScan" xml:space="preserve"><value>Full scan</value></data>
+  <data name="HeavyConsumers" xml:space="preserve"><value>Using the most right now</value></data>
+  <data name="HeldUntil" xml:space="preserve"><value>{0} kept until {1}</value></data>
+  <data name="HiddenExpert" xml:space="preserve"><value>{0} Expert tweaks are hidden. Turn on Expert mode to see them.</value></data>
+  <data name="HolidayGreetingBody" xml:space="preserve"><value>Spruce has dressed up for the season. You can turn the holiday look off any time in Settings.</value></data>
+  <data name="HolidayGreetingOk" xml:space="preserve"><value>Thanks!</value></data>
+  <data name="HolidayGreetingTitle" xml:space="preserve"><value>Happy holidays from Spruce</value></data>
+  <data name="HolidayLook" xml:space="preserve"><value>Holiday look</value></data>
+  <data name="HolidayLookDetail" xml:space="preserve"><value>Automatic turns it on from 1 December to 6 January.</value></data>
+  <data name="InstallSelected" xml:space="preserve"><value>Install selected</value></data>
+  <data name="InstallSentence" xml:space="preserve"><value>Install popular apps in one go with winget. Pick a preset or tick apps.</value></data>
+  <data name="InstallTitle" xml:space="preserve"><value>Install apps</value></data>
+  <data name="Installed" xml:space="preserve"><value>Installed</value></data>
+  <data name="Installing" xml:space="preserve"><value>Installing…</value></data>
+  <data name="Leftovers" xml:space="preserve"><value>Leftovers</value></data>
+  <data name="LeftoversSize" xml:space="preserve"><value>{0} of leftovers</value></data>
+  <data name="LensRemoveBody" xml:space="preserve"><value>{0} will be moved to the Recycle Bin. You can restore them from there.</value></data>
+  <data name="LensRemoveTitle" xml:space="preserve"><value>Move to the Recycle Bin?</value></data>
+  <data name="LensSelected" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="LensTickHint" xml:space="preserve"><value>Tick files and folders to remove them</value></data>
+  <data name="Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="LookingThrough" xml:space="preserve"><value>Looking through your files…</value></data>
+  <data name="MaintenanceSentence" xml:space="preserve"><value>Small jobs that keep Windows running well.</value></data>
+  <data name="MaintenanceTitle" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="MalwareSentence" xml:space="preserve"><value>Microsoft Defender checks your PC. Spruce runs it and shows the results here.</value></data>
+  <data name="MalwareTitle" xml:space="preserve"><value>Malware</value></data>
+  <data name="Moderate" xml:space="preserve"><value>Moderate</value></data>
+  <data name="MoveToRecycleBin" xml:space="preserve"><value>Move to Recycle Bin</value></data>
+  <data name="NSelected" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="NSuggestions" xml:space="preserve"><value>{0} suggestions</value></data>
+  <data name="NeedsRestart" xml:space="preserve"><value>Needs a restart.</value></data>
+  <data name="NoChanges" xml:space="preserve"><value>No changes</value></data>
+  <data name="NoHistory" xml:space="preserve"><value>Nothing to undo yet.</value></data>
+  <data name="NoRecommendations" xml:space="preserve"><value>Nothing to suggest right now.</value></data>
+  <data name="NoThreats" xml:space="preserve"><value>No threats found.</value></data>
+  <data name="NothingHere" xml:space="preserve"><value>Nothing here</value></data>
+  <data name="NothingSelected" xml:space="preserve"><value>Nothing selected</value></data>
+  <data name="OneSuggestion" xml:space="preserve"><value>1 suggestion</value></data>
+  <data name="OpenSpruce" xml:space="preserve"><value>Open Spruce</value></data>
+  <data name="OptimizationSentence" xml:space="preserve"><value>Choose which apps start with Windows, and quit apps that use the most.</value></data>
+  <data name="OptimizationTitle" xml:space="preserve"><value>Optimization</value></data>
+  <data name="Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="PickAnApp" xml:space="preserve"><value>Pick an app to see its size and leftovers.</value></data>
+  <data name="PickPreset" xml:space="preserve"><value>Pick a preset</value></data>
+  <data name="PresetPicked" xml:space="preserve"><value>{0} picked</value></data>
+  <data name="PresetsSentence" xml:space="preserve"><value>One click sets a group of tweaks. Each preset leaves out Expert items.</value></data>
+  <data name="PresetsTitle" xml:space="preserve"><value>Presets</value></data>
+  <data name="PrivacyExpertBody" xml:space="preserve"><value>Some of the items you picked can stop Windows features from working. Check the list before you go on.</value></data>
+  <data name="PrivacySelected" xml:space="preserve"><value>{0} privacy settings selected</value></data>
+  <data name="PrivacySentence" xml:space="preserve"><value>Stop Windows and apps from sending data you do not need to share.</value></data>
+  <data name="PrivacyTitle" xml:space="preserve"><value>Privacy</value></data>
+  <data name="Protect" xml:space="preserve"><value>Protect</value></data>
+  <data name="Protected" xml:space="preserve"><value>Protected</value></data>
+  <data name="QuickScan" xml:space="preserve"><value>Quick scan</value></data>
+  <data name="Quit" xml:space="preserve"><value>Quit</value></data>
+  <data name="QuitSpruce" xml:space="preserve"><value>Quit Spruce</value></data>
+  <data name="ReadingSettings" xml:space="preserve"><value>Reading your settings…</value></data>
+  <data name="Recommendations" xml:space="preserve"><value>Recommendations</value></data>
+  <data name="ReduceMotion" xml:space="preserve"><value>Reduce motion</value></data>
+  <data name="ReduceMotionDetail" xml:space="preserve"><value>Swaps movement for simple fades and stops the snow.</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Reinstall" xml:space="preserve"><value>Reinstall</value></data>
+  <data name="RemoveSelected" xml:space="preserve"><value>Remove selected</value></data>
+  <data name="RemoveThreats" xml:space="preserve"><value>Remove threats</value></data>
+  <data name="Restart" xml:space="preserve"><value>Restart</value></data>
+  <data name="ReviewAndRemove" xml:space="preserve"><value>Review and remove</value></data>
+  <data name="ReviewDetails" xml:space="preserve"><value>Review details</value></data>
+  <data name="ReviewDetailsFor" xml:space="preserve"><value>Review details for {0}</value></data>
+  <data name="ReviewSummary" xml:space="preserve"><value>{0} selected of {1}, {2}</value></data>
+  <data name="RunTasks" xml:space="preserve"><value>Run</value></data>
+  <data name="RunningTasks" xml:space="preserve"><value>Running tasks…</value></data>
+  <data name="Scan" xml:space="preserve"><value>Scan</value></data>
+  <data name="ScanAgain" xml:space="preserve"><value>Scan again</value></data>
+  <data name="Search" xml:space="preserve"><value>Search</value></data>
+  <data name="SearchApps" xml:space="preserve"><value>Search apps</value></data>
+  <data name="SearchCatalog" xml:space="preserve"><value>Search apps</value></data>
+  <data name="SearchTweaks" xml:space="preserve"><value>Search tweaks</value></data>
+  <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="SettingsAbout" xml:space="preserve"><value>About</value></data>
+  <data name="SettingsAppearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="SettingsGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="ShowWelcome" xml:space="preserve"><value>Show welcome</value></data>
+  <data name="Skip" xml:space="preserve"><value>Skip</value></data>
+  <data name="SmartCare" xml:space="preserve"><value>Smart Care</value></data>
+  <data name="SortBy" xml:space="preserve"><value>Sort by</value></data>
+  <data name="SortDate" xml:space="preserve"><value>Date</value></data>
+  <data name="SortLastUsed" xml:space="preserve"><value>Last used</value></data>
+  <data name="SortName" xml:space="preserve"><value>Name</value></data>
+  <data name="SortSize" xml:space="preserve"><value>Size</value></data>
+  <data name="Sound" xml:space="preserve"><value>Sound</value></data>
+  <data name="SoundDetail" xml:space="preserve"><value>Short, quiet sounds on each step.</value></data>
+  <data name="StartOver" xml:space="preserve"><value>Start over</value></data>
+  <data name="StartupFailed" xml:space="preserve"><value>Spruce could not start. Details were saved to %LocalAppData%\Spruce\logs\app.log.</value></data>
+  <data name="StillRunningBody" xml:space="preserve"><value>Spruce keeps watching from the notification area. Right-click its icon to quit.</value></data>
+  <data name="StillRunningTitle" xml:space="preserve"><value>Spruce is still running</value></data>
+  <data name="Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="Suggested" xml:space="preserve"><value>Suggested</value></data>
+  <data name="SunburstName" xml:space="preserve"><value>Folder map</value></data>
+  <data name="SystemReduceMotion" xml:space="preserve"><value>Windows animation effects are off, so Spruce already keeps motion to a minimum.</value></data>
+  <data name="TasksSelected" xml:space="preserve"><value>{0} tasks selected</value></data>
+  <data name="ThreatsFound" xml:space="preserve"><value>{0} threats found</value></data>
+  <data name="TickAppsOrPreset" xml:space="preserve"><value>Tick apps or pick a preset</value></data>
+  <data name="TrayCheckProtection" xml:space="preserve"><value>Check protection</value></data>
+  <data name="TrayProtected" xml:space="preserve"><value>Protected</value></data>
+  <data name="TurnHolidayOff" xml:space="preserve"><value>Turn the holiday look off</value></data>
+  <data name="TurnOnExpert" xml:space="preserve"><value>Turn on</value></data>
+  <data name="TurnSnowOff" xml:space="preserve"><value>Turn snow off</value></data>
+  <data name="TurnSnowOn" xml:space="preserve"><value>Turn snow on</value></data>
+  <data name="TurnSoundOff" xml:space="preserve"><value>Turn sound off</value></data>
+  <data name="TurnSoundOn" xml:space="preserve"><value>Turn sound on</value></data>
+  <data name="TweaksExpertBody" xml:space="preserve"><value>Some pending changes are Expert items. They can stop Windows features from working.</value></data>
+  <data name="TweaksSentence" xml:space="preserve"><value>Change how Windows looks and behaves. Nothing changes until you apply.</value></data>
+  <data name="Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="UndoCleanup" xml:space="preserve"><value>Undo cleanup</value></data>
+  <data name="UndoHistory" xml:space="preserve"><value>Undo history</value></data>
+  <data name="UndoIntro" xml:space="preserve"><value>Every change Spruce makes is listed here. Cleanups stay in a holding folder for 7 days.</value></data>
+  <data name="UndoThis" xml:space="preserve"><value>Undo {0}</value></data>
+  <data name="Undoing" xml:space="preserve"><value>Undoing…</value></data>
+  <data name="Undone" xml:space="preserve"><value>Undone</value></data>
+  <data name="Uninstall" xml:space="preserve"><value>Uninstall</value></data>
+  <data name="UninstallerSentence" xml:space="preserve"><value>Remove apps fully, with the files and settings they leave behind.</value></data>
+  <data name="UninstallerTitle" xml:space="preserve"><value>Uninstaller</value></data>
+  <data name="UpdateAll" xml:space="preserve"><value>Update all</value></data>
+  <data name="UpdateDefinitions" xml:space="preserve"><value>Update definitions</value></data>
+  <data name="UpdateSelected" xml:space="preserve"><value>Update selected</value></data>
+  <data name="UpdaterSentence" xml:space="preserve"><value>Keep your apps up to date with winget.</value></data>
+  <data name="UpdaterTitle" xml:space="preserve"><value>Updater</value></data>
+  <data name="Updating" xml:space="preserve"><value>Updating…</value></data>
+  <data name="VersionText" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="WelcomeDetail" xml:space="preserve"><value>See the short introduction again.</value></data>
+  <data name="WelcomeTitle" xml:space="preserve"><value>Welcome</value></data>
+</root>

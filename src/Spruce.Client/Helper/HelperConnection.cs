@@ -1,0 +1,146 @@
+using Spruce.Ipc;
+
+namespace Spruce.Client.Helper;
+
+/// <summary>One shared connection to Spruce.Helper. Connects on first use, and again after the helper restarts.
+/// Every call goes through <see cref="CallAsync{T}"/>, which turns transport and helper errors into plain
+/// <see cref="HelperUnavailableException"/> / <see cref="InvalidOperationException"/> messages the view-models can show.</summary>
+public interface IHelperConnection : IAsyncDisposable
+{
+    /// <summary>Runs one helper call. A dropped connection is reopened on the next call (never retried mid-call,
+    /// because a changing operation may already have run).</summary>
+    Task<T> CallAsync<T>(Func<HelperClient, CancellationToken, Task<T>> call, CancellationToken ct);
+
+    /// <summary>The helper's hello (capabilities, version). Connects if needed.</summary>
+    Task<HelloResult> HelloAsync(CancellationToken ct);
+}
+
+/// <summary>The helper isn't installed, isn't running, or refused this app.</summary>
+public sealed class HelperUnavailableException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
+
+public sealed class HelperConnection : IHelperConnection
+{
+    private readonly Func<CancellationToken, Task<(HelperClient Client, HelloResult Hello)>> _connect;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private HelperClient? _client;
+    private HelloResult? _hello;
+    private bool _disposed;
+
+    public HelperConnection(Func<CancellationToken, Task<(HelperClient Client, HelloResult Hello)>> connect) => _connect = connect;
+
+    /// <summary>The real named pipe (\\.\pipe\Spruce.Helper.v1), owner-checked on Windows.</summary>
+    public static HelperConnection ForPipe(ClientOptions options) =>
+        new(ct => NamedPipeTransport.ConnectClientAsync(options.ClientVersion, options.ConnectTimeout, ct, options.PipeName));
+
+    public async Task<HelloResult> HelloAsync(CancellationToken ct)
+    {
+        await GetClientAsync(ct).ConfigureAwait(false);
+        return _hello!;
+    }
+
+    public async Task<T> CallAsync<T>(Func<HelperClient, CancellationToken, Task<T>> call, CancellationToken ct)
+    {
+        var client = await GetClientAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await call(client, ct).ConfigureAwait(false);
+        }
+        catch (HelperException e) when (e.Code is IpcErrorCode.Disconnected or IpcErrorCode.Unauthorized)
+        {
+            await DropAsync(client).ConfigureAwait(false);
+            throw HelperErrors.Unavailable(e);
+        }
+        catch (HelperException e)
+        {
+            throw HelperErrors.ToUser(e);
+        }
+    }
+
+    private async Task<HelperClient> GetClientAsync(CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_client is { } c && !c.Completion.IsCompleted) return c;
+            if (_client is { } old)
+            {
+                _client = null;
+                await old.DisposeAsync().ConfigureAwait(false);
+            }
+            try
+            {
+                var (client, hello) = await _connect(ct).ConfigureAwait(false);
+                _client = client;
+                _hello = hello;
+                return client;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception e) when (e is HelperException or IOException or TimeoutException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                throw HelperErrors.Unavailable(e);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task DropAsync(HelperClient client)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (ReferenceEquals(_client, client)) _client = null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        await client.DisposeAsync().ConfigureAwait(false);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_disposed) return;
+            _disposed = true;
+            if (_client is { } c) await c.DisposeAsync().ConfigureAwait(false);
+            _client = null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+}
+
+/// <summary>Turns helper error codes into sentences for the UI. The helper's own message is kept when it is already
+/// written for people (NotAllowed, NotFound, Failed).</summary>
+public static class HelperErrors
+{
+    public const string UnavailableText =
+        "Spruce's helper isn't running, so Spruce can't make changes right now. Reinstall Spruce or start the \"Spruce Helper\" service.";
+
+    public static HelperUnavailableException Unavailable(Exception inner) => new(UnavailableText, inner);
+
+    public static InvalidOperationException ToUser(HelperException e) => e.Code switch
+    {
+        IpcErrorCode.Busy => new InvalidOperationException("Spruce is already making another change. Try again when it finishes.", e),
+        IpcErrorCode.RestorePointFailed => new RestorePointFailedException(
+            "Windows couldn't make a restore point, so nothing was changed. Turn on System Protection for your system drive and try again.", e),
+        IpcErrorCode.Expired => new InvalidOperationException("These results are too old to act on. Scan again first.", e),
+        IpcErrorCode.RateLimited or IpcErrorCode.TooManyInFlight => new InvalidOperationException("Spruce is busy. Try again in a moment.", e),
+        IpcErrorCode.VersionMismatch => new HelperUnavailableException("Spruce's helper is a different version. Reinstall Spruce to fix this.", e),
+        IpcErrorCode.Unauthorized or IpcErrorCode.Disconnected or IpcErrorCode.HelloRequired => Unavailable(e),
+        IpcErrorCode.Unsupported => new InvalidOperationException("This version of Spruce's helper can't do that yet.", e),
+        IpcErrorCode.Internal => new InvalidOperationException("Something went wrong in Spruce's helper. Nothing more was changed.", e),
+        _ => new InvalidOperationException(string.IsNullOrWhiteSpace(e.Message) ? "That didn't work." : e.Message, e),
+    };
+}
+
+/// <summary>A change needed a restore point and Windows couldn't make one. Nothing was changed.</summary>
+public sealed class RestorePointFailedException(string message, Exception? inner = null) : InvalidOperationException(message, inner);

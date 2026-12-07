@@ -1,13 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- View-models and UI-facing service contracts for the WinUI app.
+       Plain net10.0 (no WinUI types) so it builds and tests on any OS. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <RootNamespace>Spruce.Presentation</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Spruce.Core\Spruce.Core.csproj" />
-    <ProjectReference Include="..\Spruce.Ipc\Spruce.Ipc.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Spruce.Presentation.Tests" />
   </ItemGroup>
 </Project>

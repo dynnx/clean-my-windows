@@ -1,7 +1,39 @@
+using System.Reflection;
+using Spruce.Core.Journal;
 using Spruce.Helper;
+using Spruce.Ipc;
+
+// Spruce.Helper: LocalSystem service that performs the admin work for the non-elevated Spruce UI.
+// Install: docs/HELPER.md. It accepts only catalog ids and fixed operations over \\.\pipe\Spruce.Helper.v1.
 
 var builder = Host.CreateApplicationBuilder(args);
-builder.Services.AddHostedService<Worker>();
+builder.Services.AddWindowsService(o => o.ServiceName = HelperPaths.ServiceName);
 
-var host = builder.Build();
-host.Run();
+builder.Services.AddSingleton<FileAuditLog>(sp =>
+{
+    var log = sp.GetRequiredService<ILogger<FileAuditLog>>();
+    foreach (var dir in new[] { HelperPaths.DataRoot, HelperPaths.JournalDir, HelperPaths.HoldingDir, HelperPaths.AuditDir })
+        SecureDirectory.Ensure(dir, log);
+    return new FileAuditLog(HelperPaths.AuditDir, log);
+});
+builder.Services.AddSingleton<IHelperAuditLog>(sp => sp.GetRequiredService<FileAuditLog>());
+builder.Services.AddSingleton(sp => new HelperServerContext(sp.GetRequiredService<IHelperAuditLog>()));
+builder.Services.AddSingleton(sp =>
+{
+    sp.GetRequiredService<FileAuditLog>(); // data folders secured before the journal opens
+    var log = sp.GetRequiredService<ILogger<HelperState>>();
+    var version = typeof(HelperState).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
+    if (SecureDirectory.IsUserWritable(HelperPaths.InstallRoot))
+    {
+#if DEBUG
+        log.LogWarning("Install folder {Root} is writable by ordinary users. Acceptable only on a dev machine.", HelperPaths.InstallRoot);
+#else
+        throw new InvalidOperationException($"Install folder {HelperPaths.InstallRoot} is writable by ordinary users. Reinstall Spruce under Program Files.");
+#endif
+    }
+    return new HelperState(HelperState.LoadCatalog(HelperPaths.CatalogRoot, log), new UndoJournal(HelperPaths.JournalDir), version);
+});
+builder.Services.AddSingleton<ClientVerifier>();
+builder.Services.AddHostedService<PipeServerHost>();
+
+builder.Build().Run();

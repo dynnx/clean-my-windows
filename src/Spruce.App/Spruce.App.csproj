@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Spruce: the WinUI 3 desktop app (docs/APP.md).
+       Code-only WinUI: every view is built in C#, there are no .xaml files. That keeps the XAML compiler
+       (a Windows-only tool) out of the build, so the whole app type-checks on the Mac too:
+         dotnet build src/Spruce.App -p:Platform=x64 -r win-x64 -p:WindowsAppSDKSelfContained=false -p:AppxGeneratePriEnabled=false
+       Release builds run on Windows only (GitHub Actions, .github/workflows/windows.yml). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>Spruce.App</RootNamespace>
+    <AssemblyName>Spruce</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Spruce.ico</ApplicationIcon>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Unpackaged, self-contained: Spruce.exe runs from its folder with the Windows App SDK runtime beside it. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <!-- Program.cs has its own Main (no XAML-generated one: there is no App.xaml). -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Default UI language for MRT Core (Strings\en-US\Strings.resw). -->
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
+    <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Spruce.Presentation\Spruce.Presentation.csproj" />
+    <ProjectReference Include="..\Spruce.Client\Spruce.Client.csproj" />
+  </ItemGroup>
+
+  <!-- Strings: one .resw, picked up by default as a PRIResource (MRT Core reads it from resources.pri). The same file is also copied next to the exe so
+       Loc can read it directly when the .pri is missing (e.g. a build where PRI generation was turned off). -->
+  <ItemGroup>
+    <Content Include="Strings\en-US\Strings.resw" Link="Strings\en-US\Strings.resw" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Art, sounds and the tweak/junk catalog ship next to Spruce.exe (assets\..., catalog\...). -->
+  <ItemGroup>
+    <Content Include="..\..\assets\art\**\*.svg;..\..\assets\art\**\*.png" LinkBase="assets\art" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\sounds\*.wav;..\..\assets\sounds\sounds.json" LinkBase="assets\sounds" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The icon build scripts stay out of the output (the MSIX tooling would include all of Assets\ by default). -->
+    <Content Remove="Assets\make-icons.*" />
+    <None Remove="Assets\make-icons.*" />
+    <Content Remove="Assets\*.ico" />
+    <Content Include="Assets\*.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\catalog\**\*.json" LinkBase="catalog" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,212 @@
+[
+  {
+    "id": "junk.windows-temp",
+    "name": "Windows temporary files",
+    "group": "System junk",
+    "description": "Files Windows and installers left in the system Temp folder.",
+    "risk": "safe",
+    "paths": [
+      "%SystemRoot%\\Temp"
+    ],
+    "minAgeHours": 24,
+    "needsAdmin": true,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDeleteTempFiles"
+    }
+  },
+  {
+    "id": "junk.user-temp",
+    "name": "Your temporary files",
+    "group": "System junk",
+    "description": "Files apps left in your Temp folder. Files changed in the last day are kept.",
+    "risk": "safe",
+    "paths": [
+      "%TEMP%"
+    ],
+    "minAgeHours": 24,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDeleteTempFiles"
+    }
+  },
+  {
+    "id": "junk.recycle-bin",
+    "name": "Recycle Bin",
+    "group": "System junk",
+    "description": "Everything in the Recycle Bin on all drives, including files Spruce moved there from Clutter, Space Lens and app leftovers. Emptying it can't be undone.",
+    "risk": "moderate",
+    "handler": "recycleBin",
+    "defaultSelected": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblRecycleBin"
+    }
+  },
+  {
+    "id": "junk.windows-update-downloads",
+    "name": "Windows Update downloads",
+    "group": "System junk",
+    "description": "Update files Windows already installed. Downloads from the last week are kept in case an update is still pending.",
+    "risk": "safe",
+    "paths": [
+      "%SystemRoot%\\SoftwareDistribution\\Download"
+    ],
+    "minAgeHours": 168,
+    "needsAdmin": true,
+    "waitsForRestart": true,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.component-store",
+    "name": "Superseded Windows components",
+    "group": "System junk",
+    "description": "Old versions of Windows components replaced by updates (DISM component cleanup).",
+    "risk": "safe",
+    "handler": "componentStore",
+    "needsAdmin": true,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDiskCleanup"
+    }
+  },
+  {
+    "id": "junk.delivery-optimization",
+    "name": "Delivery Optimization cache",
+    "group": "System junk",
+    "description": "Update pieces Windows kept to share with other PCs.",
+    "risk": "safe",
+    "handler": "deliveryOptimization",
+    "paths": [
+      "%SystemRoot%\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache"
+    ],
+    "needsAdmin": true,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.windows-old",
+    "name": "Previous Windows installation",
+    "group": "System junk",
+    "description": "Windows.old and upgrade leftovers. Without them you can't go back to the previous Windows version.",
+    "risk": "moderate",
+    "handler": "windowsOld",
+    "paths": [
+      "%SystemDrive%\\Windows.old",
+      "%SystemDrive%\\$WINDOWS.~BT",
+      "%SystemDrive%\\$Windows.~WS"
+    ],
+    "needsAdmin": true,
+    "defaultSelected": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDiskCleanup"
+    }
+  },
+  {
+    "id": "junk.thumbnail-cache",
+    "name": "Thumbnail cache",
+    "group": "System junk",
+    "description": "Saved picture and video previews. File Explorer rebuilds them as needed.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer"
+    ],
+    "pattern": "thumbcache_*.db",
+    "recursive": false,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.icon-cache",
+    "name": "Icon cache",
+    "group": "System junk",
+    "description": "Saved app and file icons. Windows rebuilds them as needed.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer"
+    ],
+    "pattern": "iconcache_*.db",
+    "recursive": false,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.directx-shader-cache",
+    "name": "DirectX shader cache",
+    "group": "System junk",
+    "description": "Compiled game shaders. Games rebuild them, so the first launch may be slower.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\D3DSCache"
+    ],
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.nvidia-shader-cache",
+    "name": "NVIDIA shader cache",
+    "group": "System junk",
+    "description": "Compiled shaders saved by the NVIDIA driver.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\NVIDIA\\DXCache",
+      "%LOCALAPPDATA%\\NVIDIA\\GLCache",
+      "%USERPROFILE%\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache",
+      "%USERPROFILE%\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\GLCache"
+    ],
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.nvidia-system-shader-cache",
+    "name": "NVIDIA shared shader cache",
+    "group": "System junk",
+    "description": "Shaders the NVIDIA driver saved for all users.",
+    "risk": "safe",
+    "paths": [
+      "%ProgramData%\\NVIDIA Corporation\\NV_Cache"
+    ],
+    "needsAdmin": true,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.amd-shader-cache",
+    "name": "AMD shader cache",
+    "group": "System junk",
+    "description": "Compiled shaders saved by the AMD driver.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\AMD\\DxCache",
+      "%LOCALAPPDATA%\\AMD\\DxcCache",
+      "%LOCALAPPDATA%\\AMD\\GLCache",
+      "%LOCALAPPDATA%\\AMD\\VkCache"
+    ],
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.intel-shader-cache",
+    "name": "Intel shader cache",
+    "group": "System junk",
+    "description": "Compiled shaders saved by the Intel graphics driver.",
+    "risk": "safe",
+    "paths": [
+      "%USERPROFILE%\\AppData\\LocalLow\\Intel\\ShaderCache",
+      "%LOCALAPPDATA%\\Intel\\ShaderCache"
+    ],
+    "source": {
+      "repo": "spruce"
+    }
+  }
+]

@@ -1,0 +1,244 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Spruce.Presentation.Infrastructure;
+using Spruce.Presentation.Models;
+using Spruce.Presentation.Services;
+
+namespace Spruce.Presentation.ViewModels;
+
+public sealed partial class ProtectionViewModel : ModuleViewModelBase
+{
+    public ProtectionViewModel(ModuleContext context) : base(ModuleId.Protection, context)
+    {
+        Malware = new MalwareViewModel(context.Services.Protection, context.Sound, context.Clock);
+        Privacy = new PrivacyViewModel(context.Services.Protection, context.Preferences, context.Sound);
+    }
+
+    public override IReadOnlyList<TabItem> Tabs { get; } = [new("", "Overview"), new("malware", "Malware"), new("privacy", "Privacy")];
+
+    public MalwareViewModel Malware { get; }
+    public PrivacyViewModel Privacy { get; }
+
+    protected override Task OnFirstActivateAsync() => Malware.LoadAsync();
+
+    protected override Task OnTabSelectedAsync(string tab) => tab switch
+    {
+        "malware" => Malware.LoadAsync(),
+        "privacy" => Privacy.LoadAsync(),
+        _ => Task.CompletedTask,
+    };
+}
+
+/// <summary>Microsoft Defender, dressed in our Protection screen.</summary>
+public sealed partial class MalwareViewModel(IProtectionService service, ISoundService sound, IClock clock) : ObservableObject
+{
+    private CancellationTokenSource? _cts;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(DefinitionsText), nameof(LastScanText), nameof(DefinitionsOld))]
+    public partial DefenderStatus? Status { get; set; }
+
+    [ObservableProperty] public partial DefenderScanKind ScanKind { get; set; } = DefenderScanKind.Quick;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ScanCommand), nameof(StopCommand), nameof(UpdateDefinitionsCommand), nameof(RemoveThreatsCommand))]
+    public partial bool IsScanning { get; set; }
+
+    [ObservableProperty] public partial double Progress { get; set; }
+    [ObservableProperty] public partial string Ticker { get; set; } = "";
+    [ObservableProperty] public partial string? ResultText { get; set; }
+    [ObservableProperty] public partial string? Message { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UpdateDefinitionsCommand))]
+    public partial bool IsUpdating { get; set; }
+
+    public ObservableCollection<Selectable<Threat>> Threats { get; } = [];
+    public bool HasThreats => Threats.Count > 0;
+
+    public string StatusText => Status is null ? "Checking Microsoft Defender…"
+        : !Status.Available ? "Microsoft Defender is not available on this PC."
+        : Status.RealTimeOn ? "Real-time protection is on." : "Real-time protection is off.";
+
+    public string DefinitionsText => Status is null ? "" : $"Definitions {Status.DefinitionsVersion}, updated {Format.Ago(Status.DefinitionsDate, clock.Now)}";
+    public string LastScanText => Status?.LastScan is { } d ? $"Last scan {Format.Ago(d, clock.Now)}" : "Never scanned";
+    /// <summary>Definitions older than 3 days (FEATURES.md §10).</summary>
+    public bool DefinitionsOld => Status is not null && clock.Now - Status.DefinitionsDate > TimeSpan.FromDays(3);
+
+    public async Task LoadAsync()
+    {
+        try { Status = await service.GetDefenderStatusAsync(CancellationToken.None); }
+        catch (Exception e) { Message = e.Message; }
+    }
+
+    private bool CanScan() => !IsScanning;
+
+    [RelayCommand(CanExecute = nameof(CanScan))]
+    private async Task ScanAsync()
+    {
+        _cts = new CancellationTokenSource();
+        var cts = _cts;
+        IsScanning = true;
+        Progress = 0;
+        Threats.Clear();
+        ResultText = null;
+        sound.Play(SoundEvent.Scan);
+        try
+        {
+            var r = await service.RunDefenderScanAsync(ScanKind, new UiProgress<ScanProgress>(p =>
+            {
+                if (cts.IsCancellationRequested) return;
+                Progress = p.Fraction;
+                Ticker = Format.MiddleTrim(p.Ticker);
+            }), cts.Token);
+            foreach (var t in r.Threats) Threats.Add(new Selectable<Threat>(t, true));
+            ResultText = r.Threats.Count == 0
+                ? $"No threats found in {Format.Num(r.ItemsScanned)} items."
+                : $"{Format.Plural(r.Threats.Count, "threat")} found in {Format.Num(r.ItemsScanned)} items.";
+            sound.Play(SoundEvent.Found);
+            Status = await service.GetDefenderStatusAsync(CancellationToken.None);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { ResultText = "Scan stopped."; }
+        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        finally
+        {
+            IsScanning = false;
+            Ticker = "";
+            OnPropertyChanged(nameof(HasThreats));
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsScanning))]
+    private void Stop()
+    {
+        _cts?.Cancel();
+        sound.Play(SoundEvent.Tock);
+    }
+
+    private bool CanRemove() => !IsScanning;
+
+    [RelayCommand(CanExecute = nameof(CanRemove))]
+    private async Task RemoveThreatsAsync()
+    {
+        var picked = Threats.Where(t => t.IsSelected).ToList();
+        if (picked.Count == 0) return;
+        sound.Play(SoundEvent.Sweep);
+        try
+        {
+            var r = await service.RemoveThreatsAsync(picked.Select(t => t.Model.Id).ToList(), CancellationToken.None);
+            foreach (var t in picked) Threats.Remove(t);
+            Message = $"Removed {Format.Plural(r.Succeeded, "threat")}.";
+            sound.Play(SoundEvent.Done);
+        }
+        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        OnPropertyChanged(nameof(HasThreats));
+    }
+
+    private bool CanUpdate() => !IsScanning && !IsUpdating;
+
+    [RelayCommand(CanExecute = nameof(CanUpdate))]
+    private async Task UpdateDefinitionsAsync()
+    {
+        IsUpdating = true;
+        try
+        {
+            Status = await service.UpdateDefinitionsAsync(CancellationToken.None);
+            Message = "Definitions are up to date.";
+        }
+        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        finally { IsUpdating = false; }
+    }
+}
+
+public sealed partial class PrivacyItemViewModel(PrivacyItem model) : ObservableObject
+{
+    public PrivacyItem Model { get; } = model;
+    public string Name => Model.Name;
+    public string Description => Model.Description;
+    public Risk Risk => Model.Risk;
+    public bool IsExpert => Model.Risk == Risk.Expert;
+    /// <summary>Already in the protected state: shown with a check, not selectable.</summary>
+    [ObservableProperty] public partial bool IsProtected { get; set; } = model.AlreadyProtected;
+    [ObservableProperty] public partial bool IsSelected { get; set; } = model.SelectedByDefault && !model.AlreadyProtected;
+}
+
+public sealed record PrivacyGroup(string Name, IReadOnlyList<PrivacyItemViewModel> Items);
+
+public sealed partial class PrivacyViewModel : ObservableObject
+{
+    private readonly IProtectionService _service;
+    private readonly PreferencesViewModel _prefs;
+    private readonly ISoundService _sound;
+    private List<PrivacyItemViewModel> _all = [];
+    private bool _loaded;
+
+    public PrivacyViewModel(IProtectionService service, PreferencesViewModel prefs, ISoundService sound)
+    {
+        _service = service;
+        _prefs = prefs;
+        _sound = sound;
+        _prefs.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PreferencesViewModel.ExpertMode)) Rebuild(); };
+    }
+
+    /// <summary>Visible groups. Expert items appear only in Expert mode.</summary>
+    public ObservableCollection<PrivacyGroup> Groups { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty] public partial double Progress { get; set; }
+    [ObservableProperty] public partial string? Message { get; set; }
+    /// <summary>Set when the selection holds Expert items and Apply was pressed once: show the red second confirmation.</summary>
+    [ObservableProperty] public partial bool NeedsExpertConfirm { get; set; }
+
+    public int SelectedCount => Visible.Count(i => i.IsSelected && !i.IsProtected);
+    private IEnumerable<PrivacyItemViewModel> Visible => _all.Where(i => !i.IsExpert || _prefs.ExpertMode);
+
+    public async Task LoadAsync()
+    {
+        if (_loaded) return;
+        try
+        {
+            var items = await _service.GetPrivacyItemsAsync(CancellationToken.None);
+            _all = items.Select(i => new PrivacyItemViewModel(i)).ToList();
+            foreach (var i in _all) i.PropertyChanged += (_, _) => { OnPropertyChanged(nameof(SelectedCount)); ApplyCommand.NotifyCanExecuteChanged(); };
+            _loaded = true;
+            Rebuild();
+        }
+        catch (Exception e) { Message = e.Message; }
+    }
+
+    private void Rebuild()
+    {
+        Groups.Clear();
+        foreach (var g in Visible.GroupBy(i => i.Model.Group)) Groups.Add(new PrivacyGroup(g.Key, g.ToList()));
+        OnPropertyChanged(nameof(SelectedCount));
+    }
+
+    private bool CanApply() => !IsBusy && SelectedCount > 0;
+
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    private async Task ApplyAsync()
+    {
+        var picked = Visible.Where(i => i.IsSelected && !i.IsProtected).ToList();
+        if (picked.Count == 0) return;
+        if (picked.Any(i => i.IsExpert) && !NeedsExpertConfirm) { NeedsExpertConfirm = true; _sound.Play(SoundEvent.Open); return; }
+        NeedsExpertConfirm = false;
+        IsBusy = true;
+        _sound.Play(SoundEvent.Sweep);
+        try
+        {
+            var r = await _service.ApplyPrivacyAsync(picked.Select(i => i.Model.Id).ToList(), new UiProgress<double>(p => Progress = p), CancellationToken.None);
+            foreach (var i in picked) { i.IsProtected = true; i.IsSelected = false; }
+            Message = $"Applied {Format.Plural(r.Succeeded, "privacy setting")}." + (r.RestartNeeded ? " Restart to finish." : "");
+            _sound.Play(SoundEvent.Done);
+        }
+        catch (Exception e) { Message = e.Message; _sound.Play(SoundEvent.Error); }
+        finally { IsBusy = false; Progress = 0; }
+    }
+
+    [RelayCommand]
+    private void CancelExpertConfirm() => NeedsExpertConfirm = false;
+}

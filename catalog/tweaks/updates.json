@@ -1,0 +1,244 @@
+[
+  {
+    "id": "updates.delivery-optimization-off",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Stop sharing updates with other PCs",
+    "description": "Windows downloads updates only from Microsoft and stops uploading them to PCs on your network or the internet.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDisableDeliveryOptimization"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+        "name": "DODownloadMode",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "updates.no-driver-updates",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Don't include drivers with Windows updates",
+    "description": "Windows Update stops installing device drivers. Get drivers from the PC or device maker instead.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "name": "ExcludeWUDriversInQualityUpdate",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "updates.no-auto-restart",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Don't restart automatically while someone is signed in",
+    "description": "Windows waits for you to restart after installing updates instead of restarting on its own.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "name": "NoAutoRebootWithLoggedOnUsers",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "updates.notify-before-download",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Ask before downloading updates",
+    "description": "Windows tells you when updates are available and waits for you to start the download. Security updates are delayed until you do.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "name": "NoAutoUpdate",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "name": "AUOptions",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "updates.other-microsoft-products",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Get updates for other Microsoft products",
+    "description": "Windows Update also updates Office and other Microsoft software.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "name": "AllowMUUpdateService",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "updates.restart-notification",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Notify me when a restart is needed",
+    "description": "Shows a notification when Windows needs to restart to finish updating.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings",
+        "name": "RestartNotificationsAllowed2",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "updates.defer-feature-updates",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Delay feature updates by a year",
+    "description": "Windows waits 365 days before installing a new Windows version. Monthly security updates still install. Pro, Enterprise and Education only.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "name": "DeferFeatureUpdates",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "name": "DeferFeatureUpdatesPeriodInDays",
+        "valueKind": "dWord",
+        "value": 365,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "updates.store-auto-update-off",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Turn off automatic Store app updates",
+    "description": "Microsoft Store apps update only when you ask. Apps can fall behind on fixes.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\WindowsStore",
+        "name": "AutoDownload",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "updates.pause-5-weeks",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Pause updates for 5 weeks",
+    "description": "Pauses Windows Update for 35 days, the longest the Settings app allows. Undo resumes updates.",
+    "risk": "moderate",
+    "kind": "action",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings'; $n=(Get-Date).ToUniversalTime(); $s=$n.ToString('yyyy-MM-ddTHH:mm:ssZ'); $e=$n.AddDays(35).ToString('yyyy-MM-ddTHH:mm:ssZ'); New-Item -Path $k -Force | Out-Null; foreach ($p in 'PauseFeatureUpdates','PauseQualityUpdates') { Set-ItemProperty -Path $k -Name ($p+'StartTime') -Value $s; Set-ItemProperty -Path $k -Name ($p+'EndTime') -Value $e }; Set-ItemProperty -Path $k -Name PauseUpdatesStartTime -Value $s; Set-ItemProperty -Path $k -Name PauseUpdatesExpiryTime -Value $e"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings'; Remove-ItemProperty -Path $k -Name PauseFeatureUpdatesStartTime,PauseFeatureUpdatesEndTime,PauseQualityUpdatesStartTime,PauseQualityUpdatesEndTime,PauseUpdatesStartTime,PauseUpdatesExpiryTime -ErrorAction SilentlyContinue"
+        ]
+      }
+    ]
+  }
+]

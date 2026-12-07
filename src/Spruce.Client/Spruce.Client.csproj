@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Real implementations of the Spruce.Presentation service contracts (docs/CLIENT.md).
+       Read-only work runs in-process over Spruce.Core + Spruce.Windows as the signed-in user;
+       everything that changes the system goes to Spruce.Helper over the named pipe (Spruce.Ipc). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Spruce.Client</RootNamespace>
+    <!-- LibraryImport source generator (Recycle Bin move) needs unsafe code for its marshalling stubs. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Spruce.Core\Spruce.Core.csproj" />
+    <ProjectReference Include="..\Spruce.Ipc\Spruce.Ipc.csproj" />
+    <ProjectReference Include="..\Spruce.Windows\Spruce.Windows.csproj" />
+    <ProjectReference Include="..\Spruce.Presentation\Spruce.Presentation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Spruce.Client.Tests" />
+  </ItemGroup>
+</Project>

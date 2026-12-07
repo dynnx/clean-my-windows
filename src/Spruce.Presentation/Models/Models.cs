@@ -1,0 +1,191 @@
+namespace Spruce.Presentation.Models;
+
+/// <summary>Sidebar modules, in sidebar order.</summary>
+public enum ModuleId { Smart, Cleanup, Protection, Performance, Applications, Clutter, Lens, Tweaks }
+
+/// <summary>Every sound the UI asks for. Holiday layers are added by the sound service itself.</summary>
+public enum SoundEvent { Tock, Scan, Tick, Found, Sweep, Done, Error, Poof, Toggle, Open, Close, Select }
+
+public enum Risk { Safe, Moderate, Expert }
+
+public enum HolidayMode { Auto, On, Off }
+
+// ---------- Scan / run (standard module flow) ----------
+
+/// <summary>Progress of a scan: 0..1 plus the text shown in the path ticker.</summary>
+public sealed record ScanProgress(double Fraction, string Ticker);
+
+/// <summary>
+/// One result card. <paramref name="Value"/> is a number (bytes when <paramref name="Unit"/> is "bytes");
+/// <paramref name="Text"/> replaces the number when set ("No threats").
+/// </summary>
+public sealed record ResultCard(
+    string Key,
+    string Label,
+    long? Value,
+    string? Unit,
+    string? Text,
+    string Sub,
+    double? Ring = null,
+    bool HasReview = true);
+
+public sealed record ReviewItem(
+    string Id,
+    string Name,
+    string? Detail = null,
+    long? SizeBytes = null,
+    DateTimeOffset? Date = null,
+    Risk Risk = Risk.Safe,
+    bool Selected = true,
+    string? IconKey = null);
+
+/// <summary>A review category. <paramref name="CardKey"/> ties it to the result card it belongs to.</summary>
+public sealed record ReviewCategory(
+    string Id,
+    string Name,
+    string CardKey,
+    IReadOnlyList<ReviewItem> Items,
+    string? Note = null,
+    string? IconKey = null);
+
+public sealed record ModuleScanResult(
+    ModuleId Module,
+    string Title,
+    string Sub,
+    IReadOnlyList<ResultCard> Cards,
+    IReadOnlyList<ReviewCategory> Categories);
+
+/// <summary>Run progress for one card (0..1). The card counts down as this rises.</summary>
+public sealed record RunProgress(string CardKey, double Fraction, string? Ticker = null);
+
+public sealed record DoneStat(string Value, string Label);
+
+public sealed record RunSummary(string Sub, IReadOnlyList<DoneStat> Stats, long FreedBytes = 0, string? HistoryEntryId = null);
+
+public sealed record Recommendation(string Id, string Title, string Detail, ModuleId Target, string? Sub = null);
+
+// ---------- Cleanup ----------
+
+public sealed record CleanResult(long FreedBytes, int ItemCount, int HeldForDays, string? HistoryEntryId);
+
+public sealed record HeldCleanup(string Id, DateTimeOffset CleanedAt, long Bytes, int ItemCount, DateTimeOffset ExpiresAt);
+
+// ---------- Tweaks ----------
+
+public sealed record TweakInfo(
+    string Id,
+    string Name,
+    string Description,
+    string Group,
+    Risk Risk,
+    bool IsOn,
+    bool RequiresRestart = false,
+    string? Warning = null,
+    string? Source = null);
+
+public sealed record TweakChange(string Id, bool TurnOn);
+
+public sealed record ApplyResult(int Applied, int Failed, bool RestartNeeded, string? HistoryEntryId, IReadOnlyList<string> FailedIds);
+
+// ---------- Applications ----------
+
+public enum AppSource { Win32, Store, Winget }
+
+public sealed record InstalledApp(
+    string Id,
+    string Name,
+    string Publisher,
+    string Version,
+    long SizeBytes,
+    DateTimeOffset? LastUsed,
+    AppSource Source,
+    string? IconKey = null);
+
+public sealed record AppLeftover(string Id, string Kind, string Path, long SizeBytes, bool Selected = true);
+
+public sealed record AppUpdate(string Id, string Name, string FromVersion, string ToVersion, long DownloadBytes, string Publisher);
+
+public sealed record BuiltInApp(string Id, string Name, string PackageName, bool Installed, bool Recommended, string Description);
+
+public sealed record CatalogApp(string Id, string Name, string Category, string Description, bool Installed, string WingetId);
+
+public sealed record CatalogPreset(string Id, string Name, string Description, IReadOnlyList<string> AppIds);
+
+public sealed record OptionalFeature(string Id, string Name, string Description, bool Enabled, bool RequiresRestart);
+
+public sealed record OperationResult(int Succeeded, int Failed, bool RestartNeeded = false, string? HistoryEntryId = null, string? Message = null);
+
+// ---------- Clutter ----------
+
+public enum ClutterTab { LargeOld, Duplicates, SimilarPhotos, Downloads }
+
+// ---------- Space Lens ----------
+
+public sealed record DriveSummary(string Root, string Label, long TotalBytes, long FreeBytes);
+
+public sealed record SpaceNode(string Name, string Path, long SizeBytes, bool IsFolder, IReadOnlyList<SpaceNode> Children)
+{
+    public static SpaceNode File(string name, string path, long size) => new(name, path, size, false, []);
+}
+
+// ---------- Protection ----------
+
+public sealed record DefenderStatus(bool RealTimeOn, DateTimeOffset DefinitionsDate, string DefinitionsVersion, DateTimeOffset? LastScan, bool Available = true);
+
+public enum DefenderScanKind { Quick, Full }
+
+public sealed record Threat(string Id, string Name, string Path, string Severity, DateTimeOffset Detected);
+
+public sealed record DefenderScanResult(int ItemsScanned, IReadOnlyList<Threat> Threats);
+
+public sealed record PrivacyItem(string Id, string Name, string Description, Risk Risk, bool AlreadyProtected, bool SelectedByDefault, string Group);
+
+// ---------- Performance ----------
+
+public enum StartupImpact { None, Low, Medium, High }
+
+public sealed record StartupItem(string Id, string Name, string Publisher, string Location, StartupImpact Impact, bool Enabled);
+
+public sealed record HeavyConsumer(int ProcessId, string Name, double CpuPercent, long MemoryBytes);
+
+public sealed record MaintenanceTask(string Id, string Name, string Description, DateTimeOffset? LastRun, bool RequiresRestart = false, bool Recommended = false);
+
+public sealed record PerformancePreset(string Id, string Name, string Description, IReadOnlyList<string> TweakIds, bool RestartAfter);
+
+// ---------- System status (tray) ----------
+
+public sealed record SystemMetrics(
+    DateTimeOffset Timestamp,
+    double CpuPercent,
+    long MemoryUsedBytes,
+    long MemoryTotalBytes,
+    long DiskFreeBytes,
+    long DiskTotalBytes,
+    long NetUpBytesPerSec,
+    long NetDownBytesPerSec,
+    int? BatteryPercent,
+    bool Charging,
+    bool DefenderOk,
+    long RecycleBinBytes);
+
+// ---------- History (undo journal) ----------
+
+public sealed record HistoryEntry(
+    string Id,
+    DateTimeOffset Timestamp,
+    ModuleId Module,
+    string Title,
+    string Detail,
+    bool CanUndo,
+    bool Undone = false);
+
+// ---------- Settings ----------
+
+public sealed record AppSettings(
+    HolidayMode HolidayMode = HolidayMode.Auto,
+    bool SnowEnabled = true,
+    bool SoundEnabled = true,
+    bool ReduceMotion = false,
+    bool ExpertMode = false,
+    bool OnboardingSeen = false,
+    int HolidayGreetingSeenYear = 0);

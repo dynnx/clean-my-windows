@@ -1,0 +1,359 @@
+[
+  {
+    "id": "browsers.edge-debloat",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Turn off Microsoft Edge extras and data sharing",
+    "description": "Turns off Edge diagnostic data, shopping, rewards, collections, recommendations, the first-run pages and default-browser prompts.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDebloatEdge"
+    },
+    "presets": [
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\EdgeUpdate",
+        "name": "CreateDesktopShortcutDefault",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "PersonalizationReportingEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "ShowRecommendationsEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "HideFirstRunExperience",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "UserFeedbackAllowed",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "ConfigureDoNotTrack",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "AlternateErrorPagesEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "EdgeCollectionsEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "EdgeShoppingAssistantEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "MicrosoftEdgeInsiderPromotionEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "ShowMicrosoftRewards",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "WebWidgetAllowed",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "DiagnosticData",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "EdgeAssetDeliveryServiceEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "WalletDonationEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "DefaultBrowserSettingsCampaignEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.brave-debloat",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Turn off Brave extras and data sharing",
+    "description": "Turns off Brave Rewards, Wallet, VPN, Leo, News, Talk and Tor windows, and Brave's usage statistics.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDebloatBrave"
+    },
+    "presets": [
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "BraveRewardsDisabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "BraveWalletDisabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "BraveVPNDisabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "BraveAIChatEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "BraveStatsPingEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "BraveNewsDisabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "BraveTalkDisabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "TorDisabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "BraveP3AEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "UrlKeyedAnonymizedDataCollectionEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "SafeBrowsingExtendedReportingEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\BraveSoftware\\Brave",
+        "name": "MetricsReportingEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.edge-sidebar-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Turn off the Microsoft Edge sidebar and Copilot button",
+    "description": "Removes the Edge sidebar, including its Copilot button.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "HubsSidebarEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.chrome-metrics-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Turn off Google Chrome usage statistics",
+    "description": "Chrome stops sending usage statistics and crash reports to Google.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Google\\Chrome",
+        "name": "MetricsReportingEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.firefox-telemetry-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Turn off Firefox telemetry",
+    "description": "Firefox stops sending telemetry to Mozilla.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Mozilla\\Firefox",
+        "name": "DisableTelemetry",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  }
+]

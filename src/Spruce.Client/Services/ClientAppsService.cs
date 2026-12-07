@@ -1,0 +1,255 @@
+using Spruce.Client.Catalog;
+using Spruce.Client.Helper;
+using Spruce.Core.Abstractions;
+using Spruce.Ipc;
+using Spruce.Presentation.Infrastructure;
+using M = Spruce.Presentation.Models;
+using Spruce.Presentation.Services;
+
+namespace Spruce.Client.Services;
+
+/// <summary>
+/// Applications. In-process, as the user: the installed-apps list, leftovers, each app's own uninstaller (it asks
+/// for admin rights itself when it needs them), winget updates and installs (winget asks per package). Through the
+/// helper: built-in Store app removal (a journaled catalog run, so it can be undone), reinstall, and Windows features.
+/// </summary>
+public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
+{
+    // ---- installed + uninstaller ----
+
+    public async Task<IReadOnlyList<M.InstalledApp>> GetInstalledAsync(CancellationToken ct)
+    {
+        var apps = await Task.Run(() => rt.System.InstalledApps.List(), ct).ConfigureAwait(false);
+        rt.Apps.Remember(apps);
+        return apps.Select(Map).ToList();
+    }
+
+    public static M.InstalledApp Map(InstalledApp a) => new(
+        a.Id, a.Name, a.Publisher ?? "", a.Version ?? "", a.SizeBytes ?? 0, a.LastUsed,
+        a.Kind == InstalledAppKind.Store ? M.AppSource.Store : a.WingetId is not null ? M.AppSource.Winget : M.AppSource.Win32);
+
+    /// <summary>Leftovers are only looked for once the app is gone (or its entry is an orphan): while it is installed,
+    /// its folders are not leftovers yet, so this is usually empty before an uninstall.</summary>
+    public async Task<IReadOnlyList<M.AppLeftover>> GetLeftoversAsync(string appId, CancellationToken ct)
+    {
+        var app = rt.Apps.Find(appId);
+        if (app is null) return [];
+        var found = await Task.Run(() => rt.System.InstalledApps.FindLeftovers(app), ct).ConfigureAwait(false);
+        var map = new Dictionary<string, Leftover>(StringComparer.Ordinal);
+        var list = new List<M.AppLeftover>();
+        for (var i = 0; i < found.Count; i++)
+        {
+            var id = $"lo:{i}";
+            map[id] = found[i];
+            list.Add(new M.AppLeftover(id, Kind(found[i].Kind), found[i].Path, found[i].SizeBytes, CanRemoveAsUser(found[i])));
+        }
+        rt.Apps.RememberLeftovers(appId, map);
+        return list;
+    }
+
+    private static string Kind(LeftoverKind k) => k switch
+    {
+        LeftoverKind.Folder => "Folder",
+        LeftoverKind.File => "File",
+        LeftoverKind.RegistryKey => "Registry key",
+        LeftoverKind.Shortcut => "Shortcut",
+        LeftoverKind.Service => "Service",
+        _ => "Scheduled task",
+    };
+
+    /// <summary>Leftovers in this account's own folders and registry; the rest need admin rights the client doesn't have.</summary>
+    public static bool CanRemoveAsUser(Leftover l)
+    {
+        if (l.Kind == LeftoverKind.RegistryKey) return l.Path.StartsWith(@"HKCU\", StringComparison.OrdinalIgnoreCase);
+        if (l.Kind is LeftoverKind.Service or LeftoverKind.ScheduledTask) return false;
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
+        return !string.IsNullOrEmpty(profile) && l.Path.StartsWith(profile.TrimEnd('\\') + @"\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public async Task<M.OperationResult> UninstallAsync(string appId, IReadOnlyCollection<string> leftoverIds, IProgress<double>? progress, CancellationToken ct)
+    {
+        var app = rt.Apps.Find(appId) ?? throw new InvalidOperationException("That app is no longer installed.");
+        progress?.Report(0.05);
+        if (!await rt.System.InstalledApps.UninstallAsync(app, ct).ConfigureAwait(false))
+            throw new InvalidOperationException($"{app.Name}'s uninstaller didn't finish, so it is still installed.");
+        progress?.Report(0.7);
+
+        // Leftovers the user ticked before (orphaned entries), then whatever turned up now the app is gone.
+        var known = rt.Apps.Leftovers(appId);
+        var picked = leftoverIds.Select(id => known.GetValueOrDefault(id)).OfType<Leftover>().ToList();
+        var (removed, failed) = RemoveLeftovers(picked);
+        var after = await Task.Run(() => rt.System.InstalledApps.FindLeftovers(app), ct).ConfigureAwait(false);
+        progress?.Report(1);
+
+        string? message = null;
+        var remaining = after.Where(a => !picked.Any(p => string.Equals(p.Path, a.Path, StringComparison.OrdinalIgnoreCase))).ToList();
+        if (remaining.Count > 0)
+            message = $"{app.Name} left {Format.Plural(remaining.Count, "item")} behind ({Format.Bytes(remaining.Sum(r => r.SizeBytes))}). Select it again to review them.";
+        var e = rt.Record(M.ModuleId.Applications, $"Uninstalled {app.Name}",
+            removed > 0 ? $"{Format.Plural(removed, "leftover")} moved to the Recycle Bin" : app.Publisher ?? "");
+        return new M.OperationResult(1, failed, false, e.Id, message);
+    }
+
+    private (int Removed, int Failed) RemoveLeftovers(IReadOnlyList<Leftover> list)
+    {
+        int ok = 0, bad = 0;
+        foreach (var l in list)
+        {
+            if (!CanRemoveAsUser(l)) { bad++; continue; }
+            try
+            {
+                if (l.Kind == LeftoverKind.RegistryKey)
+                {
+                    rt.System.Core.Registry.DeleteKey(RegHive.HKCU, l.Path[@"HKCU\".Length..]);
+                    ok++;
+                }
+                else if (rt.Recycle.TryRecycle(l.Path)) ok++;
+                else bad++;
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException) { bad++; }
+        }
+        return (ok, bad);
+    }
+
+    // ---- updates (winget) ----
+
+    public async Task<IReadOnlyList<M.AppUpdate>> GetUpdatesAsync(CancellationToken ct)
+    {
+        if (!rt.System.Winget.IsAvailable) return [];
+        var ups = await rt.System.Winget.ListUpgradesAsync(ct).ConfigureAwait(false);
+        var installed = await Task.Run(() => rt.System.InstalledApps.List(), ct).ConfigureAwait(false);
+        return MapUpdates(ups, installed);
+    }
+
+    public static IReadOnlyList<M.AppUpdate> MapUpdates(IReadOnlyList<WingetPackage> ups, IReadOnlyList<InstalledApp> installed) =>
+        ups.Select(u =>
+        {
+            var match = installed.FirstOrDefault(a => string.Equals(a.WingetId, u.Id, StringComparison.OrdinalIgnoreCase))
+                ?? installed.FirstOrDefault(a => string.Equals(a.Name, u.Name, StringComparison.OrdinalIgnoreCase));
+            // winget doesn't say how big a download is before it starts.
+            return new M.AppUpdate(u.Id, u.Name, u.InstalledVersion ?? "", u.AvailableVersion ?? "", 0, match?.Publisher ?? "");
+        }).ToList();
+
+    public async Task<M.OperationResult> UpdateAsync(IReadOnlyCollection<string> updateIds, IProgress<M.RunProgress>? progress, CancellationToken ct)
+    {
+        return await UpdateManyAsync(updateIds, id => id, progress, ct).ConfigureAwait(false);
+    }
+
+    internal async Task<M.OperationResult> UpdateManyAsync(IReadOnlyCollection<string> ids, Func<string, string> cardOf, IProgress<M.RunProgress>? progress,
+        CancellationToken ct, bool record = true)
+    {
+        int ok = 0, bad = 0;
+        var done = new List<string>();
+        var list = ids.ToList();
+        for (var i = 0; i < list.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var id = list[i];
+            var key = cardOf(id);
+            var (from, to) = key == id ? (0.0, 1.0) : (i / (double)list.Count, (i + 1) / (double)list.Count);
+            var good = await rt.System.Winget.UpgradeAsync(id, new SyncProgress<double>(f => progress?.Report(new M.RunProgress(key, from + (to - from) * f, id))), ct)
+                .ConfigureAwait(false);
+            if (good) { ok++; done.Add(id); } else bad++;
+            progress?.Report(new M.RunProgress(key, to, id));
+        }
+        rt.WingetInventory.Invalidate();
+        string? hid = null;
+        if (record && ok > 0) hid = rt.Record(M.ModuleId.Applications, $"Updated {Format.Plural(ok, "app")}", string.Join(", ", done)).Id;
+        if (record && ok == 0 && bad > 0) throw new InvalidOperationException("winget couldn't update those apps. Try again, or update them from inside each app.");
+        return new M.OperationResult(ok, bad, false, hid, bad > 0 ? $"{Format.Plural(bad, "app")} couldn't be updated." : null);
+    }
+
+    // ---- built-in Store apps ----
+
+    public async Task<IReadOnlyList<M.BuiltInApp>> GetBuiltInAppsAsync(CancellationToken ct)
+    {
+        var installed = await Task.Run(() => rt.System.Core.Appx.ListInstalled(), ct).ConfigureAwait(false);
+        return MapBuiltIn(rt.Catalog.BuiltInApps(), installed);
+    }
+
+    /// <summary>Removal suggested by default: ad-supported or promotional extras, not tools people rely on.</summary>
+    private static readonly HashSet<string> Recommended = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Microsoft.BingNews", "Microsoft.BingSearch", "Microsoft.GetHelp", "Microsoft.Getstarted", "Microsoft.MicrosoftOfficeHub",
+        "Microsoft.MicrosoftSolitaireCollection", "Microsoft.WindowsFeedbackHub", "Clipchamp.Clipchamp", "Microsoft.PowerAutomateDesktop",
+    };
+
+    public static IReadOnlyList<M.BuiltInApp> MapBuiltIn(IReadOnlyList<(Core.Catalog.TweakDefinition Tweak, string Package)> catalog, IReadOnlyList<AppxPackage> installed)
+    {
+        var names = installed.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return catalog.Select(c => new M.BuiltInApp(c.Tweak.Id, Mapping.StripVerb(c.Tweak.Name), c.Package, names.Contains(c.Package),
+            Recommended.Contains(c.Package), c.Tweak.Description)).ToList();
+    }
+
+    public async Task<M.OperationResult> RemoveBuiltInAsync(IReadOnlyCollection<string> ids, IProgress<double>? progress, CancellationToken ct)
+    {
+        var names = ids.Select(id => Mapping.StripVerb(rt.Catalog.Tweak(id)?.Name ?? id)).ToList();
+        var r = await rt.Tweaks.ApplyAsync(ids.Select(id => (id, true)).ToList(), M.ModuleId.Applications,
+            $"Removed {Format.Plural(ids.Count, "built-in app")}", string.Join(", ", names), progress, ct).ConfigureAwait(false);
+        return new M.OperationResult(r.Ok, r.Failed, r.Restart, r.HistoryId, r.Failed > 0 ? $"{Format.Plural(r.Failed, "app")} couldn't be removed." : null);
+    }
+
+    public async Task<M.OperationResult> ReinstallBuiltInAsync(string id, CancellationToken ct)
+    {
+        var entry = rt.Catalog.BuiltInApps().FirstOrDefault(b => b.Tweak.Id == id);
+        if (entry.Tweak is null) throw new InvalidOperationException("Spruce doesn't know that app.");
+        var r = await rt.Helper.CallAsync((c, t) => c.ReinstallAppxAsync([entry.Package], null, t), ct).ConfigureAwait(false);
+        var o = r.Outcomes.FirstOrDefault();
+        if (o is null || !o.Ok) throw new InvalidOperationException(o?.Error ?? "The Microsoft Store couldn't reinstall it.");
+        return new M.OperationResult(1, 0);
+    }
+
+    // ---- install catalogue ----
+
+    public async Task<IReadOnlyList<M.CatalogApp>> GetCatalogAsync(CancellationToken ct)
+    {
+        var ids = await rt.WingetInventory.InstalledIdsAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<InstalledApp> apps = ids.Count > 0 ? [] : await Task.Run(() => rt.System.InstalledApps.List(), ct).ConfigureAwait(false);
+        return InstallCatalog.Apps.Select(a => new M.CatalogApp(a.Id, a.Name, a.Category, a.Description,
+            ids.Contains(a.WingetId) || apps.Any(x => string.Equals(x.WingetId, a.WingetId, StringComparison.OrdinalIgnoreCase)
+                || x.Name.StartsWith(a.Name, StringComparison.OrdinalIgnoreCase)), a.WingetId)).ToList();
+    }
+
+    public Task<IReadOnlyList<M.CatalogPreset>> GetCatalogPresetsAsync(CancellationToken ct) => Task.FromResult(InstallCatalog.Presets);
+
+    public async Task<M.OperationResult> InstallAsync(IReadOnlyCollection<string> catalogIds, IProgress<M.RunProgress>? progress, CancellationToken ct)
+    {
+        if (!rt.System.Winget.IsAvailable) throw new InvalidOperationException("App Installer (winget) isn't available on this PC. Get it from the Microsoft Store.");
+        int ok = 0, bad = 0;
+        var names = new List<string>();
+        foreach (var id in catalogIds)
+        {
+            ct.ThrowIfCancellationRequested();
+            var entry = InstallCatalog.Find(id);
+            if (entry is null) { bad++; continue; }
+            var good = await rt.System.Winget.InstallAsync(entry.WingetId, new SyncProgress<double>(f => progress?.Report(new M.RunProgress(id, f, entry.Name))), ct)
+                .ConfigureAwait(false);
+            progress?.Report(new M.RunProgress(id, 1, entry.Name));
+            if (good) { ok++; names.Add(entry.Name); } else bad++;
+        }
+        rt.WingetInventory.Invalidate();
+        string? hid = ok > 0 ? rt.Record(M.ModuleId.Applications, $"Installed {Format.Plural(ok, "app")}", string.Join(", ", names)).Id : null;
+        if (ok == 0 && bad > 0) throw new InvalidOperationException("winget couldn't install those apps. Check the internet connection and try again.");
+        return new M.OperationResult(ok, bad, false, hid, bad > 0 ? $"{Format.Plural(bad, "app")} couldn't be installed." : null);
+    }
+
+    // ---- Windows features ----
+
+    public async Task<IReadOnlyList<M.OptionalFeature>> GetOptionalFeaturesAsync(CancellationToken ct)
+    {
+        var defs = rt.Catalog.Features();
+        var states = await rt.Tweaks.DetectAsync(defs.Select(d => d.Id).ToList(), ct).ConfigureAwait(false);
+        return defs.Where(d => !states.TryGetValue(d.Id, out var s) || s != TweakStatus.NotApplicable)
+            .Select(d => new M.OptionalFeature(d.Id, Mapping.StripVerb(d.Name), d.Description,
+                states.TryGetValue(d.Id, out var s) && TweakGateway.IsOn(s), d.Restart != Core.Catalog.RestartNeed.None))
+            .ToList();
+    }
+
+    public async Task<M.OperationResult> SetFeaturesAsync(IReadOnlyDictionary<string, bool> changes, IProgress<double>? progress, CancellationToken ct)
+    {
+        var detail = string.Join(", ", changes.Select(c => $"{Mapping.StripVerb(rt.Catalog.Tweak(c.Key)?.Name ?? c.Key)} {(c.Value ? "on" : "off")}"));
+        var r = await rt.Tweaks.ApplyAsync(changes.Select(c => (c.Key, c.Value)).ToList(), M.ModuleId.Applications,
+            $"Windows features: {Format.Plural(changes.Count, "change")}", detail, progress, ct).ConfigureAwait(false);
+        return new M.OperationResult(r.Ok, r.Failed, r.Restart, r.HistoryId, r.Failed > 0 ? $"{Format.Plural(r.Failed, "feature")} couldn't be changed." : null);
+    }
+}

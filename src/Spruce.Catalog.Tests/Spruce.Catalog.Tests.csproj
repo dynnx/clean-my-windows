@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Spruce.Core\Spruce.Core.csproj" />
+    <!-- Public in-memory fakes (FakeSystem) for the catalogue round-trip tests. -->
+    <ProjectReference Include="..\Spruce.Core.Tests\Spruce.Core.Tests.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\catalog\**\*.json" LinkBase="catalog" CopyToOutputDirectory="PreserveNewest" />

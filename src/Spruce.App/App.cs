@@ -1,0 +1,183 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.XamlTypeInfo;
+using Spruce.App.Infrastructure;
+using Spruce.App.Shell;
+using Spruce.App.Tray;
+using Spruce.Client;
+using Spruce.Presentation.Demo;
+using Spruce.Presentation.Infrastructure;
+using Spruce.Presentation.Models;
+using Spruce.Presentation.Services;
+using Spruce.Presentation.ViewModels;
+using Windows.UI.ViewManagement;
+
+namespace Spruce.App;
+
+/// <summary>
+/// Composition root (docs/APP.md). Code-only WinUI: there is no App.xaml, so the app supplies WinUI's own XAML
+/// metadata provider and merges XamlControlsResources itself.
+///
+/// Services: <c>--demo</c>, or no working helper (HelperAvailability), registers DemoServices with a banner;
+/// otherwise Spruce.Client's real services (AddSpruceClient). Sound (MediaPlayer pool), settings and clock are
+/// registered first so both paths share them.
+/// </summary>
+public sealed partial class App : Application, IXamlMetadataProvider
+{
+    private readonly XamlControlsXamlMetaDataProvider _provider = new();
+    private readonly string[] _args;
+    private readonly UISettings _uiSettings = new();
+    private DispatcherQueueTimer? _clockTimer;
+    private ServiceProvider? _container;
+
+    public App(string[] args)
+    {
+        _args = args;
+        RequestedTheme = ApplicationTheme.Dark;
+        UnhandledException += (_, e) =>
+        {
+            CrashLog.Write("unhandled", e.Exception);
+            e.Handled = true;
+        };
+    }
+
+    public static ShellViewModel? Shell { get; private set; }
+    public static MainWindow? Window { get; private set; }
+    public static ISoundService? Sound { get; private set; }
+    public static MediaSoundService? Media { get; private set; }
+    public static TrayHost? Tray { get; private set; }
+    public static bool IsDemo { get; private set; }
+
+    /// <summary>Check box click sound (the view-models don't play one for check boxes).</summary>
+    public static void PlaySelect() => Sound?.Play(SoundEvent.Select);
+
+    public IXamlType GetXamlType(Type type) => _provider.GetXamlType(type);
+    public IXamlType GetXamlType(string fullName) => _provider.GetXamlType(fullName);
+    public XmlnsDefinition[] GetXmlnsDefinitions() => _provider.GetXmlnsDefinitions();
+
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        try
+        {
+            Resources.MergedDictionaries.Add(new XamlControlsResources());
+            await StartAsync();
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write("startup", e);
+            StartupFailure.Show(e);
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        var options = new ClientOptions();
+        var media = new MediaSoundService(Path.Combine(AppContext.BaseDirectory, "assets", "sounds"));
+        Media = media;
+        Sound = media;
+
+        bool demo = _args.Any(a => string.Equals(a, "--demo", StringComparison.OrdinalIgnoreCase));
+        HelperStatus? status = null;
+        if (!demo)
+        {
+            try { status = await HelperAvailability.DetectAsync(options); }
+            catch (Exception e) { CrashLog.Write("helper-detect", e); }
+            demo = status?.UseDemo ?? true;
+        }
+        IsDemo = demo;
+
+        var sc = new ServiceCollection();
+        sc.AddSingleton<ISoundService>(media);
+        sc.AddSingleton<ISettingsStore>(new JsonFileSettingsStore(options.SettingsPath));
+        sc.AddSingleton<IClock, SystemClock>();
+        if (demo)
+        {
+            sc.AddSingleton(sp => DemoServices.Create(
+                new DemoTiming(1.0),
+                sp.GetRequiredService<IClock>(),
+                sp.GetRequiredService<ISettingsStore>(),
+                sp.GetRequiredService<ISoundService>()));
+        }
+        else
+        {
+            sc.AddSpruceClient(options);
+        }
+        _container = sc.BuildServiceProvider();
+        var services = _container.GetRequiredService<SpruceServices>();
+
+        var shell = new ShellViewModel(services, isDemo: demo);
+        Shell = shell;
+        shell.SystemReduceMotion = !_uiSettings.AnimationsEnabled;
+        Motion.Reduced = shell.EffectiveReduceMotion;
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+        {
+            _uiSettings.AnimationsEnabledChanged += (_, _) =>
+                Window?.DispatcherQueue.TryEnqueue(() => shell.SystemReduceMotion = !_uiSettings.AnimationsEnabled);
+        }
+
+        media.Preload();
+
+        var window = new MainWindow(shell, demo ? status?.BannerText : null);
+        Window = window;
+        window.Activate();
+
+        Tray = new TrayHost(shell, window);
+        Tray.Create();
+
+        await shell.InitializeAsync();
+
+        // The holiday window (1 Dec – 6 Jan) is re-checked every half hour and whenever the window comes back.
+        _clockTimer = window.DispatcherQueue.CreateTimer();
+        _clockTimer.Interval = TimeSpan.FromMinutes(30);
+        _clockTimer.Tick += (_, _) => shell.RefreshClock();
+        _clockTimer.Start();
+        window.Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) shell.RefreshClock(); };
+    }
+
+    /// <summary>Tray "Quit": closes everything for real.</summary>
+    public static void Quit()
+    {
+        Tray?.Dispose();
+        Media?.Dispose();
+        Window?.CloseForReal();
+        Current.Exit();
+    }
+}
+
+/// <summary>Writes crash details to %LocalAppData%\Spruce\logs (no network, nothing personal beyond the stack).</summary>
+public static class CrashLog
+{
+    public static void Write(string kind, Exception e)
+    {
+        try
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Spruce", "logs");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "app.log"), $"[{DateTimeOffset.Now:O}] {kind}: {e}{Environment.NewLine}");
+        }
+        catch (Exception)
+        {
+            // Logging must never throw.
+        }
+    }
+}
+
+/// <summary>A plain window that says the app couldn't start, so a startup failure is never silent.</summary>
+public static class StartupFailure
+{
+    public static void Show(Exception e)
+    {
+        var w = new Window { Title = "Spruce" };
+        var text = new TextBlock
+        {
+            Text = Loc.T("StartupFailed") + Environment.NewLine + Environment.NewLine + e.Message,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(24),
+        };
+        w.Content = new ScrollViewer { Content = text };
+        w.Activate();
+    }
+}

@@ -83,5 +83,7 @@ public sealed record JunkRule
     public bool ClosesApp { get; init; }                    // app must be closed (browser caches)
     public string? AppProcess { get; init; }                // e.g. "chrome" — skip while running
     public bool DefaultSelected { get; init; } = true;
+    /// <summary>Skipped while Windows waits for a restart (an update staged in SoftwareDistribution may still be needed).</summary>
+    public bool WaitsForRestart { get; init; }
     public SourceRef? Source { get; init; }
 }

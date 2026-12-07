@@ -1,0 +1,84 @@
+namespace Spruce.Ipc;
+
+/// <summary>Who is on the other end of a connection, as established by the transport before any request is read.
+/// UserSid is the caller's account (from its token): the helper uses it so per-user settings land in that user's hive.
+/// IsAdmin: the account is a member of Administrators (elevated or not), read from its token by the transport. Anything
+/// that changes the machine for every user requires it.</summary>
+public sealed record ClientIdentity(int ProcessId, string? ImagePath, string? UserName, string? UserSid = null, bool IsAdmin = false)
+{
+    public static readonly ClientIdentity Unknown = new(0, null, null);
+}
+
+/// <summary>Progress as a handler reports it; the session adds the request id and throttles.</summary>
+public readonly record struct OperationProgress(double? Fraction, string? Stage = null, string? Detail = null);
+
+/// <summary>Everything a handler gets besides the request itself.</summary>
+public sealed record RequestContext(ClientIdentity Client, IProgress<OperationProgress> Progress, CancellationToken CancellationToken);
+
+/// <summary>Implements the operations. The session has already checked the request shape, hello, rate and the
+/// one-change-at-a-time rule. Throw <see cref="HelperException"/> to reply with a specific error code.</summary>
+public interface IHelperHandler
+{
+    Task<HelperResult> HandleAsync(HelperRequest request, RequestContext context);
+}
+
+/// <summary>One line in the helper's journal. Detail holds the request JSON (ids only, never secrets) or the outcome.</summary>
+public sealed record AuditEntry(DateTimeOffset TimeUtc, ClientIdentity Client, long RequestId, string Op, string Phase, string? Detail);
+
+public interface IHelperAuditLog
+{
+    void Record(AuditEntry entry);
+}
+
+public sealed class NullAuditLog : IHelperAuditLog
+{
+    public static readonly NullAuditLog Instance = new();
+    public void Record(AuditEntry entry) { }
+}
+
+/// <summary>State shared by every connection of one helper process.</summary>
+public sealed class HelperServerContext(IHelperAuditLog audit, TimeProvider? time = null)
+{
+    /// <summary>Held while a changing operation runs. Only one at a time, across all clients.</summary>
+    public SemaphoreSlim MutationGate { get; } = new(1, 1);
+    public IHelperAuditLog Audit { get; } = audit;
+    public TimeProvider Time { get; } = time ?? TimeProvider.System;
+}
+
+public sealed record SessionOptions
+{
+    public int MaxRequestFrameBytes { get; init; } = IpcConstants.MaxRequestFrameBytes;
+    public int MaxInFlight { get; init; } = 8;
+    /// <summary>Token bucket: burst size and steady requests per second.</summary>
+    public int RateBurst { get; init; } = 30;
+    public double RatePerSecond { get; init; } = 10;
+    /// <summary>After this many rate-limit rejections in a row the connection is closed.</summary>
+    public int MaxConsecutiveRejections { get; init; } = 50;
+    /// <summary>Hello must arrive within this time or the connection is closed.</summary>
+    public TimeSpan HelloTimeout { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>Minimum gap between progress events for one request (final 100% and stage changes always go out).</summary>
+    public TimeSpan ProgressInterval { get; init; } = TimeSpan.FromMilliseconds(50);
+    /// <summary>Outbound queue length; progress beyond it is dropped (results never are).</summary>
+    public int MaxQueuedProgress { get; init; } = 256;
+}
+
+/// <summary>Token bucket used per connection.</summary>
+public sealed class TokenBucket(int burst, double perSecond, TimeProvider time)
+{
+    private double _tokens = burst;
+    private long _last = time.GetTimestamp();
+    private readonly Lock _lock = new();
+
+    public bool TryTake()
+    {
+        lock (_lock)
+        {
+            var now = time.GetTimestamp();
+            _tokens = Math.Min(burst, _tokens + time.GetElapsedTime(_last, now).TotalSeconds * perSecond);
+            _last = now;
+            if (_tokens < 1) return false;
+            _tokens -= 1;
+            return true;
+        }
+    }
+}

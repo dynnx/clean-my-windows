@@ -18,6 +18,8 @@ public interface IRegistry
     bool KeyExists(RegHive hive, string path);
     void CreateKey(RegHive hive, string path);
     void DeleteKey(RegHive hive, string path);                              // recursive, no-op if missing
+    IReadOnlyList<string> GetValueNames(RegHive hive, string path);         // "" = the (Default) value; empty if the key is missing
+    IReadOnlyList<string> GetSubKeyNames(RegHive hive, string path);        // direct children only; empty if the key is missing
 }
 
 public enum ServiceStartup { Automatic, AutomaticDelayed, Manual, Disabled }
@@ -54,7 +56,13 @@ public interface IProcessRunner
     Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct);
 }
 
-public sealed record FileEntry(string Path, long SizeBytes, DateTimeOffset LastWriteUtc, DateTimeOffset LastAccessUtc, bool IsDirectory);
+/// <summary>CreationUtc null = not known (age then falls back to LastWriteUtc alone).</summary>
+public sealed record FileEntry(string Path, long SizeBytes, DateTimeOffset LastWriteUtc, DateTimeOffset LastAccessUtc, bool IsDirectory,
+    DateTimeOffset? CreationUtc = null)
+{
+    /// <summary>The newer of creation and last write: a file unpacked from a ZIP keeps an old write time but is new.</summary>
+    public DateTimeOffset NewestUtc => CreationUtc is { } c && c > LastWriteUtc ? c : LastWriteUtc;
+}
 
 public interface IFileSystem
 {
@@ -65,7 +73,12 @@ public interface IFileSystem
     IEnumerable<FileEntry> EnumerateFiles(string root, string pattern, bool recursive);
     /// <summary>Expands wildcards in directory segments, e.g. %LOCALAPPDATA%\Google\Chrome\User Data\*\Cache.</summary>
     IEnumerable<string> ExpandDirectoryGlob(string pathWithWildcards);
-    bool TryDeleteFile(string path);                // false if in use / denied
+    /// <summary>The file's current size and times, read now (null when it is gone or is not a plain file).</summary>
+    FileEntry? GetFileEntry(string path);
+    /// <summary>False if in use / denied. Implementations must delete the file at this exact path and never follow a
+    /// link swapped into the path after the caller's checks (Windows: open by handle, verify the final path, delete
+    /// through that handle).</summary>
+    bool TryDeleteFile(string path);
     bool TryDeleteEmptyDirectory(string path);
     bool TryMoveToHolding(string path, string holdingRoot, out string? heldPath); // for the 7-day undo hold
 }

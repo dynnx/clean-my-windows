@@ -1,0 +1,553 @@
+[
+  {
+    "id": "services.manual",
+    "module": "performance",
+    "group": "Services",
+    "name": "Start rarely used services only when needed",
+    "description": "Sets services such as Fax, Xbox, Hyper-V guest, Maps and Retail Demo to start on demand, and turns off the geolocation service.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblServicesManual"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "service",
+        "name": "ALG",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "AJRouter",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "BthAvctpSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "diagnosticshub.standardcollector.service",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "dmwappushservice",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "Fax",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "fhsvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "FontCache",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "lmhosts",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "MapsBroker",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "MicrosoftEdgeElevationService",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "MSDTC",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "PcaSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "PerfHost",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "PhoneSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "PrintNotify",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "QWAVE",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "RetailDemo",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "SCardSvr",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "seclogon",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "SEMgrSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "SharedAccess",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "stisvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmicguestinterface",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmicheartbeat",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmickvpexchange",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmicrdv",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmicshutdown",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmictimesync",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmicvmsession",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "wisvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "WMPNetworkSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "WpcMonSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "WPDBusEnum",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "XblAuthManager",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "XblGameSave",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "XboxNetApiSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "XboxGipSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "lfsvc",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.smart",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off offline files, hotspot sharing and telemetry services",
+    "description": "Disables Offline Files, Internet Connection Sharing (used by Mobile hotspot) and the telemetry service, and sets Maps and Storage to start on demand.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblServicesSmart"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "CscService",
+        "startup": "disabled"
+      },
+      {
+        "type": "service",
+        "name": "DiagTrack",
+        "startup": "disabled",
+        "stopNow": true
+      },
+      {
+        "type": "service",
+        "name": "MapsBroker",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "StorSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "SharedAccess",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.defaults",
+    "module": "performance",
+    "group": "Services",
+    "name": "Restore default startup for common services",
+    "description": "Puts the services that Spruce and other tuning tools change back to their Windows startup defaults.",
+    "risk": "safe",
+    "kind": "action",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblServicesDefault"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "ALG",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "AJRouter",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "BthAvctpSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "diagnosticshub.standardcollector.service",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "DiagTrack",
+        "startup": "automatic"
+      },
+      {
+        "type": "service",
+        "name": "dmwappushservice",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "DPS",
+        "startup": "automatic"
+      },
+      {
+        "type": "service",
+        "name": "edgeupdate",
+        "startup": "automaticDelayed"
+      },
+      {
+        "type": "service",
+        "name": "edgeupdatem",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "Fax",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "fhsvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "FontCache",
+        "startup": "automatic"
+      },
+      {
+        "type": "service",
+        "name": "gupdate",
+        "startup": "automaticDelayed"
+      },
+      {
+        "type": "service",
+        "name": "gupdatem",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "lfsvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "lmhosts",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "MapsBroker",
+        "startup": "automaticDelayed"
+      },
+      {
+        "type": "service",
+        "name": "MicrosoftEdgeElevationService",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "MSDTC",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "NetTcpPortSharing",
+        "startup": "disabled"
+      },
+      {
+        "type": "service",
+        "name": "PcaSvc",
+        "startup": "automatic"
+      },
+      {
+        "type": "service",
+        "name": "PerfHost",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "PhoneSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "PrintNotify",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "QWAVE",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "RemoteAccess",
+        "startup": "disabled"
+      },
+      {
+        "type": "service",
+        "name": "RemoteRegistry",
+        "startup": "disabled"
+      },
+      {
+        "type": "service",
+        "name": "RetailDemo",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "SCardSvr",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "seclogon",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "SEMgrSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "SharedAccess",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "ssh-agent",
+        "startup": "disabled"
+      },
+      {
+        "type": "service",
+        "name": "stisvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "StorSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "SysMain",
+        "startup": "automatic"
+      },
+      {
+        "type": "service",
+        "name": "TrkWks",
+        "startup": "automatic"
+      },
+      {
+        "type": "service",
+        "name": "CscService",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmicguestinterface",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmicheartbeat",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmickvpexchange",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmicrdv",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmicshutdown",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmictimesync",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "vmicvmsession",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "WerSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "wisvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "WMPNetworkSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "WpcMonSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "WPDBusEnum",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "WpnService",
+        "startup": "automatic"
+      },
+      {
+        "type": "service",
+        "name": "WSearch",
+        "startup": "automaticDelayed"
+      },
+      {
+        "type": "service",
+        "name": "XblAuthManager",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "XblGameSave",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "XboxNetApiSvc",
+        "startup": "manual"
+      },
+      {
+        "type": "service",
+        "name": "XboxGipSvc",
+        "startup": "manual"
+      }
+    ]
+  }
+]

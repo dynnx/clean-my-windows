@@ -1,0 +1,132 @@
+[
+  {
+    "id": "junk.teams-classic-cache",
+    "name": "Microsoft Teams (classic) cache",
+    "group": "App caches",
+    "description": "Cached files of classic Teams. Chats and files stay in the cloud.",
+    "risk": "moderate",
+    "paths": [
+      "%APPDATA%\\Microsoft\\Teams\\Cache",
+      "%APPDATA%\\Microsoft\\Teams\\Code Cache",
+      "%APPDATA%\\Microsoft\\Teams\\GPUCache",
+      "%APPDATA%\\Microsoft\\Teams\\Service Worker\\CacheStorage"
+    ],
+    "closesApp": true,
+    "appProcess": "Teams",
+    "defaultSelected": false,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.teams-cache",
+    "name": "Microsoft Teams cache",
+    "group": "App caches",
+    "description": "Cached web content of the new Teams app. Chats and files stay in the cloud.",
+    "risk": "moderate",
+    "paths": [
+      "%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe\\LocalCache\\Microsoft\\MSTeams\\EBWebView\\*\\Cache",
+      "%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe\\LocalCache\\Microsoft\\MSTeams\\EBWebView\\*\\Code Cache",
+      "%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe\\LocalCache\\Microsoft\\MSTeams\\EBWebView\\*\\GPUCache"
+    ],
+    "closesApp": true,
+    "appProcess": "ms-teams",
+    "defaultSelected": false,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.discord-cache",
+    "name": "Discord cache",
+    "group": "App caches",
+    "description": "Cached images and scripts. You stay signed in.",
+    "risk": "moderate",
+    "paths": [
+      "%APPDATA%\\discord\\Cache",
+      "%APPDATA%\\discord\\Code Cache",
+      "%APPDATA%\\discord\\GPUCache"
+    ],
+    "closesApp": true,
+    "appProcess": "Discord",
+    "defaultSelected": false,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.spotify-cache",
+    "name": "Spotify cache",
+    "group": "App caches",
+    "description": "Music Spotify streamed and cached. Some Spotify versions also keep downloaded songs here, so you may need to download them again.",
+    "risk": "moderate",
+    "paths": [
+      "%LOCALAPPDATA%\\Spotify\\Data",
+      "%LOCALAPPDATA%\\Packages\\SpotifyAB.SpotifyMusic_zpdnekdrzrea0\\LocalCache\\Spotify\\Data"
+    ],
+    "closesApp": true,
+    "appProcess": "Spotify",
+    "defaultSelected": false,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.steam-web-cache",
+    "name": "Steam web cache",
+    "group": "App caches",
+    "description": "Cached store and community pages from the Steam client.",
+    "risk": "moderate",
+    "paths": [
+      "%LOCALAPPDATA%\\Steam\\htmlcache"
+    ],
+    "closesApp": true,
+    "appProcess": "steam",
+    "defaultSelected": false,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.npm-cache",
+    "name": "npm cache",
+    "group": "App caches",
+    "description": "Downloaded Node.js packages. npm downloads them again when needed.",
+    "risk": "moderate",
+    "paths": [
+      "%LOCALAPPDATA%\\npm-cache\\_cacache"
+    ],
+    "defaultSelected": false,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.pip-cache",
+    "name": "pip cache",
+    "group": "App caches",
+    "description": "Downloaded Python packages. pip downloads them again when needed.",
+    "risk": "moderate",
+    "paths": [
+      "%LOCALAPPDATA%\\pip\\cache"
+    ],
+    "defaultSelected": false,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.nuget-http-cache",
+    "name": "NuGet HTTP cache",
+    "group": "App caches",
+    "description": "NuGet's download cache. Installed packages are kept.",
+    "risk": "moderate",
+    "paths": [
+      "%LOCALAPPDATA%\\NuGet\\v3-cache"
+    ],
+    "defaultSelected": false,
+    "source": {
+      "repo": "spruce"
+    }
+  }
+]

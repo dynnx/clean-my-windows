@@ -1,0 +1,137 @@
+[
+  {
+    "id": "gaming.fullscreen-optimizations-off",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Turn off fullscreen optimizations",
+    "description": "Games that ask for exclusive fullscreen get it. Colour management does not apply in exclusive fullscreen.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblFullscreenOptimizations"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "System\\GameConfigStore",
+        "name": "GameDVR_DXGIHonorFSEWindowsCompatible",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "gaming.game-bar-off",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Turn off Xbox Game Bar",
+    "description": "Win+G and the controller's Xbox button no longer open Game Bar.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblGameBar"
+    },
+    "presets": [
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\GameBar",
+        "name": "UseNexusForGameBarEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "gaming.game-mode",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Turn on Game Mode",
+    "description": "Windows gives the game you're playing priority and holds back updates and notifications while it runs. On by default.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleGameMode"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\GameBar",
+        "name": "AutoGameModeEnabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "privacy.game-recording-off",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Turn off background game recording",
+    "description": "Windows stops recording gameplay in the background, which frees a little performance.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "System\\GameConfigStore",
+        "name": "GameDVR_Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "name": "AppCaptureEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "gaming.gpu-scheduling",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Turn on hardware-accelerated GPU scheduling",
+    "description": "Lets the graphics card manage its own memory scheduling. Can lower latency; needs a recent GPU and driver.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+        "name": "HwSchMode",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  }
+]

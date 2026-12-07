@@ -1,0 +1,1330 @@
+[
+  {
+    "id": "privacy.telemetry",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Send only required diagnostic data",
+    "description": "Sets Windows diagnostic data to the lowest level your edition allows, turns off the telemetry service and the compatibility and feedback tasks that upload usage data, and stops feedback prompts.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+        "name": "AllowTelemetry",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+        "name": "DoNotShowFeedbackNotifications",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Siuf\\Rules",
+        "name": "NumberOfSIUFInPeriod",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Privacy",
+        "name": "TailoredExperiencesWithDiagnosticDataEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableTailoredExperiencesWithDiagnosticData",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\SQMClient\\Windows",
+        "name": "CEIPEnable",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat",
+        "name": "AITEnable",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "service",
+        "name": "DiagTrack",
+        "startup": "disabled",
+        "stopNow": true
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser Exp",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Application Experience\\ProgramDataUpdater",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Application Experience\\MareBackup",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Application Experience\\PcaPatchDbTask",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Autochk\\Proxy",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClient",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClientOnScenarioDownload",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Maps\\MapsUpdateTask",
+        "enabled": false
+      }
+    ]
+  },
+  {
+    "id": "privacy.error-reporting",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off Windows Error Reporting",
+    "description": "Stops Windows from collecting crash reports and sending them to Microsoft.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting",
+        "name": "Disabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Error Reporting",
+        "name": "Disabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "service",
+        "name": "WerSvc",
+        "startup": "disabled",
+        "stopNow": true
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Windows Error Reporting\\QueueReporting",
+        "enabled": false
+      }
+    ]
+  },
+  {
+    "id": "privacy.suggested-content",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off suggestions and auto-installed apps",
+    "description": "Stops Windows from showing suggested apps in Start and Settings, tips, lock screen fun facts, and from quietly installing promoted apps for your account.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "ContentDeliveryAllowed",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "OemPreInstalledAppsEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "PreInstalledAppsEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "PreInstalledAppsEverEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SilentInstalledAppsEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SubscribedContent-338387Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SubscribedContent-338388Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SubscribedContent-338389Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SubscribedContent-353698Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SystemPaneSuggestionsEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "privacy.speech-inking",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off online speech and typing personalization",
+    "description": "Stops sending voice clips to Microsoft for online speech recognition and stops Windows from collecting your typing, handwriting and contacts to build a personal dictionary.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy",
+        "name": "HasAccepted",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Input\\TIPC",
+        "name": "Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\InputPersonalization",
+        "name": "RestrictImplicitInkCollection",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\InputPersonalization",
+        "name": "RestrictImplicitTextCollection",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\InputPersonalization\\TrainedDataStore",
+        "name": "HarvestContacts",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Personalization\\Settings",
+        "name": "AcceptedPrivacyPolicy",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.advertising-id",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off the advertising ID",
+    "description": "Stops apps from using a per-user advertising ID to show you personalised ads.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\AdvertisingInfo",
+        "name": "DisabledByGroupPolicy",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+        "name": "Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "privacy.app-launch-tracking",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Stop tracking app launches",
+    "description": "Windows stops recording which apps you open. Start then no longer lists your most used apps.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Start_TrackProgs",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "privacy.setup-reminders",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off “finish setting up your device” reminders",
+    "description": "Stops the full-screen page that asks you to set up Microsoft services after updates.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement",
+        "name": "ScoobeSystemSettingEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "privacy.remote-assistance",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off Remote Assistance invitations",
+    "description": "Other people can no longer be invited to view or control this PC through Remote Assistance. Remote Desktop is not affected.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Remote Assistance",
+        "name": "fAllowToGetHelp",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "privacy.defender-samples",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Never send file samples to Microsoft Defender",
+    "description": "Defender stops uploading suspicious files to Microsoft for analysis. This can slow down detection of new threats.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Spynet",
+        "name": "SubmitSamplesConsent",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.activity-history",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off activity history",
+    "description": "Stops Windows from collecting the apps, files and sites you use and from uploading that history to your Microsoft account.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblAH"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "EnableActivityFeed",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "PublishUserActivities",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "UploadUserActivities",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.location",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off location services",
+    "description": "Apps and Windows can no longer use this PC's location. Find my device, weather and maps fall back to manual locations.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblLocTrack"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location",
+        "name": "Value",
+        "valueKind": "string",
+        "value": "Deny",
+        "offValue": "Allow"
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Sensor\\Overrides\\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}",
+        "name": "SensorPermissionState",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\lfsvc\\Service\\Configuration",
+        "name": "Status",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\Maps",
+        "name": "AutoUpdateEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "privacy.recall",
+    "module": "protection",
+    "group": "Copilot and AI",
+    "name": "Turn off Recall",
+    "description": "Recall stops saving snapshots of your screen, and Windows removes the Recall component.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "reboot",
+    "os": {
+      "minBuild": 26100
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "DblRecallOff"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "name": "AllowRecallEnablement",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "name": "DisableAIDataAnalysis",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "name": "DisableAIDataAnalysis",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.copilot",
+    "module": "protection",
+    "group": "Copilot and AI",
+    "name": "Turn off Copilot",
+    "description": "Turns off Windows Copilot by policy, hides its taskbar button, removes the “Ask Copilot” menu item and removes the Copilot app.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "explorer",
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "DblToggleCopilot"
+    },
+    "presets": [
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+        "name": "TurnOffWindowsCopilot",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+        "name": "TurnOffWindowsCopilot",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowCopilotButton",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Blocked",
+        "name": "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}",
+        "valueKind": "string",
+        "value": "",
+        "offDelete": true
+      },
+      {
+        "type": "appx",
+        "package": "Microsoft.Copilot"
+      }
+    ]
+  },
+  {
+    "id": "privacy.windows-ai",
+    "module": "protection",
+    "group": "Copilot and AI",
+    "name": "Remove Windows AI features",
+    "description": "Turns off Copilot, Recall and the AI features in Notepad, disables the AI service and removes the Copilot and Microsoft 365 apps.",
+    "risk": "expert",
+    "kind": "toggle",
+    "restart": "reboot",
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "DblWindowsAI"
+    },
+    "warning": "Removes system AI components. Some Windows features (Click to Do, AI actions in Photos and Paint) stop working until you undo this.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\WindowsNotepad",
+        "name": "DisableAIFeatures",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+        "name": "TurnOffWindowsCopilot",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "name": "AllowRecallEnablement",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "name": "DisableAIDataAnalysis",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "service",
+        "name": "WSAIFabricSvc",
+        "startup": "disabled",
+        "stopNow": true
+      },
+      {
+        "type": "appx",
+        "package": "Microsoft.Copilot"
+      },
+      {
+        "type": "appx",
+        "package": "Microsoft.MicrosoftOfficeHub"
+      }
+    ]
+  },
+  {
+    "id": "privacy.consumer-features",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Stop automatic installs of promoted apps",
+    "description": "Windows stops installing games and third-party apps from the Store for new accounts and pinning their links to Start.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblConsumerFeatures"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableWindowsConsumerFeatures",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.device-metadata",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Stop downloading device companion apps",
+    "description": "When you plug in a device, Windows no longer downloads its icon, info and companion app from the internet.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDeviceMetadata"
+    },
+    "presets": [
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata",
+        "name": "PreventDeviceMetadataFromNetwork",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.wpbt",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Block software stored in the PC's firmware",
+    "description": "Windows stops running programs that the PC maker placed in the firmware (WPBT), such as vendor update tools or anti-theft software.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblWPBT"
+    },
+    "presets": [
+      "gentle",
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+        "name": "DisableWpbtExecution",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.powershell7-telemetry",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off PowerShell 7 telemetry",
+    "description": "Sets POWERSHELL_TELEMETRY_OPTOUT for all users so PowerShell 7 stops sending usage data. Takes effect in new sessions.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblPS7Telemetry"
+    },
+    "presets": [
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment",
+        "name": "POWERSHELL_TELEMETRY_OPTOUT",
+        "valueKind": "string",
+        "value": "1",
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.clipboard-history",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off clipboard history",
+    "description": "Windows keeps only the last thing you copied instead of a history list (Win+V).",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleClipboardHistory"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "AllowClipboardHistory",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.cross-device-resume",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off Cross-device Resume",
+    "description": "Stops offering to continue on this PC what you were doing on your phone, and the reverse.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 26100
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleCrossDeviceResume"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\CrossDeviceResume\\Configuration",
+        "name": "IsResumeAllowed",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "privacy.razer-autoinstall",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Block Razer software auto-install",
+    "description": "Blocks the folder Razer's installer uses, so Windows can't install Razer Synapse on its own when you plug in a Razer device. The hardware keeps working without the software.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblRazer"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'Installer\\Razer'; New-Item -ItemType Directory -Force -Path $p | Out-Null; icacls $p /deny '*S-1-1-0:(W)' | Out-Null; exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'Installer\\Razer'; if (Test-Path -LiteralPath $p) { icacls $p /remove:d '*S-1-1-0' | Out-Null; exit $LASTEXITCODE }"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "privacy.logitech-autoinstall",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Block Logitech Download Assistant auto-install",
+    "description": "Blocks the folder the Logi Download Assistant installs into, so Windows Update can't put it back. Logitech hardware keeps working.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblLogitech"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:ProgramFiles 'LogiDownloadAssistant'; New-Item -ItemType Directory -Force -Path $p | Out-Null; icacls $p /deny '*S-1-1-0:(W)' | Out-Null; exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:ProgramFiles 'LogiDownloadAssistant'; if (Test-Path -LiteralPath $p) { icacls $p /remove:d '*S-1-1-0' | Out-Null; exit $LASTEXITCODE }"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "privacy.cloud-content-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off Microsoft cloud content",
+    "description": "Windows stops showing content from Microsoft's cloud, such as account and product promotions in Settings and Start.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableCloudOptimizedContent",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableConsumerAccountStateContent",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.spotlight-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off Windows Spotlight",
+    "description": "Turns off Spotlight pictures, facts and suggestions on the lock screen and desktop. Enterprise and Education only.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableWindowsSpotlightFeatures",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.language-list-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Don't share my language list with websites",
+    "description": "Websites can no longer read your list of preferred languages to pick content.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\International\\User Profile",
+        "name": "HttpAcceptLanguageOptOut",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.search-history-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off device search history",
+    "description": "Windows Search stops keeping a history of what you searched for on this PC.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+        "name": "IsDeviceSearchHistoryEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "privacy.settings-online-tips-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off online tips in Settings",
+    "description": "Settings stops downloading tips and help content from Microsoft.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+        "name": "AllowOnlineTips",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.app-diagnostics-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Stop apps reading diagnostic info about other apps",
+    "description": "Store apps can no longer see which other apps are running.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy",
+        "name": "LetAppsGetDiagnosticInfo",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.account-info-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Stop apps reading your account info",
+    "description": "Store apps can no longer read your name, picture and other account details.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy",
+        "name": "LetAppsAccessAccountInfo",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.cloud-clipboard-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off clipboard sync across devices",
+    "description": "What you copy is no longer synced to your other devices through your Microsoft account.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "AllowCrossDeviceClipboard",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.click-to-do-off",
+    "module": "protection",
+    "group": "Copilot and AI",
+    "name": "Turn off Click to Do",
+    "description": "Turns off Click to Do, which reads what's on screen to suggest actions.",
+    "risk": "safe",
+    "kind": "toggle",
+    "os": {
+      "minBuild": 26100
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "name": "DisableClickToDo",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.paint-ai-off",
+    "module": "protection",
+    "group": "Copilot and AI",
+    "name": "Turn off AI features in Paint",
+    "description": "Turns off Cocreator, Image Creator and generative fill in Paint.",
+    "risk": "safe",
+    "kind": "toggle",
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+        "name": "DisableCocreator",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+        "name": "DisableImageCreator",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+        "name": "DisableGenerativeFill",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  }
+]

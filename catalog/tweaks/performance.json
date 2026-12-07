@@ -1,0 +1,274 @@
+[
+  {
+    "id": "performance.background-apps",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Stop Store apps running in the background",
+    "description": "Store apps only run while open. Some apps stop showing notifications or syncing until you open them.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblBackgroundApps"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications",
+        "name": "GlobalUserDisabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy",
+        "name": "LetAppsRunInBackground",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "performance.search-indexer-off",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Turn off the Windows Search indexer",
+    "description": "Stops background file indexing. Searching files in Start and File Explorer becomes slower.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblSearchIndexer"
+    },
+    "presets": [
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "service",
+        "name": "WSearch",
+        "startup": "disabled",
+        "stopNow": true
+      }
+    ]
+  },
+  {
+    "id": "performance.svchost-split-off",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Group services into fewer svchost processes",
+    "description": "Windows runs related services in shared host processes again, which lowers memory use a little on low-memory PCs.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblSvcHostSplit"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control",
+        "name": "SvcHostSplitThresholdInKB",
+        "valueKind": "dWord",
+        "value": 4294967295,
+        "offValue": 3670016
+      }
+    ]
+  },
+  {
+    "id": "performance.visual-effects",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Adjust visual effects for best performance",
+    "description": "Turns off animations, fades, shadows and live window dragging, keeping smooth fonts and thumbnails.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDisplay"
+    },
+    "presets": [
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Desktop",
+        "name": "DragFullWindows",
+        "valueKind": "string",
+        "value": "0",
+        "offValue": "1"
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Desktop",
+        "name": "MenuShowDelay",
+        "valueKind": "string",
+        "value": "200",
+        "offValue": "400"
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Desktop\\WindowMetrics",
+        "name": "MinAnimate",
+        "valueKind": "string",
+        "value": "0",
+        "offValue": "1"
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ListviewAlphaSelect",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ListviewShadow",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarAnimations",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects",
+        "name": "VisualFXSetting",
+        "valueKind": "dWord",
+        "value": 3,
+        "offValue": 0
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\DWM",
+        "name": "EnableAeroPeek",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Desktop",
+        "name": "UserPreferencesMask",
+        "valueKind": "binary",
+        "value": [
+          144,
+          18,
+          3,
+          128,
+          16,
+          0,
+          0,
+          0
+        ],
+        "offValue": [
+          158,
+          62,
+          7,
+          128,
+          18,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  {
+    "id": "performance.startup-delay-off",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Start startup apps without delay",
+    "description": "Removes the few seconds Windows waits after sign-in before it starts your startup apps.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+        "name": "StartupDelayInMSec",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "performance.intel-lms-off",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Turn off the Intel Management Engine LMS service",
+    "description": "Stops Intel's Local Manageability Service, which only matters for business PCs managed with Intel vPro.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblIntelMM"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "LMS",
+        "startup": "disabled",
+        "stopNow": true
+      }
+    ]
+  },
+  {
+    "id": "performance.mpo-off",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Turn off multiplane overlay (MPO)",
+    "description": "Can fix flicker, black screens and stutter with some graphics drivers and multi-monitor setups.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "ComboMultiplaneOverlay"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\Dwm",
+        "name": "OverlayTestMode",
+        "valueKind": "dWord",
+        "value": 5,
+        "offDelete": true
+      }
+    ]
+  }
+]

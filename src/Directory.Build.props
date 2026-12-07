@@ -9,5 +9,8 @@
     <Company>Spruce</Company>
     <Product>Spruce — PC care for Windows</Product>
     <Version>0.1.0</Version>
+    <!-- No DOTNET_STARTUP_HOOKS: a user could otherwise load their own code into the signed Spruce client that the
+         helper trusts. A mitigation only; the helper still judges every request as if a standard user sent it. -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 </Project>

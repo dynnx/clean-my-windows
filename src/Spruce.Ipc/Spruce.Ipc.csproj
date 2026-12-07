@@ -1,12 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Wire contract between the non-elevated UI and the Spruce.Helper service.
+       Deliberately depends on nothing else in the solution: both sides reference it,
+       and the message shapes are the protocol (docs/HELPER.md). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <RootNamespace>Spruce.Ipc</RootNamespace>
+    <!-- LibraryImport (pipe server process id, service process id) generates unsafe marshalling stubs. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Spruce.Core\Spruce.Core.csproj" />
+    <InternalsVisibleTo Include="Spruce.Ipc.Tests" />
   </ItemGroup>
 </Project>

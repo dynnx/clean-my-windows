@@ -1,0 +1,245 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Spruce.Core.Abstractions;
+using Spruce.Core.Catalog;
+using Spruce.Core.IO;
+
+namespace Spruce.Core.Cleanup;
+
+public sealed record HandlerEstimate(JunkStatus Status, long SizeBytes, long ItemCount, string? Note);
+public sealed record HandlerCleanResult(bool Ok, long FreedBytes, string? Error);
+
+/// <summary>Strategy for a junk rule whose Handler isn't Files: it knows its own location and how to clean it.</summary>
+public interface IJunkHandler
+{
+    JunkHandler Kind { get; }
+    Task<HandlerEstimate> EstimateAsync(JunkRule rule, CancellationToken ct);
+    Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct);
+}
+
+public static class JunkHandlers
+{
+    /// <summary>The four standard handlers wired to real system access.</summary>
+    public static IReadOnlyList<IJunkHandler> CreateDefault(SystemAccess sys, IRecycleBin bin, IReparsePointProbe? probe = null) =>
+    [
+        new RecycleBinHandler(bin),
+        new ComponentStoreHandler(sys.Processes, sys.Files),
+        new DeliveryOptimizationHandler(sys.Processes, sys.Files),
+        new WindowsOldHandler(sys.Processes, sys.Files, probe ?? PhysicalReparsePointProbe.Instance, sys.Registry),
+    ];
+
+    internal static (long Size, long Count) Measure(IFileSystem fs, string root)
+    {
+        long size = 0, count = 0;
+        if (!fs.DirectoryExists(root)) return (0, 0);
+        foreach (var f in fs.EnumerateFiles(root, "*", recursive: true)) { size += f.SizeBytes; count++; }
+        return (size, count);
+    }
+}
+
+public sealed class RecycleBinHandler(IRecycleBin bin) : IJunkHandler
+{
+    public JunkHandler Kind => JunkHandler.RecycleBin;
+
+    public Task<HandlerEstimate> EstimateAsync(JunkRule rule, CancellationToken ct)
+    {
+        var (size, count) = bin.Query();
+        return Task.FromResult(new HandlerEstimate(count > 0 || size > 0 ? JunkStatus.Ready : JunkStatus.Empty, size, count, null));
+    }
+
+    public Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct)
+    {
+        var (size, _) = bin.Query();
+        var ok = bin.Empty();
+        return Task.FromResult(new HandlerCleanResult(ok, ok ? size : 0, ok ? null : "The Recycle Bin couldn't be emptied."));
+    }
+}
+
+/// <summary>Windows Update leftovers: DISM's component store cleanup (the supported way; never touch WinSxS directly).</summary>
+public sealed partial class ComponentStoreHandler(IProcessRunner runner, IFileSystem fs) : IJunkHandler
+{
+    public JunkHandler Kind => JunkHandler.ComponentStore;
+    public static readonly TimeSpan AnalyzeTimeout = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan CleanupTimeout = TimeSpan.FromHours(2);
+
+    private string Dism => fs.ExpandEnvironment(@"%WINDIR%\System32\dism.exe");
+
+    public async Task<HandlerEstimate> EstimateAsync(JunkRule rule, CancellationToken ct)
+    {
+        var res = await runner.RunAsync(Dism, ["/online", "/cleanup-image", "/analyzecomponentstore"], AnalyzeTimeout, ct).ConfigureAwait(false);
+        if (res.ExitCode != 0)
+            return new HandlerEstimate(JunkStatus.Unavailable, 0, 0, "Needs administrator rights (the Spruce helper).");
+        var size = ParseReclaimable(res.StdOut);
+        var recommended = RecommendedRegex().Match(res.StdOut) is { Success: true } m
+            ? m.Groups[1].Value.StartsWith('Y') || m.Groups[1].Value.StartsWith('y')
+            : size > 0;
+        return recommended
+            ? new HandlerEstimate(JunkStatus.Ready, size, 1, null)
+            : new HandlerEstimate(JunkStatus.Empty, 0, 0, null);
+    }
+
+    public async Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct)
+    {
+        var res = await runner.RunAsync(Dism, ["/online", "/cleanup-image", "/startcomponentcleanup"], CleanupTimeout, ct).ConfigureAwait(false);
+        return res.ExitCode == 0
+            ? new HandlerCleanResult(true, 0, null) // DISM doesn't report bytes; callers measure free space before and after
+            : new HandlerCleanResult(false, 0, $"DISM exited with code {res.ExitCode}.");
+    }
+
+    /// <summary>Sums "Backups and Disabled Features" and "Cache and Temporary Data" from /AnalyzeComponentStore.</summary>
+    public static long ParseReclaimable(string output)
+    {
+        long total = 0;
+        foreach (Match m in SizeLineRegex().Matches(output))
+            total += ParseSize(m.Groups["num"].Value, m.Groups["unit"].Value);
+        return total;
+    }
+
+    internal static long ParseSize(string num, string unit)
+    {
+        var n = num.Replace(',', '.');
+        if (!double.TryParse(n, NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) return 0;
+        var mult = unit.ToUpperInvariant() switch
+        {
+            "KB" => 1024d,
+            "MB" => 1024d * 1024,
+            "GB" => 1024d * 1024 * 1024,
+            "TB" => 1024d * 1024 * 1024 * 1024,
+            _ => 1d,
+        };
+        return (long)(v * mult);
+    }
+
+    [GeneratedRegex(@"(Backups and Disabled Features|Cache and Temporary Data)\s*:\s*(?<num>[\d.,]+)\s*(?<unit>bytes|KB|MB|GB|TB)", RegexOptions.IgnoreCase)]
+    private static partial Regex SizeLineRegex();
+
+    [GeneratedRegex(@"Component Store Cleanup Recommended\s*:\s*(\w+)", RegexOptions.IgnoreCase)]
+    private static partial Regex RecommendedRegex();
+}
+
+/// <summary>Delivery Optimization cache, emptied through Windows' own cmdlet.</summary>
+public sealed class DeliveryOptimizationHandler(IProcessRunner runner, IFileSystem fs) : IJunkHandler
+{
+    public const string DefaultCache = @"%WINDIR%\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache";
+    public JunkHandler Kind => JunkHandler.DeliveryOptimization;
+
+    private string CacheRoot(JunkRule rule) => fs.ExpandEnvironment(rule.Paths.Count > 0 ? rule.Paths[0] : DefaultCache);
+
+    public Task<HandlerEstimate> EstimateAsync(JunkRule rule, CancellationToken ct)
+    {
+        var (size, count) = JunkHandlers.Measure(fs, CacheRoot(rule));
+        return Task.FromResult(new HandlerEstimate(size > 0 ? JunkStatus.Ready : JunkStatus.Empty, size, count, null));
+    }
+
+    public async Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct)
+    {
+        var (before, _) = JunkHandlers.Measure(fs, CacheRoot(rule));
+        var ps = fs.ExpandEnvironment(@"%WINDIR%\System32\WindowsPowerShell\v1.0\powershell.exe");
+        var res = await runner.RunAsync(ps, ["-NoProfile", "-NonInteractive", "-Command", "Delete-DeliveryOptimizationCache -Force"],
+            TimeSpan.FromMinutes(10), ct).ConfigureAwait(false);
+        if (res.ExitCode != 0) return new HandlerCleanResult(false, 0, $"Delivery Optimization cache couldn't be emptied (code {res.ExitCode}).");
+        var (after, _) = JunkHandlers.Measure(fs, CacheRoot(rule));
+        return new HandlerCleanResult(true, Math.Max(0, before - after), null);
+    }
+}
+
+/// <summary>
+/// The previous Windows install (Windows.old) and upgrade folders ($WINDOWS.~BT, $WINDOWS.~WS). Only these exact
+/// folder names directly on a drive root are measured, whatever the rule's Paths say.
+///
+/// Spruce never deletes these itself: no takeown/icacls, no file-by-file delete. Cleaning hands the job to Windows' own
+/// Disk Cleanup handlers ("Previous Installations", "Temporary Setup Files") through cleanmgr /sagerun, which know a real
+/// setup folder from a look-alike, keep the tree's links and ACLs to themselves, and are language-independent. It is
+/// refused while Windows is waiting for a restart (an upgrade or update in flight may still need $WINDOWS.~BT).
+/// </summary>
+public sealed class WindowsOldHandler(IProcessRunner runner, IFileSystem fs, IReparsePointProbe probe, IRegistry? registry = null) : IJunkHandler
+{
+    public static readonly IReadOnlyList<string> AllowedNames = ["Windows.old", "$WINDOWS.~BT", "$WINDOWS.~WS"];
+    public JunkHandler Kind => JunkHandler.WindowsOld;
+
+    public const string VolumeCaches = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches";
+    public static readonly IReadOnlyList<string> CleanupHandlers = ["Previous Installations", "Temporary Setup Files"];
+    /// <summary>The /sagerun slot Spruce uses (0-9999). Its StateFlags values are removed again after the run.</summary>
+    public const int SageSlot = 4211;
+    public static string StateFlagsName => $"StateFlags{SageSlot:D4}";
+
+    internal IReadOnlyList<string> Targets(JunkRule rule)
+    {
+        var raw = rule.Paths.Count > 0 ? rule.Paths : [@"%SystemDrive%\Windows.old"];
+        var list = new List<string>();
+        foreach (var p in raw)
+        {
+            var e = fs.ExpandEnvironment(p);
+            if (!WinPath.TryNormalize(e, out var n)) continue;
+            var parent = WinPath.Parent(n);
+            if (parent is null || !WinPath.IsDriveRoot(parent)) continue;
+            if (!AllowedNames.Contains(WinPath.FileName(n), StringComparer.OrdinalIgnoreCase)) continue;
+            if (probe.IsReparsePoint(n)) continue;
+            if (fs.DirectoryExists(n) && !list.Contains(n, WinPath.Comparer)) list.Add(n);
+        }
+        return list;
+    }
+
+    public Task<HandlerEstimate> EstimateAsync(JunkRule rule, CancellationToken ct)
+    {
+        long size = 0, count = 0;
+        foreach (var t in Targets(rule))
+        {
+            var (s, c) = JunkHandlers.Measure(fs, t);
+            size += s; count += c;
+        }
+        return Task.FromResult(new HandlerEstimate(count > 0 ? JunkStatus.Ready : JunkStatus.Empty, size, count,
+            count > 0 ? "After this you can't go back to the previous version of Windows." : null));
+    }
+
+    /// <summary>Why Windows is waiting for a restart, or null. Any of these means setup or servicing may still need the folders.</summary>
+    public static string? PendingRestartReason(IRegistry reg)
+    {
+        if (reg.KeyExists(RegHive.HKLM, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending"))
+            return "Windows is finishing an update and needs a restart first.";
+        if (reg.KeyExists(RegHive.HKLM, @"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired"))
+            return "Windows Update needs a restart first.";
+        if (reg.GetValue(RegHive.HKLM, @"SYSTEM\CurrentControlSet\Control\Session Manager", "PendingFileRenameOperations") is not null)
+            return "Windows has file changes waiting for a restart.";
+        if (reg.KeyExists(RegHive.HKLM, @"SYSTEM\Setup\MoSetup\Volatile") || reg.KeyExists(RegHive.HKLM, @"SYSTEM\Setup\Status\UnattendPasses"))
+            return "A Windows upgrade is in progress.";
+        return null;
+    }
+
+    public async Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct)
+    {
+        if (registry is null) return new HandlerCleanResult(false, 0, "Not available in this edition.");
+        if (PendingRestartReason(registry) is { } why) return new HandlerCleanResult(false, 0, why + " Restart the PC, then clean this again.");
+
+        var targets = Targets(rule);
+        long before = 0;
+        foreach (var t in targets) before += JunkHandlers.Measure(fs, t).Size;
+
+        var handlers = CleanupHandlers.Where(h => registry.KeyExists(RegHive.HKLM, VolumeCaches + "\\" + h)).ToList();
+        if (handlers.Count == 0) return new HandlerCleanResult(false, 0, "Windows' Disk Cleanup isn't available on this PC. Use Settings > System > Storage > Temporary files.");
+        var cleanmgr = fs.ExpandEnvironment(@"%WINDIR%\System32\cleanmgr.exe");
+        if (!fs.FileExists(cleanmgr)) return new HandlerCleanResult(false, 0, "Windows' Disk Cleanup isn't installed. Use Settings > System > Storage > Temporary files.");
+
+        try
+        {
+            foreach (var h in handlers)
+                registry.SetValue(RegHive.HKLM, VolumeCaches + "\\" + h, StateFlagsName, new RegValue(RegValueKind.DWord, 2u));
+            var res = await runner.RunAsync(cleanmgr, [$"/sagerun:{SageSlot}"], TimeSpan.FromHours(2), ct).ConfigureAwait(false);
+            if (res.ExitCode != 0) return new HandlerCleanResult(false, 0, $"Disk Cleanup exited with code {res.ExitCode}.");
+        }
+        finally
+        {
+            foreach (var h in handlers)
+            {
+                try { registry.DeleteValue(RegHive.HKLM, VolumeCaches + "\\" + h, StateFlagsName); }
+                catch (Exception e) when (e is UnauthorizedAccessException or IOException or ArgumentException) { }
+            }
+        }
+
+        long after = 0;
+        foreach (var t in targets) after += JunkHandlers.Measure(fs, t).Size;
+        var left = Targets(rule);
+        return new HandlerCleanResult(left.Count == 0, Math.Max(0, before - after),
+            left.Count == 0 ? null : "Windows kept part of the previous installation (in use, or not one it recognises).");
+    }
+}

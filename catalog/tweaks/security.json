@@ -1,0 +1,158 @@
+[
+  {
+    "id": "security.uac-off",
+    "module": "protection",
+    "group": "Security",
+    "name": "Turn off User Account Control",
+    "description": "Programs get administrator rights without asking. Store apps may stop working while this is on.",
+    "risk": "expert",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDisableUAC"
+    },
+    "warning": "Any program, including malware, can change your system without a prompt.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+        "name": "EnableLUA",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+        "name": "ConsentPromptBehaviorAdmin",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 5
+      }
+    ]
+  },
+  {
+    "id": "security.core-isolation-off",
+    "module": "protection",
+    "group": "Security",
+    "name": "Turn off Memory integrity (Core Isolation)",
+    "description": "Turns off hypervisor-protected code integrity. Can help old drivers and some games, at a cost in protection.",
+    "risk": "expert",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblCoreIsolation"
+    },
+    "warning": "Removes a protection that stops malicious drivers from loading into the Windows kernel.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity",
+        "name": "Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "security.bitlocker-off",
+    "module": "protection",
+    "group": "Security",
+    "name": "Turn off BitLocker on the system drive",
+    "description": "Decrypts the system drive in the background and stops Windows from encrypting it again on its own. Spruce can't turn BitLocker back on for you: do that in Settings, which saves a new recovery key.",
+    "risk": "expert",
+    "kind": "action",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDisableBitLocker"
+    },
+    "warning": "Anyone with physical access to this PC or its drive can read your files. Decryption can take hours.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\BitLocker",
+        "name": "PreventDeviceEncryption",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "Disable-BitLocker -MountPoint $env:SystemDrive | Out-Null"
+        ],
+        "timeoutSeconds": 300
+      }
+    ]
+  },
+  {
+    "id": "security.rdp-unsigned-warning",
+    "module": "protection",
+    "group": "Security",
+    "name": "Turn off warnings for unsigned Remote Desktop files",
+    "description": "Opening .rdp files no longer shows the security warning added in 2025 Windows updates.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblWarningForUnsignedRdp"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\Terminal Services\\Client",
+        "name": "RedirectionWarningDialogVersion",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Terminal Server Client",
+        "name": "RdpLaunchConsentAccepted",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "security.hide-password-reveal",
+    "module": "protection",
+    "group": "Security",
+    "name": "Hide the password reveal button",
+    "description": "Removes the eye button that shows a typed password in sign-in boxes.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "TogglePasswordReveal"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\CredUI",
+        "name": "DisablePasswordReveal",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  }
+]

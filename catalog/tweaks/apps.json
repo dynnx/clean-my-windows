@@ -1,0 +1,153 @@
+[
+  {
+    "id": "apps.onedrive-remove",
+    "module": "applications",
+    "group": "Apps",
+    "name": "Uninstall OneDrive",
+    "description": "Uninstalls the OneDrive app and unlinks it. Files already in your OneDrive folder stay where they are.",
+    "risk": "moderate",
+    "kind": "action",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblOneDrive"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "winget.exe",
+        "args": [
+          "uninstall",
+          "--id",
+          "Microsoft.OneDrive",
+          "-e",
+          "--silent",
+          "--accept-source-agreements"
+        ],
+        "undoArgs": [
+          "install",
+          "--id",
+          "Microsoft.OneDrive",
+          "-e",
+          "--source",
+          "winget",
+          "--silent",
+          "--accept-source-agreements",
+          "--accept-package-agreements"
+        ],
+        "timeoutSeconds": 600
+      }
+    ]
+  },
+  {
+    "id": "apps.powershell7",
+    "module": "applications",
+    "group": "Apps",
+    "name": "Install PowerShell 7",
+    "description": "Installs the current PowerShell 7 from winget beside Windows PowerShell 5.1. Windows Terminal's default profile is not changed.",
+    "risk": "safe",
+    "kind": "action",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblPowershell7"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "winget.exe",
+        "args": [
+          "install",
+          "--id",
+          "Microsoft.PowerShell",
+          "-e",
+          "--source",
+          "winget",
+          "--silent",
+          "--accept-source-agreements",
+          "--accept-package-agreements"
+        ],
+        "undoArgs": [
+          "uninstall",
+          "--id",
+          "Microsoft.PowerShell",
+          "-e",
+          "--silent",
+          "--accept-source-agreements"
+        ],
+        "timeoutSeconds": 900
+      }
+    ]
+  },
+  {
+    "id": "apps.classic-outlook",
+    "module": "applications",
+    "group": "Apps",
+    "name": "Keep classic Outlook",
+    "description": "Hides the “Try the new Outlook” switch and stops automatic migration to the new Outlook app.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleNewOutlook"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Office\\16.0\\Outlook\\Preferences",
+        "name": "UseNewOutlook",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Office\\16.0\\Outlook\\Options\\General",
+        "name": "HideNewOutlookToggle",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Office\\16.0\\Outlook\\Options\\General",
+        "name": "DoNewOutlookAutoMigration",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Office\\16.0\\Outlook\\Preferences",
+        "name": "NewOutlookMigrationUserSetting",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "apps.cortana-remove",
+    "module": "applications",
+    "group": "Apps",
+    "name": "Remove the Cortana app",
+    "description": "Removes the retired Cortana app (mostly Windows 10).",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblRemoveCortana"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.549981C3F5F10"
+      }
+    ]
+  }
+]

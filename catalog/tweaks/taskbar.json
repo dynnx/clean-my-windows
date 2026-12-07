@@ -1,0 +1,446 @@
+[
+  {
+    "id": "taskbar.align-left",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Align taskbar icons to the left",
+    "description": "Moves the Start button and app icons to the left, as in Windows 10.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleCenterTaskbar"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarAl",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "taskbar.hide-search",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Hide search on the taskbar",
+    "description": "Removes the search box or button from the taskbar. Press the Windows key and type to search.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleSearch"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+        "name": "SearchboxTaskbarMode",
+        "valueKind": "dWord",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "taskbar.hide-task-view",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Hide the Task View button",
+    "description": "Removes the Task View button. Win+Tab still opens it.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleTaskView"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowTaskViewButton",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "taskbar.hide-widgets-button",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Hide the Widgets button",
+    "description": "Removes the Widgets button and weather from the taskbar.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleTaskbarWidgets"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarDa",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "taskbar.end-task",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Add End task to the taskbar right-click menu",
+    "description": "Right-clicking an app on the taskbar offers End task, which closes it even when it's not responding.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22631
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleEndTask"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings",
+        "name": "TaskbarEndTask",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "taskbar.battery-percentage",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Show battery percentage on the taskbar",
+    "description": "Shows the charge level as a number next to the battery icon.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 26100,
+      "laptopOnly": true
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleBatteryPercentage"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "IsBatteryPercentageEnabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "taskbar.news-and-interests-off",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Turn off News and interests (Windows 10)",
+    "description": "Removes the weather and news button from the Windows 10 taskbar.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "os": {
+      "maxBuild": 19045
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Feeds",
+        "name": "EnableFeeds",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Feeds",
+        "name": "ShellFeedsTaskbarViewMode",
+        "valueKind": "dWord",
+        "value": 2,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "taskbar.meet-now-off",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Remove Meet Now (Windows 10)",
+    "description": "Removes the Meet Now camera icon from the Windows 10 taskbar.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "os": {
+      "maxBuild": 19045
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "DblTelemetry"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+        "name": "HideSCAMeetNow",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "taskbar.widgets-off",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Turn off Widgets",
+    "description": "Turns off the Widgets board for all users by policy, which also removes its taskbar button.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Dsh",
+        "name": "AllowNewsAndInterests",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "taskbar.hide-chat",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Hide the Chat button",
+    "description": "Removes the Microsoft Teams Chat button from the Windows 11 21H2–22H2 taskbar.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000,
+      "maxBuild": 22631
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarMn",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "taskbar.clock-seconds",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Show seconds in the taskbar clock",
+    "description": "The taskbar clock shows seconds. Uses slightly more power.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowSecondsInSystemClock",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "taskbar.never-combine",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Never combine taskbar buttons",
+    "description": "Each window gets its own taskbar button with its title.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarGlomLevel",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "taskbar.main-display-only",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Show the taskbar on the main display only",
+    "description": "Other monitors no longer get their own taskbar.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "MMTaskbarEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "taskbar.badges-off",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Hide badges on taskbar apps",
+    "description": "Taskbar icons stop showing unread counts and other badges.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarBadges",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "taskbar.search-highlights-off",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Turn off search highlights",
+    "description": "Search stops showing daily illustrations, trending searches and other web content.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "name": "EnableDynamicContentInWSB",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "taskbar.small-buttons-win10",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Use small taskbar buttons (Windows 10)",
+    "description": "Makes the Windows 10 taskbar thinner with smaller icons.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "maxBuild": 19045
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarSmallIcons",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  }
+]

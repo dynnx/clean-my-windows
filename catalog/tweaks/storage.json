@@ -1,0 +1,100 @@
+[
+  {
+    "id": "storage.storage-sense-off",
+    "module": "cleanup",
+    "group": "Storage",
+    "name": "Turn off Storage Sense",
+    "description": "Windows stops deleting temporary files and old Recycle Bin items on its own. Spruce's Cleanup does this on request instead.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblStorage"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+        "name": "01",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "storage.reserved-storage-off",
+    "module": "cleanup",
+    "group": "Storage",
+    "name": "Turn off reserved storage",
+    "description": "Frees the 7–10 GB Windows keeps aside for updates. Only worth it on very small drives.",
+    "risk": "expert",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblReservedStorage"
+    },
+    "warning": "Feature updates can fail on a full drive. Turn reserved storage back on before a major Windows update.",
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\dism.exe",
+        "args": [
+          "/Online",
+          "/Set-ReservedStorageState",
+          "/State:Disabled"
+        ],
+        "undoArgs": [
+          "/Online",
+          "/Set-ReservedStorageState",
+          "/State:Enabled"
+        ],
+        "timeoutSeconds": 300
+      }
+    ]
+  },
+  {
+    "id": "storage.storage-sense-on",
+    "module": "cleanup",
+    "group": "Storage",
+    "name": "Turn on Storage Sense (weekly, temporary files)",
+    "description": "Windows deletes temporary files apps no longer use once a week. Recycle Bin and Downloads are left alone.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+        "name": "01",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+        "name": "2048",
+        "valueKind": "dWord",
+        "value": 7,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+        "name": "04",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  }
+]

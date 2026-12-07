@@ -1,0 +1,195 @@
+[
+  {
+    "id": "notifications.off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Turn off notifications and the notification centre",
+    "description": "Apps can no longer show notification pop-ups, and the notification centre and calendar flyout are removed.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "DblDisableNotifications"
+    },
+    "presets": [
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "DisableNotificationCenter",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
+        "name": "ToastEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "notifications.lock-screen-off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Hide notifications on the lock screen",
+    "description": "Notifications no longer appear while the PC is locked.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings",
+        "name": "NOC_GLOBAL_SETTING_ALLOW_TOASTS_ABOVE_LOCK",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "notifications.sound-off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Mute notification sounds",
+    "description": "Notifications appear silently.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings",
+        "name": "NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "notifications.welcome-experience-off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Turn off the welcome experience after updates",
+    "description": "Windows stops showing its “what's new” pages after updates and sign-in.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SubscribedContent-310093Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "notifications.tips-off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Turn off Windows tips",
+    "description": "Windows stops showing tips and “get even more out of Windows” notifications.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableSoftLanding",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement",
+        "name": "ScoobeSystemSettingEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "notifications.suggested-off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Turn off suggested notifications",
+    "description": "Windows stops suggesting actions such as setting up Phone Link or a new app as notifications.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.Suggested",
+        "name": "Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "notifications.security-maintenance-off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Turn off Security and Maintenance notifications",
+    "description": "Hides notifications about backup, firewall and maintenance status. Defender threat alerts still appear.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.SecurityAndMaintenance",
+        "name": "Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  }
+]

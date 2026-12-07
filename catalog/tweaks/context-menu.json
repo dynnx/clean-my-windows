@@ -1,0 +1,81 @@
+[
+  {
+    "id": "context.classic-menu",
+    "module": "tweaks",
+    "group": "Right-click menu",
+    "name": "Use the classic right-click menu",
+    "description": "Right-clicking shows the full menu straight away, without “Show more options”.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "DblRightClickMenu"
+    },
+    "presets": [
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32",
+        "present": true,
+        "defaultValue": ""
+      }
+    ]
+  },
+  {
+    "id": "context.give-access-off",
+    "module": "tweaks",
+    "group": "Right-click menu",
+    "name": "Remove “Give access to”",
+    "description": "Removes the network sharing entry from the right-click menu.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Blocked",
+        "name": "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}",
+        "valueKind": "string",
+        "value": "",
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "context.share-off",
+    "module": "tweaks",
+    "group": "Right-click menu",
+    "name": "Remove “Share”",
+    "description": "Removes the Share entry from the right-click menu.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Blocked",
+        "name": "{e2bf9676-5f8f-435c-97eb-11607a5bedf7}",
+        "valueKind": "string",
+        "value": "",
+        "offDelete": true
+      }
+    ]
+  }
+]

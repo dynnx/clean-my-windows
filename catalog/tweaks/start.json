@@ -1,0 +1,321 @@
+[
+  {
+    "id": "start.hide-recommended",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Hide the Recommended section in Start",
+    "description": "Removes recent files and suggestions from Start. Uses the Education setting that unlocks this policy on Home and Pro.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "explorer",
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleStartMenuRecommendations"
+    },
+    "warning": "Marks the PC as an education environment, which also changes a few defaults such as some Microsoft 365 prompts.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\PolicyManager\\current\\device\\Start",
+        "name": "HideRecommendedSection",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\PolicyManager\\current\\device\\Education",
+        "name": "IsEducationEnvironment",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "HideRecommendedSection",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "start.bing-search-off",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Turn off Bing in Start search",
+    "description": "Start search shows only results from this PC, without Bing web results or cloud content from your accounts.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleBingSearchMenu"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+        "name": "BingSearchEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+        "name": "CortanaConsent",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+        "name": "IsDynamicSearchBoxEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+        "name": "IsAADCloudSearchEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+        "name": "IsMSACloudSearchEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "start.web-suggestions-off",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Turn off web suggestions in the search box",
+    "description": "The Windows search box stops suggesting web searches as you type.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "FeatureDisableSearchSuggestions"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "DisableSearchBoxSuggestions",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "start.recent-items-off",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Stop showing recently opened items",
+    "description": "Start, Jump Lists and File Explorer no longer list files you opened recently.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Start_TrackDocs",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "start.recently-added-off",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Hide recently added apps in Start",
+    "description": "Newly installed apps no longer appear at the top of Start's app list.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "HideRecentlyAddedApps",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "start.most-used-off",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Hide most used apps in Start",
+    "description": "Start no longer lists the apps you use most.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "ShowOrHideMostUsedApps",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "start.more-pins",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Show more pins in Start",
+    "description": "Start shows an extra row of pinned apps and fewer recommendations.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Start_Layout",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "start.tips-recommendations-off",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Hide tips and new-app recommendations in Start",
+    "description": "Start's Recommended section stops suggesting tips, shortcuts and apps to try.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Start_IrisRecommendations",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "start.account-notifications-off",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Hide account notifications in Start",
+    "description": "Start stops showing reminders about your Microsoft account, such as backup or sign-in prompts.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Start_AccountNotifications",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "start.cortana-off",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Turn off Cortana in search",
+    "description": "Turns off Cortana by policy. Search keeps working for files and apps.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "name": "AllowCortana",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  }
+]

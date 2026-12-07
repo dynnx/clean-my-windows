@@ -1,0 +1,108 @@
+[
+  {
+    "id": "junk.wer-system",
+    "name": "Windows error reports",
+    "group": "Logs & crash reports",
+    "description": "Crash and problem reports waiting to be sent or already sent.",
+    "risk": "safe",
+    "paths": [
+      "%ProgramData%\\Microsoft\\Windows\\WER\\ReportQueue",
+      "%ProgramData%\\Microsoft\\Windows\\WER\\ReportArchive",
+      "%ProgramData%\\Microsoft\\Windows\\WER\\Temp"
+    ],
+    "minAgeHours": 24,
+    "needsAdmin": true,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.wer-user",
+    "name": "Your app error reports",
+    "group": "Logs & crash reports",
+    "description": "Problem reports for apps you ran.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportQueue",
+      "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportArchive"
+    ],
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.minidumps",
+    "name": "Small crash dumps",
+    "group": "Logs & crash reports",
+    "description": "Small memory dumps written after blue screens.",
+    "risk": "safe",
+    "paths": [
+      "%SystemRoot%\\Minidump"
+    ],
+    "pattern": "*.dmp",
+    "needsAdmin": true,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.memory-dump",
+    "name": "Full crash dump",
+    "group": "Logs & crash reports",
+    "description": "The full memory dump from the last blue screen. Can be several GB.",
+    "risk": "safe",
+    "paths": [
+      "%SystemRoot%"
+    ],
+    "pattern": "MEMORY.DMP",
+    "recursive": false,
+    "needsAdmin": true,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.app-crash-dumps",
+    "name": "App crash dumps",
+    "group": "Logs & crash reports",
+    "description": "Memory dumps apps wrote when they crashed.",
+    "risk": "safe",
+    "paths": [
+      "%LOCALAPPDATA%\\CrashDumps"
+    ],
+    "pattern": "*.dmp",
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.cbs-logs",
+    "name": "Component servicing logs",
+    "group": "Logs & crash reports",
+    "description": "Logs from installing updates and Windows features. The current log is kept.",
+    "risk": "safe",
+    "paths": [
+      "%SystemRoot%\\Logs\\CBS"
+    ],
+    "minAgeHours": 168,
+    "needsAdmin": true,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
+    "id": "junk.dism-logs",
+    "name": "DISM logs",
+    "group": "Logs & crash reports",
+    "description": "Logs from Windows image servicing.",
+    "risk": "safe",
+    "paths": [
+      "%SystemRoot%\\Logs\\DISM"
+    ],
+    "minAgeHours": 168,
+    "needsAdmin": true,
+    "source": {
+      "repo": "spruce"
+    }
+  }
+]

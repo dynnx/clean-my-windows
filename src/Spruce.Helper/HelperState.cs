@@ -1,0 +1,61 @@
+using System.Collections.Frozen;
+using Spruce.Core.Catalog;
+using Spruce.Core.Journal;
+
+namespace Spruce.Helper;
+
+/// <summary>Process-wide state: the catalog loaded from the install folder, the undo journal, junk scans.</summary>
+internal sealed class HelperState
+{
+    public string Version { get; }
+    public CatalogBundle Catalog { get; }
+    public FrozenDictionary<string, TweakDefinition> Tweaks { get; }
+    public FrozenDictionary<string, JunkRule> JunkRules { get; }
+    /// <summary>Store app names the helper may remove or reinstall: every AppxStep package in the catalog, minus the protected set.</summary>
+    public FrozenSet<string> RemovableAppx { get; }
+    public UndoJournal Journal { get; }
+    /// <summary>Serialises journal access between a running change and concurrent list/detect reads.</summary>
+    public SemaphoreSlim JournalGate { get; } = new(1, 1);
+    public JunkScanStore Scans { get; }
+    public TimeProvider Time { get; }
+
+    /// <summary>Never removed, whatever the catalog says (PLAN.md safety rule 4 and the shell's own packages).</summary>
+    public static readonly FrozenSet<string> ProtectedAppx = new[]
+    {
+        "Microsoft.WindowsStore", "Microsoft.DesktopAppInstaller", "Microsoft.StorePurchaseApp", "Microsoft.SecHealthUI",
+        "Microsoft.Windows.ShellExperienceHost", "Microsoft.Windows.StartMenuExperienceHost", "windows.immersivecontrolpanel",
+        "Microsoft.AAD.BrokerPlugin", "Microsoft.AccountsControl", "Microsoft.Windows.CloudExperienceHost", "Microsoft.Windows.SecHealthUI",
+        "MicrosoftWindows.Client.CBS", "MicrosoftWindows.Client.Core", "Microsoft.WindowsAppRuntime", "Microsoft.UI.Xaml",
+        "Microsoft.VCLibs", "Microsoft.NET.Native.Framework", "Microsoft.NET.Native.Runtime", "Microsoft.Services.Store.Engagement",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    public HelperState(CatalogBundle catalog, UndoJournal journal, string version, TimeProvider? time = null)
+    {
+        Version = version;
+        Catalog = catalog;
+        Time = time ?? TimeProvider.System;
+        Tweaks = catalog.Tweaks.GroupBy(t => t.Id, StringComparer.Ordinal).ToFrozenDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        JunkRules = catalog.Junk.GroupBy(r => r.Id, StringComparer.Ordinal).ToFrozenDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        RemovableAppx = catalog.Tweaks.SelectMany(t => t.Steps).OfType<AppxStep>().Select(s => s.Package)
+            .Where(p => !IsProtected(p))
+            .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+        Journal = journal;
+        Scans = new JunkScanStore(Time);
+    }
+
+    public static bool IsProtected(string package) =>
+        ProtectedAppx.Contains(package) || ProtectedAppx.Any(p => package.StartsWith(p + ".", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Loads catalog\tweaks and catalog\junk next to the exe. A missing folder means an empty list (logged), not a crash.</summary>
+    public static CatalogBundle LoadCatalog(string root, ILogger log)
+    {
+        var tweaksDir = Path.Combine(root, "tweaks");
+        var junkDir = Path.Combine(root, "junk");
+        if (!Directory.Exists(tweaksDir) || !Directory.Exists(junkDir))
+        {
+            log.LogError("Catalog folder {Root} is missing tweaks or junk; the helper will refuse every catalog id", root);
+            return new CatalogBundle([], []);
+        }
+        return CatalogLoader.LoadDirectory(root);
+    }
+}

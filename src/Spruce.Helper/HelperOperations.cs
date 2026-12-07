@@ -1,0 +1,141 @@
+using Spruce.Core.Abstractions;
+using Spruce.Core.Catalog;
+using Spruce.Ipc;
+
+namespace Spruce.Helper;
+
+/// <summary>
+/// The helper's request handler for one connection. Everything a client names is looked up in a fixed table here
+/// (catalog tweaks, catalog junk rules, maintenance ids, catalog Store apps) before any work starts; an unknown id is
+/// NotFound and nothing runs. The session (Spruce.Ipc.HelperSession) has already checked shape, hello, rate and the
+/// one-change-at-a-time gate.
+/// </summary>
+internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHelperEngine engine) : IHelperHandler
+{
+    public Task<HelperResult> HandleAsync(HelperRequest request, RequestContext ctx) => request switch
+    {
+        HelloRequest => Task.FromResult<HelperResult>(Hello()),
+        DetectTweaksRequest r => Wrap(engine.DetectAsync(ResolveForDetect(r.TweakIds), ctx)),
+        ApplyTweaksRequest r => Wrap(engine.ApplyAsync(ResolveForApply(r), r.ExpertMode, r.ContinueWithoutRestorePoint, ctx)),
+        UndoRunRequest r => Wrap(engine.UndoAsync(r.RunId, null, ctx)),
+        UndoTweakRequest r => Wrap(engine.UndoAsync(r.RunId, r.TweakId, ctx)),
+        ListRunsRequest => Wrap(engine.ListRunsAsync(ctx)),
+        ScanJunkRequest r => ScanJunkAsync(r, ctx),
+        CleanJunkRequest r => CleanJunkAsync(r, ctx),
+        RunMaintenanceRequest r => Wrap(MaintenanceActions.RunAsync(r.ActionId, sys.Access, ctx.Progress, RequireAdmin(ctx))),
+        CreateRestorePointRequest => RestorePointAsync(ctx),
+        DefenderStatusRequest => DefenderStatusAsync(ctx),
+        DefenderScanRequest r => DefenderScanAsync(r, ctx),
+        RemoveThreatsRequest => RemoveThreatsAsync(ctx),
+        // Store apps are per account; from SYSTEM the helper would see SYSTEM's packages and report a removal that did
+        // nothing. The UI removes and reinstalls them itself, as the signed-in user.
+        RemoveAppxRequest or ReinstallAppxRequest => throw new HelperException(IpcErrorCode.Unsupported, NotInServiceAppx.Reason),
+        TrimStandbyMemoryRequest => Task.FromResult<HelperResult>(TrimStandby()),
+        _ => throw new HelperException(IpcErrorCode.Unsupported, "This helper cannot do that."),
+    };
+
+    private static async Task<HelperResult> Wrap<T>(Task<T> task) where T : HelperResult => await task.ConfigureAwait(false);
+
+    private HelloResult Hello()
+    {
+        var caps = new List<string> { "tweaks", "runs", "junk", "maintenance", "restorePoint", "defender", "appx" };
+        if (sys.Machine is not null) caps.Add("trimStandby");
+        return new HelloResult(IpcConstants.ProtocolVersion, state.Version, caps, sys.Access.Info.IsElevated);
+    }
+
+    // ---- catalog lookups ----
+
+    private IReadOnlyList<TweakDefinition> ResolveForDetect(IReadOnlyList<string> ids) =>
+        ids.Count == 0
+            ? state.Catalog.Tweaks.Where(t => t.Kind == TweakKind.Toggle).ToList()
+            : ids.Select(Tweak).ToList();
+
+    private List<(TweakDefinition, bool)> ResolveForApply(ApplyTweaksRequest r)
+    {
+        var list = r.Changes.Select(c => (Tweak(c.Id), c.On)).ToList();
+        // Turning an Expert item OFF restores protection and is always allowed; turning one ON needs Expert mode
+        // (the UI's red-label confirmation) AND an administrator caller (checked per change by HelperPolicy).
+        var expert = list.Where(c => c.Item1.Risk == Risk.Expert && c.On).Select(c => c.Item1.Name).ToList();
+        if (expert.Count > 0 && !r.ExpertMode)
+            throw new HelperException(IpcErrorCode.NotAllowed, "Expert mode is off. Needed for: " + string.Join(", ", expert));
+        return list;
+    }
+
+    private TweakDefinition Tweak(string id) =>
+        state.Tweaks.TryGetValue(id, out var t) ? t : throw new HelperException(IpcErrorCode.NotFound, $"Unknown tweak \"{id}\".");
+
+    // ---- junk ----
+
+    private async Task<HelperResult> ScanJunkAsync(ScanJunkRequest r, RequestContext ctx)
+    {
+        var rules = r.RuleIds.Distinct(StringComparer.Ordinal)
+            .Select(id => state.JunkRules.TryGetValue(id, out var rule) ? rule : throw new HelperException(IpcErrorCode.NotFound, $"Unknown junk rule \"{id}\"."))
+            .ToList();
+        // Per-user rules (%TEMP%, %LOCALAPPDATA%) would expand to SYSTEM's profile here; the UI cleans those itself.
+        if (rules.FirstOrDefault(x => !x.NeedsAdmin) is { } userRule)
+            throw new HelperException(IpcErrorCode.NotAllowed, $"\"{userRule.Id}\" is cleaned by Spruce itself, not the helper.");
+        var (items, keep) = await engine.ScanJunkAsync(rules, ctx).ConfigureAwait(false);
+        var entry = state.Scans.Add(Owner(ctx), keep);
+        return new JunkScanResult(entry.Token, entry.ExpiresUtc, items);
+    }
+
+    private async Task<HelperResult> CleanJunkAsync(CleanJunkRequest r, RequestContext ctx)
+    {
+        var kept = state.Scans.Take(r.ScanToken, Owner(ctx), r.ItemIds);
+        return await engine.CleanJunkAsync(kept, ctx).ConfigureAwait(false);
+    }
+
+    private static string Owner(RequestContext ctx) =>
+        ctx.Client.UserSid ?? throw new HelperException(IpcErrorCode.Unauthorized, "Caller account unknown.");
+
+    /// <summary>The request's token, once the caller is known to be an administrator.</summary>
+    private static CancellationToken RequireAdmin(RequestContext ctx) =>
+        ctx.Client.IsAdmin ? ctx.CancellationToken : throw new HelperException(IpcErrorCode.NotAllowed, HelperPolicy.NeedsAdmin);
+
+    // ---- restore point ----
+
+    private async Task<HelperResult> RestorePointAsync(RequestContext ctx)
+    {
+        var rp = sys.Access.RestorePoints;
+        var last = rp.LastCreatedUtc();
+        if (last is { } when && state.Time.GetUtcNow() - when < TimeSpan.FromHours(24))
+            return new RestorePointResult(false, true, when);
+
+        ctx.Progress.Report(new OperationProgress(null, "creating", "Creating a restore point"));
+        if (!await rp.CreateAsync("Spruce: before changes", ctx.CancellationToken).ConfigureAwait(false))
+            throw new HelperException(IpcErrorCode.RestorePointFailed, "Windows could not create a restore point. System Protection may be off.");
+        return new RestorePointResult(true, false, rp.LastCreatedUtc() ?? state.Time.GetUtcNow());
+    }
+
+    // ---- Defender ----
+
+    private async Task<HelperResult> DefenderStatusAsync(RequestContext ctx)
+    {
+        var s = await sys.Defender.GetStatusAsync(ctx.CancellationToken).ConfigureAwait(false);
+        return new DefenderStatusResult(s.Available, s.RealTimeOn, s.SignaturesUpdatedUtc, s.EngineVersion, s.LastQuickScanUtc);
+    }
+
+    private async Task<HelperResult> DefenderScanAsync(DefenderScanRequest r, RequestContext ctx)
+    {
+        var kind = r.Kind == DefenderScanType.Full ? DefenderScanKind.Full : DefenderScanKind.Quick;
+        await sys.Defender.ScanAsync(kind, new SyncProgress<double>(f => ctx.Progress.Report(new OperationProgress(f, "scanning"))),
+            ctx.CancellationToken).ConfigureAwait(false);
+        var threats = await sys.Defender.GetThreatsAsync(ctx.CancellationToken).ConfigureAwait(false);
+        return new DefenderThreatsResult(threats.Select(t => new ThreatInfo(t.ThreatId, t.Name, t.Severity, t.Resources, t.Active)).ToList());
+    }
+
+    private async Task<HelperResult> RemoveThreatsAsync(RequestContext ctx)
+    {
+        var ok = await sys.Defender.RemoveThreatsAsync(ctx.CancellationToken).ConfigureAwait(false);
+        return new OkResult(ok, ok ? null : "Defender could not remove every threat.");
+    }
+
+    // ---- memory ----
+
+    private OkResult TrimStandby()
+    {
+        var machine = sys.Machine ?? throw new HelperException(IpcErrorCode.Unsupported, "Free up RAM is not available in this build.");
+        var ok = machine.TryTrimStandbyMemory();
+        return new OkResult(ok, ok ? null : "Windows refused to empty the standby list.");
+    }
+}

@@ -1,0 +1,73 @@
+# Windows build of Spruce: tests, the helper, and the WinUI app (published self-contained, x64).
+# The publish folder (Spruce.exe + catalog\ + assets\ + Strings\) is uploaded as the "Spruce-win-x64" artifact.
+name: windows
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test (Core, Catalog, Ipc, Presentation)
+        shell: pwsh
+        run: |
+          foreach ($p in 'Spruce.Core.Tests', 'Spruce.Catalog.Tests', 'Spruce.Ipc.Tests', 'Spruce.Presentation.Tests') {
+            dotnet test "src/$p/$p.csproj" -c Release --logger "console;verbosity=normal"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Build helper
+        run: dotnet build src/Spruce.Helper -c Release
+
+      - name: Publish app (win-x64, self-contained)
+        run: dotnet publish src/Spruce.App -c Release -r win-x64 -p:Platform=x64 -o publish/win-x64
+
+      - name: Check the publish folder
+        shell: pwsh
+        run: |
+          $out = 'publish/win-x64'
+          foreach ($f in 'Spruce.exe', 'Assets/Spruce.ico', 'Strings/en-US/Strings.resw') {
+            if (-not (Test-Path "$out/$f")) { Write-Error "missing $f"; exit 1 }
+          }
+          if (-not (Get-ChildItem $out -Filter *.pri)) { Write-Warning "no .pri file: strings fall back to Strings.resw" }
+          foreach ($d in 'catalog', 'assets/art', 'assets/sounds') {
+            if (-not (Get-ChildItem "$out/$d" -Recurse -File -ErrorAction SilentlyContinue)) { Write-Error "empty or missing $d"; exit 1 }
+          }
+          Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Smoke test (starts in demo mode, must stay up 15 s)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $p = Start-Process -FilePath "publish/win-x64/Spruce.exe" -ArgumentList '--demo' -PassThru
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { Write-Error "Spruce.exe exited with $($p.ExitCode)"; Get-Content "$env:LOCALAPPDATA/Spruce/logs/app.log" -ErrorAction SilentlyContinue; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Get-Content "$env:LOCALAPPDATA/Spruce/logs/app.log" -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spruce-win-x64
+          path: publish/win-x64
+          if-no-files-found: error
+          retention-days: 14

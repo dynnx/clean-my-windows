@@ -1,0 +1,642 @@
+[
+  {
+    "id": "apps.remove.clipchamp-clipchamp",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Clipchamp",
+    "description": "Microsoft's video editor. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "ClipchampClipchamp"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Clipchamp.Clipchamp"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-bingnews",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Microsoft News",
+    "description": "The news reader app. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftBingNews"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.BingNews"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-bingsearch",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Bing Search",
+    "description": "The Bing search app and its web results provider. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftBingSearch"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.BingSearch"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-bingweather",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Weather",
+    "description": "The MSN Weather app. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftBingWeather"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.BingWeather"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-copilot",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Copilot",
+    "description": "The Microsoft Copilot app. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftCopilot"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.Copilot"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-gamingapp",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Xbox",
+    "description": "The Xbox app. Needed for PC Game Pass and some Microsoft Store games. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftGamingApp"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.GamingApp"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-gethelp",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Get Help",
+    "description": "Microsoft's support app. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftGetHelp"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.GetHelp"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-microsoftofficehub",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Microsoft 365 (Office)",
+    "description": "The Microsoft 365 launcher app. Office apps themselves stay installed. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftMicrosoftOfficeHub"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.MicrosoftOfficeHub"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-microsoftsolitairecollection",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Solitaire Collection",
+    "description": "Microsoft Solitaire Collection. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftMicrosoftSolitaireCollection"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.MicrosoftSolitaireCollection"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-microsoftstickynotes",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Sticky Notes",
+    "description": "Sticky Notes. Notes synced to your account stay online. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftMicrosoftStickyNotes"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.MicrosoftStickyNotes"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-outlookforwindows",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Outlook (new)",
+    "description": "The new Outlook app. Classic Outlook from Microsoft 365 is not affected. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftOutlookForWindows"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.OutlookForWindows"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-paint",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Paint",
+    "description": "The Paint app. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftPaint"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.Paint"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-powerautomatedesktop",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Power Automate",
+    "description": "Power Automate for desktop. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftPowerAutomateDesktop"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.PowerAutomateDesktop"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-screensketch",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Snipping Tool",
+    "description": "Snipping Tool. Win+Shift+S stops working without it. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftScreenSketch"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.ScreenSketch"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-todos",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Microsoft To Do",
+    "description": "The To Do app. Lists synced to your account stay online. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftTodos"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.Todos"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-windows-photos",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Photos",
+    "description": "The Photos app. Pictures open in another viewer afterwards. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftWindowsPhotos"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.Windows.Photos"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-windowsalarms",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Clock",
+    "description": "The Clock app with alarms, timers and Focus sessions. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftWindowsAlarms"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.WindowsAlarms"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-windowscalculator",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Calculator",
+    "description": "The Calculator app. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftWindowsCalculator"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.WindowsCalculator"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-windowscamera",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Camera",
+    "description": "The Camera app. Other apps can still use the camera. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftWindowsCamera"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.WindowsCamera"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-windowsfeedbackhub",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Feedback Hub",
+    "description": "The app for sending feedback to Microsoft. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftWindowsFeedbackHub"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.WindowsFeedbackHub"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-windowsnotepad",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Notepad",
+    "description": "The Notepad app. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftWindowsNotepad"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.WindowsNotepad"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-windowssoundrecorder",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Sound Recorder",
+    "description": "The Sound Recorder app. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftWindowsSoundRecorder"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.WindowsSoundRecorder"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-windowsterminal",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Windows Terminal",
+    "description": "Windows Terminal. Command Prompt and PowerShell open in their old console window. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftWindowsTerminal"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.WindowsTerminal"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-xbox-tcui",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Xbox TCUI",
+    "description": "Xbox sign-in and friends pop-ups used by some games. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftXboxTCUI"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.Xbox.TCUI"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-xboxgamingoverlay",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Xbox Game Bar",
+    "description": "The Game Bar overlay (Win+G). Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftXboxGamingOverlay"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.XboxGamingOverlay"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-xboxidentityprovider",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Xbox Identity Provider",
+    "description": "Lets PC games sign in to Xbox network. Some games won't sign in without it. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftXboxIdentityProvider"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.XboxIdentityProvider"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-xboxspeechtotextoverlay",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Xbox speech-to-text overlay",
+    "description": "Game chat transcription overlay. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftXboxSpeechToTextOverlay"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.XboxSpeechToTextOverlay"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-yourphone",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Phone Link",
+    "description": "The Phone Link app. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftYourPhone"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.YourPhone"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-zunemusic",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Media Player",
+    "description": "Windows Media Player (the new one). Music and video open in another player afterwards. Reinstall it from the Microsoft Store at any time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftZuneMusic"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.ZuneMusic"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoftcorporationii-quickassist",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Quick Assist",
+    "description": "Quick Assist remote help. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftCorporationIIQuickAssist"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "MicrosoftCorporationII.QuickAssist"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoftwindows-client-webexperience",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Widgets",
+    "description": "The Widgets board and the taskbar weather. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftWindowsClientWebExperience"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "MicrosoftWindows.Client.WebExperience"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoftwindows-crossdevice",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Cross Device Experience Host",
+    "description": "Links your phone to Start and File Explorer. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "vukilis",
+      "id": "MicrosoftWindowsCrossDevice"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "MicrosoftWindows.CrossDevice"
+      }
+    ]
+  }
+]

@@ -1,0 +1,165 @@
+using System.Text.Json.Serialization;
+
+namespace Spruce.Ipc;
+
+// Protocol v1 messages. Every frame body is one HelperMessage, discriminated by "op".
+// Requests flow UI -> helper; result / error / progress flow helper -> UI.
+// Requests carry only catalog ids, run ids, scan tokens and fixed choices: never a path,
+// a command line or a script. See docs/HELPER.md.
+
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "op")]
+[JsonDerivedType(typeof(HelloRequest), "hello")]
+[JsonDerivedType(typeof(DetectTweaksRequest), "detectTweaks")]
+[JsonDerivedType(typeof(ApplyTweaksRequest), "applyTweaks")]
+[JsonDerivedType(typeof(UndoRunRequest), "undoRun")]
+[JsonDerivedType(typeof(UndoTweakRequest), "undoTweak")]
+[JsonDerivedType(typeof(ListRunsRequest), "listRuns")]
+[JsonDerivedType(typeof(ScanJunkRequest), "scanJunk")]
+[JsonDerivedType(typeof(CleanJunkRequest), "cleanJunk")]
+[JsonDerivedType(typeof(RunMaintenanceRequest), "runMaintenance")]
+[JsonDerivedType(typeof(CreateRestorePointRequest), "createRestorePoint")]
+[JsonDerivedType(typeof(DefenderStatusRequest), "defenderStatus")]
+[JsonDerivedType(typeof(DefenderScanRequest), "defenderScan")]
+[JsonDerivedType(typeof(RemoveThreatsRequest), "removeThreats")]
+[JsonDerivedType(typeof(RemoveAppxRequest), "removeAppx")]
+[JsonDerivedType(typeof(ReinstallAppxRequest), "reinstallAppx")]
+[JsonDerivedType(typeof(TrimStandbyMemoryRequest), "trimStandbyMemory")]
+[JsonDerivedType(typeof(CancelRequest), "cancel")]
+[JsonDerivedType(typeof(ResultMessage), "result")]
+[JsonDerivedType(typeof(ErrorMessage), "error")]
+[JsonDerivedType(typeof(ProgressMessage), "progress")]
+public abstract record HelperMessage
+{
+    /// <summary>Request id, chosen by the client (positive, unique per connection while in flight).
+    /// Replies and progress events carry the id of the request they belong to. 0 = connection-level error.</summary>
+    public long Id { get; init; }
+}
+
+public abstract record HelperRequest : HelperMessage;
+
+// ---- Requests ---------------------------------------------------------------------------
+
+/// <summary>Must be the first request on a connection.</summary>
+public sealed record HelloRequest(int ProtocolVersion, string ClientVersion) : HelperRequest;
+
+/// <summary>Reads the current state of catalog toggles. Empty list = every toggle in the catalog.</summary>
+public sealed record DetectTweaksRequest(IReadOnlyList<string> TweakIds) : HelperRequest;
+
+public sealed record TweakChange(string Id, bool On);
+
+/// <summary>Turns catalog toggles on or off (or runs catalog actions with On = true) as one journaled run.
+/// Expert-risk items are refused unless <paramref name="ExpertMode"/> is true. When a restore point is needed and Windows
+/// cannot make one, the run stops with error "restorePointFailed" unless <paramref name="ContinueWithoutRestorePoint"/>
+/// is set (the UI asks the user first, then retries with it set).</summary>
+public sealed record ApplyTweaksRequest(IReadOnlyList<TweakChange> Changes, bool ExpertMode, bool ContinueWithoutRestorePoint = false) : HelperRequest;
+
+public sealed record UndoRunRequest(string RunId) : HelperRequest;
+public sealed record UndoTweakRequest(string RunId, string TweakId) : HelperRequest;
+public sealed record ListRunsRequest : HelperRequest;
+
+/// <summary>Scans the given junk rules. The helper keeps the file list; the reply carries a scan token and item ids.</summary>
+public sealed record ScanJunkRequest(IReadOnlyList<string> RuleIds) : HelperRequest;
+
+/// <summary>Cleans items picked from an earlier scan. Only ids from that scan are accepted; the token is single-use.</summary>
+public sealed record CleanJunkRequest(string ScanToken, IReadOnlyList<string> ItemIds) : HelperRequest;
+
+/// <summary>Runs one fixed maintenance job by id (e.g. "maint.flush-dns"). See docs/HELPER.md for the list.</summary>
+public sealed record RunMaintenanceRequest(string ActionId) : HelperRequest;
+
+/// <summary>Creates a System Restore point with a fixed description. Reuses one made in the last 24 hours.</summary>
+public sealed record CreateRestorePointRequest : HelperRequest;
+
+public sealed record DefenderStatusRequest : HelperRequest;
+
+public enum DefenderScanType { Quick, Full }
+public sealed record DefenderScanRequest(DefenderScanType Kind) : HelperRequest;
+
+/// <summary>Asks Defender to act on the threats it currently lists.</summary>
+public sealed record RemoveThreatsRequest : HelperRequest;
+
+/// <summary>Removes Store apps by package Name (e.g. "Microsoft.BingNews"). Only names the catalog lists are accepted.</summary>
+public sealed record RemoveAppxRequest(IReadOnlyList<string> Names) : HelperRequest;
+public sealed record ReinstallAppxRequest(IReadOnlyList<string> Names) : HelperRequest;
+
+/// <summary>"Free up RAM": empties the standby list.</summary>
+public sealed record TrimStandbyMemoryRequest : HelperRequest;
+
+/// <summary>Cancels an in-flight request on the same connection. Always answered with an OkResult;
+/// the target then ends with error "cancelled" (or its normal result if it finished first).</summary>
+public sealed record CancelRequest(long TargetId) : HelperRequest;
+
+// ---- Helper -> client -------------------------------------------------------------------
+
+/// <summary>Final success reply for request <see cref="HelperMessage.Id"/>.</summary>
+public sealed record ResultMessage(HelperResult Result) : HelperMessage;
+
+/// <summary>Final failure reply for request <see cref="HelperMessage.Id"/> (or 0 for the connection).</summary>
+public sealed record ErrorMessage(IpcErrorCode Code, string Message) : HelperMessage;
+
+/// <summary>Pushed while request <see cref="HelperMessage.Id"/> runs. Fraction is 0..1 or null when unknown.
+/// Stage is a short fixed label ("scanning", "cleaning"); Detail is display text such as the current item.</summary>
+public sealed record ProgressMessage(double? Fraction, string? Stage, string? Detail) : HelperMessage;
+
+// ---- Results ----------------------------------------------------------------------------
+
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+[JsonDerivedType(typeof(HelloResult), "hello")]
+[JsonDerivedType(typeof(TweakStatesResult), "tweakStates")]
+[JsonDerivedType(typeof(RunResult), "run")]
+[JsonDerivedType(typeof(UndoResult), "undo")]
+[JsonDerivedType(typeof(RunListResult), "runList")]
+[JsonDerivedType(typeof(JunkScanResult), "junkScan")]
+[JsonDerivedType(typeof(CleanResult), "clean")]
+[JsonDerivedType(typeof(MaintenanceResult), "maintenance")]
+[JsonDerivedType(typeof(RestorePointResult), "restorePoint")]
+[JsonDerivedType(typeof(DefenderStatusResult), "defenderStatus")]
+[JsonDerivedType(typeof(DefenderThreatsResult), "defenderThreats")]
+[JsonDerivedType(typeof(AppxResult), "appx")]
+[JsonDerivedType(typeof(OkResult), "ok")]
+public abstract record HelperResult;
+
+public enum RestartKind { None, Explorer, SignOut, Reboot }
+
+/// <summary>Capabilities are short names such as "tweaks", "junk", "defender", "appx", "maintenance", "restorePoint", "trimStandby".
+/// The UI hides what the helper does not list.</summary>
+public sealed record HelloResult(int ProtocolVersion, string HelperVersion, IReadOnlyList<string> Capabilities, bool Elevated) : HelperResult;
+
+public enum TweakStatus { On, Off, Partial, NotApplicable, Unknown }
+public sealed record TweakState(string Id, TweakStatus Status, string? Note);
+public sealed record TweakStatesResult(IReadOnlyList<TweakState> States) : HelperResult;
+
+public sealed record TweakOutcome(string Id, bool Ok, string? Error);
+/// <summary>RunId is empty when nothing was changed (every item already in the asked state or not applicable).
+/// Cancelled is true when the run stopped early; what did change is journaled and can be undone by RunId.</summary>
+public sealed record RunResult(string RunId, IReadOnlyList<TweakOutcome> Outcomes, RestartKind Restart, bool RestorePointCreated, bool Cancelled = false) : HelperResult;
+
+/// <summary>Result of undoing a run or one tweak of a run. Failures lists what could not be put back.</summary>
+public sealed record UndoResult(string RunId, int Restored, int Skipped, IReadOnlyList<TweakOutcome> Failures) : HelperResult;
+
+public sealed record RunSummary(string RunId, DateTimeOffset StartedUtc, string Kind, int ItemCount, bool Undone);
+public sealed record RunListResult(IReadOnlyList<RunSummary> Runs) : HelperResult;
+
+public enum JunkItemStatus { Ready, Empty, AppRunning, Refused, Unavailable, Failed }
+
+/// <summary>One rule's findings from a scan. Only Ready items can be cleaned. SamplePaths are for display only
+/// (a few examples); the client never sends paths back. Note is a plain sentence ("Close Chrome to clean this").</summary>
+public sealed record JunkItem(string ItemId, string RuleId, string Name, string Group, JunkItemStatus Status, long SizeBytes, long FileCount,
+    bool DefaultSelected, IReadOnlyList<string> SamplePaths, string? Note);
+public sealed record JunkScanResult(string ScanToken, DateTimeOffset ExpiresUtc, IReadOnlyList<JunkItem> Items) : HelperResult;
+
+public sealed record CleanResult(long FreedBytes, int FilesRemoved, int FilesSkipped, IReadOnlyList<string> FailedItemIds) : HelperResult;
+
+public sealed record MaintenanceResult(string ActionId, bool Ok, int? ExitCode, string? Summary, RestartKind Restart) : HelperResult;
+
+public sealed record RestorePointResult(bool Created, bool ReusedRecent, DateTimeOffset? LastCreatedUtc) : HelperResult;
+
+public sealed record DefenderStatusResult(bool Available, bool RealTimeOn, DateTimeOffset? SignaturesUpdatedUtc, string? EngineVersion,
+    DateTimeOffset? LastQuickScanUtc) : HelperResult;
+
+public sealed record ThreatInfo(long ThreatId, string Name, string Severity, IReadOnlyList<string> Resources, bool Active);
+public sealed record DefenderThreatsResult(IReadOnlyList<ThreatInfo> Threats) : HelperResult;
+
+public sealed record AppxOutcome(string Name, bool Ok, string? Error);
+public sealed record AppxResult(IReadOnlyList<AppxOutcome> Outcomes) : HelperResult;
+
+public sealed record OkResult(bool Ok, string? Detail) : HelperResult;

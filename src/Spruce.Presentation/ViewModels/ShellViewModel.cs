@@ -1,0 +1,288 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Spruce.Presentation.Infrastructure;
+using Spruce.Presentation.Models;
+using Spruce.Presentation.Services;
+
+namespace Spruce.Presentation.ViewModels;
+
+/// <summary>One sidebar row.</summary>
+public sealed partial class ModuleItemViewModel : ObservableObject
+{
+    public ModuleItemViewModel(ModuleDescriptor descriptor, bool holiday)
+    {
+        Descriptor = descriptor;
+        Palette = descriptor.PaletteFor(holiday);
+    }
+
+    public ModuleDescriptor Descriptor { get; }
+    public ModuleId Id => Descriptor.Id;
+    public string Name => Descriptor.Name;
+    /// <summary>Sidebar group title ("" = no title, Smart Care sits on top alone).</summary>
+    public string Group => Descriptor.Group;
+    public string IconKey => Descriptor.IconKey;
+
+    [ObservableProperty] public partial bool IsSelected { get; set; }
+    [ObservableProperty] public partial ModulePalette Palette { get; set; }
+    /// <summary>Small count shown at the row's right edge (e.g. updates waiting). 0 = hidden.</summary>
+    [ObservableProperty] public partial int Badge { get; set; }
+}
+
+public sealed partial class ShellViewModel : ObservableObject, INavigation
+{
+    private readonly SpruceServices _services;
+    private readonly Dictionary<ModuleId, ModuleViewModelBase> _moduleVms = [];
+    private readonly ModuleContext _context;
+    private bool _isHoliday;
+
+    public ShellViewModel(SpruceServices services, bool isDemo = false)
+    {
+        _services = services;
+        IsDemo = isDemo;
+        Preferences = new PreferencesViewModel(services.Settings);
+        Preferences.PropertyChanged += OnPreferenceChanged;
+        _context = new ModuleContext(services, Preferences, this, () => IsHoliday);
+        _isHoliday = ComputeHoliday();
+
+        Modules = new ObservableCollection<ModuleItemViewModel>(ModuleCatalog.All.Select(d => new ModuleItemViewModel(d, _isHoliday)));
+        Modules[0].IsSelected = true;
+
+        Settings = new SettingsViewModel(this, services.History, services.Clock, services.Sound);
+        Onboarding = new OnboardingViewModel(Preferences, services.Sound);
+        Tray = new TrayViewModel(services.SystemStatus, this, services.Sound);
+        SyncSound();
+    }
+
+    public bool IsDemo { get; }
+    public PreferencesViewModel Preferences { get; }
+    public SettingsViewModel Settings { get; }
+    public OnboardingViewModel Onboarding { get; }
+    public TrayViewModel Tray { get; }
+    public ObservableCollection<ModuleItemViewModel> Modules { get; }
+    public ObservableCollection<Recommendation> Recommendations { get; } = [];
+
+    // ---------------- selection / navigation ----------------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CurrentModule), nameof(CurrentPalette), nameof(GradientFrom), nameof(GradientMid), nameof(GradientTo), nameof(Current))]
+    public partial ModuleId SelectedModuleId { get; set; }
+
+    public ModuleId Current => SelectedModuleId;
+
+    /// <summary>The module page view-model to show in the content area (created on first visit).</summary>
+    public ModuleViewModelBase CurrentModule => GetModule(SelectedModuleId);
+
+    [ObservableProperty] public partial bool IsSettingsOpen { get; set; }
+
+    partial void OnSelectedModuleIdChanged(ModuleId value)
+    {
+        foreach (var m in Modules) m.IsSelected = m.Id == value;
+        _ = CurrentModule.ActivateAsync();
+    }
+
+    [RelayCommand]
+    private void SelectModule(ModuleId id)
+    {
+        if (id == SelectedModuleId) return;
+        SelectedModuleId = id;
+        _services.Sound.Play(SoundEvent.Tock);
+    }
+
+    public void GoTo(ModuleId module, string? sub = null)
+    {
+        IsSettingsOpen = false;
+        SelectModule(module);
+        GetModule(module).ShowSub(sub);
+    }
+
+    [RelayCommand]
+    public void OpenSettings()
+    {
+        if (IsSettingsOpen) return;
+        IsSettingsOpen = true;
+        _services.Sound.Play(SoundEvent.Open);
+        _ = Settings.LoadAsync();
+    }
+
+    [RelayCommand]
+    private void CloseSettings()
+    {
+        if (!IsSettingsOpen) return;
+        IsSettingsOpen = false;
+        _services.Sound.Play(SoundEvent.Close);
+    }
+
+    public ModuleViewModelBase GetModule(ModuleId id)
+    {
+        if (_moduleVms.TryGetValue(id, out var vm)) return vm;
+        vm = id switch
+        {
+            ModuleId.Smart => new SmartCareViewModel(_context),
+            ModuleId.Cleanup => new CleanupViewModel(_context),
+            ModuleId.Protection => new ProtectionViewModel(_context),
+            ModuleId.Performance => new PerformanceViewModel(_context),
+            ModuleId.Applications => new ApplicationsViewModel(_context),
+            ModuleId.Clutter => new ClutterViewModel(_context),
+            ModuleId.Lens => new SpaceLensViewModel(_context),
+            ModuleId.Tweaks => new TweaksViewModel(_context),
+            _ => throw new ArgumentOutOfRangeException(nameof(id)),
+        };
+        if (vm.Flow is { } flow) flow.RunCompleted += (_, _) => _ = LoadRecommendationsAsync();
+        _moduleVms[id] = vm;
+        return vm;
+    }
+
+    /// <summary>Tray "Smart Care" button: open Smart Care and start its scan.</summary>
+    public async Task StartSmartCareAsync()
+    {
+        GoTo(ModuleId.Smart);
+        if (GetModule(ModuleId.Smart).Flow is { } flow && flow.ScanCommand.CanExecute(null))
+            await flow.ScanCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>Call once after the window opens: loads recommendations and activates Smart Care.</summary>
+    public async Task InitializeAsync()
+    {
+        await CurrentModule.ActivateAsync();
+        await LoadRecommendationsAsync();
+    }
+
+    // ---------------- theme ----------------
+
+    public HolidayMode HolidayMode { get => Preferences.HolidayMode; set => Preferences.HolidayMode = value; }
+    public bool SnowEnabled { get => Preferences.SnowEnabled; set => Preferences.SnowEnabled = value; }
+    public bool SoundEnabled { get => Preferences.SoundEnabled; set => Preferences.SoundEnabled = value; }
+    /// <summary>The app's own Reduce motion switch.</summary>
+    public bool ReduceMotion { get => Preferences.ReduceMotion; set => Preferences.ReduceMotion = value; }
+    public bool ExpertMode { get => Preferences.ExpertMode; set => Preferences.ExpertMode = value; }
+
+    /// <summary>Windows "Animation effects" off. The WinUI app sets this from UISettings.AnimationsEnabled.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EffectiveReduceMotion), nameof(ShowSnow), nameof(LightsTwinkle))]
+    public partial bool SystemReduceMotion { get; set; }
+
+    /// <summary>Holiday look active right now (mode + today's date).</summary>
+    public bool IsHoliday => _isHoliday;
+    public bool EffectiveReduceMotion => ReduceMotion || SystemReduceMotion;
+    /// <summary>Draw the Win2D snow layer.</summary>
+    public bool ShowSnow => IsHoliday && SnowEnabled && !EffectiveReduceMotion;
+    /// <summary>String of lights along the window top.</summary>
+    public bool ShowLights => IsHoliday;
+    public bool LightsTwinkle => IsHoliday && !EffectiveReduceMotion;
+    /// <summary>Santa hat on the icon, tray icon and Smart Care art.</summary>
+    public bool ShowSantaHat => IsHoliday;
+
+    public ModulePalette CurrentPalette => ModuleCatalog.Get(SelectedModuleId).PaletteFor(IsHoliday);
+    public string GradientFrom => CurrentPalette.From;
+    public string GradientMid => CurrentPalette.Mid;
+    public string GradientTo => CurrentPalette.To;
+
+    // ---------------- onboarding, greeting ----------------
+
+    public bool ShowOnboarding => !Preferences.OnboardingSeen;
+
+    /// <summary>"Happy holidays from Spruce": first open of the season, Automatic mode, after onboarding.</summary>
+    public bool ShowHolidayGreeting =>
+        Preferences.OnboardingSeen
+        && HolidayMode == HolidayMode.Auto
+        && HolidaySeason.Contains(_services.Clock.Today)
+        && Preferences.HolidayGreetingSeenYear != HolidaySeason.SeasonYear(_services.Clock.Today);
+
+    [RelayCommand]
+    private void DismissHolidayGreeting()
+    {
+        Preferences.HolidayGreetingSeenYear = HolidaySeason.SeasonYear(_services.Clock.Today);
+        _services.Sound.Play(SoundEvent.Close);
+    }
+
+    // ---------------- recommendations ----------------
+
+    public int RecommendationsCount => Recommendations.Count;
+
+    public async Task LoadRecommendationsAsync()
+    {
+        IReadOnlyList<Recommendation> list;
+        try { list = await _services.Scan.GetRecommendationsAsync(CancellationToken.None); }
+        catch (Exception) { list = []; }
+        Recommendations.Clear();
+        foreach (var r in list.Take(5)) Recommendations.Add(r);
+        OnPropertyChanged(nameof(RecommendationsCount));
+    }
+
+    [RelayCommand]
+    private void OpenRecommendation(Recommendation? r)
+    {
+        if (r is not null) GoTo(r.Target, r.Sub);
+    }
+
+    /// <summary>Re-evaluates the date-based holiday state. Call on a daily timer and on resume.</summary>
+    [RelayCommand]
+    public void RefreshClock() => ApplyHoliday(ComputeHoliday());
+
+    // ---------------- internals ----------------
+
+    private bool ComputeHoliday() => HolidaySeason.IsActive(Preferences.HolidayMode, _services.Clock.Today);
+
+    private void OnPreferenceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(PreferencesViewModel.HolidayMode):
+                OnPropertyChanged(nameof(HolidayMode));
+                OnPropertyChanged(nameof(ShowHolidayGreeting));
+                ApplyHoliday(ComputeHoliday());
+                break;
+            case nameof(PreferencesViewModel.SnowEnabled):
+                OnPropertyChanged(nameof(SnowEnabled));
+                OnPropertyChanged(nameof(ShowSnow));
+                break;
+            case nameof(PreferencesViewModel.SoundEnabled):
+                OnPropertyChanged(nameof(SoundEnabled));
+                SyncSound();
+                _services.Sound.Play(SoundEvent.Toggle);
+                break;
+            case nameof(PreferencesViewModel.ReduceMotion):
+                OnPropertyChanged(nameof(ReduceMotion));
+                OnPropertyChanged(nameof(EffectiveReduceMotion));
+                OnPropertyChanged(nameof(ShowSnow));
+                OnPropertyChanged(nameof(LightsTwinkle));
+                break;
+            case nameof(PreferencesViewModel.ExpertMode):
+                OnPropertyChanged(nameof(ExpertMode));
+                break;
+            case nameof(PreferencesViewModel.OnboardingSeen):
+                OnPropertyChanged(nameof(ShowOnboarding));
+                OnPropertyChanged(nameof(ShowHolidayGreeting));
+                break;
+            case nameof(PreferencesViewModel.HolidayGreetingSeenYear):
+                OnPropertyChanged(nameof(ShowHolidayGreeting));
+                break;
+        }
+    }
+
+    private void ApplyHoliday(bool holiday)
+    {
+        if (holiday == _isHoliday) return;
+        _isHoliday = holiday;
+        foreach (var m in Modules) m.Palette = m.Descriptor.PaletteFor(holiday);
+        foreach (var vm in _moduleVms.Values) vm.RefreshTheme();
+        SyncSound();
+        OnPropertyChanged(nameof(IsHoliday));
+        OnPropertyChanged(nameof(ShowSnow));
+        OnPropertyChanged(nameof(ShowLights));
+        OnPropertyChanged(nameof(LightsTwinkle));
+        OnPropertyChanged(nameof(ShowSantaHat));
+        OnPropertyChanged(nameof(CurrentPalette));
+        OnPropertyChanged(nameof(GradientFrom));
+        OnPropertyChanged(nameof(GradientMid));
+        OnPropertyChanged(nameof(GradientTo));
+    }
+
+    private void SyncSound()
+    {
+        _services.Sound.IsEnabled = Preferences.SoundEnabled;
+        _services.Sound.HolidayLayer = _isHoliday;
+    }
+}

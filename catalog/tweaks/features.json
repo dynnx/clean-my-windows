@@ -1,0 +1,504 @@
+[
+  {
+    "id": "features.dotnet",
+    "module": "applications",
+    "group": "Windows features",
+    "name": "Turn on .NET Framework 3.5 and 4.8 advanced services",
+    "description": "Installs .NET Framework 3.5 (includes 2.0 and 3.0) for older apps and games, plus the .NET 4.8 advanced services. Downloads from Windows Update.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "FeaturesDotnet"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'NetFx4-AdvSrvs' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'NetFx4-AdvSrvs' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'NetFx4-AdvSrvs' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'NetFx3' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'NetFx3' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'NetFx3' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      }
+    ]
+  },
+  {
+    "id": "features.hyper-v",
+    "module": "applications",
+    "group": "Windows features",
+    "name": "Turn on Hyper-V",
+    "description": "Installs Microsoft's virtual machine platform and its management tools. Needs Windows Pro or higher and CPU virtualization.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "FeaturesHyperv"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Hyper-V-All' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Hyper-V-All' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Hyper-V-All' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'HypervisorPlatform' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'HypervisorPlatform' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'HypervisorPlatform' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      }
+    ]
+  },
+  {
+    "id": "features.legacy-media",
+    "module": "applications",
+    "group": "Windows features",
+    "name": "Turn on legacy media components",
+    "description": "Installs Windows Media Player (legacy) and DirectPlay, which some old games need.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "FeaturesLegacymedia"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'MediaPlayback' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'MediaPlayback' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'MediaPlayback' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'WindowsMediaPlayer' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'WindowsMediaPlayer' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'WindowsMediaPlayer' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'LegacyComponents' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'LegacyComponents' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'LegacyComponents' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'DirectPlay' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'DirectPlay' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'DirectPlay' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      }
+    ]
+  },
+  {
+    "id": "features.wsl",
+    "module": "applications",
+    "group": "Windows features",
+    "name": "Turn on Windows Subsystem for Linux",
+    "description": "Installs WSL and the Virtual Machine Platform so you can run Linux distributions.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "FeatureWsl"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'VirtualMachinePlatform' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'VirtualMachinePlatform' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'VirtualMachinePlatform' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Windows-Subsystem-Linux' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Windows-Subsystem-Linux' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Windows-Subsystem-Linux' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      }
+    ]
+  },
+  {
+    "id": "features.sandbox",
+    "module": "applications",
+    "group": "Windows features",
+    "name": "Turn on Windows Sandbox",
+    "description": "Installs Windows Sandbox, a throwaway desktop for running untrusted programs. Needs Windows Pro or higher.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "FeatureSandbox"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'Containers-DisposableClientVM' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'Containers-DisposableClientVM' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'Containers-DisposableClientVM' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      }
+    ]
+  },
+  {
+    "id": "features.nfs",
+    "module": "applications",
+    "group": "Windows features",
+    "name": "Turn on the NFS client",
+    "description": "Installs the Network File System client so you can mount NFS shares. Needs Windows Pro or higher.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "FeatureNfs"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'ServicesForNFS-ClientOnly' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'ServicesForNFS-ClientOnly' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'ServicesForNFS-ClientOnly' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'ClientForNFS-Infrastructure' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'ClientForNFS-Infrastructure' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'ClientForNFS-Infrastructure' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Enable-WindowsOptionalFeature -Online -FeatureName 'NFS-Administration' -All -NoRestart | Out-Null"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop'; Disable-WindowsOptionalFeature -Online -FeatureName 'NFS-Administration' -NoRestart | Out-Null"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$f = Get-WindowsOptionalFeature -Online -FeatureName 'NFS-Administration' -ErrorAction SilentlyContinue; if ($f -and $f.State -eq 'Enabled') { exit 0 } else { exit 1 }"
+        ],
+        "timeoutSeconds": 1800
+      }
+    ]
+  }
+]

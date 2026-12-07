@@ -1,0 +1,138 @@
+# Spruce.App: the WinUI 3 app
+
+`src/Spruce.App` is the window people use. It draws the screens from the prototype (`mockup/`, screenshots in
+`mockup/screens/*.png`) on top of the view-models in `Spruce.Presentation` (see [PRESENTATION.md](PRESENTATION.md)).
+It holds no cleaning logic of its own: every action goes through the view-models to `Spruce.Client`, which talks to
+the helper.
+
+## Project
+
+| Setting | Value |
+|---|---|
+| Target | `net10.0-windows10.0.19041.0`, runs on Windows 10 1809 (17763) and later |
+| Packaging | Unpackaged (`WindowsPackageType=None`), self-contained .NET and Windows App SDK |
+| Platforms | x64 and ARM64 (`win-x64`, `win-arm64`); there is no AnyCPU build |
+| Manifest | `app.manifest`: `asInvoker`, PerMonitorV2 DPI, long paths |
+| Packages | Microsoft.WindowsAppSDK 1.8, Win2D 1.4, H.NotifyIcon.WinUI 2.4, Microsoft.Extensions.DependencyInjection |
+| Output | `Spruce.exe`, with `assets\art`, `assets\sounds`, `catalog\`, `Assets\*.ico` and `Strings\en-US\Strings.resw` next to it |
+
+The app is **not** in `src/Spruce.slnx`, which must keep building on the Mac. `src/Spruce.Windows.slnx` has every
+project plus the app.
+
+### Why there is no XAML
+
+All UI is built in C#. The XAML compiler only runs on Windows, and code-only UI lets the whole app be type-checked
+on the Mac (below). What this means in practice:
+
+- `App` implements `IXamlMetadataProvider` itself (it forwards to WinUI's `XamlControlsXamlMetaDataProvider`) and
+  merges `XamlControlsResources` in `OnLaunched`. `DISABLE_XAML_GENERATED_MAIN` is set and `Program.Main` starts
+  the app, installing the `DispatcherQueueSynchronizationContext` first.
+- There are no `{x:Bind}` bindings. `Infrastructure/Binder` hooks `PropertyChanged` / `CollectionChanged` and
+  applies changes on the UI thread; `Ui.TwoWay` covers text boxes and switches.
+- Lists use `ItemsRepeater` with `Infrastructure/RowFactory` (an `IElementFactory` that builds and recycles rows
+  in code), so long lists such as the review pane stay virtualized.
+- Buttons are styled with WinUI's lightweight styling keys (`ButtonBackground`, `ButtonBackgroundPointerOver`, …).
+
+## Structure
+
+```
+App.cs                 composition root: demo or real services, shell view-model, window, tray, holiday clock
+Program.cs             entry point
+Infrastructure/        Binder, RowFactory, Ui (fonts, colours, pills, cards, badges, tiles), Icons (line icons),
+                       Motion (Composition animations), Loc (strings), MediaSoundService (sounds)
+Controls/              Backdrop (animated gradient + drifting light + grain), ArtView, ScanButton,
+                       ModuleFlowControl (landing → scanning → results → review → running → done),
+                       ResultCardView, ReviewPane, Holiday (snow, confetti, lights, snow caps), small controls
+Shell/                 MainWindow, Sidebar, SheetHost (modal sheets + confirmations), SettingsSheet,
+                       OnboardingSheet (welcome + holiday greeting)
+Pages/                 one page per module: Smart Care, Cleanup, Protection, Performance, Applications,
+                       My Clutter, Space Lens (Win2D sunburst), Tweaks
+Tray/                  TrayHost (notification-area icon + menu), TrayFlyout (live tiles window)
+Strings/en-US/         Strings.resw (every visible string); check-strings.py
+Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); make-icons.mjs + make-icons.py rebuild them
+```
+
+### Startup
+
+1. `--demo` on the command line, or no working helper (`HelperAvailability.DetectAsync`), registers
+   `DemoServices` and shows the helper's banner text as a toast. Otherwise `services.AddSpruceClient(options)`.
+2. Sound (`MediaSoundService`), the settings store (`ClientOptions.SettingsPath`) and the clock are registered
+   first, so demo and real mode share them.
+3. `ShellViewModel` gets `SystemReduceMotion` from `UISettings.AnimationsEnabled` (and follows changes on 19041+).
+4. The main window opens, then the tray icon. The holiday state is rechecked every 30 minutes and whenever the
+   window is activated.
+5. Startup failures are written to `%LocalAppData%\Spruce\logs\app.log` and shown in a plain window.
+
+### Window
+
+- Custom title bar: content extends into a 48 px tall title bar; caption buttons are transparent with white glyphs.
+- 1100 × 720 at 100 % (scaled by DPI, kept inside the work area), minimum 960 × 640, centred.
+- Layers, back to front: gradient backdrop, sidebar (232 px, in-app acrylic tinted by the module colour) and page,
+  string of lights, snow, confetti, toasts, sheets.
+- Pages are built the first time they are shown and then kept; switching modules slides the new page in.
+- Closing the window hides it to the tray (a one-time notification says so). Tray menu → Quit exits.
+- Keyboard: Ctrl+1 … Ctrl+8 pick a module, Ctrl+, opens Settings, Esc closes the top sheet.
+
+### Motion, holiday and sound
+
+- `Motion.Reduced` follows `ShellViewModel.EffectiveReduceMotion` (the app switch or Windows "Animation effects"
+  off). When set, slides and springs become fades, nothing drifts or pulses, no confetti, no snow.
+- Holiday look (`ShellViewModel.IsHoliday`): holiday palettes, Win2D snow (fewer flakes on battery), lights along the
+  top, snow caps on the scan button and cards, confetti on the done screen, Santa hat on the icons.
+- Sounds: a pool of `MediaPlayer`s, one per WAV in `assets\sounds`; holiday variants of scan / found / sweep / done
+  replace the plain ones in the season. Ticks are throttled and slightly varied. The players are kept off the
+  system media controls.
+
+## Build on Windows
+
+Requires the .NET 10 SDK (no Visual Studio workload is needed for `dotnet build`).
+
+```powershell
+dotnet build src/Spruce.Windows.slnx -p:Platform=x64
+dotnet run --project src/Spruce.App -p:Platform=x64 -- --demo        # demo data, no helper needed
+dotnet publish src/Spruce.App -c Release -r win-x64 -p:Platform=x64 -o publish/win-x64
+dotnet publish src/Spruce.App -c Release -r win-arm64 -p:Platform=ARM64 -o publish/win-arm64
+```
+
+CI (`.github/workflows/windows.yml`, on every push and on demand) runs the Core, Catalog, Ipc and Presentation
+tests, builds the helper, publishes the app for win-x64, checks the publish folder, tries a 15-second `--demo`
+start (informational), and uploads the folder as the `Spruce-win-x64` artifact.
+
+## Check on the Mac
+
+The C# compiles on macOS; only the Windows tools (`mt.exe` for the manifest merge, `makepri.exe` for the PRI)
+cannot run. Turn those two steps off:
+
+```sh
+dotnet build src/Spruce.App -p:Platform=x64 -r win-x64 -p:WindowsAppSDKSelfContained=false -p:AppxGeneratePriEnabled=false
+python3 src/Spruce.App/Strings/check-strings.py      # every Loc key has a string
+dotnet build src/Spruce.slnx                          # the Mac solution still builds
+```
+
+## What is verified, what is not
+
+Verified on the Mac (2026-12-07):
+
+- The app type-checks for x64 and ARM64 with 0 warnings and 0 errors (warnings are errors in this repo).
+- `src/Spruce.slnx` still builds; `src/Spruce.Windows.slnx` lists all 12 projects.
+- `app.manifest`, `Strings.resw`, the project file and `Spruce.Windows.slnx` are well-formed XML; the workflow is
+  valid YAML; 174 string keys used and defined.
+- The build output contains `assets\art`, `assets\sounds`, `catalog\`, the icons and the strings.
+
+Not verified (needs Windows):
+
+- Nothing has run yet: layout, sizes, colours, motion, Win2D drawing, the tray, sounds and the manifest/PRI steps
+  are untested until the first CI run or a Windows machine.
+- `resources.pri` naming for unpackaged apps: `Loc` falls back to reading `Strings.resw` next to the exe if MRT
+  Core finds no strings.
+- `MediaPlayer.PlaybackRate` may not change pitch on every machine (tick variation is then speed only).
+- SVG art drawn by `SvgImageSource` is flat (no filters/animation); shaded PNGs are used where they exist. Only
+  idle-state PNGs are exported today, so scanning/done art falls back to idle PNG or flat SVG.
+
+Known gaps:
+
+- No single-instance check: a second launch opens a second window and tray icon.
+- Focus assist / "do not disturb" does not mute sounds yet (`MediaSoundService.IsQuiet` is the hook).
+- Sidebar group titles come from `ModuleCatalog` (Cleanup, Protection, Speed, …), not the prototype's Care / Tools.
+- The prototype's Settings → Schedule section has no view-model yet, so it is not shown.
+- `assets\` is copied next to the app but not next to the helper.

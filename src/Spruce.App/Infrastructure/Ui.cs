@@ -1,0 +1,410 @@
+using System.Globalization;
+using System.Windows.Input;
+using Microsoft.UI;
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI;
+
+namespace Spruce.App.Infrastructure;
+
+public enum PillKind { Primary, Secondary, Ghost, Danger, White }
+
+/// <summary>Small builders for the code-built views: colours, text, pills, cards (DESIGN.md §2).</summary>
+public static class Ui
+{
+    public static readonly FontFamily Display = new("Segoe UI Variable Display, Segoe UI");
+    public static readonly FontFamily Body = new("Segoe UI Variable Text, Segoe UI");
+
+    // ---------- colour ----------
+
+    public static Color Hex(string hex, double opacity = 1)
+    {
+        var h = hex.TrimStart('#');
+        byte r = byte.Parse(h.AsSpan(0, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        byte g = byte.Parse(h.AsSpan(2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        byte b = byte.Parse(h.AsSpan(4, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        return Color.FromArgb((byte)Math.Round(Math.Clamp(opacity, 0, 1) * 255), r, g, b);
+    }
+
+    public static Color WithAlpha(Color c, double opacity) => Color.FromArgb((byte)Math.Round(Math.Clamp(opacity, 0, 1) * 255), c.R, c.G, c.B);
+
+    public static Color Mix(Color a, Color b, double t) => Color.FromArgb(
+        (byte)(a.A + (b.A - a.A) * t), (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+
+    public static SolidColorBrush Brush(string hex, double opacity = 1) => new(Hex(hex, opacity));
+    public static SolidColorBrush Brush(Color c) => new(c);
+    public static SolidColorBrush White(double opacity) => new(WithAlpha(Colors.White, opacity));
+    public static SolidColorBrush Black(double opacity) => new(WithAlpha(Colors.Black, opacity));
+    public static readonly SolidColorBrush Transparent = new(Colors.Transparent);
+
+    /// <summary>Status colours (warn / expert / safe), tuned to read on every module gradient.</summary>
+    public static SolidColorBrush Warn => Brush("#FFD166");
+    public static SolidColorBrush Danger => Brush("#FF6B7A");
+    public static SolidColorBrush Safe => Brush("#7CF0B0");
+
+    // ---------- text ----------
+
+    public static TextBlock Text(string text, double size = 13, double opacity = 1, bool semibold = false, bool display = false)
+    {
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = size,
+            FontFamily = display ? Display : Body,
+            FontWeight = semibold ? FontWeights.SemiBold : FontWeights.Normal,
+            Foreground = White(opacity),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+    }
+
+    public static TextBlock Title(string text, double size = 34) => new()
+    {
+        Text = text,
+        FontSize = size,
+        FontFamily = Display,
+        FontWeight = FontWeights.SemiBold,
+        Foreground = White(1),
+        TextAlignment = TextAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        TextWrapping = TextWrapping.WrapWholeWords,
+        CharacterSpacing = -10,
+    };
+
+    public static TextBlock Sentence(string text, double size = 15, double opacity = 0.8) => new()
+    {
+        Text = text,
+        FontSize = size,
+        FontFamily = Body,
+        Foreground = White(opacity),
+        TextAlignment = TextAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        TextWrapping = TextWrapping.WrapWholeWords,
+        MaxWidth = 560,
+    };
+
+    // ---------- buttons ----------
+
+    /// <summary>A pill button (999 px corners). Uses lightweight styling so hover and press stay in our colours.</summary>
+    public static Button Pill(string label, PillKind kind = PillKind.Secondary, ICommand? command = null, string? icon = null, object? parameter = null, double height = 36)
+    {
+        var (bg, hover, press, fg) = kind switch
+        {
+            PillKind.Primary => (White(0.24), White(0.32), White(0.18), White(1)),
+            PillKind.Ghost => (Transparent, White(0.10), White(0.06), White(0.92)),
+            PillKind.Danger => (Brush("#E5484D", 0.9), Brush("#F0565B"), Brush("#C93C41"), White(1)),
+            PillKind.White => (White(0.96), White(1), White(0.85), Brush("#1E1B2E")),
+            _ => (White(0.14), White(0.2), White(0.1), White(0.95)),
+        };
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        if (icon is not null) content.Children.Add(Icons.Create(icon, 16, fg));
+        content.Children.Add(new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = fg, VerticalAlignment = VerticalAlignment.Center });
+        var b = new Button
+        {
+            Content = content,
+            Height = height,
+            Padding = new Thickness(18, 0, 18, 0),
+            CornerRadius = new CornerRadius(height / 2),
+            BorderThickness = new Thickness(kind == PillKind.Secondary || kind == PillKind.Primary ? 1 : 0),
+            Command = command,
+            CommandParameter = parameter,
+        };
+        Style(b, bg, hover, press, fg, kind == PillKind.Ghost ? Transparent : White(0.14));
+        AutomationProperties.SetName(b, label);
+        return b;
+    }
+
+    /// <summary>Changes a pill's label text (the last TextBlock in its content).</summary>
+    public static void SetPillLabel(Button pill, string label)
+    {
+        if (pill.Content is StackPanel sp && sp.Children.Count > 0 && sp.Children[^1] is TextBlock tb) tb.Text = label;
+        AutomationProperties.SetName(pill, label);
+    }
+
+    /// <summary>A square-ish icon button (sidebar sound/snow switches, close X).</summary>
+    public static Button IconButton(string icon, string label, ICommand? command = null, double size = 32, double iconSize = 16)
+    {
+        var b = new Button
+        {
+            Content = Icons.Create(icon, iconSize, White(0.85)),
+            Width = size,
+            Height = size,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(size / 2),
+            BorderThickness = new Thickness(0),
+            Command = command,
+        };
+        Style(b, Transparent, White(0.12), White(0.08), White(0.9), Transparent);
+        AutomationProperties.SetName(b, label);
+        ToolTipService.SetToolTip(b, label);
+        return b;
+    }
+
+    /// <summary>A transparent button around arbitrary content (rows, cards, links).</summary>
+    public static Button Plain(UIElement content, ICommand? command = null, object? parameter = null, double radius = 12)
+    {
+        var b = new Button
+        {
+            Content = content,
+            Padding = new Thickness(0),
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(radius),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            Command = command,
+            CommandParameter = parameter,
+        };
+        Style(b, Transparent, White(0.08), White(0.05), White(1), Transparent);
+        return b;
+    }
+
+    public static void Style(Button b, Brush bg, Brush hover, Brush press, Brush fg, Brush border)
+    {
+        var r = b.Resources;
+        r["ButtonBackground"] = bg;
+        r["ButtonBackgroundPointerOver"] = hover;
+        r["ButtonBackgroundPressed"] = press;
+        r["ButtonBackgroundDisabled"] = bg;
+        r["ButtonForeground"] = fg;
+        r["ButtonForegroundPointerOver"] = fg;
+        r["ButtonForegroundPressed"] = fg;
+        r["ButtonForegroundDisabled"] = fg;
+        r["ButtonBorderBrush"] = border;
+        r["ButtonBorderBrushPointerOver"] = border;
+        r["ButtonBorderBrushPressed"] = border;
+        r["ButtonBorderBrushDisabled"] = border;
+        b.Background = bg;
+        b.Foreground = fg;
+        b.BorderBrush = border;
+    }
+
+    // ---------- surfaces ----------
+
+    /// <summary>Glass card: white 12% fill, 1 px white 14% rim, radius 18 (DESIGN.md §2).</summary>
+    public static Border Card(UIElement? child = null, double radius = 18, double fill = 0.12, Thickness? padding = null) => new()
+    {
+        Child = child,
+        Background = White(fill),
+        BorderBrush = White(0.14),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(radius),
+        Padding = padding ?? new Thickness(16),
+    };
+
+    /// <summary>Small rounded label: Safe / Moderate / Expert / Recommended…</summary>
+    public static Border Badge(string text, string kind = "info")
+    {
+        var (fill, fg) = kind switch
+        {
+            "safe" => (Brush("#2FBF71", 0.28), Brush("#B6F5CF")),
+            "moderate" => (Brush("#F5A524", 0.28), Brush("#FFE2A8")),
+            "expert" => (Brush("#E5484D", 0.38), Brush("#FFD0D3")),
+            "warn" => (Brush("#F5A524", 0.28), Brush("#FFE2A8")),
+            _ => (White(0.16), White(0.9)),
+        };
+        return new Border
+        {
+            Background = fill,
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(8, 2, 8, 3),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = text, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = fg },
+        };
+    }
+
+    /// <summary>A 32 px rounded tile with a line icon, or the first letter of <paramref name="name"/> when no icon fits.</summary>
+    public static Border Tile(string? iconKey, string name, double size = 32, string? hueSeed = null)
+    {
+        var icon = Icons.ForKey(iconKey);
+        var seed = hueSeed ?? name;
+        var hue = StableHash(seed) % 360;
+        var c1 = Hsl(hue, 0.62, 0.55);
+        var c2 = Hsl((hue + 28) % 360, 0.66, 0.40);
+        UIElement inner = icon is not null
+            ? Icons.Create(icon, size * 0.56, White(0.95))
+            : new TextBlock
+            {
+                Text = name.Length > 0 ? char.ToUpperInvariant(name.TrimStart()[0]).ToString() : "?",
+                FontSize = size * 0.48,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = White(1),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+        if (inner is FrameworkElement fe)
+        {
+            fe.HorizontalAlignment = HorizontalAlignment.Center;
+            fe.VerticalAlignment = VerticalAlignment.Center;
+        }
+        return new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(size * 0.28),
+            Background = icon is not null ? White(0.16) : Gradient(c1, c2),
+            BorderBrush = White(0.16),
+            BorderThickness = new Thickness(1),
+            Child = inner,
+        };
+    }
+
+    /// <summary>FNV-1a: the same tile colour for the same name on every run (string.GetHashCode is randomised).</summary>
+    public static uint StableHash(string s)
+    {
+        uint h = 2166136261;
+        foreach (var ch in s) { h ^= ch; h *= 16777619; }
+        return h;
+    }
+
+    public static LinearGradientBrush Gradient(Color from, Color to, bool diagonal = true)
+    {
+        var g = new LinearGradientBrush
+        {
+            StartPoint = new global::Windows.Foundation.Point(0, 0),
+            EndPoint = diagonal ? new global::Windows.Foundation.Point(1, 1) : new global::Windows.Foundation.Point(0, 1),
+        };
+        g.GradientStops.Add(new GradientStop { Color = from, Offset = 0 });
+        g.GradientStops.Add(new GradientStop { Color = to, Offset = 1 });
+        return g;
+    }
+
+    public static Color Hsl(double h, double s, double l)
+    {
+        double c = (1 - Math.Abs(2 * l - 1)) * s;
+        double x = c * (1 - Math.Abs(h / 60 % 2 - 1));
+        double m = l - c / 2;
+        (double r, double g, double b) = h switch
+        {
+            < 60 => (c, x, 0d),
+            < 120 => (x, c, 0d),
+            < 180 => (0d, c, x),
+            < 240 => (0d, x, c),
+            < 300 => (x, 0d, c),
+            _ => (c, 0d, x),
+        };
+        return Color.FromArgb(255, (byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
+    }
+
+    /// <summary>A thin progress bar (white on white 18%).</summary>
+    public static ProgressBar Meter(double width = double.NaN)
+    {
+        var p = new ProgressBar { Minimum = 0, Maximum = 1, Height = 4, MinHeight = 4, CornerRadius = new CornerRadius(2), Foreground = White(0.95), Background = White(0.18) };
+        if (!double.IsNaN(width)) p.Width = width;
+        return p;
+    }
+
+    public static Grid Row(params (UIElement Element, GridLength Width)[] cells)
+    {
+        var g = new Grid { ColumnSpacing = 12 };
+        for (int i = 0; i < cells.Length; i++)
+        {
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = cells[i].Width });
+            Grid.SetColumn((FrameworkElement)cells[i].Element, i);
+            g.Children.Add(cells[i].Element);
+        }
+        return g;
+    }
+
+    public static GridLength Star(double v = 1) => new(v, GridUnitType.Star);
+    public static GridLength Auto => GridLength.Auto;
+    public static GridLength Px(double v) => new(v);
+
+    public static T At<T>(this T element, int row, int column = 0, int rowSpan = 1, int columnSpan = 1) where T : FrameworkElement
+    {
+        Grid.SetRow(element, row);
+        Grid.SetColumn(element, column);
+        if (rowSpan > 1) Grid.SetRowSpan(element, rowSpan);
+        if (columnSpan > 1) Grid.SetColumnSpan(element, columnSpan);
+        return element;
+    }
+
+    public static Grid Rows(params GridLength[] heights)
+    {
+        var g = new Grid();
+        foreach (var h in heights) g.RowDefinitions.Add(new RowDefinition { Height = h });
+        return g;
+    }
+
+    public static Grid Columns(params GridLength[] widths)
+    {
+        var g = new Grid();
+        foreach (var w in widths) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+        return g;
+    }
+
+    public static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>A search box in the glass style.</summary>
+    public static TextBox SearchBox(string placeholder, double width = 220)
+    {
+        var tb = new TextBox
+        {
+            PlaceholderText = placeholder,
+            Width = width,
+            Height = 34,
+            CornerRadius = new CornerRadius(10),
+            Background = White(0.12),
+            BorderBrush = White(0.14),
+            Foreground = White(1),
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        tb.Resources["TextControlBackground"] = White(0.12);
+        tb.Resources["TextControlBackgroundPointerOver"] = White(0.16);
+        tb.Resources["TextControlBackgroundFocused"] = Black(0.25);
+        tb.Resources["TextControlBorderBrush"] = White(0.14);
+        tb.Resources["TextControlBorderBrushPointerOver"] = White(0.22);
+        tb.Resources["TextControlBorderBrushFocused"] = White(0.4);
+        tb.Resources["TextControlForeground"] = White(1);
+        tb.Resources["TextControlForegroundFocused"] = White(1);
+        tb.Resources["TextControlPlaceholderForeground"] = White(0.6);
+        tb.Resources["TextControlPlaceholderForegroundFocused"] = White(0.5);
+        AutomationProperties.SetName(tb, placeholder);
+        return tb;
+    }
+
+    /// <summary>Two-way: TextBox → setter on every change; view-model → box via the returned updater.</summary>
+    public static Action<string> TwoWay(TextBox box, Action<string> set)
+    {
+        bool sync = false;
+        box.TextChanged += (_, _) => { if (!sync) set(box.Text); };
+        return value =>
+        {
+            if (box.Text == value) return;
+            sync = true;
+            box.Text = value;
+            sync = false;
+        };
+    }
+
+    /// <summary>Two-way: ToggleSwitch ↔ a bool property. Returns the view-model → switch updater.</summary>
+    public static Action<bool> TwoWay(ToggleSwitch sw, Action<bool> set)
+    {
+        bool sync = false;
+        sw.Toggled += (_, _) => { if (!sync) set(sw.IsOn); };
+        return value =>
+        {
+            if (sw.IsOn == value) return;
+            sync = true;
+            sw.IsOn = value;
+            sync = false;
+        };
+    }
+
+    public static ToggleSwitch Switch(string? name = null)
+    {
+        var s = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
+        if (name is not null) AutomationProperties.SetName(s, name);
+        return s;
+    }
+
+    public static ScrollViewer Scroll(UIElement content, double padding = 0) => new()
+    {
+        Content = content,
+        Padding = new Thickness(padding),
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+    };
+}

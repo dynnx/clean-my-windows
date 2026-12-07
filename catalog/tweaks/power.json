@@ -1,0 +1,265 @@
+[
+  {
+    "id": "power.hibernation-off",
+    "module": "performance",
+    "group": "Power",
+    "name": "Turn off hibernation",
+    "description": "Deletes the hibernation file (often several GB) and removes Hibernate from the power menu. Fast Startup also stops working.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblHiber"
+    },
+    "presets": [
+      "balanced",
+      "thorough"
+    ],
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FlyoutMenuSettings",
+        "name": "ShowHibernateOption",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\powercfg.exe') /hibernate off; exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& (Join-Path $env:SystemRoot 'System32\\powercfg.exe') /hibernate on; exit $LASTEXITCODE"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$v = (Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power' -Name HibernateEnabled -ErrorAction SilentlyContinue).HibernateEnabled; if ($v -eq 0) { exit 0 } else { exit 1 }"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.laptop-hibernate",
+    "module": "performance",
+    "group": "Power",
+    "name": "Hibernate instead of staying in standby (laptops)",
+    "description": "Turns hibernation on and sets sleep to one hour, so a closed laptop stops draining its battery in Modern Standby.",
+    "risk": "moderate",
+    "kind": "action",
+    "os": {
+      "laptopOnly": true
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "DblLaptopHibernation"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\powercfg.exe",
+        "args": [
+          "/hibernate",
+          "on"
+        ]
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\powercfg.exe",
+        "args": [
+          "/change",
+          "standby-timeout-ac",
+          "60"
+        ]
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\powercfg.exe",
+        "args": [
+          "/change",
+          "standby-timeout-dc",
+          "60"
+        ]
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\powercfg.exe",
+        "args": [
+          "/change",
+          "monitor-timeout-ac",
+          "10"
+        ]
+      },
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\powercfg.exe",
+        "args": [
+          "/change",
+          "monitor-timeout-dc",
+          "1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.ultimate-performance",
+    "module": "performance",
+    "group": "Power",
+    "name": "Add and use the Ultimate Performance power plan",
+    "description": "Adds Microsoft's Ultimate Performance plan and switches to it. Uses more power. Undo switches back to Balanced.",
+    "risk": "moderate",
+    "kind": "action",
+    "source": {
+      "repo": "vukilis",
+      "id": "UltimatePerformance"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$o = powercfg /duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61; if ($o -match '([0-9a-fA-F-]{36})') { powercfg /setactive $Matches[1]; exit $LASTEXITCODE } else { exit 1 }"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.throttling-off",
+    "module": "performance",
+    "group": "Power",
+    "name": "Turn off power throttling and Fast Startup",
+    "description": "Background apps get full CPU speed and Windows does a full shutdown instead of a partial hibernate. Uses more battery.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "DblPower"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+        "name": "PowerThrottlingOff",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+        "name": "HiberbootEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "power.standby-network-off",
+    "module": "performance",
+    "group": "Power",
+    "name": "Turn off network in Modern Standby",
+    "description": "The PC drops its network connection while asleep, which saves battery. Mail and messages sync when it wakes.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "os": {
+      "laptopOnly": true
+    },
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleS0Sleep"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+        "name": "ACSettingIndex",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+        "name": "DCSettingIndex",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "power.s3-sleep",
+    "module": "performance",
+    "group": "Power",
+    "name": "Use classic S3 sleep instead of Modern Standby",
+    "description": "Turns off Modern Standby so the PC uses traditional sleep, if its firmware supports S3.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "vukilis",
+      "id": "ToggleS3Sleep"
+    },
+    "warning": "On PCs whose firmware has no S3 sleep, Sleep disappears from the power menu until you undo this.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Power",
+        "name": "PlatformAoAcOverride",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "maintenance.high-performance-plan",
+    "module": "performance",
+    "group": "Power",
+    "name": "Use the High performance power plan",
+    "description": "Switches to Windows' built-in High performance plan. Undo switches back to Balanced.",
+    "risk": "moderate",
+    "kind": "action",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\powercfg.exe",
+        "args": [
+          "/setactive",
+          "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
+        ]
+      }
+    ]
+  }
+]

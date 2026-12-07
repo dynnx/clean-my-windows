@@ -1,0 +1,142 @@
+{
+  "format": "PCM 48000 Hz, 16-bit, stereo",
+  "generatedBy": "tools/render-sounds.mjs",
+  "sounds": {
+    "tock": {
+      "file": "tock.wav",
+      "holiday": false,
+      "base": "tock",
+      "ms": 454,
+      "peakDbfs": -6.85,
+      "lufs": -26
+    },
+    "tick": {
+      "file": "tick.wav",
+      "holiday": false,
+      "base": "tick",
+      "ms": 334,
+      "peakDbfs": -14.87,
+      "lufs": -32
+    },
+    "select": {
+      "file": "select.wav",
+      "holiday": false,
+      "base": "select",
+      "ms": 474,
+      "peakDbfs": -9.9,
+      "lufs": -27
+    },
+    "toggle-on": {
+      "file": "toggle-on.wav",
+      "holiday": false,
+      "base": "toggle-on",
+      "ms": 584,
+      "peakDbfs": -10.7,
+      "lufs": -26
+    },
+    "toggle-off": {
+      "file": "toggle-off.wav",
+      "holiday": false,
+      "base": "toggle-off",
+      "ms": 584,
+      "peakDbfs": -11.46,
+      "lufs": -27
+    },
+    "open": {
+      "file": "open.wav",
+      "holiday": false,
+      "base": "open",
+      "ms": 1336,
+      "peakDbfs": -13.17,
+      "lufs": -26
+    },
+    "close": {
+      "file": "close.wav",
+      "holiday": false,
+      "base": "close",
+      "ms": 704,
+      "peakDbfs": -10.53,
+      "lufs": -27
+    },
+    "poof": {
+      "file": "poof.wav",
+      "holiday": false,
+      "base": "poof",
+      "ms": 514,
+      "peakDbfs": -9.09,
+      "lufs": -28
+    },
+    "scan": {
+      "file": "scan.wav",
+      "holiday": false,
+      "base": "scan",
+      "ms": 1217,
+      "peakDbfs": -3.3,
+      "lufs": -21
+    },
+    "found": {
+      "file": "found.wav",
+      "holiday": false,
+      "base": "found",
+      "ms": 1604,
+      "peakDbfs": -6.34,
+      "lufs": -21
+    },
+    "sweep": {
+      "file": "sweep.wav",
+      "holiday": false,
+      "base": "sweep",
+      "ms": 1023,
+      "peakDbfs": -9.4,
+      "lufs": -22
+    },
+    "done": {
+      "file": "done.wav",
+      "holiday": false,
+      "base": "done",
+      "ms": 2004,
+      "peakDbfs": -8.42,
+      "lufs": -20
+    },
+    "error": {
+      "file": "error.wav",
+      "holiday": false,
+      "base": "error",
+      "ms": 1208,
+      "peakDbfs": -6.73,
+      "lufs": -22
+    },
+    "scan-holiday": {
+      "file": "scan-holiday.wav",
+      "holiday": true,
+      "base": "scan",
+      "ms": 1160,
+      "peakDbfs": -3.42,
+      "lufs": -20.5
+    },
+    "found-holiday": {
+      "file": "found-holiday.wav",
+      "holiday": true,
+      "base": "found",
+      "ms": 1814,
+      "peakDbfs": -6.27,
+      "lufs": -20.5
+    },
+    "sweep-holiday": {
+      "file": "sweep-holiday.wav",
+      "holiday": true,
+      "base": "sweep",
+      "ms": 1021,
+      "peakDbfs": -9.46,
+      "lufs": -21.5
+    },
+    "done-holiday": {
+      "file": "done-holiday.wav",
+      "holiday": true,
+      "base": "done",
+      "ms": 4404,
+      "peakDbfs": -5.76,
+      "lufs": -19.5
+    }
+  }
+}
