@@ -627,6 +627,7 @@
   <data name="TweaksProfileUnread_other" xml:space="preserve"><value> {0} settings couldn't be read on this PC and were left out.</value></data>
   <data name="TweaksProfileReverted_one" xml:space="preserve"><value> {0} change you had made was undone, because Windows already matches the file there.</value></data>
   <data name="TweaksProfileReverted_other" xml:space="preserve"><value> {0} changes you had made were undone, because Windows already matches the file there.</value></data>
+  <data name="TweaksProfileNoneStaged" xml:space="preserve"><value>No changes from the file were staged.</value></data>
   <data name="HelperRestartDeclined" xml:space="preserve"><value>Clean My Windows didn't restart as administrator, so nothing was changed. Try again, and choose Yes when Windows asks.</value></data>
   <data name="HolidayModeAuto" xml:space="preserve"><value>Automatic</value></data>
   <data name="HolidayModeOn" xml:space="preserve"><value>Always</value></data>

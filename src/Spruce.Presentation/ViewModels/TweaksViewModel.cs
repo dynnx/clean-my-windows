@@ -437,7 +437,10 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
             if (!PendingChanges.Contains(t)) PendingChanges.Add(t);
             staged++;
         }
-        var text = staged == 0 ? L.T("TweaksProfileNothing") : L.Plural("TweaksProfileStaged", staged);
+        // "Already matches" only when every setting in the file was compared with Windows and none differs.
+        var text = staged > 0 ? L.Plural("TweaksProfileStaged", staged)
+            : unread == 0 && expertLeft == 0 && notHere == 0 ? L.T("TweaksProfileNothing")
+            : L.T("TweaksProfileNoneStaged");
         if (reverted > 0) text += L.Plural("TweaksProfileReverted", reverted);
         if (expertLeft > 0) text += L.Plural("TweaksProfileExpertLeft", expertLeft);
         if (unread > 0) text += L.Plural("TweaksProfileUnread", unread);

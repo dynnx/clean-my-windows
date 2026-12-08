@@ -80,6 +80,32 @@ public class UnreadSettingsTests
     }
 
     [Fact]
+    public async Task Loading_a_file_of_only_unread_settings_does_not_say_this_PC_already_matches()
+    {
+        var vm = await Load("ex-ext", "tb-center");
+        var file = TweakProfile.Write([("ex-ext", true), ("tb-center", false)], DateTimeOffset.UnixEpoch, null);
+
+        Assert.Equal(0, vm.LoadProfile(file));
+        Assert.Equal(0, vm.PendingCount);
+        Assert.DoesNotContain("already matches", vm.Message);
+        Assert.StartsWith("No changes from the file were staged.", vm.Message);
+        Assert.Contains("2 settings couldn't be read on this PC and were left out.", vm.Message);
+    }
+
+    [Fact]
+    public async Task Loading_a_file_of_only_left_out_Expert_or_foreign_settings_does_not_say_this_PC_already_matches()
+    {
+        var vm = await Load();
+        var expert = vm.AllTweaks.First(t => t.IsExpert);
+        var file = TweakProfile.Write([(expert.Id, !expert.Model.IsOn), ("not.in.this.version", true)], DateTimeOffset.UnixEpoch, null);
+
+        Assert.Equal(0, vm.LoadProfile(file));
+        Assert.DoesNotContain("already matches", vm.Message);
+        Assert.StartsWith("No changes from the file were staged.", vm.Message);
+        Assert.Contains("1 Expert setting was left out", vm.Message);
+    }
+
+    [Fact]
     public async Task Loading_a_file_that_matches_Windows_undoes_staged_changes_and_says_so()
     {
         var vm = await Load();
