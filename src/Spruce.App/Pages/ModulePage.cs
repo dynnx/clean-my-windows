@@ -73,6 +73,8 @@ public abstract partial class ModulePage : UserControl
         ClutterViewModel c => new ClutterPage(shell, c, shellUi),
         SpaceLensViewModel l => new SpaceLensPage(shell, l, shellUi),
         TweaksViewModel t => new TweaksPage(shell, t, shellUi),
+        ToolsViewModel t => new ToolsPage(shell, t, shellUi),
+        InstallerViewModel i => new InstallerPage(shell, i, shellUi),
         _ => throw new ArgumentOutOfRangeException(nameof(vm)),
     };
 

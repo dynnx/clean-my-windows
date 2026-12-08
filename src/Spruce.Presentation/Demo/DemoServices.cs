@@ -41,7 +41,8 @@ public static class DemoServices
             History: history,
             Sound: sound ?? new SilentSoundService(),
             Settings: settings ?? new InMemorySettingsStore(),
-            Clock: clock);
+            Clock: clock,
+            Tools: new DemoToolsService(timing, history));
     }
 }
 

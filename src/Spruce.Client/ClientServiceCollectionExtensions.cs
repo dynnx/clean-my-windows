@@ -58,6 +58,7 @@ public static class ClientServiceCollectionExtensions
         services.TryAddSingleton<IPerformanceService>(sp => new ClientPerformanceService(sp.GetRequiredService<ClientRuntime>()));
         services.TryAddSingleton<ISystemStatusService>(sp => new ClientSystemStatusService(sp.GetRequiredService<ClientRuntime>()));
         services.TryAddSingleton<IHistoryService>(sp => new ClientHistoryService(sp.GetRequiredService<ClientRuntime>()));
+        services.TryAddSingleton<ISystemToolsService>(sp => new ClientToolsService(sp.GetRequiredService<ClientRuntime>()));
         // Settings › About "Check for updates" (docs/RELEASE.md). Not part of SpruceServices: the UI resolves it directly.
         services.TryAddSingleton<IUpdateService>(sp => Update.GitHubUpdateService.Create(sp.GetRequiredService<ClientOptions>()));
 
@@ -74,7 +75,8 @@ public static class ClientServiceCollectionExtensions
             History: sp.GetRequiredService<IHistoryService>(),
             Sound: sp.GetRequiredService<ISoundService>(),
             Settings: sp.GetRequiredService<ISettingsStore>(),
-            Clock: sp.GetRequiredService<IClock>()));
+            Clock: sp.GetRequiredService<IClock>(),
+            Tools: sp.GetRequiredService<ISystemToolsService>()));
         return services;
     }
 }

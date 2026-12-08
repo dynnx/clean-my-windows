@@ -1031,4 +1031,10 @@
   <data name="LensReadingFileTable" xml:space="preserve"><value>Reading the drive's file table</value></data>
   <data name="LensGroupReason" xml:space="preserve"><value>It is a group of items, not one.</value></data>
   <data name="LensNothingToRemove" xml:space="preserve"><value>Nothing to remove.</value></data>
+  <data name="ModuleTools" xml:space="preserve"><value>My Tools</value></data>
+  <data name="ModuleToolsSub" xml:space="preserve"><value>Quick tools for repairs, network and power, plus the Windows settings.</value></data>
+  <data name="ModuleInstaller" xml:space="preserve"><value>App Installer</value></data>
+  <data name="ModuleInstallerSub" xml:space="preserve"><value>Pick the apps you want and install them in one go.</value></data>
+  <data name="Open" xml:space="preserve"><value>Open</value></data>
+  <data name="Install" xml:space="preserve"><value>Install</value></data>
 </root>

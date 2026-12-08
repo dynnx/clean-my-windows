@@ -98,6 +98,14 @@ public static class ModuleCatalog
             L.T("ModuleTweaks"), L.T("ModuleTweaksSub"), L.T("Scan"), L.T("ModuleTweaksRun"),
             new("#91207A", "#8A1B85", "#35033D", "#540E58", "#C03FA5", "#DA2E8B", "#86186B", "#F48AED", "#CF40D2"),
             new("#91207A", "#8A1B85", "#35033D", "#540E58", "#C03FA5", "#DA2E8B", "#86186B", "#F48AED", "#CF40D2")),
+        new(ModuleId.Tools, L.T("ModuleTools"), "Tools", "tools", "tools",
+            L.T("ModuleTools"), L.T("ModuleToolsSub"), L.T("Open"), L.T("Open"),
+            new("#3E2F5E", "#372A55", "#120C22", "#221839", "#6B58A0", "#8B6BD6", "#2E2350", "#BBA8EC", "#7C66C2"),
+            new("#3E2F5E", "#372A55", "#120C22", "#221839", "#6B58A0", "#8B6BD6", "#2E2350", "#BBA8EC", "#7C66C2")),
+        new(ModuleId.Installer, L.T("ModuleInstaller"), "Tools", "installer", "installer",
+            L.T("ModuleInstaller"), L.T("ModuleInstallerSub"), L.T("Install"), L.T("Install"),
+            new("#1E3A8A", "#1B3480", "#0A1230", "#13234F", "#3F62C9", "#3B82F6", "#1A2F78", "#93B4F8", "#4F7BE0"),
+            new("#1E3A8A", "#1B3480", "#0A1230", "#13234F", "#3F62C9", "#3B82F6", "#1A2F78", "#93B4F8", "#4F7BE0")),
     ];
 
     public static ModuleDescriptor Get(ModuleId id) => All[(int)id];
