@@ -34,16 +34,18 @@ Focus is on; today it does not (see Quiet below: the notification-state API does
 ```
 ShellViewModel  (INavigation)
 ├─ Preferences : PreferencesViewModel        persisted settings, saved on every change
-├─ Modules : ModuleItemViewModel[8]          sidebar rows, in order
+├─ Modules : ModuleItemViewModel[8]          sidebar rows, in order (ModuleCatalog.Sidebar)
 ├─ CurrentModule : ModuleViewModelBase       the content area (created lazily, cached)
 │    ├─ SmartCareViewModel        Flow, Recommendations
 │    ├─ CleanupViewModel          Flow, Held (Undo cleanup)
 │    ├─ ProtectionViewModel       Flow, Malware : MalwareViewModel, Privacy : PrivacyViewModel
 │    ├─ PerformanceViewModel      Flow, Optimization, Maintenance, Presets
-│    ├─ ApplicationsViewModel     Flow, Uninstaller, Updater, BuiltIn, Install, Features
-│    ├─ ClutterViewModel          Flow, TabReview : ReviewViewModel (per tab)
-│    ├─ SpaceLensViewModel        (no Flow) drives, sunburst tree, breadcrumb
-│    └─ TweaksViewModel           (no Flow) groups, search, expert gate, pending changes
+│    ├─ ApplicationsViewModel     Flow, Uninstaller, Updater, BuiltIn, Features
+│    ├─ ClutterViewModel          Flow, TabReview : ReviewViewModel (per tab), Lens : SpaceLensViewModel
+│    │    └─ SpaceLensViewModel   (no Flow; the "lens" tab) drives, sunburst tree, breadcrumb
+│    ├─ ToolsViewModel            (no Flow) the My Tools card grid and the open tool
+│    ├─ TweaksViewModel           (own flow; opened from My Tools) groups, search, expert gate, pending changes
+│    └─ InstallerViewModel        (no Flow) the App Installer grid, selection, installs
 ├─ Settings : SettingsViewModel              Appearance (= the shell), Schedule, History (undo)
 ├─ Onboarding : OnboardingViewModel          first-run pages
 ├─ Tray : TrayViewModel                      tray flyout tiles
@@ -60,10 +62,12 @@ control) and `IsFlowTab`. `ShowSub(key)` is called by `INavigation.GoTo(module, 
 |---|---|
 | `GradientFrom` / `GradientMid` / `GradientTo` (`"#RRGGBB"`) | Full-window gradient, top-left → bottom-right. Cross-fade 400 ms when they change (module change or holiday flip). `CurrentPalette` is the same as a record |
 | `ModuleItemViewModel.Palette` | Per-row colours if the sidebar shows module tints; holiday-aware |
-| `ModuleItemViewModel.IsSelected` | White pill at 18 % behind the sidebar row |
+| `ModuleItemViewModel.IsSelected` | White 12 % pill with a white 18 % rim behind the sidebar row. Follows `SidebarModuleId` |
+| `SidebarModuleId` | The row lit for the page on screen: `ModuleCatalog.SidebarRowFor(SelectedModuleId)` (Tweaks → My Tools) |
+| `IsTweaksOpen`, `BackToToolsCommand` | Tweaks is showing; its "‹ My Tools" pill goes back to My Tools |
 | `ModuleItemViewModel.Group` | Group titles (Smart Care's group is `""`: no title) |
 | `ModuleItemViewModel.Badge` | Small count at the row's right edge (0 = hidden). Not filled by the VMs yet |
-| `SelectModuleCommand(ModuleId)` | Sidebar click. Plays Tock |
+| `SelectModuleCommand(ModuleId)` | Sidebar click. Plays Tock. `Lens` opens My Clutter on its Space Lens tab |
 | `IsHoliday` | Holiday mode right now (`HolidayMode` + today). Use for copy/art switches |
 | `ShowSnow` | Win2D snow layer (holiday && Snow switch && !reduce motion) |
 | `ShowLights`, `LightsTwinkle` | String of lights on the window top; twinkle only when motion is allowed |
@@ -148,10 +152,16 @@ the WinUI CheckBox with `IsThreeState="False"` and `IsChecked="{x:Bind IsChecked
   `Uninstaller`: `VisibleApps`, `SearchText`, `Sort`, `SourceFilter`, `SelectedApp` → `Leftovers` (ticked),
   `LeftoverText`, `UninstallCommand`, `Progress`. `Updater`: `Updates` with per-row progress, `UpdateSelectedCommand`,
   `UpdateAllCommand`, `SummaryText`. `BuiltIn`: `Apps`, `RemoveSelectedCommand`, `ReinstallCommand(row)`.
-  `Install`: `Categories` (grouped catalogue), `Presets`, `ApplyPresetCommand(p)`, `InstallSelectedCommand`.
   `Features`: `Features` (switch `IsEnabled`, `IsPending` dot), `PendingCount`, `ApplyCommand`, `DiscardCommand`,
   `RestartNeeded`.
-- **My Clutter** — tabs `large`, `duplicates`, `photos`, `downloads`; `TabReview` is a `ReviewViewModel` whose footer
+- **App Installer** (`InstallerViewModel` / `InstallerPage`, no flow) — a searchable, categorised grid of winget apps
+  (`Spruce.Client/Catalog/InstallCatalog.cs`); click a card to select it (`Toggle(id)`), presets (Essentials, Gaming,
+  Tweaking, Developer) and Clear; "Install Selected (n)" installs one app after another with winget as the user. Each
+  app shows Queued / Downloading n% / Installing / Installed / Already installed / Failed + reason / Cancelled
+  (`InstallProgress.TryRead` on `RunProgress`). Cancel stops a download at once, and the queue after an app that is
+  installing. Applications no longer has an Install tab.
+- **My Clutter** — tabs `large`, `duplicates`, `photos`, `downloads`, `lens` (`ClutterViewModel.LensTab`, `IsLensTab`:
+  Space Lens, its view-model is `Lens` and `GetModule(ModuleId.Lens)` returns the same one); `TabReview` is a `ReviewViewModel` whose footer
   "Remove" moves items to the Recycle Bin; `IsLoading` / `LoadProgress` while a tab scans. Similar-photo items carry
   `IconKey = "photo:<seed>"` for the procedural thumbnail.
 - **Space Lens** — `Drives`, `SelectedDrive`, `DriveUsageText`, `State` (`Idle`/`Scanning`/`Map`), `PrimaryLabel`,

@@ -7,7 +7,8 @@ namespace Spruce.Presentation.Infrastructure;
 /// Command-line switches of CleanMyWindows.exe (docs/APP.md):
 /// <c>--demo</c> (example data), <c>--tour &lt;outDir&gt;</c> (the screenshot tour, implies --demo) and
 /// <c>--holiday on|off|auto</c> (force the theme for this run) and <c>--page &lt;module&gt;</c> (open on that module:
-/// smart, cleanup, protection, performance, applications, clutter, lens, tweaks; used when Clean My Windows restarts
+/// smart, cleanup, protection, performance, applications, clutter, tools, installer, plus lens (My Clutter's Space
+/// Lens tab) and tweaks (opened from My Tools); used when Clean My Windows restarts
 /// itself as administrator, <see cref="ElevatedRestartArguments"/>). Unknown arguments are ignored.
 /// </summary>
 public sealed record LaunchOptions(bool Demo, string? TourDir, HolidayMode? Holiday, ModuleId? Page = null)
@@ -107,7 +108,8 @@ public sealed class HolidayOverrideSettingsStore(ISettingsStore inner, HolidayMo
 }
 
 /// <summary>
-/// What the screenshot tour (<c>--tour</c>) captures, in order: every module in sidebar order, then the shell's own
+/// What the screenshot tour (<c>--tour</c>) captures, in order: every module in sidebar order (<see cref="Modules"/>:
+/// Tweaks right after My Tools, which opens it; Space Lens is a shot of My Clutter), then the shell's own
 /// screens (<see cref="ShellShots"/>: Recommendations), each Settings section, each onboarding page and (when it can
 /// be shown) the tray flyout. Files are <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c>.
 /// </summary>
@@ -126,13 +128,27 @@ public static class TourPlan
         ("helper", "missing"),
     ];
 
-    /// <summary>Shots per module. "review" is the review pane (My Clutter: its review tab; Space Lens: the
-    /// selection and the remove confirmation; Tweaks: its own review with the staged changes); "done" only where the
-    /// run is part of the tour (Tweaks: the recommended changes applied to the demo data).</summary>
+    /// <summary>The modules the tour walks, in order: the sidebar rows, with Tweaks after My Tools (its card opens it).
+    /// Space Lens has no entry: it is My Clutter's "lens" shot.</summary>
+    public static readonly IReadOnlyList<ModuleId> Modules =
+    [
+        ModuleId.Smart, ModuleId.Cleanup, ModuleId.Protection, ModuleId.Performance, ModuleId.Applications,
+        ModuleId.Clutter, ModuleId.Tools, ModuleId.Tweaks, ModuleId.Installer,
+    ];
+
+    /// <summary>Shots per module. "review" is the review pane (My Clutter: its review tab; Tweaks: its own review with
+    /// the staged changes); "done" only where the run is part of the tour (Tweaks: the recommended changes applied to
+    /// the demo data). My Clutter's "lens" is the Space Lens tab with the scanned map. My Tools: the grid ("landing")
+    /// and one tool open ("tool"); App Installer: the grid and three apps ticked ("selected").</summary>
     public static IReadOnlyList<string> StatesFor(ModuleId id) => id switch
     {
         ModuleId.Smart or ModuleId.Cleanup or ModuleId.Tweaks => ["landing", "scanning", "results", "review", "done"],
-        _ => ["landing", "scanning", "results", "review"],
+        ModuleId.Clutter => ["landing", "scanning", "results", "review", "lens"],
+        ModuleId.Protection or ModuleId.Performance or ModuleId.Applications => ["landing", "scanning", "results", "review"],
+        ModuleId.Tools => ["landing", "tool"],
+        ModuleId.Installer => ["landing", "selected"],
+        ModuleId.Lens => [],
+        _ => throw new ArgumentOutOfRangeException(nameof(id)),
     };
 
     /// <summary>The module name in file names ("smart", "cleanup", …, "tweaks").</summary>
@@ -142,5 +158,5 @@ public static class TourPlan
 
     /// <summary>Shots that must exist for the tour to pass (the tray flyout is extra: it needs a desktop session).</summary>
     public static int RequiredShots(int onboardingPages) =>
-        ModuleCatalog.All.Sum(m => StatesFor(m.Id).Count) + ShellShots.Length + SettingsSections.Length + onboardingPages;
+        Modules.Sum(m => StatesFor(m).Count) + ShellShots.Length + SettingsSections.Length + onboardingPages;
 }

@@ -20,7 +20,7 @@ builder.Logging.AddFilter<FileLoggerProvider>(null, LogLevel.Information);
 builder.Services.AddSingleton<FileAuditLog>(sp =>
 {
     var log = sp.GetRequiredService<ILogger<FileAuditLog>>();
-    foreach (var dir in new[] { HelperPaths.DataRoot, HelperPaths.JournalDir, HelperPaths.HoldingDir, HelperPaths.AuditDir, HelperPaths.LogsDir, HelperPaths.TempDir })
+    foreach (var dir in new[] { HelperPaths.DataRoot, HelperPaths.JournalDir, HelperPaths.HoldingDir, HelperPaths.AuditDir, HelperPaths.LogsDir, HelperPaths.TempDir, HelperPaths.BackupsDir })
         // Everything the helper reads back (journal runs, hold folders, its own audit files) is checked, not only the
         // folders: anything inside that someone else owns or can write is renamed out of the way and never loaded.
         SecureDirectory.Ensure(dir, log, checkContents: dir != HelperPaths.DataRoot && dir != HelperPaths.TempDir);

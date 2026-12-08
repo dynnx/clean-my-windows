@@ -41,8 +41,18 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         RestoreHoldingRequest r => RestoreHoldingAsync(r, ctx),
         ExportDiagnosticsRequest => ExportDiagnosticsAsync(ctx),
         LensVolumeRequest r => LensVolumeAsync(r, ctx),
+        SetDnsRequest r => Tools.SetDnsAsync(r, ctx),
+        SetCoreParkingRequest r => Tools.SetCoreParkingAsync(r, ctx),
+        WriteHostsRequest r => Tools.WriteHostsAsync(r, ctx),
+        ScanRegistryRequest => Tools.ScanRegistryAsync(ctx),
+        FixRegistryRequest r => Tools.FixRegistryAsync(r, ctx),
+        ListShadowCopiesRequest => Tools.ListShadowCopiesAsync(ctx),
+        DeleteOldShadowCopiesRequest r => Tools.DeleteOldShadowCopiesAsync(r, ctx),
         _ => throw new HelperException(IpcErrorCode.Unsupported, "This helper cannot do that."),
     };
+
+    private ToolOperations Tools => _tools ??= new ToolOperations(state, sys);
+    private ToolOperations? _tools;
 
     /// <summary>Under the hold lock, so the daily purge never deletes a hold part-way through its restore.</summary>
     private async Task<HelperResult> RestoreHoldingAsync(RestoreHoldingRequest r, RequestContext ctx)
@@ -69,7 +79,11 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         // heldBytes: cleanJunk reports held bytes apart (CleanResult.HeldBytes) and FreedBytes leaves them out.
         // runEnds: listRuns flags interrupted runs. setOutside: tweak outcomes may carry a TweakOutcomeCode.
         var caps = new List<string> { "tweaks", "runs", "junk", "holdings", "maintenance", "restorePoint", "defender", "appx",
-            "heldBytes", "runEnds", "setOutside", "diagnostics" };
+            "heldBytes", "runEnds", "setOutside", "diagnostics", "maintenanceOutput", "hosts", "registryCleaner" };
+        // My Tools: listed only when this helper has the platform pieces for them.
+        if (sys.Access.Dns is not null) caps.Add("dns");
+        if (sys.Access.Power is not null) caps.Add("coreParking");
+        if (sys.ShadowCopies is not null) caps.Add("shadowCopies");
         if (sys.Machine is not null) caps.Add("trimStandby");
         if (sys.VolumeLens is not null) caps.Add("lensVolume");
         return new HelloResult(IpcConstants.ProtocolVersion, state.Version, caps, sys.Access.Info.IsElevated, state.CatalogHash);
@@ -191,7 +205,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         await state.ProgramGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            return await MaintenanceActions.RunAsync(r.ActionId, sys.Access, ctx.Progress, ct, state.Time).ConfigureAwait(false);
+            return await MaintenanceActions.RunAsync(r.ActionId, sys.Access, ctx.Progress, ct, state.Time, r.StreamOutput).ConfigureAwait(false);
         }
         finally
         {

@@ -56,6 +56,9 @@ public sealed record RegValueData(RegValueKind Kind, ulong? Number = null, strin
 [JsonDerivedType(typeof(TaskState), "scheduledTask")]
 [JsonDerivedType(typeof(AppxState), "appx")]
 [JsonDerivedType(typeof(CommandState), "command")]
+[JsonDerivedType(typeof(DnsState), "dns")]
+[JsonDerivedType(typeof(PowerSettingState), "powerSetting")]
+[JsonDerivedType(typeof(FileState), "file")]
 public abstract record StepState;
 
 /// <summary>Value null = the value was absent. MissingKeyFrom = the top-most key on the path that did not exist
@@ -85,6 +88,22 @@ public sealed record AppxState(string Package, bool Present, IReadOnlyList<AppxP
 /// <summary>What was run, and what would reverse it (null = irreversible: the restore point is the only way back).
 /// AlreadyDone = the step's detect command said the target state already held, so nothing was run and undo has
 /// nothing to reverse (a feature the user had enabled themselves is never disabled by undo).</summary>
+/// <summary>My Tools (helper only): one adapter's DNS servers, by adapter id. Automatic = DHCP; the server lists are then
+/// informational and never written back.</summary>
+public sealed record DnsState(string AdapterId, string Name, bool V4Automatic, IReadOnlyList<string> V4Servers, bool V6Automatic,
+    IReadOnlyList<string> V6Servers, bool HasV6 = true) : StepState
+{
+    public static DnsState From(DnsConfig c) => new(c.AdapterId, c.Name, c.V4Automatic, c.V4Servers.ToArray(), c.V6Automatic, c.V6Servers.ToArray(), c.HasV6);
+    public DnsConfig ToConfig() => new(AdapterId, Name, V4Automatic, V4Servers, V6Automatic, V6Servers, HasV6);
+}
+
+/// <summary>My Tools (helper only): one power setting's plugged-in (AC) index on one scheme (a GUID).</summary>
+public sealed record PowerSettingState(string Scheme, string Subgroup, string Setting, uint AcValue) : StepState;
+
+/// <summary>My Tools (helper only): a whole file the helper rewrote (the hosts file). BackupPath: the helper's copy of
+/// the content (in its SYSTEM/Administrators-only data folder); Sha256: of that content (hex). Undo writes the copy back.</summary>
+public sealed record FileState(string Path, string? BackupPath, string Sha256) : StepState;
+
 public sealed record CommandState(string File, IReadOnlyList<string> RanArgs, IReadOnlyList<string>? ReverseArgs, int TimeoutSeconds,
     bool AlreadyDone = false) : StepState;
 

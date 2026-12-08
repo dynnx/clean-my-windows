@@ -6,6 +6,7 @@ using Spruce.Ipc;
 using Spruce.Presentation.Infrastructure;
 using M = Spruce.Presentation.Models;
 using Spruce.Presentation.Services;
+using StartupIds = Spruce.Presentation.ViewModels.StartupIds;
 
 namespace Spruce.Client.Services;
 
@@ -46,7 +47,14 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
     public Task<IReadOnlyList<M.StartupItem>> GetStartupItemsAsync(CancellationToken ct) =>
         Task.Run<IReadOnlyList<M.StartupItem>>(() => rt.System.Startup.List().Select(Map).ToList(), ct);
 
-    public static M.StartupItem Map(StartupItem s) => new(s.Id, s.Name, s.Publisher ?? "", Location(s.Source), Impact(s.Impact), s.Enabled);
+    public static M.StartupItem Map(StartupItem s) => new(s.Id, s.Name, s.Publisher ?? "", Location(s), Impact(s.Impact), s.Enabled);
+
+    /// <summary>Where an item starts from. RunOnce entries and tasks share a StartupSource with other items, so their
+    /// id (Spruce.Windows' scheme, <see cref="StartupIds"/>) tells them apart.</summary>
+    public static string Location(StartupItem s) =>
+        StartupIds.IsRunOnce(s.Id) ? L.T(StartupIds.IsMachine(s.Id) ? "StartupSourceRunOnceMachine" : "StartupSourceRunOnceUser")
+        : StartupIds.IsTask(s.Id) ? L.T(StartupIds.IsMachine(s.Id) ? "StartupSourceTaskMachine" : "StartupSourceTaskUser")
+        : Location(s.Source);
 
     public static string Location(StartupSource s) => s switch
     {
@@ -61,6 +69,9 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
     /// <summary>True for items only this account starts, which the app can switch without admin rights.</summary>
     public static bool IsPerUser(StartupSource s) => s is StartupSource.RunKeyUser or StartupSource.StartupFolderUser or StartupSource.StoreApp;
 
+    /// <summary>The same for one item: a task is per-user only when it runs as this account (its id says so).</summary>
+    public static bool IsPerUser(StartupItem s) => StartupIds.IsTask(s.Id) ? !StartupIds.IsMachine(s.Id) : IsPerUser(s.Source);
+
     public static M.StartupImpact Impact(string? impact) => impact?.Trim().ToLowerInvariant() switch
     {
         "high" => M.StartupImpact.High,
@@ -73,7 +84,9 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
 
     internal static async Task SetStartupAsync(ClientRuntime rt, string id, bool enabled, bool record, CancellationToken ct)
     {
-        var item = rt.System.Startup.List().FirstOrDefault(s => s.Id == id) ?? throw new InvalidOperationException(L.T("StartupGone"));
+        // List() may run schtasks (when its task cache has expired); keep that off the caller's (UI) thread.
+        var items = await Task.Run(() => rt.System.Startup.List(), ct).ConfigureAwait(false);
+        var item = items.FirstOrDefault(s => s.Id == id) ?? throw new InvalidOperationException(L.T("StartupGone"));
         try
         {
             await Task.Run(() => rt.System.Startup.SetEnabled(id, enabled), ct).ConfigureAwait(false);
@@ -81,10 +94,12 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
         catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException)
         {
             throw new InvalidOperationException(
-                L.T("StartupNeedsAdmin", item.Name), e);
+                L.T(StartupIds.IsTask(id) || StartupIds.IsRunOnce(id) ? "StartupNeedsAdminOther" : "StartupNeedsAdmin", item.Name), e);
         }
         if (record)
-            rt.Record(M.ModuleId.Performance, enabled ? L.T("HistoryStartupOn", item.Name) : L.T("HistoryStartupOff", item.Name), Location(item.Source),
+            rt.Record(M.ModuleId.Performance, StartupIds.IsRunOnce(id)
+                    ? (enabled ? L.T("HistoryRunOncePutBack", item.Name) : L.T("HistoryRunOnceRemoved", item.Name))
+                    : enabled ? L.T("HistoryStartupOn", item.Name) : L.T("HistoryStartupOff", item.Name), Location(item),
                 UndoKind.Startup, StartupUndo.Make(id, !enabled));
     }
 

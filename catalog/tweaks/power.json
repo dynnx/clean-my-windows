@@ -927,5 +927,39 @@
         "offDelete": true
       }
     ]
+  },
+  {
+    "id": "power.bitsum-highest-performance",
+    "module": "performance",
+    "group": "Power",
+    "name": "Use the Bitsum Highest Performance power plan",
+    "description": "Switches to the “Bitsum Highest Performance” plan that Bitsum's ParkControl installs. Skipped on PCs without that plan; Clean My Windows doesn't add it. Uses more power. Undo switches back to the plan you used before (Balanced if that plan has since been deleted).",
+    "risk": "moderate",
+    "kind": "action",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$g=[regex]::Match((& $p /list|Out-String),'(?i)([0-9a-f-]{36})\\s+\\(Bitsum Highest Performance\\)').Groups[1].Value;if(!$g){exit 3};$a=[regex]::Match((& $p /getactivescheme|Out-String),'[0-9a-f-]{36}').Value;if($a){if(!(Test-Path $b)){New-Item $b -Force|Out-Null};$s=(Get-ItemProperty $b -Name BitsumPrevious -EA 0).BitsumPrevious;if($a -ne $g -or !$s){Set-ItemProperty $b -Name BitsumPrevious -Value $a}};& $p /setactive $g;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$o=(Get-ItemProperty $b -Name BitsumPrevious -EA 0).BitsumPrevious;if(!$o){exit 0};& $p /query $o *>$null;if($LASTEXITCODE){$o='381b4222-f694-41f0-9685-ff5bb260df2e'};& $p /setactive $o;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name BitsumPrevious -EA 0;exit 0"
+        ]
+      }
+    ]
   }
 ]

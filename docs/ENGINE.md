@@ -59,7 +59,7 @@ Rules:
 
 ## Journal: `Spruce.Core.Journal.UndoJournal`
 
-One JSON-lines file per run, `run-<yyyyMMdd-HHmmss-xxxxxx>.jsonl`. It is append-only: each record is appended to the end of its run file, written through and flushed (`FileOptions.WriteThrough`, `Flush(true)`) before the call returns, so a step's prior state is on disk before the step is applied. Until phase 5 every record rewrote the whole file (temp file, then a written-through rename), which grew with the square of the run's length. A crash part-way through a write leaves at most a torn last line: reading skips it, and the next record written to that file starts on a new line. Lookups by tweak step and by target (`FindPriorForTurningOff`, `HeldByOtherTweak`, `SpruceChanged`, `LatestCommandOn`) go through an index of which runs touch what, and each run's read model is cached until a record is added to it. Line types: `run`, `step` (with the prior `StepState`), `result`, `undone`. `StepState` kinds: `registryValue` (value or absence, plus `missingKeyFrom`, the top-most key that didn't exist), `registryKey`, `service`, `scheduledTask`, `appx`, `command`.
+One JSON-lines file per run, `run-<yyyyMMdd-HHmmss-xxxxxx>.jsonl`. It is append-only: each record is appended to the end of its run file, written through and flushed (`FileOptions.WriteThrough`, `Flush(true)`) before the call returns, so a step's prior state is on disk before the step is applied. Until phase 5 every record rewrote the whole file (temp file, then a written-through rename), which grew with the square of the run's length. A crash part-way through a write leaves at most a torn last line: reading skips it, and the next record written to that file starts on a new line. Lookups by tweak step and by target (`FindPriorForTurningOff`, `HeldByOtherTweak`, `SpruceChanged`, `LatestCommandOn`) go through an index of which runs touch what, and each run's read model is cached until a record is added to it. Line types: `run`, `step` (with the prior `StepState`), `result`, `undone`. `StepState` kinds: `registryValue` (value or absence, plus `missingKeyFrom`, the top-most key that didn't exist), `registryKey`, `service`, `scheduledTask`, `appx`, `command`, and for My Tools (helper `ToolOperations`) `dns` (one adapter's IPv4/IPv6 servers or DHCP), `powerSetting` (scheme, subgroup, setting, AC index) and `file` (path, backup copy, SHA-256). `StepOps` hands those three to `Spruce.Core.Tools.ToolStates`, which checks the target still holds what the run left (`Holds`) before restoring, verifies a file backup's hash first, and flushes the DNS cache after a DNS or hosts restore.
 
 Retention (`JournalRetention`, applied by `Prune()` whenever a run begins): a run older than a year is removed whatever it holds; a run that isn't one of the newest 200 is removed once it has nothing left to undo (every step undone, or no steps); every other run is kept, so a run with a step that isn't undone stays until it is a year old (undo, turning a toggle off and "another tweak holds this" all read it); a run still running is never removed. Age is read from the wall clock.
 
@@ -119,6 +119,16 @@ Emptied folders are removed bottom-up. The rule root itself is never removed.
 - `PurgeClock(stateFile)`: holds expire by the wall clock; when it is more than 30 days past the last purge pass,
   nothing is purged for another 7 days, and a state file that can't be read means "don't purge". Used by the client's
   `HoldingStore` and the helper's hold purge.
+
+## My Tools: `Spruce.Core.Tools`
+
+Pure pieces the helper and the client share, all tested on macOS (`ToolsCoreTests`):
+
+- `HostsFile`: parse, validate (`IsValidAddress`, `IsValidHost`, `IsValidComment`; at most 2,000 entries, 200-character comments), and render (kept comment and blank lines, then one record per line; a disabled record is written as `# address host`).
+- `DnsProviders` (fixed Cloudflare, Google, Quad9 addresses; `Identify` maps servers back to a provider) and `DnsCommands` (the `netsh` argument lists, address family checked).
+- `PowercfgSettings` (`IPowerSettings` over `powercfg.exe`; `/qh` parsed by position so localized labels don't matter).
+- `RegistryCleaner` (orphaned uninstall entries and broken App Paths only; see docs/HELPER.md §3), `ShadowCopyPolicy` (newest per volume is kept).
+- `ConsoleOutputDecoder`: console bytes to lines. Detects UTF-16LE (sfc), splits on `\r` and `\n`, and collapses lines a program redraws in place (DISM's progress bar): a redrawn line is passed on only when its words change or its percentage moves 10 points or reaches 100. `IProcessRunner.RunStreamingAsync` uses it.
 
 ## Clutter, Space Lens
 

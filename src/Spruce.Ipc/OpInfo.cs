@@ -25,7 +25,8 @@ public static class OpInfo
     {
         ApplyTweaksRequest or UndoRunRequest or UndoTweakRequest or CleanJunkRequest or RunMaintenanceRequest
             or CreateRestorePointRequest or RemoveThreatsRequest or RemoveAppxRequest
-            or ReinstallAppxRequest or TrimStandbyMemoryRequest or RestoreHoldingRequest => true,
+            or ReinstallAppxRequest or TrimStandbyMemoryRequest or RestoreHoldingRequest
+            or SetDnsRequest or SetCoreParkingRequest or WriteHostsRequest or FixRegistryRequest or DeleteOldShadowCopiesRequest => true,
         _ => false,
     };
 
@@ -41,6 +42,12 @@ public static class OpInfo
         RemoveThreatsRequest => OpAccess.ElevatedAdminOnly,
         // Lists every file name on the drive, other accounts' included (read as SYSTEM from the raw volume).
         LensVolumeRequest => OpAccess.ElevatedAdminOnly,
+        // My Tools: machine-wide settings (DNS of every adapter, the power plan, the hosts file), the registry cleaner and
+        // shadow copies change Windows for every account, so they need a caller who went through a UAC prompt.
+        SetDnsRequest or SetCoreParkingRequest or WriteHostsRequest or ScanRegistryRequest or FixRegistryRequest
+            or DeleteOldShadowCopiesRequest => OpAccess.ElevatedAdminOnly,
+        // WMI's Win32_ShadowCopy only answers administrators.
+        ListShadowCopiesRequest => OpAccess.AdminOnly,
         _ => OpAccess.AnyCaller,
     };
 

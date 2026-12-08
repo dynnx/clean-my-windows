@@ -32,7 +32,14 @@ public sealed partial class PerformancePage(ShellViewModel shell, PerformanceVie
                 g.Children.Add(new Border().At(0, 0));
                 g.Children.Add(TwoLines().At(0, 1));
                 g.Children.Add(Ui.Badge("").At(0, 2));
-                g.Children.Add(Ui.Switch().At(0, 3));
+                // One of three controls shows: a switch, Remove / Put back (run-once entries) or the admin note.
+                var control = new Grid { VerticalAlignment = VerticalAlignment.Center };
+                control.Children.Add(Ui.Switch());
+                control.Children.Add(Ui.Pill(Loc.T("StartupRemove"), PillKind.Secondary, height: 28));
+                var note = Ui.Text("", 12.5, 0.6);
+                note.VerticalAlignment = VerticalAlignment.Center;
+                control.Children.Add(note);
+                g.Children.Add(control.At(0, 3));
                 return g;
             },
             (g, s, b) =>
@@ -42,10 +49,23 @@ public sealed partial class PerformancePage(ShellViewModel shell, PerformanceVie
                 var badge = (Border)g.Children[2];
                 ((TextBlock)badge.Child).Text = s.ImpactText;
                 badge.Visibility = Ui.Show(s.Impact >= StartupImpact.Medium);
-                var sw = (ToggleSwitch)g.Children[3];
+                var control = (Grid)g.Children[3];
+                var sw = (ToggleSwitch)control.Children[0];
+                var remove = (Button)control.Children[1];
+                var note = (TextBlock)control.Children[2];
+                sw.Visibility = Ui.Show(s.ShowsSwitch);
+                remove.Visibility = Ui.Show(s.ShowsRemove);
+                note.Visibility = Ui.Show(s.NeedsAdmin);
+                note.Text = s.NoteText;
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(sw, s.Name);
                 BindSwitch(sw, b, s, nameof(StartupItemViewModel.IsEnabled), () => s.IsEnabled, v => s.IsEnabled = v);
-                b.On(s, nameof(StartupItemViewModel.IsBusy), () => sw.IsEnabled = !s.IsBusy);
+                remove.Command = s.ToggleRemovedCommand;
+                b.On(s, nameof(StartupItemViewModel.RemoveText), () =>
+                {
+                    Ui.SetPillLabel(remove, s.RemoveText);
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(remove, $"{s.RemoveText} {s.Name}");
+                });
+                b.On(s, nameof(StartupItemViewModel.IsBusy), () => sw.IsEnabled = remove.IsEnabled = !s.IsBusy);
             });
         var (startupList, _) = RowFactory.List(startupFactory, o.StartupItems, 6);
 

@@ -22,8 +22,14 @@ public sealed record AdapterDns(string AdapterId, string Name, IReadOnlyList<str
 public sealed record CoreState(int Index, bool? Parked, double LoadPercent);
 
 /// <summary>Core parking on the active power plan. MinCoresPercent is CPMINCORES while plugged in (100 = every core
-/// stays unparked); MaxCoresPercent is CPMAXCORES. Supported false: this PC's plan has no core parking settings.</summary>
-public sealed record CoreParkingSnapshot(IReadOnlyList<CoreState> Cores, int MinCoresPercent, int MaxCoresPercent, bool Supported, string? Note = null);
+/// stays unparked); MaxCoresPercent is CPMAXCORES (plugged in). MinCoresOnBatteryPercent is CPMINCORES on battery (null:
+/// not read); CPU Parker only changes the plugged-in value. Supported false: this PC's plan has no core parking settings.</summary>
+public sealed record CoreParkingSnapshot(IReadOnlyList<CoreState> Cores, int MinCoresPercent, int MaxCoresPercent, bool Supported, string? Note = null,
+    int? MinCoresOnBatteryPercent = null);
+
+/// <summary>One of CPU Parker's power plans (a catalog tweak id). Available: the catalog has it and this PC can use it
+/// (the Bitsum plan exists only where ParkControl added it). IsActive: it is the plan in use (null: couldn't tell).</summary>
+public sealed record PowerPlanState(string TweakId, bool Available, bool? IsActive);
 
 /// <summary>The repair jobs the System Repair tool runs with live output.</summary>
 public enum RepairKind { SystemFileCheck, DismRestoreHealth, DismComponentCleanup, FlushDns, ResetNetwork }
@@ -90,6 +96,18 @@ public interface ISystemToolsService
 
     // Timer
     Task<TimerStatus> GetTimerStatusAsync(CancellationToken ct);
+
+    // Catalog tweaks My Tools uses from other modules (CPU Parker's timer fix, the debloat presets' Protection items)
+    /// <summary>The named catalog tweaks with their state on this PC, whatever module they belong to (ids the catalog
+    /// lacks or that don't apply here are left out). Null: this service doesn't read tweaks; the caller reads the Tweaks
+    /// service's list instead (the demo, whose list holds every id).</summary>
+    Task<IReadOnlyList<TweakInfo>?> GetTweaksByIdAsync(IReadOnlyCollection<string> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<TweakInfo>?>(null);
+
+    /// <summary>CPU Parker's power plans (catalog actions have no on/off state, so the active plan says which is in use).
+    /// Null: not known here; the caller reads the Tweaks service's list instead.</summary>
+    Task<IReadOnlyList<PowerPlanState>?> GetPowerPlansAsync(IReadOnlyCollection<string> tweakIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<PowerPlanState>?>(null);
 
     // Third-party tools (installed through IAppsService.InstallAsync with ExternalTool.CatalogId)
     Task<IReadOnlyList<ExternalTool>> GetExternalToolsAsync(CancellationToken ct);

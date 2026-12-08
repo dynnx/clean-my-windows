@@ -1,6 +1,7 @@
 using Spruce.Core.Abstractions;
 using Spruce.Core.Catalog;
 using Spruce.Core.Journal;
+using Spruce.Core.Tools;
 
 namespace Spruce.Core.Engine;
 
@@ -390,6 +391,8 @@ internal static class StepOps
                 return sys.Services.GetStartup(svc.Name) == svc.Startup;
             case TaskState t:
                 return sys.Tasks.IsEnabled(t.Path) == t.Enabled;
+            case DnsState or PowerSettingState or FileState:
+                return ToolStates.Holds(after, sys);
             default:
                 return null;
         }
@@ -439,6 +442,8 @@ internal static class StepOps
                     return sys.Tasks.IsEnabled(t.Path) == t.Enabled;
                 case AppxState a:
                     return sys.Appx.ListInstalled().Any(p => string.Equals(p.Name, a.Package, StringComparison.OrdinalIgnoreCase)) == a.Present;
+                case DnsState or PowerSettingState or FileState:
+                    return ToolStates.Holds(state, sys);
                 default:
                     return null;
             }
@@ -543,6 +548,10 @@ internal static class StepOps
                 if (c.ReverseArgs is null)
                     throw new InvalidOperationException($"{c.File} {string.Join(' ', c.RanArgs)} can't be reversed. Use the restore point made before it ran.");
                 await RunCommandAsync(sys, c.File, c.ReverseArgs, c.TimeoutSeconds, ct).ConfigureAwait(false);
+                break;
+
+            case DnsState or PowerSettingState or FileState:
+                await ToolStates.RestoreAsync(prior, sys, ct).ConfigureAwait(false);
                 break;
 
             default:

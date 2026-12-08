@@ -32,7 +32,7 @@ public class LocalTweakTests
     public void Every_store_app_step_runs_as_the_user()
     {
         var appx = TestEnv.Catalog.Tweaks.Where(t => t.Steps.Any(s => s is AppxStep)).ToList();
-        Assert.Equal(35, appx.Count);
+        Assert.Equal(38, appx.Count);
         Assert.All(appx, t => Assert.NotEqual(TweakRoute.Helper, TweakRouting.Route(t)));
         Assert.Equal(TweakRoute.Split, TweakRouting.Route(Def("privacy.copilot")));
         Assert.Equal(TweakRoute.Split, TweakRouting.Route(Def("privacy.windows-ai")));

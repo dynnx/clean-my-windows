@@ -253,7 +253,8 @@ public sealed partial class CatalogTests
     public void Built_in_apps_list_has_the_32_vukilis_packages()
     {
         var builtIn = Tweaks.Where(t => t.Group == "Built-in apps").ToList();
-        Assert.Equal(32, builtIn.Count);
+        // vukilis's 32 (msAppxDebloat.json) plus our own (Maps, Movies & TV, Teams personal: 2026-12-08).
+        Assert.Equal(32, builtIn.Count(t => t.Source?.Repo == "vukilis"));
         Assert.All(builtIn, t =>
         {
             Assert.Equal(Module.Applications, t.Module);

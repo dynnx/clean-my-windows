@@ -49,7 +49,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
         _context = new ModuleContext(services, Preferences, this, () => IsHoliday, HelperNotice);
         _isHoliday = ComputeHoliday();
 
-        Modules = new ObservableCollection<ModuleItemViewModel>(ModuleCatalog.All.Select(d => new ModuleItemViewModel(d, _isHoliday)));
+        Modules = new ObservableCollection<ModuleItemViewModel>(ModuleCatalog.Sidebar.Select(id => new ModuleItemViewModel(ModuleCatalog.Get(id), _isHoliday)));
         Modules[0].IsSelected = true;
 
         Settings = new SettingsViewModel(this, services.History, services.Clock, services.Sound);
@@ -71,10 +71,16 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
     // ---------------- selection / navigation ----------------
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CurrentModule), nameof(CurrentPalette), nameof(GradientFrom), nameof(GradientMid), nameof(GradientTo), nameof(Current))]
+    [NotifyPropertyChangedFor(nameof(CurrentModule), nameof(CurrentPalette), nameof(GradientFrom), nameof(GradientMid), nameof(GradientTo), nameof(Current), nameof(SidebarModuleId), nameof(IsTweaksOpen))]
     public partial ModuleId SelectedModuleId { get; set; }
 
     public ModuleId Current => SelectedModuleId;
+
+    /// <summary>The sidebar row lit for the page on screen: My Tools while Tweaks (one of its cards) is open.</summary>
+    public ModuleId SidebarModuleId => ModuleCatalog.SidebarRowFor(SelectedModuleId);
+
+    /// <summary>Tweaks is open (reached from its card in My Tools): the page shows "‹ My Tools" top left.</summary>
+    public bool IsTweaksOpen => SelectedModuleId == ModuleId.Tweaks;
 
     /// <summary>The module page view-model to show in the content area (created on first visit).</summary>
     public ModuleViewModelBase CurrentModule => GetModule(SelectedModuleId);
@@ -83,24 +89,46 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
 
     partial void OnSelectedModuleIdChanged(ModuleId value)
     {
-        foreach (var m in Modules) m.IsSelected = m.Id == value;
+        var row = ModuleCatalog.SidebarRowFor(value);
+        foreach (var m in Modules) m.IsSelected = m.Id == row;
         _ = CurrentModule.ActivateAsync();
     }
 
     [RelayCommand]
     private void SelectModule(ModuleId id)
     {
+        // Space Lens has no page of its own: it is My Clutter's "Space Lens" tab.
+        if (id == ModuleId.Lens)
+        {
+            SelectModule(ModuleId.Clutter);
+            Clutter.ShowSub(ClutterViewModel.LensTab);
+            return;
+        }
         if (id == SelectedModuleId) return;
         SelectedModuleId = id;
         _services.Sound.Play(SoundEvent.Tock);
     }
 
+    /// <summary>Opens a module (or a tab of it). Space Lens opens as My Clutter's Space Lens tab (recommendations,
+    /// tray tiles and history that point at it keep working); Tweaks opens its page with My Tools lit in the sidebar.</summary>
     public void GoTo(ModuleId module, string? sub = null)
     {
         IsSettingsOpen = false;
         SelectModule(module);
+        if (module == ModuleId.Lens)
+        {
+            Clutter.ShowSub(ClutterViewModel.LensTab);
+            Clutter.Lens.ShowSub(sub);
+            return;
+        }
         GetModule(module).ShowSub(sub);
     }
+
+    /// <summary>The "‹ My Tools" control on the Tweaks page.</summary>
+    [RelayCommand]
+    private void BackToTools() => GoTo(ModuleId.Tools);
+
+    private ClutterViewModel Clutter => (ClutterViewModel)GetModule(ModuleId.Clutter);
 
     [RelayCommand]
     public void OpenSettings()
@@ -122,6 +150,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
     public ModuleViewModelBase GetModule(ModuleId id)
     {
         if (_moduleVms.TryGetValue(id, out var vm)) return vm;
+        // One Space Lens: the one My Clutter hosts in its tab.
+        if (id == ModuleId.Lens) return _moduleVms[id] = Clutter.Lens;
         vm = id switch
         {
             ModuleId.Smart => new SmartCareViewModel(_context),
@@ -130,7 +160,6 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
             ModuleId.Performance => new PerformanceViewModel(_context),
             ModuleId.Applications => new ApplicationsViewModel(_context),
             ModuleId.Clutter => new ClutterViewModel(_context),
-            ModuleId.Lens => new SpaceLensViewModel(_context),
             ModuleId.Tweaks => new TweaksViewModel(_context),
             ModuleId.Tools => new ToolsViewModel(_context),
             ModuleId.Installer => new InstallerViewModel(_context),

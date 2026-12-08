@@ -31,7 +31,7 @@ Full lists: `references/windows11-optimizer-debloater/INVENTORY.md` (135 items) 
 | Crash dumps, Windows Error Reporting queue, CBS/DISM logs | [M] | S |
 | DirectX / GPU shader caches (NVIDIA, AMD, Intel, D3DSCache) | [M] | S |
 | Browser caches: Edge, Chrome, Brave, Firefox, Opera (caches only; never cookies or passwords) | [M] | S |
-| App caches: Teams, Discord, Spotify, Steam download cache, npm/pip/NuGet caches | [M] | M |
+| App caches: Teams, Discord, Spotify, Steam web cache, Epic Games Launcher web cache, npm/pip/NuGet caches | [M] | M |
 | Storage Sense settings (turn on, frequency, Downloads age) | [W] `gaming-storage-sense*` · [V] `DblStorage` | S |
 | Reserved Storage off (frees 7–10 GB) | [V] `DblReservedStorage` | E |
 | Hibernation file off (frees GBs; desktops only) | [V] `DblHiber` | M |
@@ -67,12 +67,13 @@ Full lists: `references/windows11-optimizer-debloater/INVENTORY.md` (135 items) 
 ## 4. Performance
 
 **Optimization**
-- Startup items: Run keys, Startup folder, scheduled tasks at logon, services set to auto. Each has a toggle, a publisher and a measured startup impact. [M] [W] `gaming-performance-autostart-delay`
+- Startup items: Run keys and Startup folders (switched through StartupApproved, as Task Manager does), RunOnce entries (Windows has no "disabled" for these, so they are removed and can be put back), and scheduled tasks that start at sign-in or boot and are not Microsoft's (enabled/disabled with `schtasks /Change`). Items of every account or of the system show "Needs administrator rights" instead of a switch unless the app runs as administrator. Every change is in History and can be undone. [M] [W] `gaming-performance-autostart-delay`
 - Background apps off [V] `DblBackgroundApps`
 - Heavy consumers: live list of the apps using the most CPU/RAM, with "Quit". [M]
-- Power plan: Balanced / High / **Ultimate Performance** [V] `UltimatePerformance` · [W] power plan picker; laptop hibernate default [V] `DblLaptopHibernation`; power throttling [V] `DblPower` (M)
+- Power plan: Balanced / High / **Ultimate Performance** [V] `UltimatePerformance` · [W] power plan picker; **Bitsum Highest Performance** when ParkControl installed it (never installed by us; undo returns to the previous plan) (M); laptop hibernate default [V] `DblLaptopHibernation`; power throttling [V] `DblPower` (M)
 - Visual effects for best performance [V] `DblDisplay` (M)
 - Gaming: Game Mode, GPU scheduling, fullscreen optimizations [V] `DblFullscreenOptimizations` · [W] gaming 122 items (we keep the 20 with documented effect)
+- Gaming/latency suite (2026-12-08) [M]: Nagle off on active adapters (`TcpAckFrequency`/`TCPNoDelay`, TCP only, previous values saved) (M); MMCSS Games task priority and SystemResponsiveness 10 (M; 0 is not offered: Windows clamps values below 10 to 20); "Let Windows choose the system timer" removes a forced `useplatformclock` (HPET) boot setting, never sets one, undoable (E); SysMain off (M), Fax off (S). Mouse acceleration off lives in Tweaks › Input. Not offered: `GlobalTimerResolutionRequests` (undocumented), idle demote/promote thresholds (no documented benefit), Prefetch clearing (never).
 - Network: Teredo [V] `DblDisableTeredo`, prefer IPv4 [V] `DblIPv46` (M), IPv6 off [V] `DblIPv6` (E)
 - Search indexer off [V] `DblSearchIndexer` (M), svchost split [V] `DblSvcHostSplit` (M)
 
@@ -98,7 +99,7 @@ Full lists: `references/windows11-optimizer-debloater/INVENTORY.md` (135 items) 
 | Tool | What it does | Source |
 |---|---|---|
 | **Uninstaller** | Every Win32 app, Store app and winget package in one list, with size, last used and publisher. Removes the app, then offers the leftovers (AppData folders, registry keys, shortcuts, services, tasks) | [M] · [W] |
-| **Built-in apps** | Remove Windows apps, preset list from vukilis (32 apps: Bing News/Weather, Clipchamp, Solitaire, Xbox overlays, Phone Link, Copilot…) with a "Reinstall" for each | [V] `msAppxDebloat.json` · [W] |
+| **Built-in apps** | Remove Windows apps, preset list from vukilis (32 apps: Bing News/Weather, Clipchamp, Solitaire, Xbox overlays, Phone Link, Copilot, new Outlook…) plus Maps, Movies & TV and Teams (personal), with a "Reinstall" for each that has a Store listing. Xbox services that games sign in and save through are never turned off | [V] `msAppxDebloat.json` · [W] · [M] |
 | **OneDrive** | Uninstall and unlink, keeping the user's files | [V] `DblOneDrive` (M) |
 | **Updater** | `winget upgrade` list with version from→to and "Update all" | [M] · [W] |
 | **Install** | Catalogue by category (browsers, media, dev, gaming, utilities…) with presets Lite / Developer / Gaming | [V] `appPreset.json`, `applications.json` · [W] |
@@ -107,20 +108,22 @@ Full lists: `references/windows11-optimizer-debloater/INVENTORY.md` (135 items) 
 
 ## 6. My Clutter [M]
 
+Space Lens (§7) is a tab inside My Clutter.
+
 - Large & old files (over 100 MB / not opened in 1 year), grouped by kind
 - Duplicates: size → partial hash → full hash (xxHash3), and "keep newest / keep in Pictures"
 - Similar photos: perceptual hash (dHash), grouped, best shot suggested by sharpness
 - Downloads: installers already installed, old archives, and anything older than 90 days
 - Everything is moved to the Recycle Bin, never deleted outright
 
-## 7. Space Lens [M]
+## 7. Space Lens [M] (tab in My Clutter)
 
 - A sunburst of the selected drive. Click a ring to zoom in, see the size beside each ring, and select items to review → remove
 - Elevated runs read the NTFS master file table (very fast). Non-elevated runs walk the folders
 
-## 8. Tweaks [W] [V]
+## 8. Tweaks [W] [V] (a card in My Tools)
 
-Grouped like Windows Settings. Each switch reads its real current state on open.
+Opened from its card in My Tools. Grouped like Windows Settings. Each switch reads its real current state on open.
 
 - **Taskbar:** alignment [V] `ToggleCenterTaskbar`, search box, Task View, widgets, End Task, clock seconds [W] taskbar 31 items
 - **Start:** recommendations [V] `ToggleStartMenuRecommendations`, recent items, Bing results, layout [W] start 20 items
@@ -133,6 +136,23 @@ Grouped like Windows Settings. Each switch reads its real current state on open.
 - **Snap:** assist, flyout, bar, suggestions [V] `ToggleSnap*`
 - **Other:** verbose logon, detailed BSoD, UTC time for dual boot [V] `DblUTC`, classic Alt+Tab [V] `DblClassicAltTab`, Game Bar [V] `DblGameBar`
 - **Shortcuts to Windows tools:** Control Panel, Device Manager, Disk Management, Event Viewer… [V] `configuration.json` Panel* (20)
+
+## 8a. My Tools [M]
+
+A searchable grid of cards, each a real tool with its own page or sheet: Tweaks; DNS changer (sets every active adapter to a chosen provider, undoable); CPU Parker (`CPMINCORES` on the active plan, undoable); System Repair (SFC/DISM with live output); restore point; hosts file editor (old file kept, undoable); third-party tools installed through winget and launched as the user. Expert-only tools carry a red warning and a second confirmation, and are the **safer versions** the owner chose (2026-12-08):
+
+| Tool | Safer version |
+|---|---|
+| Shadow copies | Deletes all but the **newest** copy on each volume; never all of them. Not undoable, and says so. |
+| Registry cleaner | Only orphaned uninstall entries and broken App Paths, after a `.reg` backup that undo imports. No "registry cleaning" beyond that (see Not included). |
+| Timer | Shows the current timer resolution; the only change offered is removing a forced HPET (`gaming.platform-clock-default`), undoable. |
+| Prefetch | Not offered at all. |
+
+The helper accepts only fixed operations with validated ids and values for these, never paths, command lines or scripts from the app.
+
+## 8b. App Installer [M]
+
+A searchable, categorised grid of app cards. Click cards to select several (check mark), then "Install Selected (N)" installs them silently through winget, one after another, with each app's real progress and result.
 
 ## 9. Menu (tray) [M]
 
@@ -158,5 +178,6 @@ Save the ticked items as a `.spruce` file (JSON), import on another PC, apply. v
 | Windows/Office activation (vukilis `ActivateWindows`, MAS) | Piracy |
 | Modern cursors (vukilis `DblModernCursorDark/Light`) | Third-party art, licence unclear |
 | Autounattend builder, WIMUtil ISO builder (Winhance) | A different product. Possible later as "Spruce Setup", written from scratch |
-| Registry "cleaners" | No measurable benefit, and real risk of breaking things |
+| Registry "cleaners" (beyond the narrow Expert tool in My Tools) | No measurable benefit, and real risk of breaking things |
+| Prefetch clearing | Windows manages Prefetch; clearing it only makes the next app starts slower |
 | RAM "boosters" that run in the background | They make things slower. Free RAM is a one-off manual button only |

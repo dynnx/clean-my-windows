@@ -25,7 +25,7 @@ public static class WindowsSystem
             new WinRunningApps(),
             new WinRecycleBin(),
             new WinDefender(core.Processes),
-            new WinStartupItems(),
+            new WinStartupItems(core.Processes),
             new WinInstalledApps(core.Files),
             new WinWinget(core.Processes),
             new WinMachineState(),
@@ -45,7 +45,9 @@ public static class WindowsSystem
             runner,
             new WinFileSystem(),
             new WinRestorePoints(),
-            new WinSystemInfo());
+            new WinSystemInfo(),
+            Dns: new WinDnsSettings(runner),
+            Power: new Spruce.Core.Tools.PowercfgSettings(runner));
     }
 }
 

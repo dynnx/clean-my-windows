@@ -75,6 +75,24 @@ public interface IProcessRunner
 {
     /// <summary>Runs an executable with arguments (never through a shell string).</summary>
     Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct);
+
+    /// <summary>Like <see cref="RunAsync"/>, and hands over the program's console output line by line while it runs
+    /// (<paramref name="line"/>: text, true for standard error). Lines a program rewrites in place with a carriage return
+    /// (SFC's "Verification 45% complete.", DISM's progress bar) are collapsed by <see cref="Tools.ConsoleOutputDecoder"/>.
+    /// This default runs the program to the end and then replays its output; Spruce.Windows streams it live.</summary>
+    async Task<ProcessResult> RunStreamingAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, Action<string, bool> line,
+        CancellationToken ct)
+    {
+        var r = await RunAsync(fileName, args, timeout, ct).ConfigureAwait(false);
+        foreach (var (text, isError) in new[] { (r.StdOut, false), (r.StdErr, true) })
+        {
+            if (string.IsNullOrEmpty(text)) continue;
+            var decoder = new Tools.ConsoleOutputDecoder();
+            foreach (var l in decoder.Feed(System.Text.Encoding.UTF8.GetBytes(text))) line(l, isError);
+            foreach (var l in decoder.Flush()) line(l, isError);
+        }
+        return r;
+    }
 }
 
 /// <summary>CreationUtc null = not known (age then falls back to LastWriteUtc alone).</summary>
@@ -121,7 +139,9 @@ public interface ISystemInfo
     bool IsElevated { get; }
 }
 
-/// <summary>Bundle handed to the engine. Every member is required.</summary>
+/// <summary>Bundle handed to the engine. Every member up to Info is required. Dns and Power are the My Tools changes
+/// the journal can undo (DNS servers, one power setting); null where this platform or build can't do them, and undoing
+/// such a step then fails with a plain message instead of pretending.</summary>
 public sealed record SystemAccess(
     IRegistry Registry,
     IServiceControl Services,
@@ -130,4 +150,6 @@ public sealed record SystemAccess(
     IProcessRunner Processes,
     IFileSystem Files,
     IRestorePoints RestorePoints,
-    ISystemInfo Info);
+    ISystemInfo Info,
+    IDnsSettings? Dns = null,
+    IPowerSettings? Power = null);

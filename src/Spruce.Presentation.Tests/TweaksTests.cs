@@ -90,7 +90,7 @@ public class TweaksTests
         var (vm, _, _) = await Load();
         Assert.False(vm.ExpertMode);
         Assert.DoesNotContain(vm.Groups.SelectMany(g => g.Items), t => t.IsExpert);
-        Assert.Equal(3, vm.HiddenExpertCount);
+        Assert.Equal(4, vm.HiddenExpertCount); // ex-uac, ex-coreiso, ex-reserved, gaming.platform-clock-default
 
         var uac = Find(vm, "ex-uac");
         Assert.False(uac.CanChange);

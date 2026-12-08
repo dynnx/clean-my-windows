@@ -14,7 +14,8 @@ internal sealed record HelperSystem(
     IRunningApps RunningApps,
     IMachineState? Machine,
     IReparsePointProbe ReparseProbe,
-    Func<IProgress<double>?, ISpaceLensSource>? VolumeLens = null);
+    Func<IProgress<double>?, ISpaceLensSource>? VolumeLens = null,
+    IShadowCopies? ShadowCopies = null);
 
 /// <summary>
 /// The only place the helper names Spruce.Windows types. Built once per connection, for the connected user:
@@ -29,7 +30,13 @@ internal static class SystemFactory
         var raw = WindowsSystem.CreateAccess(new WindowsSystemOptions { CurrentUserSid = userSid, PinnedChildTemp = HelperPaths.TempDir });
         // Catalog work runs only System32 programs and never touches Store apps (see HelperGuards). Defender keeps the
         // unrestricted runner: MpCmdRun lives under Program Files / ProgramData\Microsoft\Windows Defender (admin-only).
-        var access = raw with { Processes = new System32OnlyRunner(raw.Processes), Appx = new NotInServiceAppx() };
+        // DNS (netsh) and power settings (powercfg) run through the same System32-only runner.
+        var guarded = new System32OnlyRunner(raw.Processes);
+        var access = raw with
+        {
+            Processes = guarded, Appx = new NotInServiceAppx(),
+            Dns = new WinDnsSettings(guarded), Power = new Spruce.Core.Tools.PowercfgSettings(guarded),
+        };
         return new HelperSystem(
             access,
             Defender: new WinDefender(raw.Processes),
@@ -37,6 +44,7 @@ internal static class SystemFactory
             RunningApps: new WinRunningApps(),
             Machine: new WinMachineState(),
             ReparseProbe: PhysicalReparsePointProbe.Instance,
-            VolumeLens: progress => new WinMftLensSource(progress));
+            VolumeLens: progress => new WinMftLensSource(progress),
+            ShadowCopies: new WinShadowCopies());
     }
 }

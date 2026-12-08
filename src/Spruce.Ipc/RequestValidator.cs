@@ -54,9 +54,43 @@ public static partial class RequestValidator
             RestoreHoldingRequest r => !IsValidId(r.RunId) ? "Invalid runId."
                 : r.ItemIds is null ? null
                 : Ids(r.ItemIds, "itemIds", allowEmpty: true),
+            SetDnsRequest r => Enum.IsDefined(r.Provider) ? null : "Invalid provider.",
+            SetCoreParkingRequest r => r.MinCoresPercent is >= 0 and <= 100 ? null : "minCoresPercent must be 0-100.",
+            WriteHostsRequest r => HostsEntries(r.Entries),
+            ScanRegistryRequest or ListShadowCopiesRequest or DeleteOldShadowCopiesRequest => null,
+            FixRegistryRequest r => !IsValidToken(r.ScanToken) ? "Invalid scanToken." : Ids(r.ItemIds, "itemIds", allowEmpty: false),
             CancelRequest r => r.TargetId > 0 ? null : "Invalid targetId.",
             _ => "Unsupported request type.",
         };
+    }
+
+    public const int MaxHostsEntries = 2000;
+
+    /// <summary>Shape of a hosts entry list: at most 2,000; addresses only hex digits, dots and colons (an IP literal,
+    /// checked fully by the helper); host names RFC 1123 (letters, digits, hyphens, dots, labels 1-63, 253 at most);
+    /// notes one line of at most 200 characters. No whitespace, '#' or line break can reach the file.</summary>
+    private static string? HostsEntries(IReadOnlyList<HostsEntryData> entries)
+    {
+        if (entries.Count > MaxHostsEntries) return "Too many hosts entries.";
+        foreach (var e in entries)
+        {
+            if (e is null) return "A hosts entry is empty.";
+            if (e.Address is not { Length: > 0 and <= 45 } a || !a.All(c => char.IsAsciiHexDigit(c) || c is '.' or ':')) return "Invalid hosts address.";
+            if (!IsHostName(e.Host)) return "Invalid host name.";
+            if (e.Comment is { } c && (c.Length > 200 || c.Any(ch => char.IsControl(ch) || ch is '\u2028' or '\u2029' or '\u0085'))) return "Invalid hosts note.";
+        }
+        return null;
+    }
+
+    public static bool IsHostName(string? s)
+    {
+        if (s is not { Length: > 0 and <= 253 }) return false;
+        foreach (var label in s.Split('.'))
+        {
+            if (label.Length is 0 or > 63 || label[0] == '-' || label[^1] == '-') return false;
+            if (!label.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')) return false;
+        }
+        return true;
     }
 
     private static bool IsHex(string s) => s.Length is > 0 and <= 128 && s.All(char.IsAsciiHexDigit);

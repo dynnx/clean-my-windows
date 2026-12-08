@@ -638,5 +638,65 @@
         "package": "MicrosoftWindows.CrossDevice"
       }
     ]
+  },
+  {
+    "id": "apps.remove.microsoft-windowsmaps",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Maps",
+    "description": "Windows' Maps app. Offline maps you downloaded are removed with it. Microsoft has retired Maps and taken it out of the Microsoft Store, so it can't be reinstalled once removed.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.WindowsMaps"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoft-zunevideo",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Movies & TV",
+    "description": "Microsoft's video player and store for films. Your own video files stay. Reinstall it from the Microsoft Store at any time.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "Microsoft.ZuneVideo"
+      }
+    ]
+  },
+  {
+    "id": "apps.remove.microsoftteams-personal",
+    "module": "applications",
+    "group": "Built-in apps",
+    "name": "Remove Teams (personal)",
+    "description": "The Teams chat app built into Windows 11 21H2–22H2. Microsoft has retired it, so it can't be reinstalled; the newer Teams app is separate and stays.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "appx",
+        "package": "MicrosoftTeams"
+      }
+    ]
   }
 ]

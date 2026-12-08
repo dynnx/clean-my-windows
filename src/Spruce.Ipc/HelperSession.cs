@@ -362,6 +362,19 @@ public sealed class HelperSession
             lock (_lock)
             {
                 if (_closed) return;
+                if (ProgressStages.IsOutput(value.Stage))
+                {
+                    // Console lines: never throttled or merged (a dropped report would lose lines), and they don't count as
+                    // a stage change for the ordinary progress next to them. Bounded by the same queue limit.
+                    if (string.IsNullOrEmpty(value.Detail)) return;
+                    if (Interlocked.Increment(ref owner._queuedProgress) > owner._options.MaxQueuedProgress)
+                    {
+                        Interlocked.Decrement(ref owner._queuedProgress);
+                        return;
+                    }
+                    owner.Reply(new ProgressMessage(null, value.Stage, Clip(value.Detail, ProgressStages.MaxOutputDetail)) { Id = id });
+                    return;
+                }
                 var now = time.GetTimestamp();
                 var final = value.Fraction >= 1.0;
                 var stageChanged = !string.Equals(value.Stage, _lastStage, StringComparison.Ordinal);

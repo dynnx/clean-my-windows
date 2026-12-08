@@ -48,7 +48,8 @@ Controls/              Backdrop (layered gradient field + title-bar stars, cross
 Shell/                 MainWindow, Sidebar, SheetHost (modal sheets + confirmations), SettingsSheet,
                        OnboardingSheet (welcome + holiday greeting)
 Pages/                 one page per module: Smart Care, Cleanup, Protection, Performance, Applications,
-                       My Clutter, Space Lens (Win2D sunburst), Tweaks
+                       My Clutter (hosts Space Lens, the Win2D sunburst, as its last tab), My Tools (grid; its Tweaks
+                       card opens the Tweaks page, which has "‹ My Tools" on its landing), App Installer (grid)
 Tray/                  TrayHost (notification-area icon + menu), TrayFlyout (live tiles window), AppNotifier (Windows
                        App SDK notifications with buttons), WindowsStartup (sign-in Run value), ScheduledCareTask
                        (the per-user Task Scheduler task)
@@ -135,7 +136,11 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
   sidebar header but never take a click or the title-bar drag.
 - Pages are built the first time they are shown and then kept; switching modules slides the new page in.
 - Closing the window hides it to the tray (a one-time notification says so). Tray menu → Quit exits.
-- Keyboard: Ctrl+1 … Ctrl+8 pick a module, Ctrl+, opens Settings, Esc closes the top sheet.
+- Keyboard: Ctrl+1 … Ctrl+8 pick a sidebar module (Smart Care, Cleanup, Protection, Performance, Applications,
+  My Clutter, My Tools, App Installer), Ctrl+, opens Settings, Esc closes the top sheet.
+- Navigation: Space Lens and Tweaks have no sidebar row. `GoTo(Lens, sub)` (recommendations, tray tiles, history,
+  `--page lens`) opens My Clutter on its Space Lens tab; `GoTo(Tweaks)` (the My Tools card, `--page tweaks`) shows
+  the Tweaks page with My Tools lit and the My Tools colours; its "‹ My Tools" pill runs `BackToToolsCommand`.
 
 ### Motion, holiday and sound
 
@@ -163,14 +168,17 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
   delays run at 60 %. The tour never joins or redirects to a running Clean My Windows (no single-instance check).
 - The window content is laid out at exactly 1100 × 720 (inside a Canvas, so a smaller screen such as the CI runner's
   1024 × 768 does not shrink it).
-- Order (`TourPlan`): every module in sidebar order (smart, cleanup, protection, performance, applications,
-  clutter, lens, tweaks) with `landing`, `scanning` (mid-scan), `results`, `review` (the review pane; My Clutter's
-  Large & old tab; Space Lens's selection with the remove confirmation) and `done` for Smart Care and Cleanup.
+- Order (`TourPlan.Modules`): every sidebar module in order, with Tweaks right after My Tools (smart, cleanup,
+  protection, performance, applications, clutter, tools, tweaks, installer). Flow modules have `landing`, `scanning`
+  (mid-scan), `results`, `review` (the review pane; My Clutter's Large & old tab) and `done` for Smart Care and
+  Cleanup. My Clutter adds `lens`: its Space Lens tab with the scanned sunburst and two folders ticked. My Tools has
+  `landing` (the grid) and `tool` (the CPU core parking tool open, `ToolsViewModel.OpenTool("cpu-parker")`); App
+  Installer has `landing` and `selected` (three apps ticked with `InstallerViewModel.Toggle`; nothing installs).
   Tweaks has five: `landing`, `scanning` (reading every setting), `results` (the recommended changes, one card per
   area), `review` (its own two-column review with the staged changes) and `done` (those changes applied to the demo
   data). Then the shell shots (`TourPlan.ShellShots`): `recommendations-list`, the sidebar's Recommendations flyout
   painted over the window, and `helper-missing`, the "Showing example data" strip the tour otherwise hides. Then Settings (`general`, `appearance`, `schedule`, `undo`, `about`), each onboarding
-  page, and the tray flyout when the session can show it. 46 shots are required; the tray flyout is extra.
+  page, and the tray flyout when the session can show it. 47 shots are required; the tray flyout is extra.
 - Files: `<outDir>/<nn>-<module>-<state>.png`, e.g. `07-cleanup-scanning.png`, plus `tour.txt` (the list, any
   failures, the exit code). Each step and failure also goes to `%LocalAppData%\Clean My Windows\logs\app.log`.
 - Capture: `RenderTargetBitmap` of the window's root element. The snow and confetti are Win2D swap chains, which
@@ -285,7 +293,6 @@ Not verified (needs Windows):
 
 Known gaps:
 
-- Sidebar group titles come from `ModuleCatalog` (Cleanup, Protection, Speed, …), not the prototype's Care / Tools.
 - Scheduled care only ever reminds: "Only notify" off is stored but nothing cleans on its own (by design for now).
 - Phase 3 (start with Windows, the scheduled task, notifications, the crash window, updates, Export diagnostics) is
   type-checked and unit-tested on the Mac; none of it has run on Windows yet. Unverified there: that

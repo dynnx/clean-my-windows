@@ -8,13 +8,13 @@ apps and turns off settings you don't want, and it can undo every change it make
 | Module | What it covers |
 |---|---|
 | Smart Care | One scan across the modules below, one card of results for each, and a single Run for the safe items. Can run on a weekly or monthly schedule as a reminder. |
-| Cleanup | Temp folders, Recycle Bin, Windows Update leftovers, crash dumps and logs, shader caches, browser caches (never cookies or passwords), app caches. |
+| Cleanup | Temp folders, Recycle Bin, Windows Update leftovers, crash dumps and logs, shader caches, browser caches (never cookies or passwords), app and game launcher caches. |
 | Protection | Microsoft Defender status and scans, and privacy settings such as telemetry, activity history, advertising ID and Bing results in Start. |
-| Performance | Startup items, background apps, power plan, and maintenance tasks such as flushing the DNS cache or optimising drives. |
+| Performance | Startup items (Run keys, Startup folders, run-once entries, sign-in tasks), background apps, power plans, gaming and latency settings, and maintenance tasks such as flushing the DNS cache or optimising drives. |
 | Applications | Uninstall apps and their leftovers, remove built-in Windows apps, and update apps through winget. |
-| My Clutter | Large and old files, duplicates and similar photos in your own folders. Removed files go to the Recycle Bin. |
-| Space Lens | A map of what takes up space on a drive. |
-| Tweaks | Windows settings grouped by area, with a settings file you can save and load on another PC. |
+| My Clutter | Large and old files, duplicates and similar photos in your own folders (removed files go to the Recycle Bin), and Space Lens, a map of what takes up space on a drive. |
+| My Tools | A grid of tools: Tweaks (Windows settings grouped by area, with a settings file you can save and load on another PC), DNS, CPU parking, system repair, hosts file, restore point, and a few Expert-only tools in safer forms. |
+| App Installer | Pick apps from a categorised list and install them silently through winget, with progress for each. |
 
 Every change is recorded and can be undone. Files that Cleanup removes are held for 7 days before they are deleted for
 good, so they can be put back. Risky settings stay hidden until you turn on Expert mode.

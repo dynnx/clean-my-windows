@@ -80,8 +80,48 @@ Defender threats: for a standard account the helper keeps only resources in the 
 | Clutter, Space Lens | in-process | Recycle Bin, in-process; only paths the last scan listed |
 | Free RAM | WMI standby counters | helper `trimStandby` |
 | History | `%LocalAppData%\Clean My Windows\history.json` plus helper `listRuns` | see Undo |
+| My Tools (`ClientToolsService`) | in-process: DNS per adapter (`IDnsSettings`), core parking (WMI Processor Information counters, `powercfg /qh`), the hosts file, the timer (`NtQueryTimerResolution`), installed third-party tools (fixed folders only); helper `detectTweaks` for useplatformclock; helper `scanRegistry`, `listShadowCopies` | helper `setDns`, `setCoreParking`, `writeHosts`, `fixRegistry`, `deleteOldShadowCopies`, `runMaintenance` with `streamOutput`, `createRestorePoint`; third-party tools open in-process with the shell |
+
+App installs (App Installer page, My Tools' third-party cards): `ClientAppsService.InstallAsync` accepts only catalog
+ids from `InstallCatalog`. An app that `winget export` already lists is skipped without running winget. Every other app
+runs `winget install --id <id> --exact --source winget --silent --accept-package-agreements --accept-source-agreements
+--disable-interactivity` as the signed-in user (`WinWinget.InstallPackageAsync`, `IWingetInstaller`), one after another,
+with the output read live (`WingetInstallParser`: download percentage, then the install). The result comes from winget's
+exit code (`WingetCodes`). The helper is not involved; a machine-scope installer raises its own UAC prompt. Cancel kills
+winget only while it downloads; a started installer is never killed. Each app has a 30-minute timeout.
 
 Why user junk isn't sent to the helper: the helper runs as SYSTEM, so `%LOCALAPPDATA%` and `%TEMP%` would expand to SYSTEM's profile.
+
+## My Tools
+
+`ClientToolsService` (the My Tools page; `DemoToolsService` is its `--demo` twin):
+
+- **Capabilities.** Each helper change first checks hello (`dns`, `coreParking`, `hosts`, `registryCleaner`,
+  `shadowCopies`). Missing: a plain "update the helper" message (`ToolSvcHelperTooOld`) and no request. No helper:
+  `HelperNeededException` from the connection, as everywhere else. System Repair asks for `streamOutput` only when hello
+  lists `maintenanceOutput`; otherwise the console shows the helper's one-line summary.
+- **History.** DNS, core parking, hosts and registry fixes are journaled helper runs: the entry is `JournalRun`
+  (`run:<runId>`), undone with `undoRun`. A DNS change that changed nothing records nothing. Deleting shadow copies is
+  recorded with `UndoKind.None` and the detail "Can't be undone". A finished repair job is recorded without undo and
+  sets the task's last-run date.
+- **Expert gates.** `FixRegistryAsync` and `DeleteOlderShadowCopiesAsync` refuse while Expert mode is off (the helper
+  checks `expertMode` again). The registry token from the last scan works once; only ids that scan listed are sent.
+- **Hosts.** Read as the user (UTF-8, or Latin-1 when the bytes aren't UTF-8), checked with `HostsFile.Validate` before
+  anything is sent; the helper keeps comment-only and blank lines.
+- **Timer.** `PlatformClockForced` comes from the helper's detect of `gaming.platform-clock-default` (ON = not forced);
+  null when the helper is away.
+- **Third-party tools.** Autoruns, Revo Uninstaller, NVIDIA Profile Inspector and ParkControl (Install catalog ids
+  `c-autoruns`, `c-revo`, `c-nvidia-profile-inspector`, `c-parkcontrol`) are found only in winget's Links and Packages
+  folders and Program Files, again at launch; the card id names the tool, never a path. They open with the shell as the
+  user, never through the helper.
+- **Catalog reads.** `GetTweaksByIdAsync(ids)` returns catalog tweaks of any module (CPU Parker's timer fix, the debloat
+  presets); null means "can't", and the view model falls back to the Tweaks service's list, as the demo does.
+  `GetPowerPlansAsync(ids)` reads CPU Parker's two plans, which are catalog actions: "in use" is the active powercfg
+  scheme, and Bitsum Highest Performance is available only when `powercfg /list` (`IPowerSettings.Schemes()`, default
+  empty) has it. `CoreParkingSnapshot.MinCoresOnBatteryPercent` is shown, never changed.
+- **Repair jobs.** Stop is offered only for jobs the helper may kill; SFC and DISM run to the end and the panel says why.
+- **Platform seam.** `ToolsPlatform` holds the reads outside `SystemAccess` (counters, timer, hosts text, folders,
+  launch) so tests replace them.
 
 ## Ids
 
@@ -127,7 +167,7 @@ My Clutter and app leftovers default to the safe side: similar photos and AppDat
 
 ## Tests
 
-`src/Spruce.Client.Tests` runs on macOS. It drives the real `HelperSession` (framing, hello, validation) over an in-memory pipe with a fake handler, and uses `Spruce.Core.Tests` fakes for the machine.
+`src/Spruce.Client.Tests` runs on macOS. It drives the real `HelperSession` (framing, hello, validation) over an in-memory pipe with a fake handler, and uses `Spruce.Core.Tests` fakes for the machine. `ToolsServiceTests` covers My Tools: requests and history entries per change, capability and Expert gates, streamed and summary repair output, hosts parsing, the single-use registry token, the platform clock, and finding and opening third-party tools.
 
 ## Known gaps
 

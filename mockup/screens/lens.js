@@ -224,8 +224,10 @@ function style() {
 .lens-legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .lens-legend i{width:9px;height:9px;border-radius:3px}
 .lens-side{width:336px;flex:none;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;
-  background:rgba(40,18,6,.38);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.18),0 24px 60px -26px rgba(0,0,0,.6);
+  background:rgba(0,0,0,.26);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.18),0 24px 60px -26px rgba(0,0,0,.6);
   backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3)}
+/* hosted as My Clutter's second tab: leave room for the My Clutter | Space Lens pills above the side panel */
+.clu-host .lens-side{margin-top:46px}
 .lens-sh{padding:16px 16px 12px;box-shadow:inset 0 -1px 0 rgba(255,255,255,.08)}
 .lens-sh .k{font-size:11.5px;font-weight:600;color:var(--t3)}
 .lens-sh b{display:block;font-family:var(--font-d);font-size:20px;font-weight:600;letter-spacing:-.015em;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -233,8 +235,8 @@ function style() {
 .lens-sh .m{display:flex;gap:16px;margin-top:10px;font-size:12px;color:var(--t2);font-variant-numeric:tabular-nums}
 .lens-sh .m b{display:inline;font-family:var(--font);font-size:12px;color:#fff;margin:0}
 .lens-list{flex:1;min-height:0;overflow:auto;padding:6px;-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 24px),transparent)}
-.lens-side .btn.primary.lens-white{background:#fff;color:#3A1C06;box-shadow:0 6px 16px -8px rgba(0,0,0,.5)}
-.lens-side .btn.primary.lens-white:hover{background:#FFF4E6}
+.lens-side .btn.primary.lens-white{background:#fff;color:var(--ink);box-shadow:0 6px 16px -8px rgba(0,0,0,.5)}
+.lens-side .btn.primary.lens-white:hover{background:#F1F2F6}
 .lens-list::-webkit-scrollbar{width:10px}
 .lens-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:10px;border:3px solid transparent;background-clip:content-box}
 .lens-it{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 8px 4px 8px;border-radius:10px;transition:background .12s}

@@ -67,7 +67,7 @@ public class HolidayTests
         Assert.Equal(HolidayMode.On, store.Current.HolidayMode);
         shell.HolidayMode = HolidayMode.Off;
         Assert.False(shell.IsHoliday);
-        Assert.Equal("#91207A", ModuleCatalog.Get(ModuleId.Tweaks).PaletteFor(false).From);
+        Assert.Equal("#43357C", ModuleCatalog.Get(ModuleId.Tweaks).PaletteFor(false).From);
     }
 
     [Fact]
@@ -144,7 +144,10 @@ public class HolidayTests
     [Fact]
     public void Module_groups_are_the_prototypes()
     {
-        // mockup/core.js: Smart Care alone on top, then Care (five modules), then Tools.
-        Assert.Equal(["", "Care", "Care", "Care", "Care", "Care", "Tools", "Tools"], ModuleCatalog.All.Select(m => m.Group).ToArray());
+        // Smart Care alone on top, then Care (five modules), then Tools (My Tools, App Installer), in sidebar order.
+        Assert.Equal(["", "Care", "Care", "Care", "Care", "Care", "Tools", "Tools"], ModuleCatalog.Sidebar.Select(id => ModuleCatalog.Get(id).Group).ToArray());
+        // The hosted pages belong to their host's group.
+        Assert.Equal("Care", ModuleCatalog.Get(ModuleId.Lens).Group);
+        Assert.Equal("Tools", ModuleCatalog.Get(ModuleId.Tweaks).Group);
     }
 }

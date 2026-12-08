@@ -55,11 +55,7 @@
   <data name="HolidayGreetingTitle" xml:space="preserve"><value>Happy holidays from Clean My Windows</value></data>
   <data name="HolidayLook" xml:space="preserve"><value>Holiday look</value></data>
   <data name="HolidayLookDetail" xml:space="preserve"><value>Automatic turns it on from 1 December to 6 January.</value></data>
-  <data name="InstallSelected" xml:space="preserve"><value>Install selected</value></data>
-  <data name="InstallSentence" xml:space="preserve"><value>Install popular apps in one go with winget. Pick a preset or tick apps.</value></data>
-  <data name="InstallTitle" xml:space="preserve"><value>Install apps</value></data>
   <data name="Installed" xml:space="preserve"><value>Installed</value></data>
-  <data name="Installing" xml:space="preserve"><value>Installing…</value></data>
   <data name="Leftovers" xml:space="preserve"><value>Leftovers</value></data>
   <data name="LeftoversSize" xml:space="preserve"><value>{0} of leftovers</value></data>
   <data name="LensRemoveBody" xml:space="preserve"><value>{0} will be moved to the Recycle Bin. You can restore them from there.</value></data>
@@ -131,7 +127,6 @@
   <data name="ScheduledCare" xml:space="preserve"><value>Scheduled care</value></data>
   <data name="Search" xml:space="preserve"><value>Search</value></data>
   <data name="SearchApps" xml:space="preserve"><value>Search apps</value></data>
-  <data name="SearchCatalog" xml:space="preserve"><value>Search apps</value></data>
   <data name="SearchTweaks" xml:space="preserve"><value>Search tweaks</value></data>
   <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
@@ -158,7 +153,6 @@
   <data name="SystemReduceMotion" xml:space="preserve"><value>Windows animation effects are off, so Clean My Windows already keeps motion to a minimum.</value></data>
   <data name="TasksSelected" xml:space="preserve"><value>{0} tasks selected</value></data>
   <data name="ThreatsFound" xml:space="preserve"><value>{0} threats found</value></data>
-  <data name="TickAppsOrPreset" xml:space="preserve"><value>Tick apps or pick a preset</value></data>
   <data name="TrayCheckProtection" xml:space="preserve"><value>Check protection</value></data>
   <data name="TrayProtected" xml:space="preserve"><value>Protected</value></data>
   <data name="TurnHolidayOff" xml:space="preserve"><value>Turn the holiday look off</value></data>
@@ -418,7 +412,6 @@
   <data name="AppsTabUninstaller" xml:space="preserve"><value>Uninstaller</value></data>
   <data name="AppsTabUpdater" xml:space="preserve"><value>Updater</value></data>
   <data name="AppsTabBuiltIn" xml:space="preserve"><value>Built-in apps</value></data>
-  <data name="AppsTabInstall" xml:space="preserve"><value>Install</value></data>
   <data name="AppsTabFeatures" xml:space="preserve"><value>Windows features</value></data>
   <data name="AppsLastUsed" xml:space="preserve"><value>Last used {0}</value></data>
   <data name="AppsNeverUsed" xml:space="preserve"><value>Never used</value></data>
@@ -438,10 +431,6 @@
   <data name="AppsBuiltInRemoved_other" xml:space="preserve"><value>Removed {0} apps. Each can be reinstalled here.</value></data>
   <data name="StatusReinstalling" xml:space="preserve"><value>Reinstalling</value></data>
   <data name="StatusReinstalled" xml:space="preserve"><value>Reinstalled</value></data>
-  <data name="StatusInstalled" xml:space="preserve"><value>Installed</value></data>
-  <data name="StatusInstalling" xml:space="preserve"><value>Installing</value></data>
-  <data name="AppsInstalled_one" xml:space="preserve"><value>Installed {0} app.</value></data>
-  <data name="AppsInstalled_other" xml:space="preserve"><value>Installed {0} apps.</value></data>
   <data name="AppsFeaturesChanged_one" xml:space="preserve"><value>Changed {0} feature.</value></data>
   <data name="AppsFeaturesChanged_other" xml:space="preserve"><value>Changed {0} features.</value></data>
   <data name="RestartToFinish" xml:space="preserve"><value> Restart to finish.</value></data>
@@ -827,7 +816,6 @@
   <data name="AppsWingetMissing" xml:space="preserve"><value>App Installer (winget) isn't available on this PC. Get it from the Microsoft Store.</value></data>
   <data name="HistoryInstalledApps_one" xml:space="preserve"><value>Installed {0} app</value></data>
   <data name="HistoryInstalledApps_other" xml:space="preserve"><value>Installed {0} apps</value></data>
-  <data name="AppsInstallFailed" xml:space="preserve"><value>winget couldn't install those apps. Check the internet connection and try again.</value></data>
   <data name="AppsNotInstalled_one" xml:space="preserve"><value>{0} app couldn't be installed.</value></data>
   <data name="AppsNotInstalled_other" xml:space="preserve"><value>{0} apps couldn't be installed.</value></data>
   <data name="HistoryChangeOn" xml:space="preserve"><value>{0} on</value></data>
@@ -979,23 +967,22 @@
   <data name="InstallDescFirefox" xml:space="preserve"><value>Fast, private browser from Mozilla</value></data>
   <data name="InstallDescBrave" xml:space="preserve"><value>Browser that blocks ads and trackers</value></data>
   <data name="InstallDescChrome" xml:space="preserve"><value>Google's browser</value></data>
-  <data name="InstallCatMedia" xml:space="preserve"><value>Media</value></data>
+  <data name="InstallCatMedia" xml:space="preserve"><value>Media &amp; essentials</value></data>
   <data name="InstallDescVlc" xml:space="preserve"><value>Plays almost any video or audio file</value></data>
   <data name="InstallDescSpotify" xml:space="preserve"><value>Music and podcasts</value></data>
   <data name="InstallDescAudacity" xml:space="preserve"><value>Record and edit audio</value></data>
   <data name="InstallDescObs" xml:space="preserve"><value>Screen recording and streaming</value></data>
-  <data name="InstallCatDevelopment" xml:space="preserve"><value>Development</value></data>
+  <data name="InstallCatDevelopment" xml:space="preserve"><value>Development &amp; other</value></data>
   <data name="InstallDescVscode" xml:space="preserve"><value>Code editor</value></data>
   <data name="InstallDescGit" xml:space="preserve"><value>Version control</value></data>
   <data name="InstallDescTerminal" xml:space="preserve"><value>Tabs for PowerShell, Command Prompt and WSL</value></data>
   <data name="InstallDescPwsh" xml:space="preserve"><value>The current PowerShell</value></data>
   <data name="InstallDescNode" xml:space="preserve"><value>JavaScript runtime</value></data>
   <data name="InstallDescPython" xml:space="preserve"><value>Python runtime</value></data>
-  <data name="InstallCatGaming" xml:space="preserve"><value>Gaming</value></data>
+  <data name="InstallCatGaming" xml:space="preserve"><value>Gaming launchers &amp; chat</value></data>
   <data name="InstallDescSteam" xml:space="preserve"><value>PC games store and launcher</value></data>
   <data name="InstallDescEpic" xml:space="preserve"><value>Epic Games store</value></data>
   <data name="InstallDescDiscord" xml:space="preserve"><value>Voice and text chat</value></data>
-  <data name="InstallCatUtilities" xml:space="preserve"><value>Utilities</value></data>
   <data name="InstallDescSevenZip" xml:space="preserve"><value>Open and make archives</value></data>
   <data name="InstallDescEverything" xml:space="preserve"><value>Instant file name search</value></data>
   <data name="InstallDescPowertoys" xml:space="preserve"><value>Extra tools for Windows from Microsoft</value></data>
@@ -1003,12 +990,10 @@
   <data name="InstallDescKeepass" xml:space="preserve"><value>Offline password manager</value></data>
   <data name="InstallDescNotepadpp" xml:space="preserve"><value>Text and code editor</value></data>
   <data name="InstallDescSumatra" xml:space="preserve"><value>Small, fast PDF reader</value></data>
-  <data name="InstallPresetLite" xml:space="preserve"><value>Lite</value></data>
-  <data name="InstallPresetLiteDesc" xml:space="preserve"><value>A browser, a media player and an archiver.</value></data>
   <data name="InstallPresetDev" xml:space="preserve"><value>Developer</value></data>
   <data name="InstallPresetDevDesc" xml:space="preserve"><value>Editor, Git, terminal and runtimes.</value></data>
   <data name="InstallPresetGaming" xml:space="preserve"><value>Gaming</value></data>
-  <data name="InstallPresetGamingDesc" xml:space="preserve"><value>Game stores and voice chat.</value></data>
+  <data name="InstallPresetGamingDesc" xml:space="preserve"><value>Steam, Discord, the Visual C++ and DirectX runtimes, Afterburner and RivaTuner.</value></data>
   <data name="DemoBrowsersSub" xml:space="preserve"><value>Edge, Chrome, Firefox. Cookies and passwords stay</value></data>
   <data name="DemoNoThreats" xml:space="preserve"><value>No threats</value></data>
   <data name="DemoClutterSub" xml:space="preserve"><value>of large and duplicate files</value></data>
@@ -1037,4 +1022,356 @@
   <data name="ModuleInstallerSub" xml:space="preserve"><value>Pick the apps you want and install them in one go.</value></data>
   <data name="Open" xml:space="preserve"><value>Open</value></data>
   <data name="Install" xml:space="preserve"><value>Install</value></data>
+  <data name="BackToTools" xml:space="preserve"><value>Back to My Tools</value></data>
+  <data name="ToolTweaksTitle" xml:space="preserve"><value>Windows settings</value></data>
+  <data name="ToolTweaksDesc" xml:space="preserve"><value>Every Windows setting Clean My Windows can change: taskbar, Start, File Explorer, privacy and more. Each change can be undone.</value></data>
+  <data name="ToolCpuTitle" xml:space="preserve"><value>CPU Parker</value></data>
+  <data name="ToolCpuDesc" xml:space="preserve"><value>See which processor cores Windows has parked, keep them unparked when plugged in, and pick a high-performance power plan.</value></data>
+  <data name="ToolDebloatTitle" xml:space="preserve"><value>Windows 11 layout &amp; debloat</value></data>
+  <data name="ToolDebloatDesc" xml:space="preserve"><value>Presets that apply sets of Windows settings in one go: a classic layout, or a quieter Windows without ads and tips.</value></data>
+  <data name="ToolDnsTitle" xml:space="preserve"><value>DNS &amp; network</value></data>
+  <data name="ToolDnsDesc" xml:space="preserve"><value>See the DNS each network adapter uses, switch to Cloudflare, Google or Quad9, flush DNS or reset the network stack.</value></data>
+  <data name="ToolRepairTitle" xml:space="preserve"><value>System Repair</value></data>
+  <data name="ToolRepairDesc" xml:space="preserve"><value>Run System File Checker and DISM to find and repair damaged Windows files, with their output as it happens.</value></data>
+  <data name="ToolStartupTitle" xml:space="preserve"><value>Startup items</value></data>
+  <data name="ToolStartupDesc" xml:space="preserve"><value>Choose which apps start with Windows. Opens Performance › Optimization.</value></data>
+  <data name="ToolRestoreTitle" xml:space="preserve"><value>Restore point</value></data>
+  <data name="ToolRestoreDesc" xml:space="preserve"><value>Make a System Restore point now, so you can take Windows back to this moment.</value></data>
+  <data name="ToolHostsTitle" xml:space="preserve"><value>Hosts file</value></data>
+  <data name="ToolHostsDesc" xml:space="preserve"><value>View and edit the hosts file: add, remove or switch off entries. Every save can be undone.</value></data>
+  <data name="ToolRegistryTitle" xml:space="preserve"><value>Registry cleaner</value></data>
+  <data name="ToolRegistryDesc" xml:space="preserve"><value>Removes only uninstall entries for programs that are gone and App Paths that point at missing files. A .reg backup is made first.</value></data>
+  <data name="ToolShadowTitle" xml:space="preserve"><value>Shadow copies</value></data>
+  <data name="ToolShadowDesc" xml:space="preserve"><value>See the shadow copies on each drive and delete all but the newest to free space. This can't be undone.</value></data>
+  <data name="ToolAutorunsTitle" xml:space="preserve"><value>Autoruns</value></data>
+  <data name="ToolAutorunsDesc" xml:space="preserve"><value>Microsoft Sysinternals tool that lists everything set to start automatically: services, drivers, scheduled tasks and more.</value></data>
+  <data name="ToolRevoTitle" xml:space="preserve"><value>Revo Uninstaller</value></data>
+  <data name="ToolRevoDesc" xml:space="preserve"><value>Third-party uninstaller that removes programs and looks for files and registry entries they leave behind.</value></data>
+  <data name="ToolInspectorTitle" xml:space="preserve"><value>NVIDIA Profile Inspector</value></data>
+  <data name="ToolInspectorDesc" xml:space="preserve"><value>Community tool that shows and edits NVIDIA driver profile settings, including ones the NVIDIA app doesn't show.</value></data>
+  <data name="ToolParkControlTitle" xml:space="preserve"><value>ParkControl</value></data>
+  <data name="ToolParkControlDesc" xml:space="preserve"><value>Free tool from Bitsum for core parking and power plans. Installs the Bitsum Highest Performance plan.</value></data>
+  <data name="ToolsUnlock" xml:space="preserve"><value>Turn on Expert</value></data>
+  <data name="ToolsLaunch" xml:space="preserve"><value>Launch</value></data>
+  <data name="ToolsExpertLocked" xml:space="preserve"><value>Needs Expert mode.</value></data>
+  <data name="ToolsChecking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="ToolsInstalling" xml:space="preserve"><value>Installing… {0}</value></data>
+  <data name="ToolsNotOffered" xml:space="preserve"><value>Not available on this PC.</value></data>
+  <data name="ToolsInstalled" xml:space="preserve"><value>{0} is installed.</value></data>
+  <data name="ToolsInstallFailed" xml:space="preserve"><value>{0} couldn't be installed.</value></data>
+  <data name="ToolsLaunchFailed" xml:space="preserve"><value>{0} couldn't be opened.</value></data>
+  <data name="ToolsTweakFailed" xml:space="preserve"><value>The setting couldn't be changed. Nothing else was touched.</value></data>
+  <data name="ToolCpuCore" xml:space="preserve"><value>Core {0}</value></data>
+  <data name="ToolCpuParked" xml:space="preserve"><value>Parked</value></data>
+  <data name="ToolCpuActive" xml:space="preserve"><value>Active</value></data>
+  <data name="ToolCpuUnknown" xml:space="preserve"><value>Not reported</value></data>
+  <data name="ToolCpuParkedCount" xml:space="preserve"><value>{0} of {1} cores parked right now</value></data>
+  <data name="ToolCpuMinMax" xml:space="preserve"><value>Plugged in: minimum cores kept awake {0}% · maximum {1}%</value></data>
+  <data name="ToolCpuSliderValue" xml:space="preserve"><value>{0}% of cores always awake</value></data>
+  <data name="ToolCpuNotSupported" xml:space="preserve"><value>This PC's power plan has no core parking settings.</value></data>
+  <data name="ToolCpuSet" xml:space="preserve"><value>Minimum cores when plugged in set to {0}%. You can undo this in Settings › Undo history.</value></data>
+  <data name="ToolCpuSetFailed" xml:space="preserve"><value>Core parking couldn't be changed.</value></data>
+  <data name="ToolCpuDefaultBack" xml:space="preserve"><value>Core parking is back to {0}% when plugged in, as it was before your changes here.</value></data>
+  <data name="ToolCpuUltimateTitle" xml:space="preserve"><value>Ultimate Performance</value></data>
+  <data name="ToolCpuUltimateDesc" xml:space="preserve"><value>Windows' own highest-performance plan. Uses more power; best on desktops.</value></data>
+  <data name="ToolCpuBitsumTitle" xml:space="preserve"><value>Bitsum Highest Performance</value></data>
+  <data name="ToolCpuBitsumDesc" xml:space="preserve"><value>A tuned plan from Bitsum that keeps every core awake.</value></data>
+  <data name="ToolCpuBitsumNeedsParkControl" xml:space="preserve"><value>Needs ParkControl: install it from the card in My Tools.</value></data>
+  <data name="ToolCpuPlanUnavailable" xml:space="preserve"><value>Not available on this PC.</value></data>
+  <data name="ToolCpuPlanInUse" xml:space="preserve"><value>In use</value></data>
+  <data name="ToolCpuPlanNotInUse" xml:space="preserve"><value>Not in use</value></data>
+  <data name="ToolCpuPlanSet" xml:space="preserve"><value>Switched to {0}. You can undo this in Settings › Undo history.</value></data>
+  <data name="ToolCpuTimerReading" xml:space="preserve"><value>Reading the timer…</value></data>
+  <data name="ToolCpuTimer" xml:space="preserve"><value>Timer resolution: {0} ms now (finest {1} ms, coarsest {2} ms).</value></data>
+  <data name="ToolCpuHpetForced" xml:space="preserve"><value>The platform clock (HPET) is forced at startup.</value></data>
+  <data name="ToolCpuHpetDefault" xml:space="preserve"><value>The platform clock is Windows' default.</value></data>
+  <data name="ToolCpuHpetUnknown" xml:space="preserve"><value>Whether the platform clock is forced couldn't be read.</value></data>
+  <data name="ToolCpuHpetExpert" xml:space="preserve"><value>Removing the forced platform clock needs Expert mode.</value></data>
+  <data name="ToolCpuHpetNoTweak" xml:space="preserve"><value>This version can't remove the forced platform clock on this PC.</value></data>
+  <data name="ToolCpuHpetRemoved" xml:space="preserve"><value>The forced platform clock was removed; you can undo this in Settings › Undo history.</value></data>
+  <data name="ToolDebloatClassic" xml:space="preserve"><value>Classic Windows layout</value></data>
+  <data name="ToolDebloatClassicDesc" xml:space="preserve"><value>Classic right-click menu, taskbar on the left, no widgets, chat or task view, and no Bing in Start.</value></data>
+  <data name="ToolDebloatQuiet" xml:space="preserve"><value>Quiet Windows</value></data>
+  <data name="ToolDebloatQuietDesc" xml:space="preserve"><value>Turns off suggestions, ads, tips and promoted apps in Start, Settings, search and the lock screen.</value></data>
+  <data name="ToolDebloatAlreadyOn" xml:space="preserve"><value>Already set</value></data>
+  <data name="ToolDebloatWillChange" xml:space="preserve"><value>Will change</value></data>
+  <data name="ToolDebloatChanged" xml:space="preserve"><value>Changed</value></data>
+  <data name="ToolDebloatFailed" xml:space="preserve"><value>Not changed</value></data>
+  <data name="ToolDebloatUnavailable" xml:space="preserve"><value>Not available on this PC</value></data>
+  <data name="ToolDebloatPick" xml:space="preserve"><value>Pick a preset.</value></data>
+  <data name="ToolDebloatReading" xml:space="preserve"><value>Reading your settings…</value></data>
+  <data name="ToolDebloatNothing" xml:space="preserve"><value>Everything in this preset is already set.</value></data>
+  <data name="ToolDebloatToChange_one" xml:space="preserve"><value>{0} of {1} settings will change.</value></data>
+  <data name="ToolDebloatToChange_other" xml:space="preserve"><value>{0} of {1} settings will change.</value></data>
+  <data name="ToolDebloatApplied_one" xml:space="preserve"><value>Changed {0} setting. Undo it all at once in Settings › Undo history.</value></data>
+  <data name="ToolDebloatApplied_other" xml:space="preserve"><value>Changed {0} settings. Undo them all at once in Settings › Undo history.</value></data>
+  <data name="ToolDebloatSome" xml:space="preserve"><value>Changed {0}; {1} couldn't be changed and stayed as they were.</value></data>
+  <data name="ToolDnsAutomatic" xml:space="preserve"><value>Automatic</value></data>
+  <data name="ToolDnsAutomaticDesc" xml:space="preserve"><value>Whatever your router or network hands out.</value></data>
+  <data name="ToolDnsCloudflare" xml:space="preserve"><value>Cloudflare</value></data>
+  <data name="ToolDnsCloudflareDesc" xml:space="preserve"><value>1.1.1.1 · fast, and promises not to keep your IP address.</value></data>
+  <data name="ToolDnsGoogle" xml:space="preserve"><value>Google</value></data>
+  <data name="ToolDnsGoogleDesc" xml:space="preserve"><value>8.8.8.8 · Google Public DNS.</value></data>
+  <data name="ToolDnsQuad9" xml:space="preserve"><value>Quad9</value></data>
+  <data name="ToolDnsQuad9Desc" xml:space="preserve"><value>9.9.9.9 · blocks known malicious domains.</value></data>
+  <data name="ToolDnsAdapterAuto" xml:space="preserve"><value>Automatic (from the network)</value></data>
+  <data name="ToolDnsNoServers" xml:space="preserve"><value>No DNS servers</value></data>
+  <data name="ToolDnsSet" xml:space="preserve"><value>Every active adapter now uses {0}. You can undo this in Settings › Undo history.</value></data>
+  <data name="ToolDnsSome" xml:space="preserve"><value>Changed {0} adapters; {1} couldn't be changed.</value></data>
+  <data name="ToolDnsFlushed" xml:space="preserve"><value>The DNS cache was flushed.</value></data>
+  <data name="ToolDnsResetDone" xml:space="preserve"><value>The network stack was reset.</value></data>
+  <data name="ToolRepairSfc" xml:space="preserve"><value>System File Checker</value></data>
+  <data name="ToolRepairSfcDesc" xml:space="preserve"><value>Checks every protected Windows file and replaces damaged ones. Takes 10 to 20 minutes.</value></data>
+  <data name="ToolRepairDism" xml:space="preserve"><value>DISM RestoreHealth</value></data>
+  <data name="ToolRepairDismDesc" xml:space="preserve"><value>Repairs the Windows component store that System File Checker copies from. May download files from Windows Update.</value></data>
+  <data name="ToolRepairCleanup" xml:space="preserve"><value>Component cleanup</value></data>
+  <data name="ToolRepairCleanupDesc" xml:space="preserve"><value>Removes superseded versions of Windows components. Updates installed before it can't be uninstalled afterwards.</value></data>
+  <data name="ToolRepairIdle" xml:space="preserve"><value>Pick a repair and press Run.</value></data>
+  <data name="ToolRepairRunning" xml:space="preserve"><value>{0} is running…</value></data>
+  <data name="ToolRepairSucceeded" xml:space="preserve"><value>{0} finished.</value></data>
+  <data name="ToolRepairFailedStatus" xml:space="preserve"><value>{0} didn't finish.</value></data>
+  <data name="ToolRepairCancelled" xml:space="preserve"><value>Stopped.</value></data>
+  <data name="ToolRepairCancelledLine" xml:space="preserve"><value>Stopped by you.</value></data>
+  <data name="ToolRepairFailed" xml:space="preserve"><value>The repair didn't finish. The output above says why.</value></data>
+  <data name="ToolRepairCopied" xml:space="preserve"><value>The output was copied.</value></data>
+  <data name="ToolRestoreNone" xml:space="preserve"><value>No restore point made here yet.</value></data>
+  <data name="ToolRestoreCreated" xml:space="preserve"><value>A restore point was made {0}.</value></data>
+  <data name="ToolRestoreCreatedNow" xml:space="preserve"><value>A restore point was made.</value></data>
+  <data name="ToolRestoreReused" xml:space="preserve"><value>Windows already has a restore point from {0}, so it kept that one (Windows makes at most one a day).</value></data>
+  <data name="ToolRestoreReusedNoDate" xml:space="preserve"><value>Windows already has a recent restore point, so it kept that one.</value></data>
+  <data name="ToolRestoreNotMade" xml:space="preserve"><value>No restore point was made. Check that System Protection is on for drive C:.</value></data>
+  <data name="StartupRemove" xml:space="preserve"><value>Remove</value></data>
+  <data name="StartupPutBack" xml:space="preserve"><value>Put back</value></data>
+  <data name="StartupAdminNote" xml:space="preserve"><value>Needs administrator rights</value></data>
+  <data name="StartupSourceRunOnceUser" xml:space="preserve"><value>Runs once at next sign-in (this account)</value></data>
+  <data name="StartupSourceRunOnceMachine" xml:space="preserve"><value>Runs once at next start (all users)</value></data>
+  <data name="StartupSourceTaskUser" xml:space="preserve"><value>Scheduled task (this account)</value></data>
+  <data name="StartupSourceTaskMachine" xml:space="preserve"><value>Scheduled task (all users or system)</value></data>
+  <data name="HistoryRunOnceRemoved" xml:space="preserve"><value>{0} removed from the run-once list</value></data>
+  <data name="HistoryRunOncePutBack" xml:space="preserve"><value>{0} put back on the run-once list</value></data>
+  <data name="StartupNeedsAdminOther" xml:space="preserve"><value>{0} is set up for every account or runs with full rights, so changing it needs administrator rights. Open Clean My Windows as administrator, or use Task Scheduler.</value></data>
+  <data name="InstallCatTweaking" xml:space="preserve"><value>Tweaking &amp; hardware</value></data>
+  <data name="InstallCatRuntimes" xml:space="preserve"><value>Runtimes &amp; drivers</value></data>
+  <data name="InstallDescAutoruns" xml:space="preserve"><value>Microsoft Sysinternals: every program, service and driver that starts with Windows, and where it is set.</value></data>
+  <data name="InstallDescRevo" xml:space="preserve"><value>Uninstaller that also looks for the files and registry entries an app leaves behind.</value></data>
+  <data name="InstallDescNvidiaInspector" xml:space="preserve"><value>Edits NVIDIA driver profiles, including settings the NVIDIA control panel doesn't show. NVIDIA cards only.</value></data>
+  <data name="InstallDescAfterburner" xml:space="preserve"><value>Graphics card clocks, fan curves and an in-game monitor. Works with most cards, not only MSI's.</value></data>
+  <data name="InstallDescRtss" xml:space="preserve"><value>Frame rate limiter and the on-screen display MSI Afterburner uses.</value></data>
+  <data name="InstallDescCpuz" xml:space="preserve"><value>Processor, motherboard and memory details, including memory timings.</value></data>
+  <data name="InstallDescGpuz" xml:space="preserve"><value>Graphics card model, clocks, sensors and BIOS version.</value></data>
+  <data name="InstallDescHwinfo" xml:space="preserve"><value>Detailed hardware report and live sensors: temperatures, voltages and fan speeds.</value></data>
+  <data name="InstallDescCrystalDiskInfo" xml:space="preserve"><value>Each drive's S.M.A.R.T. health data and temperature.</value></data>
+  <data name="InstallDescDdu" xml:space="preserve"><value>Removes graphics drivers completely before a clean reinstall. Best run in Safe Mode.</value></data>
+  <data name="InstallDescProcessLasso" xml:space="preserve"><value>Sets process priorities and CPU affinity automatically, and keeps them that way.</value></data>
+  <data name="InstallDescParkControl" xml:space="preserve"><value>Bitsum's tool for the power plan's core parking and processor performance settings.</value></data>
+  <data name="InstallDescWinaero" xml:space="preserve"><value>Hundreds of Windows settings in one place, many of them hidden. Each change can be reset.</value></data>
+  <data name="InstallDescExplorerPatcher" xml:space="preserve"><value>Brings back the Windows 10 taskbar and Start menu on Windows 11. It patches Explorer, so a Windows update can break it.</value></data>
+  <data name="InstallDescWindhawk" xml:space="preserve"><value>Installs small community mods for Windows and apps. Read what a mod does before turning it on.</value></data>
+  <data name="InstallDescBattlenet" xml:space="preserve"><value>Blizzard's launcher and store.</value></data>
+  <data name="InstallDescEaApp" xml:space="preserve"><value>Electronic Arts' launcher and store (it replaced Origin).</value></data>
+  <data name="InstallDescUbisoft" xml:space="preserve"><value>Ubisoft's launcher and store.</value></data>
+  <data name="InstallDescGog" xml:space="preserve"><value>GOG's launcher. It can also list games from other stores.</value></data>
+  <data name="InstallDescParsec" xml:space="preserve"><value>Low-latency remote desktop for playing or working on another PC.</value></data>
+  <data name="InstallDescZen" xml:space="preserve"><value>Firefox-based browser with vertical tabs and a minimal layout.</value></data>
+  <data name="InstallDescVivaldi" xml:space="preserve"><value>Chromium-based browser with many tab and layout options.</value></data>
+  <data name="InstallDescNanazip" xml:space="preserve"><value>7-Zip with the Windows 11 context menu built in.</value></data>
+  <data name="InstallDescQbittorrent" xml:space="preserve"><value>Open-source BitTorrent client without ads.</value></data>
+  <data name="InstallDescVcredistX64" xml:space="preserve"><value>Microsoft Visual C++ 2015-2022 runtime (64-bit). Many games need it. There is no official all-in-one; older versions are separate.</value></data>
+  <data name="InstallDescVcredistX86" xml:space="preserve"><value>The same Visual C++ runtime for 32-bit apps and games. 64-bit Windows usually needs both.</value></data>
+  <data name="InstallDescDirectx" xml:space="preserve"><value>Microsoft's DirectX End-User Runtime: the older DirectX 9-11 files some games still need.</value></data>
+  <data name="InstallDescDotnet8" xml:space="preserve"><value>Microsoft .NET Desktop Runtime 8 (long-term support), for Windows apps built on .NET 8.</value></data>
+  <data name="InstallDescDotnet9" xml:space="preserve"><value>Microsoft .NET Desktop Runtime 9, for Windows apps built on .NET 9.</value></data>
+  <data name="InstallPresetEssentials" xml:space="preserve"><value>Essentials</value></data>
+  <data name="InstallPresetEssentialsDesc" xml:space="preserve"><value>A browser, media player, archiver, file search, screenshots and a text editor.</value></data>
+  <data name="InstallPresetTweaking" xml:space="preserve"><value>Tweaking</value></data>
+  <data name="InstallPresetTweakingDesc" xml:space="preserve"><value>Startup and uninstall tools, hardware details and sensors, and PowerToys.</value></data>
+  <data name="ToolHostsNeedAddress" xml:space="preserve"><value>Type an address.</value></data>
+  <data name="ToolHostsBadAddress" xml:space="preserve"><value>Not an IP address (for example 0.0.0.0 or 127.0.0.1).</value></data>
+  <data name="ToolHostsNeedHost" xml:space="preserve"><value>Type a host name.</value></data>
+  <data name="ToolHostsBadHost" xml:space="preserve"><value>Not a host name (letters, digits, hyphens and dots, like ads.example.com).</value></data>
+  <data name="ToolHostsBadComment" xml:space="preserve"><value>The note is too long or spans lines.</value></data>
+  <data name="ToolHostsUnsaved" xml:space="preserve"><value>Unsaved changes.</value></data>
+  <data name="ToolHostsCount_one" xml:space="preserve"><value>{0} entry.</value></data>
+  <data name="ToolHostsCount_other" xml:space="preserve"><value>{0} entries.</value></data>
+  <data name="ToolHostsErrors_one" xml:space="preserve"><value>{0} entry needs fixing before you can save.</value></data>
+  <data name="ToolHostsErrors_other" xml:space="preserve"><value>{0} entries need fixing before you can save.</value></data>
+  <data name="ToolHostsSaved" xml:space="preserve"><value>The hosts file was saved. A copy of the old one was kept, and you can undo this in Settings › Undo history.</value></data>
+  <data name="ToolHostsSaveFailed" xml:space="preserve"><value>The hosts file couldn't be saved. Nothing was changed.</value></data>
+  <data name="ToolRegistryNotScanned" xml:space="preserve"><value>Scan to look for orphaned uninstall entries and broken App Paths.</value></data>
+  <data name="ToolRegistryClean" xml:space="preserve"><value>Nothing to fix: no orphaned uninstall entries or broken App Paths.</value></data>
+  <data name="ToolRegistryFound_one" xml:space="preserve"><value>Found {0} entry, {1} selected.</value></data>
+  <data name="ToolRegistryFound_other" xml:space="preserve"><value>Found {0} entries, {1} selected.</value></data>
+  <data name="ToolRegistryOrphans" xml:space="preserve"><value>Orphaned uninstall entries</value></data>
+  <data name="ToolRegistryOrphansDesc" xml:space="preserve"><value>Listed in Installed apps, but the program and its uninstaller are gone.</value></data>
+  <data name="ToolRegistryAppPaths" xml:space="preserve"><value>Broken App Paths</value></data>
+  <data name="ToolRegistryAppPathsDesc" xml:space="preserve"><value>Shortcuts Windows uses to start programs by name, pointing at files that no longer exist.</value></data>
+  <data name="ToolRegistryFixedBackup" xml:space="preserve"><value>Removed {0} entries ({1} couldn't be removed). Backup: {2}</value></data>
+  <data name="ToolRegistryFixedNoBackup" xml:space="preserve"><value>Removed {0} entries ({1} couldn't be removed).</value></data>
+  <data name="ToolShadowNone" xml:space="preserve"><value>No shadow copies on this PC.</value></data>
+  <data name="ToolShadowCount_one" xml:space="preserve"><value>{0} shadow copy; {1} older than the newest on its drive.</value></data>
+  <data name="ToolShadowCount_other" xml:space="preserve"><value>{0} shadow copies; {1} older than the newest on their drives.</value></data>
+  <data name="ToolShadowDeleted_one" xml:space="preserve"><value>Deleted {0} older shadow copy. The newest on each drive was kept.</value></data>
+  <data name="ToolShadowDeleted_other" xml:space="preserve"><value>Deleted {0} older shadow copies. The newest on each drive was kept.</value></data>
+  <data name="ToolShadowSome" xml:space="preserve"><value>Deleted {0}; {1} couldn't be deleted.</value></data>
+  <data name="InstallerStatusQueued" xml:space="preserve"><value>Waiting</value></data>
+  <data name="InstallerStatusDownloading" xml:space="preserve"><value>Downloading</value></data>
+  <data name="InstallerStatusDownloadingPct" xml:space="preserve"><value>Downloading {0}%</value></data>
+  <data name="InstallerStatusInstalling" xml:space="preserve"><value>Installing</value></data>
+  <data name="InstallerStatusInstalled" xml:space="preserve"><value>Installed</value></data>
+  <data name="InstallerStatusInstalledRestart" xml:space="preserve"><value>Installed, restart to finish</value></data>
+  <data name="InstallerStatusSkipped" xml:space="preserve"><value>Already installed, skipped</value></data>
+  <data name="InstallerStatusFailed" xml:space="preserve"><value>Failed: {0}</value></data>
+  <data name="InstallerStatusCancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="InstallerReasonUnknown" xml:space="preserve"><value>winget reported an error</value></data>
+  <data name="InstallerAll" xml:space="preserve"><value>All</value></data>
+  <data name="InstallerInstallSelected" xml:space="preserve"><value>Install Selected ({0})</value></data>
+  <data name="InstallerNothingSelected" xml:space="preserve"><value>Pick apps to install, or start from a preset.</value></data>
+  <data name="InstallerSelected_one" xml:space="preserve"><value>{0} app selected</value></data>
+  <data name="InstallerSelected_other" xml:space="preserve"><value>{0} apps selected</value></data>
+  <data name="InstallerProgress" xml:space="preserve"><value>Installing {0} of {1}</value></data>
+  <data name="InstallerCancelling" xml:space="preserve"><value>Stopping. A download stops now; an app that is already installing finishes first.</value></data>
+  <data name="InstallerResultInstalled_one" xml:space="preserve"><value>{0} installed</value></data>
+  <data name="InstallerResultInstalled_other" xml:space="preserve"><value>{0} installed</value></data>
+  <data name="InstallerResultSkipped_one" xml:space="preserve"><value>{0} already installed</value></data>
+  <data name="InstallerResultSkipped_other" xml:space="preserve"><value>{0} already installed</value></data>
+  <data name="InstallerResultFailed_one" xml:space="preserve"><value>{0} failed</value></data>
+  <data name="InstallerResultFailed_other" xml:space="preserve"><value>{0} failed</value></data>
+  <data name="InstallerResultCancelled_one" xml:space="preserve"><value>{0} cancelled</value></data>
+  <data name="InstallerResultCancelled_other" xml:space="preserve"><value>{0} cancelled</value></data>
+  <data name="InstallerSearch" xml:space="preserve"><value>Search...</value></data>
+  <data name="InstallerPresets" xml:space="preserve"><value>Presets</value></data>
+  <data name="InstallerUacNote" xml:space="preserve"><value>Apps install silently with winget. Apps that install for every user ask for administrator permission themselves.</value></data>
+  <data name="InstallerUndoNote" xml:space="preserve"><value>Installing can't be undone here. Remove an app again in Applications, Uninstaller.</value></data>
+  <data name="InstallerNoMatches" xml:space="preserve"><value>No apps match your search.</value></data>
+  <data name="InstallerProgressTitle" xml:space="preserve"><value>Installing apps</value></data>
+  <data name="InstallerFinishedTitle" xml:space="preserve"><value>Finished</value></data>
+  <data name="InstallerInstalledBadge" xml:space="preserve"><value>Installed</value></data>
+  <data name="InstallerSelectedA11y" xml:space="preserve"><value>Selected</value></data>
+  <data name="InstallFailDownload" xml:space="preserve"><value>the download failed. Check the internet connection.</value></data>
+  <data name="InstallFailHash" xml:space="preserve"><value>the download didn't match its published checksum, so it wasn't run.</value></data>
+  <data name="InstallFailNoInstaller" xml:space="preserve"><value>there is no installer for this Windows version or processor.</value></data>
+  <data name="InstallFailNotFound" xml:space="preserve"><value>winget couldn't find the package.</value></data>
+  <data name="InstallFailDeclined" xml:space="preserve"><value>the administrator prompt was declined.</value></data>
+  <data name="InstallFailInUse" xml:space="preserve"><value>the app or one of its files is in use. Close it and try again.</value></data>
+  <data name="InstallFailBusy" xml:space="preserve"><value>another installation is running. Try again when it has finished.</value></data>
+  <data name="InstallFailDiskFull" xml:space="preserve"><value>the drive is full.</value></data>
+  <data name="InstallFailNoNetwork" xml:space="preserve"><value>there is no internet connection.</value></data>
+  <data name="InstallFailPolicy" xml:space="preserve"><value>a policy on this PC blocks it.</value></data>
+  <data name="InstallFailUnsupported" xml:space="preserve"><value>the app doesn't support this PC.</value></data>
+  <data name="InstallFailSources" xml:space="preserve"><value>winget's package source couldn't be opened.</value></data>
+  <data name="InstallFailTimeout" xml:space="preserve"><value>it took longer than 30 minutes and was stopped.</value></data>
+  <data name="InstallFailRestart" xml:space="preserve"><value>Windows must restart before this app can be installed.</value></data>
+  <data name="InstallFailCode" xml:space="preserve"><value>the installer stopped with error {0}.</value></data>
+  <data name="ToolSvcHelperTooOld" xml:space="preserve"><value>The Clean My Windows helper on this PC is older than the app and can't do this yet. Reinstall Clean My Windows to update it.</value></data>
+  <data name="ToolSvcExpertOff" xml:space="preserve"><value>Turn on Expert mode in Settings to use this tool.</value></data>
+  <data name="ToolSvcHostsInvalid" xml:space="preserve"><value>A hosts entry isn't valid. Check each address and host name, and keep notes to one line of up to 200 characters.</value></data>
+  <data name="ToolSvcHostsTooMany" xml:space="preserve"><value>The hosts file can hold up to 2,000 entries here.</value></data>
+  <data name="ToolSvcHostsUnreadable" xml:space="preserve"><value>The hosts file couldn't be read.</value></data>
+  <data name="ToolSvcCoreCountersUnavailable" xml:space="preserve"><value>Windows isn't reporting per-core parking right now, so each core's state is unknown.</value></data>
+  <data name="ToolSvcCoreParkingUnsupported" xml:space="preserve"><value>This power plan has no core parking setting.</value></data>
+  <data name="ToolSvcCoreParkingRange" xml:space="preserve"><value>Choose a value from 0 to 100 percent.</value></data>
+  <data name="ToolSvcDnsAutomatic" xml:space="preserve"><value>Automatic (from your network)</value></data>
+  <data name="ToolSvcDnsCloudflare" xml:space="preserve"><value>Cloudflare</value></data>
+  <data name="ToolSvcDnsGoogle" xml:space="preserve"><value>Google Public DNS</value></data>
+  <data name="ToolSvcDnsQuad9" xml:space="preserve"><value>Quad9</value></data>
+  <data name="ToolSvcHistoryDns" xml:space="preserve"><value>DNS set to {0}</value></data>
+  <data name="ToolSvcHistoryDnsDetail_one" xml:space="preserve"><value>{0} network adapter</value></data>
+  <data name="ToolSvcHistoryDnsDetail_other" xml:space="preserve"><value>{0} network adapters</value></data>
+  <data name="ToolSvcHistoryCoreParking" xml:space="preserve"><value>Core parking: {0}% of cores kept unparked</value></data>
+  <data name="ToolSvcHistoryCoreParkingDetail" xml:space="preserve"><value>Active power plan, plugged in</value></data>
+  <data name="ToolSvcHistoryHosts" xml:space="preserve"><value>Hosts file saved</value></data>
+  <data name="ToolSvcHistoryHostsDetail_one" xml:space="preserve"><value>{0} entry</value></data>
+  <data name="ToolSvcHistoryHostsDetail_other" xml:space="preserve"><value>{0} entries</value></data>
+  <data name="ToolSvcHistoryRegistry_one" xml:space="preserve"><value>Registry cleaner: {0} entry removed</value></data>
+  <data name="ToolSvcHistoryRegistry_other" xml:space="preserve"><value>Registry cleaner: {0} entries removed</value></data>
+  <data name="ToolSvcHistoryRegistryDetail" xml:space="preserve"><value>A .reg backup of every removed key was saved first.</value></data>
+  <data name="ToolSvcHistoryShadow_one" xml:space="preserve"><value>Deleted {0} older shadow copy</value></data>
+  <data name="ToolSvcHistoryShadow_other" xml:space="preserve"><value>Deleted {0} older shadow copies</value></data>
+  <data name="ToolSvcHistoryNotUndoable" xml:space="preserve"><value>This can't be undone.</value></data>
+  <data name="ToolSvcHistoryRepair" xml:space="preserve"><value>System Repair: {0}</value></data>
+  <data name="ToolSvcRepairSfc" xml:space="preserve"><value>System file check</value></data>
+  <data name="ToolSvcRepairDism" xml:space="preserve"><value>Repair the Windows image</value></data>
+  <data name="ToolSvcRepairComponentCleanup" xml:space="preserve"><value>Clean up Windows Update leftovers</value></data>
+  <data name="ToolSvcRepairFlushDns" xml:space="preserve"><value>Flush DNS cache</value></data>
+  <data name="ToolSvcRepairResetNetwork" xml:space="preserve"><value>Reset network stack</value></data>
+  <data name="ToolSvcRepairDidntFinish" xml:space="preserve"><value>{0} didn't finish.</value></data>
+  <data name="ToolSvcRegistryScanFirst" xml:space="preserve"><value>Scan the registry again, then pick what to remove.</value></data>
+  <data name="ToolSvcExtAutoruns" xml:space="preserve"><value>Autoruns</value></data>
+  <data name="ToolSvcExtRevo" xml:space="preserve"><value>Revo Uninstaller</value></data>
+  <data name="ToolSvcExtProfileInspector" xml:space="preserve"><value>NVIDIA Profile Inspector</value></data>
+  <data name="ToolSvcExtParkControl" xml:space="preserve"><value>ParkControl</value></data>
+  <data name="ToolSvcExtNotInstalled" xml:space="preserve"><value>{0} isn't installed. Install it from App Installer first.</value></data>
+  <data name="ToolSvcExtLaunchFailed" xml:space="preserve"><value>{0} couldn't be opened.</value></data>
+  <data name="ToolSvcExtUnknown" xml:space="preserve"><value>That tool isn't one Clean My Windows knows.</value></data>
+  <data name="ToolSvcRestorePointFailed" xml:space="preserve"><value>Windows couldn't make a restore point. System Protection may be off for the system drive.</value></data>
+  <data name="ToolsSearch" xml:space="preserve"><value>Search…</value></data>
+  <data name="ToolsNoResults" xml:space="preserve"><value>No tools match “{0}”.</value></data>
+  <data name="ToolsNew" xml:space="preserve"><value>New</value></data>
+  <data name="ToolsApply" xml:space="preserve"><value>Apply</value></data>
+  <data name="ToolsContinue" xml:space="preserve"><value>Continue</value></data>
+  <data name="ToolsExpertStrip" xml:space="preserve"><value>Expert tool. Read each warning before you go on.</value></data>
+  <data name="ToolCpuCoresTitle" xml:space="preserve"><value>Cores</value></data>
+  <data name="ToolCpuUnparkAll" xml:space="preserve"><value>Unpark all cores when plugged in</value></data>
+  <data name="ToolCpuWindowsDefault" xml:space="preserve"><value>Undo my changes</value></data>
+  <data name="ToolCpuWindowsDefaultTip" xml:space="preserve"><value>Puts back the minimum this plan had before the core parking changes made here since Clean My Windows started. Older ones are in Settings › Undo history.</value></data>
+  <data name="ToolCpuMinimum" xml:space="preserve"><value>Minimum cores kept awake when plugged in</value></data>
+  <data name="ToolCpuPlansTitle" xml:space="preserve"><value>Power plans</value></data>
+  <data name="ToolCpuPlansNote" xml:space="preserve"><value>Switching plans is recorded, so Settings › Undo history can put your old plan back.</value></data>
+  <data name="ToolCpuUse" xml:space="preserve"><value>Use</value></data>
+  <data name="ToolCpuTimerTitle" xml:space="preserve"><value>Timer</value></data>
+  <data name="ToolCpuRemoveHpet" xml:space="preserve"><value>Remove forced HPET</value></data>
+  <data name="ToolCpuHpetConfirmTitle" xml:space="preserve"><value>Remove the forced platform clock?</value></data>
+  <data name="ToolCpuHpetConfirmBody" xml:space="preserve"><value>This deletes the useplatformclock boot option so Windows picks its own timer again, which is the default. A restart is needed. A restore point is made first and you can undo this in Settings › Undo history.</value></data>
+  <data name="ToolDebloatApply" xml:space="preserve"><value>Apply preset</value></data>
+  <data name="ToolDebloatNote" xml:space="preserve"><value>Only settings that are off are changed. A restore point is made first, and the whole preset can be undone in one step in Settings › Undo history.</value></data>
+  <data name="ToolDnsAdaptersTitle" xml:space="preserve"><value>Your network adapters</value></data>
+  <data name="ToolDnsNoAdapters" xml:space="preserve"><value>No active network adapters were found.</value></data>
+  <data name="ToolDnsChooseTitle" xml:space="preserve"><value>DNS service</value></data>
+  <data name="ToolDnsChooseNote" xml:space="preserve"><value>Applies to every active network adapter, for IPv4 and IPv6. You can undo it in Settings › Undo history.</value></data>
+  <data name="ToolDnsApply" xml:space="preserve"><value>Use this DNS</value></data>
+  <data name="ToolDnsNetworkTitle" xml:space="preserve"><value>Network</value></data>
+  <data name="ToolDnsNetworkNote" xml:space="preserve"><value>Flush DNS clears names Windows remembers. Reset network stack puts Winsock and TCP/IP back to their defaults; it can't be undone and needs a restart.</value></data>
+  <data name="ToolDnsFlush" xml:space="preserve"><value>Flush DNS</value></data>
+  <data name="ToolDnsReset" xml:space="preserve"><value>Reset network stack</value></data>
+  <data name="ToolDnsResetTitle" xml:space="preserve"><value>Reset the network stack?</value></data>
+  <data name="ToolDnsResetBody" xml:space="preserve"><value>Winsock and TCP/IP go back to Windows' defaults. Your connection drops, VPN and proxy software may need setting up again, and Windows needs a restart. This can't be undone.</value></data>
+  <data name="ToolDnsRestartNotice" xml:space="preserve"><value>Restart Windows to finish.</value></data>
+  <data name="ToolRepairRun" xml:space="preserve"><value>Run</value></data>
+  <data name="ToolRepairCopy" xml:space="preserve"><value>Copy output</value></data>
+  <data name="ToolRepairConsole" xml:space="preserve"><value>Output</value></data>
+  <data name="ToolRepairConsoleEmpty" xml:space="preserve"><value>The tool's output appears here.</value></data>
+  <data name="ToolRestoreIntro" xml:space="preserve"><value>A restore point saves Windows' system files, settings and installed programs as they are now. Your own files aren't touched.</value></data>
+  <data name="ToolRestoreCreate" xml:space="preserve"><value>Create restore point</value></data>
+  <data name="ToolRestoreHowTitle" xml:space="preserve"><value>Going back</value></data>
+  <data name="ToolRestoreHow" xml:space="preserve"><value>To go back, open System Restore (search for “Create a restore point”, then System Restore…) and pick the point by its date.</value></data>
+  <data name="ToolHostsAddress" xml:space="preserve"><value>Address</value></data>
+  <data name="ToolHostsHost" xml:space="preserve"><value>Host name</value></data>
+  <data name="ToolHostsAdd" xml:space="preserve"><value>Add</value></data>
+  <data name="ToolHostsRemove" xml:space="preserve"><value>Remove entry</value></data>
+  <data name="ToolHostsEnabled" xml:space="preserve"><value>{0} on</value></data>
+  <data name="ToolHostsEmpty" xml:space="preserve"><value>The hosts file has no entries.</value></data>
+  <data name="ToolHostsRevert" xml:space="preserve"><value>Revert</value></data>
+  <data name="ToolHostsSave" xml:space="preserve"><value>Save</value></data>
+  <data name="ToolHostsSaveTitle" xml:space="preserve"><value>Save the hosts file?</value></data>
+  <data name="ToolHostsSaveBody" xml:space="preserve"><value>The hosts file is replaced with these entries; comment lines are kept. A copy of the current file is kept, and you can undo this in Settings › Undo history.</value></data>
+  <data name="ToolRegistrySelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="ToolRegistryFix" xml:space="preserve"><value>Fix selected</value></data>
+  <data name="ToolRegistryWarnTitle" xml:space="preserve"><value>Remove these registry entries?</value></data>
+  <data name="ToolRegistryWarnBody" xml:space="preserve"><value>Only the entries below are touched. A .reg backup of every removed key is written first, so you can import it again. Removing a wrong entry can break an uninstaller or a program's start command.</value></data>
+  <data name="ToolRegistryFinalTitle" xml:space="preserve"><value>Remove {0} entries now?</value></data>
+  <data name="ToolRegistryFinalBody" xml:space="preserve"><value>This is the last step. The backup's location is shown when it's done.</value></data>
+  <data name="ToolRegistryRemove" xml:space="preserve"><value>Remove entries</value></data>
+  <data name="ToolShadowNewest" xml:space="preserve"><value>Newest · kept</value></data>
+  <data name="ToolShadowOlder" xml:space="preserve"><value>Older</value></data>
+  <data name="ToolShadowVolume" xml:space="preserve"><value>Drive {0}</value></data>
+  <data name="ToolShadowDelete" xml:space="preserve"><value>Delete all but the newest</value></data>
+  <data name="ToolShadowWarnTitle" xml:space="preserve"><value>Delete older shadow copies?</value></data>
+  <data name="ToolShadowWarnBody" xml:space="preserve"><value>Restore points and Previous Versions stored in these copies are gone for good. The newest copy on each drive is kept. This can't be undone.</value></data>
+  <data name="ToolShadowWarnLine" xml:space="preserve"><value>{0}: {1} older copies</value></data>
+  <data name="ToolShadowFinalTitle" xml:space="preserve"><value>Delete {0} shadow copies now?</value></data>
+  <data name="ToolShadowFinalBody" xml:space="preserve"><value>This is the last step and can't be undone.</value></data>
+  <data name="ToolShadowDeleteNow" xml:space="preserve"><value>Delete now</value></data>
+  <data name="ToolCpuSetAlready" xml:space="preserve"><value>Minimum cores when plugged in is already {0}%, so nothing changed.</value></data>
+  <data name="ToolCpuMinMaxBattery" xml:space="preserve"><value>Plugged in: minimum cores kept awake {0}% · maximum {1}%. On battery: minimum {2}% (not changed here).</value></data>
+  <data name="ToolRepairCantStop" xml:space="preserve"><value>{0} can't be stopped safely once it has started: stopping it part-way could leave Windows worse off. It finishes on its own.</value></data>
 </root>

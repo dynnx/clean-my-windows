@@ -135,5 +135,22 @@
     "source": {
       "repo": "spruce"
     }
+  },
+  {
+    "id": "junk.epic-web-cache",
+    "name": "Epic Games Launcher web cache",
+    "group": "App caches",
+    "description": "Cached store and library pages from the Epic Games Launcher. Games, downloads and your sign-in are not touched.",
+    "risk": "moderate",
+    "paths": [
+      "%LOCALAPPDATA%\\EpicGamesLauncher\\Saved\\webcache*"
+    ],
+    "closesApp": true,
+    "appProcess": "EpicGamesLauncher",
+    "defaultSelected": false,
+    "hold": false,
+    "source": {
+      "repo": "spruce"
+    }
   }
 ]

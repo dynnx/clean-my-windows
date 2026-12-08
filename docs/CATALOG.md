@@ -127,6 +127,21 @@ Undo reinstalls it from the Store. The Store, App Installer, Store purchase app 
   can't hibernate); anything else means "can't tell".
 - Any non-zero exit code is a failure. `timeoutSeconds` defaults to 120; long jobs (SFC, DISM, defrag) set more.
 
+**Saved state.** A command that overwrites something the user may have set saves the old value first and undo reads it
+back, so undo returns the PC to the user's own setup, not to a fixed default. Saved values live under
+`Software\Spruce\Saved<Area>` in the hive of the thing changed, written only when no saved value exists yet (running
+the tweak twice never saves Spruce's own value as "the previous one"), and deleted once undo has put it back:
+
+| Key | Values | Used by |
+|---|---|---|
+| `HKLM\SOFTWARE\Spruce\SavedPower` | `<ALIAS>` = `scheme,ac,dc` per powercfg setting; `BitsumPrevious` = the plan active before (Bitsum's own id when it was already active, so undo leaves it on; nothing saved → undo changes nothing) | `power.*` processor/disk/USB/PCIe items, `power.bitsum-highest-performance` |
+| `HKLM\SOFTWARE\Spruce\SavedNagle` | `{interface guid}` = `TcpAckFrequency,TCPNoDelay` (empty = value was absent) | `gaming.nagle-off` |
+| `HKLM\SOFTWARE\Spruce\SavedBoot` | `useplatformclock` = the value bcdedit showed | `gaming.platform-clock-default` |
+| `HKCU\Software\Spruce\SavedSounds`, `SavedDirectX`, `SavedRegion` | per item | `sound.windows-sounds-off`, the DirectX and region items |
+
+With nothing saved, undo falls back to Windows' default (Balanced plan, the values removed) and says so in the
+description.
+
 ### Presets
 
 `gentle`, `balanced` and `thorough` are vukilis's `fastPresetButton`, `megaPresetButton` and `ultraPresetButton`
@@ -138,6 +153,42 @@ preset. Removed from presets as Expert: `DblDisableUAC`, `DblIPv6`.
 
 Cleanup items in the vukilis presets (`DblDeleteTempFiles`, `DblRecycleBin`, `DblDiskCleanup`) are junk rules here,
 because Smart Care runs Cleanup anyway.
+
+### Gaming and latency suite (2026-12-08)
+
+Group `Gaming` in `gaming.json` (Performance), plus `power.json` and `services.json` items. Every item names its real
+mechanism and says plainly when the effect is small. What was added, and what was left out on purpose:
+
+| Item | Mechanism | Notes |
+|---|---|---|
+| `gaming.nagle-off` (M) | `TcpAckFrequency=1` under `Tcpip\Parameters\Interfaces\{guid}` for each adapter with an address (immediate ACKs on receive only; `TCPNoDelay` isn't honoured by Windows, so it isn't written; Nagle on sends is per socket) | TCP only; most games use UDP. Previous values saved per adapter. |
+| `gaming.platform-clock-default` (E) | `bcdedit /deletevalue {current} useplatformclock` | Only **removes** a forced HPET/platform clock; never sets one. Detect is ON when the value is absent (Windows' default). The old value is saved and `/set` back on undo. Reboot. |
+| `power.bitsum-highest-performance` (M, action) | `powercfg /setactive` on the plan named "Bitsum Highest Performance" (found in `powercfg /list`) | Never installs the plan; exit 3 (skipped) when ParkControl's plan is absent. Undo returns to the saved previous plan. |
+| `services.sysmain-off` (M) | SysMain disabled | Doesn't free memory (prefetched pages are standby cache). Less idle disk reading; slower first launches, mostly on hard disks. |
+| `services.fax-off` (S) | Fax disabled | Overlaps `services.manual` (Fax on demand); listed in the known overlaps. |
+
+Already covered, so not added again: mouse acceleration (`input.mouse-acceleration-off`, Tweaks › Input; REG_SZ
+`0/0/0`, off `1/6/10`), Connected User Experiences and Telemetry (`DiagTrack` in `services.smart` and the privacy
+items), MMCSS `SystemResponsiveness` (`performance.multimedia-responsiveness` writes 10).
+
+Left out:
+
+- **`SystemResponsiveness = 0`.** Microsoft's Multimedia Class Scheduler documentation says values below 10 are
+  clamped to 20, so 0 would reserve *more* time for background work than the 10 we already write. A placebo; the test
+  `Gaming_suite_keeps_its_safety_decisions` keeps every `SystemResponsiveness` at 10 or more.
+- **`GlobalTimerResolutionRequests`** (Windows 11 kernel value). Not in Microsoft's documentation; the documented
+  behaviour (`timeBeginPeriod`, Windows 10 2004+ and 11) is per process. Not added.
+- **Processor idle demote/promote thresholds and `CPMAXCORES=100`.** `CPMAXCORES` is already 100 on Windows' plans
+  and `power.core-parking-off` (`CPMINCORES=100`) already keeps every core unparked, so it would change nothing; the
+  idle thresholds pick C-states, not parking, with no documented benefit. Not added.
+- **Prefetch clearing**: never (rule below). Windows manages Prefetch itself and clearing it makes the next starts slower.
+
+### Built-in apps
+
+Group `Built-in apps` holds vukilis's 32 (`msAppxDebloat.json`) plus our own: Maps, Movies & TV and Teams (personal,
+the retired Windows 11 Chat app: no Store listing, so it says it can't be reinstalled). Xbox **services**
+(`XblAuthManager`, `XboxNetApiSvc`, Gaming Services) are never disabled: games sign in and save through them. Xbox
+Identity Provider stays a Moderate opt-in item that says games may not sign in without it.
 
 ## Junk rules
 
@@ -178,9 +229,15 @@ Hard rules, checked by the tests:
 - Browser rules list **only** cache folders: `Cache`, `Code Cache`, `GPUCache`, `Service Worker\CacheStorage`
   (Chromium) and `cache2` (Firefox). Never cookies, history, `Login Data`, `Web Data`, Local Storage, IndexedDB,
   sessions, bookmarks or preferences.
-- No rule touches Documents, Desktop, Pictures, OneDrive or Prefetch.
+- No rule touches Documents, Desktop, Pictures, OneDrive or Prefetch. No command clears Prefetch either.
 - Every rule sets `hold` (`true` or `false`), only `files` rules are held, `junk.spotify-cache` is held, and
   `junk.memory-dump` and `junk.windows-update-downloads` are not.
+
+Game launcher caches: `junk.steam-web-cache` (`%LOCALAPPDATA%\Steam\htmlcache`), `junk.epic-web-cache`
+(`%LOCALAPPDATA%\EpicGamesLauncher\Saved\webcache*`, the folder Epic's own support says to delete), `junk.discord-cache`
+(`Cache`, `Code Cache`, `GPUCache`). Not added: Steam's `appcache\httpcache` lives in the Steam install folder under
+Program Files, which cleanup never touches (PathGuard); Battle.net and EA app folders mix caches with settings and
+login state, so they don't qualify as pure caches.
 
 ## shortcuts.json
 
