@@ -1,4 +1,4 @@
-// Run: (cd mockup && python3 -m http.server 18431 --bind 127.0.0.1) in one shell, then
+// Run: python3 -m http.server 18431 --bind 127.0.0.1 from the REPO ROOT in one shell (icons come from ../assets), then
 //   node mockup/tests/qa.js <outDir>
 // Needs playwright-core (npm i -D playwright-core, or set PLAYWRIGHT_CORE to its folder) and Chrome (set CHROME
 // to its executable if it isn't in the default macOS place).
@@ -15,10 +15,10 @@ const { chromium } = (() => {
 const fs = require('fs');
 const OUT = process.argv[2] || __dirname + '/qa';
 const PHASES = (process.argv[3] || 'modules,chrome,holiday,rm,small,leak,file').split(',');
-const BASE = process.env.BASE || 'http://127.0.0.1:18431/index.html';
+const BASE = process.env.BASE || 'http://127.0.0.1:18431/mockup/index.html';
 fs.mkdirSync(OUT, { recursive: true });
-// lens = My Clutter's Space Lens tab (#lens still opens it); tweaks opens from a My Tools card.
-const MODS = ['smart', 'cleanup', 'protection', 'performance', 'applications', 'clutter', 'lens', 'tweaks', 'tools', 'installer'];
+// brief 2: Space Lens is a sidebar page again; My Activity is a bottom utility; tweaks opens from a My Tools card.
+const MODS = ['smart', 'cleanup', 'protection', 'performance', 'applications', 'clutter', 'lens', 'tweaks', 'tools', 'installer', 'activity'];
 const errs = [], lint = [], external = [];
 let shotN = 0;
 
@@ -40,7 +40,7 @@ const LINT = () => {
   // a modal sheet covers the window: only its own text counts. Floating layers (toasts, popovers) sit over the page by
   // design, so they are not compared with what is under them.
   const modal = win.querySelector('#sheetHost .sheet');
-  const FLOAT = '.toasts,#popLayer,#sheetHost';
+  const FLOAT = '.toasts,#popLayer,#sheetHost,.gp-bar'; // .gp-bar: App Installer's floating capsule sits over the grid by design
   win.querySelectorAll('*').forEach(el => {
     if (el.closest('svg') || el.closest('canvas')) return;
     if (modal && !el.closest('#sheetHost')) return;
@@ -173,11 +173,11 @@ async function walkTools(p) {
   await open(p, 'holiday=off', 'tools');
   await p.evaluate(() => S.store.set('prefs', Object.assign({}, S.store.get('prefs', {}), { expert: false })));
   await snap(p, 'tools-grid');
-  // the App's 14 cards (the timer lives in CPU Parker), New on CPU Parker, layout & debloat and DNS
+  // the App's 15 cards (the timer lives in CPU Parker), New on CPU Parker, layout & debloat, DNS and the drive card
   { const g = await p.evaluate(() => ({ ids: [...document.querySelectorAll('#screen .gc')].map(c => c.dataset.id), news: [...document.querySelectorAll('#screen .gc')].filter(c => /New/.test(c.querySelector('.gc-top').textContent)).map(c => c.dataset.id),
       cols: getComputedStyle(document.querySelector('#screen .gp-grid')).gridTemplateColumns.split(' ').length }));
-    if (g.ids.length !== 14 || g.ids.includes('timer')) errs.push('[tools] cards = ' + g.ids.join(','));
-    if (g.news.join(',') !== 'cpu,layout,dns') errs.push('[tools] New pills on ' + g.news.join(','));
+    if (g.ids.length !== 15 || g.ids.includes('timer')) errs.push('[tools] cards = ' + g.ids.join(','));
+    if (g.news.join(',') !== 'cpu,layout,dns,drive') errs.push('[tools] New pills on ' + g.news.join(','));
     if (g.cols < 1 || g.cols > 3) errs.push('[tools] grid columns = ' + g.cols); }
   await p.evaluate(() => { const s = document.querySelector('#screen .gp-scroll'); s.scrollTop = s.scrollHeight; }); await wait(p, 300); await snap(p, 'tools-grid-end');
   await p.fill('#screen .gp-search input', 'dns'); await wait(p, 300); await snap(p, 'tools-search');
@@ -192,7 +192,7 @@ async function walkTools(p) {
   // an expert panel with Expert mode off
   await p.evaluate(() => S.screenDef('tools')._open('registry')); await wait(p, 500); await snap(p, 'tools-registry-expert-off');
   await p.evaluate(() => S.store.set('prefs', Object.assign({}, S.store.get('prefs', {}), { expert: true })));
-  for (const id of ['cpu', 'layout', 'dns', 'restore', 'hosts', 'registry', 'shadow']) {
+  for (const id of ['cpu', 'layout', 'dns', 'drive', 'restore', 'hosts', 'registry', 'shadow']) {
     await p.evaluate(id => S.screenDef('tools')._open(id), id); await wait(p, 900); await snap(p, `tools-panel-${id}`);
   }
   await p.evaluate(() => S.screenDef('tools')._open('cpu')); await wait(p, 500);
@@ -224,7 +224,7 @@ async function walkInstaller(p) {
   await p.evaluate(() => document.querySelector('#screen .gp-chip[data-id="all"]').click()); await wait(p, 300);
   await p.fill('#screen .gp-search input', 'fire'); await wait(p, 300); await snap(p, 'installer-search');
   await p.fill('#screen .gp-search input', ''); await wait(p, 300);
-  for (const id of ['Guru3D.Afterburner', 'REALiX.HWiNFO', 'CPUID.CPU-Z', 'Discord.Discord']) await p.evaluate(id => document.querySelector(`#screen .gc[data-id="${id}"]`).click(), id);
+  for (const id of ['c-afterburner', 'c-hwinfo', 'c-cpuz', 'c-discord']) await p.evaluate(id => document.querySelector(`#screen .gc[data-id="${id}"]`).click(), id);
   await wait(p, 500); await snap(p, 'installer-selected');
   const label = await p.evaluate(() => document.querySelector('#screen .gp-bar-go').textContent);
   if (label !== 'Install Selected (4)') errs.push('[installer] bar label = ' + label);
@@ -243,15 +243,31 @@ async function walkInstaller(p) {
   if (!/^Install Selected \([1-9]/.test(await p.evaluate(() => document.querySelector('#screen .gp-bar-go').textContent))) errs.push('[installer] preset selected nothing');
 }
 
+async function walkActivity(p) {
+  p._mod = 'activity';
+  await open(p, 'holiday=off', 'activity');
+  await snap(p, 'activity');
+  const n = await p.evaluate(() => ({ recs: document.querySelectorAll('#screen .act-rec').length, runs: document.querySelectorAll('#screen .act-run').length }));
+  if (!n.recs || !n.runs) errs.push('[activity] recommendations/history = ' + JSON.stringify(n));
+  await p.evaluate(() => document.querySelector('#screen .act-exp').click()); await wait(p, 300);
+  await p.evaluate(() => { const s = document.querySelector('#screen .gp-scroll'); s.scrollTop = s.scrollHeight; }); await wait(p, 300); await snap(p, 'activity-history');
+  await p.evaluate(() => document.querySelector('#screen .act-undo:not([disabled])').click()); await wait(p, 1400); await snap(p, 'activity-undone');
+  await p.fill('#screen .gp-search input', 'zzz'); await wait(p, 300); await snap(p, 'activity-search-empty');
+  await p.fill('#screen .gp-search input', ''); await wait(p, 300);
+  await p.evaluate(() => document.querySelector('#screen .act-rec .gc-btn').click()); await wait(p, 600);
+  if (await p.evaluate(() => S.current) === 'activity') errs.push('[activity] recommendation button did not open its module');
+}
+
 async function walkModule(p, id, tag, q) {
   if (id === 'tweaks') return walkTweaks(p, tag, q);
   if (id === 'tools') return tag ? null : walkTools(p);
   if (id === 'installer') return tag ? null : walkInstaller(p);
+  if (id === 'activity') return tag ? null : walkActivity(p);
   p._mod = id;
   await open(p, q, id);
   await snap(p, `${id}-${tag}landing`);
   if (tag) { /* holiday subset */ }
-  if (id !== 'lens') await toolbarTools(p, id + '-' + tag); // lens is itself My Clutter's second tab
+  await toolbarTools(p, id + '-' + tag);
   await clickOrb(p); await wait(p, 1300);
   await snap(p, `${id}-${tag}scanning`);
   await waitState(p, 'results'); await wait(p, 1400);
@@ -311,7 +327,7 @@ async function module_specific(p, id) {
   const b = await chromium.launch({ headless: true, executablePath: process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
   const mk = async (vp, extra = {}) => {
     const ctx = await b.newContext(Object.assign({ viewport: vp, deviceScaleFactor: 1.5 }, extra));
-    await ctx.route('**/*', r => { const u = r.request().url(); if (u.startsWith(BASE.replace(/index\.html.*$/, '')) || u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('file:')) return r.continue(); external.push(u); return r.abort(); });
+    await ctx.route('**/*', r => { const u = r.request().url(); if (u.startsWith(new URL(BASE).origin + '/') || u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('file:')) return r.continue(); external.push(u); return r.abort(); });
     await ctx.addInitScript(() => {
       const live = new Set(); window.__live = live;
       const si = window.setInterval, ci = window.clearInterval;
@@ -339,7 +355,7 @@ async function module_specific(p, id) {
     for (const s of ['general', 'appearance', 'schedule', 'undo', 'ignore', 'about']) {
       await p.evaluate(s => S.openSettings(s), s); await wait(p, 700); await snap(p, `settings-${s}`); await closeTop(p);
     }
-    await p.evaluate(() => document.getElementById('recoBtn').click()); await wait(p, 500); await snap(p, 'recommendations'); await closeTop(p);
+    await p.evaluate(() => document.querySelector('#screen .fl-cfg').click()); await wait(p, 600); await snap(p, 'configure-scan'); await closeTop(p);
     await p.evaluate(() => document.getElementById('holBtn').click()); await wait(p, 400); await snap(p, 'holiday-menu'); await closeTop(p);
     await p.evaluate(() => document.getElementById('trayBtn').click()); await wait(p, 900); await snap(p, 'tray'); await closeTop(p);
     await p.evaluate(() => { S.ui.toast('3 history entries cleared.', { kind: 'ok', action: { label: 'Undo', onClick() {} } }); S.ui.toast('Restart to finish 2 changes.', { kind: 'info' }); S.ui.toast('Defender real-time protection is off.', { kind: 'warn' }); });
@@ -363,7 +379,7 @@ async function module_specific(p, id) {
   if (PHASES.includes('holiday')) {
     const { ctx, p } = await mk(VP);
     for (const id of ['smart', 'cleanup', 'protection']) { try { await walkModule(p, id, 'hol-', 'holiday=on'); } catch (e) { errs.push(`[hol ${id}] threw ${e.message.split('\n')[0]}`); } }
-    for (const id of ['performance', 'applications', 'clutter', 'lens', 'tweaks', 'tools', 'installer']) { p._mod = id; await open(p, 'holiday=on', id); await p.evaluate(() => S.snowcaps && S.snowcaps.fill()); await wait(p, 600); await snap(p, `${id}-hol-landing`); }
+    for (const id of ['performance', 'applications', 'clutter', 'lens', 'tweaks', 'tools', 'installer', 'activity']) { p._mod = id; await open(p, 'holiday=on', id); await p.evaluate(() => S.snowcaps && S.snowcaps.fill()); await wait(p, 600); await snap(p, `${id}-hol-landing`); }
     p._mod = 'chrome'; await p.evaluate(() => document.getElementById('trayBtn').click()); await wait(p, 900); await snap(p, 'hol-tray'); await closeTop(p);
     await ctx.close();
   }
@@ -385,7 +401,7 @@ async function module_specific(p, id) {
     const { ctx, p } = await mk({ width: 1000, height: 700 });
     p._mod = 'small';
     await open(p, 'holiday=off', 'smart');
-    const g = await p.evaluate(() => { const w = document.getElementById('win').getBoundingClientRect(); const t = document.getElementById('taskbar').getBoundingClientRect(); return { scale: S._scale, w: [w.left, w.top, w.right, w.bottom], vw: innerWidth, vh: innerHeight, tb: t.top }; });
+    const g = await p.evaluate(() => { const w = document.getElementById('win').getBoundingClientRect(); const t = document.getElementById('taskbar').getBoundingClientRect(); return { scale: S._scale, w: [w.left, w.top, w.right, w.bottom], vw: innerWidth, vh: innerHeight, tb: document.body.classList.contains('fill') ? innerHeight : t.top }; });
     if (g.w[0] < 0 || g.w[2] > g.vw || g.w[1] < 0 || g.w[3] > g.tb + 1) errs.push('small viewport: window not fitted ' + JSON.stringify(g));
     await snap(p, 'small-smart-landing');
     await clickOrb(p); await waitState(p, 'results'); await wait(p, 1200); await snap(p, 'small-smart-results');

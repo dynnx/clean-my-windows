@@ -42,14 +42,15 @@ Program.cs             entry point, single instance (AppInstance key "Spruce.Mai
 Infrastructure/        Binder, RowFactory, Ui (fonts, colours, pills, cards, badges, tiles), Icons (line icons),
                        Motion (Composition animations), Loc (strings), MediaSoundService (sounds),
                        WindowsQuiet (full-screen / quiet-time state for the sounds)
-Controls/              Backdrop (layered gradient field + title-bar stars, cross-fade), ArtView, ScanButton,
+Controls/              Backdrop (the owner's per-tab CSS gradient, DESIGN.md §3, cross-fade), ArtView, ScanButton,
                        ModuleFlowControl (landing → scanning → results → review → running → done),
-                       ResultCardView, ReviewPane, Holiday (snow, confetti, lights, snow caps), small controls
+                       ResultCardView, ReviewPane, ConfigureScan (the landing pill + sheet), Holiday (snow, confetti, lights, snow caps), small controls
 Shell/                 MainWindow, Sidebar, SheetHost (modal sheets + confirmations), SettingsSheet,
                        OnboardingSheet (welcome + holiday greeting)
 Pages/                 one page per module: Smart Care, Cleanup, Protection, Performance, Applications,
-                       My Clutter (hosts Space Lens, the Win2D sunburst, as its last tab), My Tools (grid; its Tweaks
-                       card opens the Tweaks page, which has "‹ My Tools" on its landing), App Installer (grid)
+                       My Clutter, Space Lens (its own page, the Win2D sunburst), App Installer (grid), My Tools (grid;
+                       its Tweaks card opens the Tweaks page, which has "‹ My Tools" on its landing), My Activity
+                       (grid: undo history, recommendations, cleanups on hold)
 Tray/                  TrayHost (notification-area icon + menu), TrayFlyout (live tiles window), AppNotifier (Windows
                        App SDK notifications with buttons), WindowsStartup (sign-in Run value), ScheduledCareTask
                        (the per-user Task Scheduler task)
@@ -127,7 +128,7 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
 
 - Custom title bar: content extends into a 48 px tall title bar; caption buttons are transparent with white glyphs.
 - 1100 × 720 at 100 % (scaled by DPI, kept inside the work area), minimum 960 × 640, centred.
-- Layers, back to front: gradient backdrop, sidebar (232 px, in-app acrylic tinted by the module colour) and page,
+- Layers, back to front: gradient backdrop, sidebar (220 px, no panel of its own, a 1 px white 8% divider; DESIGN.md §2) and page,
   string of lights, snow, confetti, toasts, sheets.
 - The string of lights hangs in the title bar between the sidebar's right edge and the caption buttons (right
   margin = `AppWindow.TitleBar.RightInset` + 8 px, 146 px until it is known), so it never runs under min / max /
@@ -136,11 +137,18 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
   sidebar header but never take a click or the title-bar drag.
 - Pages are built the first time they are shown and then kept; switching modules slides the new page in.
 - Closing the window hides it to the tray (a one-time notification says so). Tray menu → Quit exits.
-- Keyboard: Ctrl+1 … Ctrl+8 pick a sidebar module (Smart Care, Cleanup, Protection, Performance, Applications,
-  My Clutter, My Tools, App Installer), Ctrl+, opens Settings, Esc closes the top sheet.
-- Navigation: Space Lens and Tweaks have no sidebar row. `GoTo(Lens, sub)` (recommendations, tray tiles, history,
-  `--page lens`) opens My Clutter on its Space Lens tab; `GoTo(Tweaks)` (the My Tools card, `--page tweaks`) shows
-  the Tweaks page with My Tools lit and the My Tools colours; its "‹ My Tools" pill runs `BackToToolsCommand`.
+- Sidebar (brief 2, `ModuleCatalog.SidebarMain` / `SidebarBottom`): Smart Care, Cleanup, Protection, Performance,
+  Applications, My Clutter, Space Lens, App Installer; a gap; My Tools and My Activity (the recommendation count
+  as its badge); the settings gear bottom left.
+- Keyboard: Ctrl+1 … Ctrl+9 and Ctrl+0 pick the ten sidebar rows in that order (number pad too), Ctrl+, opens
+  Settings, Esc closes the top sheet.
+- Navigation: Space Lens is its own page again (`GoTo(Lens)`, `--page lens`). Tweaks has no sidebar row:
+  `GoTo(Tweaks)` (the My Tools card, `--page tweaks`) shows the Tweaks page with My Tools lit and the My Tools
+  gradient; its "‹ My Tools" pill runs `BackToToolsCommand`. The done screen's "Undo history" pill opens My Activity.
+- Configure Scan: on Smart Care, Cleanup, Protection, Performance, Applications and My Clutter the landing has a
+  frosted "Configure Scan" pill under the feature rows. Its sheet lists the scan's parts (`ModuleCatalog.ScanParts`,
+  keyed like the result cards) as round check boxes; Save (at least one ticked) stores the parts left out in
+  `AppSettings.ScanExclusions`, and the scan honours it (docs/PRESENTATION.md, Configure Scan).
 
 ### Motion, holiday and sound
 
@@ -168,25 +176,27 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
   delays run at 60 %. The tour never joins or redirects to a running Clean My Windows (no single-instance check).
 - The window content is laid out at exactly 1100 × 720 (inside a Canvas, so a smaller screen such as the CI runner's
   1024 × 768 does not shrink it).
-- Order (`TourPlan.Modules`): every sidebar module in order, with Tweaks right after My Tools (smart, cleanup,
-  protection, performance, applications, clutter, tools, tweaks, installer). Flow modules have `landing`, `scanning`
-  (mid-scan), `results`, `review` (the review pane; My Clutter's Large & old tab) and `done` for Smart Care and
-  Cleanup. My Clutter adds `lens`: its Space Lens tab with the scanned sunburst and two folders ticked. My Tools has
+- Order (`TourPlan.Modules`): smart, cleanup, protection, performance, applications, clutter, lens, installer,
+  tools, tweaks, activity. Flow modules have `landing`, `scanning` (mid-scan), `results`, `review` (the review pane;
+  My Clutter's Large & old tab) and `done` for Smart Care and Cleanup. Space Lens has `landing`, `scanning`,
+  `results` (the scanned sunburst) and `review` (two folders ticked, the remove confirmation open). My Tools has
   `landing` (the grid) and `tool` (the CPU core parking tool open, `ToolsViewModel.OpenTool("cpu-parker")`); App
   Installer has `landing` and `selected` (three apps ticked with `InstallerViewModel.Toggle`; nothing installs).
   Tweaks has five: `landing`, `scanning` (reading every setting), `results` (the recommended changes, one card per
   area), `review` (its own two-column review with the staged changes) and `done` (those changes applied to the demo
-  data). Then the shell shots (`TourPlan.ShellShots`): `recommendations-list`, the sidebar's Recommendations flyout
-  painted over the window, and `helper-missing`, the "Showing example data" strip the tour otherwise hides. Then Settings (`general`, `appearance`, `schedule`, `undo`, `about`), each onboarding
-  page, and the tray flyout when the session can show it. 47 shots are required; the tray flyout is extra.
+  data). My Activity has `landing` (the page after the demo runs above, so its history and hold are filled). Then
+  the shell shots (`TourPlan.ShellShots`): `helper-missing`, the "Showing example data" strip the tour otherwise
+  hides, and `configure-smart`, Smart Care's Configure Scan sheet (cancelled after the shot). Then Settings
+  (`general`, `appearance`, `schedule`, `undo`, `about`), each onboarding page, and the tray flyout when the session
+  can show it. 51 shots are required; the tray flyout is extra.
 - Files: `<outDir>/<nn>-<module>-<state>.png`, e.g. `07-cleanup-scanning.png`, plus `tour.txt` (the list, any
   failures, the exit code). Each step and failure also goes to `%LocalAppData%\Clean My Windows\logs\app.log`.
 - Capture: `RenderTargetBitmap` of the window's root element. The snow and confetti are Win2D swap chains, which
   `RenderTargetBitmap` cannot see, so `TourCapture` paints their current frame on top with Win2D before the PNG is
   encoded (`BitmapEncoder`). The backdrop keeps a plain XAML gradient under its Composition sprite so the module
   colour is in the shot even if hand-in visuals are not rendered. The tray flyout's Mica is replaced by a solid
-  #202124. Popups (the Recommendations flyout) are outside the root's tree: each is rendered on its own and painted
-  at its place on a solid #2C2C30 plate.
+  #202124. Popups are outside the root's tree: each is rendered on its own and painted at its place on a solid
+  #2C2C30 plate.
 - Waits are on view-model state (scan progress ≥ 35 %, `Results`, `Review`, `Done`, sheet open …) with 15 s / 60 s
   timeouts; short fixed pauses only let slide-ins and art loads finish.
 - Exit code: 0 when every required shot was saved; 1 when any step threw or timed out (the tour carries on with the
@@ -215,7 +225,7 @@ CI (`.github/workflows/windows.yml`, on every push and on demand) runs the Core,
 tests, builds the helper, publishes the app for win-x64, checks the publish folder, runs a 15-second `--demo`
 start with a desktop screenshot (`shots/demo-start.png`), then the screenshot tour twice (`--holiday off` into
 `shots/normal`, `--holiday on` into `shots/holiday`, 4 minutes each; the job fails on a non-zero exit or fewer
-than 46 PNGs). `shots/` is uploaded as `Spruce-screenshots`, the publish folder as `Spruce-win-x64`.
+than 51 PNGs). `shots/` is uploaded as `Spruce-screenshots`, the publish folder as `Spruce-win-x64`.
 
 ## Localisation
 

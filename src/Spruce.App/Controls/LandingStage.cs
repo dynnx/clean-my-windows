@@ -11,8 +11,8 @@ namespace Spruce.App.Controls;
 
 /// <summary>
 /// A module screen's stage, shared by the standard module flow (<see cref="ModuleFlowControl"/>) and Space Lens: the
-/// landing (CleanMyMac 2024 layout: tilting art on the left, big title, sentence and three feature rows on the right,
-/// the round button half out of the bottom edge) and the one-column arrangement used while scanning and after.
+/// landing (brief 2: tilting art on the left; big title, sentence, three feature badges and Configure Scan on the
+/// right; the 86 px round button floating wholly on screen at the bottom centre) and the one-column arrangement used while scanning and after.
 /// It builds the shared parts — the art, the <see cref="LandingBlock"/>, the column title and sentence, the round
 /// <see cref="ScanButton"/> and the path ticker — and lays them out with <see cref="FlowLayout"/>, the soft light
 /// behind the art, the art inside a Viewbox (so it scales with the room) and a 3D tilt card (<see cref="ArtTilt"/>),
@@ -67,7 +67,7 @@ public sealed partial class LandingStage : Grid
         Art.AttachSheen(Tilt.Properties);
         Tilt.Parallax(Glow, -14);
 
-        // The round button sits partly below the bottom edge on the landing: clip to the content area.
+        // The button's halo may fade past the bottom edge: clip to the content area.
         SizeChanged += (_, e) => Clip = new RectangleGeometry { Rect = new Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
         PointerMoved += OnPointerMoved;
         PointerExited += (_, _) => Tilt.Rest();

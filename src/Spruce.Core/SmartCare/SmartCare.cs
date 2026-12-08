@@ -103,7 +103,7 @@ public sealed class SmartCareOrchestrator(IEnumerable<ISmartCareScanner> scanner
         var scanners = new ISmartCareScanner[]
         {
             new CleanupScanner(new JunkScanner(sys.Core.Files, sys.RunningApps, sys.RecycleBin, clock,
-                JunkHandlers.CreateDefault(sys.Core, sys.RecycleBin, probe), probe), catalog.Junk),
+                JunkHandlers.CreateDefault(sys.Core, sys.RecycleBin, probe), probe), catalog.Junk.Where(r => r.Risk != Risk.Expert).ToList()),
             new ProtectionScanner(sys.Defender),
             new PerformanceScanner(sys.Startup, sys.Machine),
             new ApplicationsScanner(sys.Winget),
@@ -122,6 +122,8 @@ public sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
 
 // ── standard scanners ──
 
+/// <summary>Smart Care's junk part. <see cref="SmartCareOrchestrator.CreateDefault"/> leaves Expert rules (Prefetch) out:
+/// Smart Care never cleans them.</summary>
 public sealed class CleanupScanner(JunkScanner scanner, IReadOnlyList<JunkRule> rules) : ISmartCareScanner
 {
     public Module Module => Module.Cleanup;

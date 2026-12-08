@@ -114,6 +114,24 @@
     }
   },
   {
+    "id": "junk.prefetch",
+    "name": "Prefetch files",
+    "group": "System junk",
+    "description": "The .pf files Windows keeps in the Prefetch folder to start apps faster. Windows rebuilds them by itself, so the next starts of Windows and your apps can be slower until it has. Layout.ini and the ReadyBoot folder are never touched. Expert only, never ticked for you, and not part of Smart Care.",
+    "risk": "expert",
+    "paths": [
+      "%SystemRoot%\\Prefetch"
+    ],
+    "pattern": "*.pf",
+    "recursive": false,
+    "needsAdmin": true,
+    "defaultSelected": false,
+    "hold": false,
+    "source": {
+      "repo": "spruce"
+    }
+  },
+  {
     "id": "junk.thumbnail-cache",
     "name": "Thumbnail cache",
     "group": "System junk",

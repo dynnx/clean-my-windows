@@ -17,8 +17,8 @@ using Windows.System;
 namespace Spruce.App.Shell;
 
 /// <summary>
-/// The one main window (DESIGN.md §1, §2): custom 48 px title bar over the gradient (drag area, then the demo note and
-/// the small round tools left of the caption buttons), the 232 px sidebar, the module page, and the overlays —
+/// The one main window (DESIGN.md §1, §2): custom 48 px title bar over the gradient (drag area, then the small round
+/// sound/snow tools left of the caption buttons), the 220 px sidebar (with the settings gear bottom left), the module page, and the overlays —
 /// string of lights, snow, confetti, toasts and sheets.
 /// Closing hides to the tray (or quits, Settings › General); the tray's Quit really closes (Quit → App.Quit → CloseForReal).
 /// It is the <see cref="IShellUi"/> that pages, controls and the tray are given.
@@ -29,7 +29,7 @@ namespace Spruce.App.Shell;
 public sealed partial class MainWindow : Window, IShellUi
 {
     private const int DesignWidth = 1100, DesignHeight = 720, MinWidth = 960, MinHeight = 640;
-    private const double SidebarWidth = 232;
+    private const double SidebarWidth = Sidebar.SidebarWidth;
     /// <summary>Width kept clear for the caption buttons until AppWindow.TitleBar reports its real inset (3 × 46 px + a gap).</summary>
     private const double CaptionFallback = 146;
 
@@ -45,7 +45,7 @@ public sealed partial class MainWindow : Window, IShellUi
     private readonly LightsStrip _lights = new() { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Stretch, IsHitTestVisible = false, Visibility = Visibility.Collapsed, Margin = new Thickness(SidebarWidth, 0, CaptionFallback, 0) };
     private readonly SnowLayer _snow = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     private readonly Confetti _confetti = new() { IsHitTestVisible = false };
-    private readonly ToastHost _toast = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(232, 0, 0, 28) };
+    private readonly ToastHost _toast = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(SidebarWidth, 0, 0, 28) };
     private readonly ErrorBar _errorBar = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(24, 6, 24, 0) };
     private readonly SheetHost _sheets;
     private readonly Grid _titleBar = Ui.Columns(Ui.Star(), Ui.Auto, Ui.Px(CaptionFallback));
@@ -315,13 +315,14 @@ public sealed partial class MainWindow : Window, IShellUi
     private void SetUpKeyboard()
     {
         _root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        // Ctrl+1 … Ctrl+9, Ctrl+0 follow the ten sidebar rows (and the number pad's digits).
         int i = 0;
-        foreach (var m in _shell.Modules.Take(9))
+        foreach (var m in _shell.Modules.Take(10))
         {
             var id = m.Id;
-            var key = VirtualKey.Number1 + i++;
-            Add(key, VirtualKeyModifiers.Control, () => _shell.SelectModuleCommand.Execute(id));
-            Add(VirtualKey.NumberPad1 + (i - 1), VirtualKeyModifiers.Control, () => _shell.SelectModuleCommand.Execute(id));
+            int digit = ++i % 10;
+            Add(VirtualKey.Number0 + digit, VirtualKeyModifiers.Control, () => _shell.SelectModuleCommand.Execute(id));
+            Add(VirtualKey.NumberPad0 + digit, VirtualKeyModifiers.Control, () => _shell.SelectModuleCommand.Execute(id));
         }
         Add((VirtualKey)188, VirtualKeyModifiers.Control, () => _shell.OpenSettingsCommand.Execute(null)); // Ctrl+,
         _root.KeyDown += (_, e) =>

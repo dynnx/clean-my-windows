@@ -20,7 +20,7 @@ public sealed class WinMachineState : IMachineState
     private long _lastRx, _lastTx;
     private readonly Stopwatch _netClock = new();
     private bool _primed;
-    private Dictionary<char, bool>? _ssdByLetter;
+    private Dictionary<char, bool?>? _ssdByLetter;
 
     public IReadOnlyList<DriveInfoLite> Drives()
     {
@@ -33,10 +33,11 @@ public sealed class WinMachineState : IMachineState
             {
                 if (d.DriveType != DriveType.Fixed || !d.IsReady) continue;
                 var letter = char.ToUpperInvariant(d.Name[0]);
+                var isSsd = ssd.TryGetValue(letter, out var known) ? known : WinSeekPenalty.IsSolidState(letter);
                 list.Add(new DriveInfoLite(d.Name, string.IsNullOrWhiteSpace(d.VolumeLabel) ? null : d.VolumeLabel,
                     d.TotalSize, d.AvailableFreeSpace,
                     string.Equals(d.Name, systemRoot, StringComparison.OrdinalIgnoreCase),
-                    ssd.TryGetValue(letter, out var isSsd) && isSsd));
+                    isSsd == true, string.IsNullOrWhiteSpace(d.DriveFormat) ? null : d.DriveFormat, isSsd));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
@@ -139,26 +140,35 @@ public sealed class WinMachineState : IMachineState
         return (rx, tx);
     }
 
-    /// <summary>Drive letter → SSD, from MSFT_Partition (letter → disk number) and MSFT_PhysicalDisk (MediaType 4 = SSD).
-    /// Best effort and cached; storage spaces and some RAID drivers report unknown, which counts as not SSD.</summary>
-    private Dictionary<char, bool> SsdMap()
+    /// <summary>Drive letter → SSD, from MSFT_Partition (letter → disk number) and MSFT_PhysicalDisk (MediaType 4 = SSD,
+    /// 3 = HDD). Storage spaces and some RAID drivers report 0 (unspecified): those letters ask the volume itself whether
+    /// it has a seek penalty (<see cref="WinSeekPenalty"/>), and stay null when that doesn't answer either. Cached.</summary>
+    private Dictionary<char, bool?> SsdMap()
     {
         if (_ssdByLetter is { } cached) return cached;
-        var map = new Dictionary<char, bool>();
+        var map = new Dictionary<char, bool?>();
         const string scope = @"\\.\root\Microsoft\Windows\Storage";
         var disks = Wmi.Query(scope, "SELECT DeviceId, MediaType FROM MSFT_PhysicalDisk");
         var parts = Wmi.Query(scope, "SELECT DriveLetter, DiskNumber FROM MSFT_Partition");
         try
         {
-            var ssdDisks = new HashSet<string>();
+            var media = new Dictionary<string, bool?>();
             foreach (var d in disks)
-                if (Wmi.Prop(d, "DeviceId") is string id && Convert.ToInt32(Wmi.Prop(d, "MediaType") ?? 0) == 4) ssdDisks.Add(id);
+                if (Wmi.Prop(d, "DeviceId") is string id)
+                    media[id] = Convert.ToInt32(Wmi.Prop(d, "MediaType") ?? 0, System.Globalization.CultureInfo.InvariantCulture) switch
+                    {
+                        4 => true,
+                        3 => false,
+                        _ => null,
+                    };
             foreach (var p in parts)
             {
                 var letter = Wmi.Prop(p, "DriveLetter") switch { char c => c, ushort u => (char)u, string s when s.Length > 0 => s[0], _ => '\0' };
                 if (letter == '\0' || !char.IsLetter(letter)) continue;
                 var disk = Convert.ToString(Wmi.Prop(p, "DiskNumber"), System.Globalization.CultureInfo.InvariantCulture);
-                if (disk is not null) map[char.ToUpperInvariant(letter)] = ssdDisks.Contains(disk);
+                if (disk is null) continue;
+                var up = char.ToUpperInvariant(letter);
+                map[up] = media.GetValueOrDefault(disk) ?? WinSeekPenalty.IsSolidState(up);
             }
         }
         catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException) { }

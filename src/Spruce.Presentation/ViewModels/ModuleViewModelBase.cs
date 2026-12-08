@@ -29,7 +29,7 @@ public abstract partial class ModuleViewModelBase : ObservableObject
         Descriptor = ModuleCatalog.Get(id);
         Context = context;
         if (withFlow)
-            Flow = new ModuleFlowViewModel(Descriptor, context.Services.Scan, context.Sound, context.Clock, context.IsHoliday) { Helper = context.Helper };
+            Flow = new ModuleFlowViewModel(Descriptor, context.Services.Scan, context.Sound, context.Clock, context.IsHoliday) { Helper = context.Helper, Preferences = context.Preferences };
     }
 
     public ModuleDescriptor Descriptor { get; }

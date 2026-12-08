@@ -412,7 +412,7 @@
     "module": "performance",
     "group": "Gaming",
     "name": "Let Windows choose the system timer",
-    "description": "Removes a forced “use platform clock” boot setting (bcdedit useplatformclock, often added by old guides to force HPET), so Windows picks its timer itself as it does by default. Does nothing when the setting isn't there. Undo puts the setting back as it was.",
+    "description": "Removes a forced “use platform clock” boot setting (bcdedit useplatformclock, often added by old guides to force HPET), so Windows picks its timer itself as it does by default. Shows as on when nothing forces the platform clock. Undo puts the setting back as it was. The opposite of “Force the platform clock (HPET)”.",
     "risk": "expert",
     "warning": "Changes a boot setting. If BitLocker is on, keep your recovery key at hand: a PC may ask for it after a boot setting changes.",
     "kind": "toggle",
@@ -446,7 +446,51 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try{$o=& (Join-Path $env:SystemRoot 'System32\\bcdedit.exe') /enum '{current}'}catch{exit 2};if($LASTEXITCODE){exit 2};if(@($o|?{$_ -match '^useplatformclock\\s'}).Count){exit 1};exit 0"
+          "try{$o=& (Join-Path $env:SystemRoot 'System32\\bcdedit.exe') /enum '{current}'}catch{exit 2};if($LASTEXITCODE){exit 2};$m=@($o|?{$_ -match '^useplatformclock\\s+\\S'});if(!$m){exit 0};$v=($m[0] -split '\\s+')[1];if($v -match '^(no|false|off|0|nein|non|nee|nej|ei|nie|nao|hayir|ne|nem)$'){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gaming.platform-clock-force",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Force the platform clock (HPET)",
+    "description": "Sets the boot option useplatformclock to yes (bcdedit), so Windows uses the platform clock, HPET on most PCs, as its performance counter at every start. Microsoft documents this option for debugging. On modern PCs it usually adds latency and can lower frame rates, because reading HPET is slower than the processor's own timer. Undo puts the setting back as it was. The opposite of “Let Windows choose the system timer”.",
+    "risk": "expert",
+    "warning": "Usually makes games and the PC slower, not faster. Changes a boot setting: if BitLocker is on, keep your recovery key at hand, a PC may ask for it after a boot setting changes.",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$c=Join-Path $env:SystemRoot 'System32\\bcdedit.exe';$k='HKLM:\\SOFTWARE\\Spruce\\SavedBoot';$o=& $c /enum '{current}';if($LASTEXITCODE){exit 1};$m=@($o|?{$_ -match '^useplatformclock\\s+\\S'});$v=if($m){($m[0] -split '\\s+')[1]}else{''};if(!(Test-Path $k)){New-Item $k -Force|Out-Null};if($null -eq (Get-ItemProperty $k -Name ForcePlatformClockPrevious -EA 0)){Set-ItemProperty $k -Name ForcePlatformClockPrevious -Value $v};& $c /set '{current}' useplatformclock true;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$c=Join-Path $env:SystemRoot 'System32\\bcdedit.exe';$k='HKLM:\\SOFTWARE\\Spruce\\SavedBoot';$v=(Get-ItemProperty $k -Name ForcePlatformClockPrevious -EA 0).ForcePlatformClockPrevious;if(!$v){& $c /deletevalue '{current}' useplatformclock|Out-Null}else{$t=if($v -match '^(no|false|off|0|nein|non|nee|nej|ei|nie|nao|hayir|ne|nem)$'){'false'}else{'true'};& $c /set '{current}' useplatformclock $t;if($LASTEXITCODE){exit 1}};if(Test-Path $k){Remove-ItemProperty $k -Name ForcePlatformClockPrevious -EA 0};exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$o=& (Join-Path $env:SystemRoot 'System32\\bcdedit.exe') /enum '{current}'}catch{exit 2};if($LASTEXITCODE){exit 2};$m=@($o|?{$_ -match '^useplatformclock\\s+\\S'});if(!$m){exit 1};$v=($m[0] -split '\\s+')[1];if($v -match '^(no|false|off|0|nein|non|nee|nej|ei|nie|nao|hayir|ne|nem)$'){exit 1};exit 0"
         ]
       }
     ]

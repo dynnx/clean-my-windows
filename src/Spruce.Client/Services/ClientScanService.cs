@@ -17,7 +17,7 @@ namespace Spruce.Client.Services;
 /// Review item ids carry their kind: "u:"/"h:" junk (client/helper), "mt:" maintenance task, "st:" startup item,
 /// "up:" winget update, "app:" installed app, "bi:" built-in app, "pv:" privacy setting, "f:" a My Clutter file.
 /// </summary>
-public sealed class ClientScanService(ClientRuntime rt) : IScanService
+public sealed class ClientScanService(ClientRuntime rt) : IScanService, Spruce.Presentation.ViewModels.IScopedScanService
 {
     private readonly ConcurrentDictionary<M.ModuleId, M.ModuleScanResult> _last = new();
     private readonly ClientAppsService _apps = new(rt);
@@ -28,25 +28,31 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
 
     // ================= scan =================
 
-    public async Task<M.ModuleScanResult> ScanAsync(M.ModuleId module, IProgress<M.ScanProgress> progress, CancellationToken ct)
+    public Task<M.ModuleScanResult> ScanAsync(M.ModuleId module, IProgress<M.ScanProgress> progress, CancellationToken ct) =>
+        ScanAsync(module, M.ScanScope.Everything(module), progress, ct);
+
+    /// <summary>Configure Scan: the parts the scope leaves out (result card keys) are not scanned at all. Their cards may
+    /// still come back empty; the flow drops them and their review rows anyway.</summary>
+    public async Task<M.ModuleScanResult> ScanAsync(M.ModuleId module, M.ScanScope scope, IProgress<M.ScanProgress> progress, CancellationToken ct)
     {
         var result = module switch
         {
-            M.ModuleId.Cleanup => await ScanCleanupAsync(progress, ct).ConfigureAwait(false),
-            M.ModuleId.Smart => await ScanSmartAsync(progress, ct).ConfigureAwait(false),
-            M.ModuleId.Protection => await ScanProtectionAsync(progress, ct).ConfigureAwait(false),
-            M.ModuleId.Performance => await ScanPerformanceAsync(progress, ct).ConfigureAwait(false),
-            M.ModuleId.Applications => await ScanApplicationsAsync(progress, ct).ConfigureAwait(false),
-            M.ModuleId.Clutter => await ScanClutterAsync(progress, ct).ConfigureAwait(false),
+            M.ModuleId.Cleanup => await ScanCleanupAsync(scope, progress, ct).ConfigureAwait(false),
+            M.ModuleId.Smart => await ScanSmartAsync(scope, progress, ct).ConfigureAwait(false),
+            M.ModuleId.Protection => await ScanProtectionAsync(scope, progress, ct).ConfigureAwait(false),
+            M.ModuleId.Performance => await ScanPerformanceAsync(scope, progress, ct).ConfigureAwait(false),
+            M.ModuleId.Applications => await ScanApplicationsAsync(scope, progress, ct).ConfigureAwait(false),
+            M.ModuleId.Clutter => await ScanClutterAsync(scope, progress, ct).ConfigureAwait(false),
             _ => new M.ModuleScanResult(module, L.T("ScanNothingTitle"), "", [], []),
         };
         _last[module] = result;
         return result;
     }
 
-    private async Task<M.ModuleScanResult> ScanCleanupAsync(IProgress<M.ScanProgress>? progress, CancellationToken ct)
+    private async Task<M.ModuleScanResult> ScanCleanupAsync(M.ScanScope scope, IProgress<M.ScanProgress>? progress, CancellationToken ct)
     {
-        var snap = await rt.Cleanup.ScanAsync(progress, ct).ConfigureAwait(false);
+        var snap = await rt.Cleanup.ScanAsync(progress, ct, includeExpert: rt.ExpertMode,
+            include: scope.IsEverything ? null : r => scope.Includes(CleanupEngine.CardFor(r))).ConfigureAwait(false);
         return BuildCleanup(snap);
     }
 
@@ -76,20 +82,33 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             cats);
     }
 
-    private async Task<M.ModuleScanResult> ScanSmartAsync(IProgress<M.ScanProgress> progress, CancellationToken ct)
+    private async Task<M.ModuleScanResult> ScanSmartAsync(M.ScanScope scope, IProgress<M.ScanProgress> progress, CancellationToken ct)
     {
         var mix = new ProgressMixer(progress, 3, 1, 1, 2, 2);
-        var cleanupTask = rt.Cleanup.ScanAsync(mix.Part(0), ct);
-        var defenderTask = DefenderAsync(mix.Part(1), ct);
-        var updatesTask = UpdatesAsync(mix.Part(3), ct);
-        var largeTask = Task.Run(() =>
+        // Configure Scan: a part left out is not scanned (its progress share is reported done at once).
+        Task<T> Part<T>(string key, int part, Func<Task<T>> scan, T skipped)
+        {
+            if (scope.Includes(key)) return scan();
+            mix.Part(part).Report(new M.ScanProgress(1, ""));
+            return Task.FromResult(skipped);
+        }
+        var cleanupTask = Part(CardCleanup, 0, () => rt.Cleanup.ScanAsync(mix.Part(0), ct, includeExpert: false), // Smart Care: never Expert rules (Prefetch)
+            new JunkSnapshot([], null, null, null, rt.Time.GetUtcNow()));
+        // Skipped parts give null (Safe() below reads null as "not known"); skipped updates give an empty list.
+        var defenderTask = Part(CardProtection, 1, () => DefenderAsync(mix.Part(1), ct), null!);
+        var updatesTask = Part(CardApplications, 3, () => UpdatesAsync(mix.Part(3), ct), []);
+        var largeTask = Part(CardClutter, 4, () => Task.Run(() =>
         {
             var p = ClientClutterService.Estimator(mix.Part(4));
             var roots = rt.Options.ClutterRoots.Select(rt.System.Core.Files.ExpandEnvironment).Where(rt.System.Core.Files.DirectoryExists);
             return new LargeOldFinder(rt.System.Core.Files, rt.Time).Find(roots, null, p, ct);
-        }, ct);
-        mix.Part(2).Report(new M.ScanProgress(0.5, L.T("ScanTickerMaintenance")));
-        var tasks = await RecommendedTasksAsync(ct).ConfigureAwait(false);
+        }, ct), null!);
+        (List<M.ReviewItem> Items, int Selected, string? Note) tasks = ([], 0, null);
+        if (scope.Includes(CardPerformance))
+        {
+            mix.Part(2).Report(new M.ScanProgress(0.5, L.T("ScanTickerMaintenance")));
+            tasks = await RecommendedTasksAsync(ct).ConfigureAwait(false);
+        }
         mix.Part(2).Report(new M.ScanProgress(1, ""));
 
         // One part failing (helper down, winget missing) must not sink the whole scan.
@@ -170,15 +189,20 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         return list;
     }
 
-    private async Task<M.ModuleScanResult> ScanProtectionAsync(IProgress<M.ScanProgress> progress, CancellationToken ct)
+    private async Task<M.ModuleScanResult> ScanProtectionAsync(M.ScanScope scope, IProgress<M.ScanProgress> progress, CancellationToken ct)
     {
         var mix = new ProgressMixer(progress, 1, 2);
-        var defender = await Safe(DefenderAsync(mix.Part(0), ct)).ConfigureAwait(false);
-        mix.Part(1).Report(new M.ScanProgress(0.2, L.T("ScanTickerPrivacy")));
-        var defs = rt.Catalog.Toggles(Module.Protection);
-        var states = await rt.Tweaks.DetectAsync(defs.Select(d => d.Id).ToList(), ct).ConfigureAwait(false);
+        var defender = scope.Includes("threats") ? await Safe(DefenderAsync(mix.Part(0), ct)).ConfigureAwait(false) : null;
+        mix.Part(0).Report(new M.ScanProgress(1, ""));
+        var items = new List<M.PrivacyItem>();
+        if (scope.Includes("privacy"))
+        {
+            mix.Part(1).Report(new M.ScanProgress(0.2, L.T("ScanTickerPrivacy")));
+            var defs = rt.Catalog.Toggles(Module.Protection);
+            var states = await rt.Tweaks.DetectAsync(defs.Select(d => d.Id).ToList(), ct).ConfigureAwait(false);
+            items = ClientProtectionService.ToPrivacyItems(defs, states).Where(p => p.Known && !p.AlreadyProtected && p.Risk != M.Risk.Expert).ToList();
+        }
         mix.Part(1).Report(new M.ScanProgress(1, ""));
-        var items = ClientProtectionService.ToPrivacyItems(defs, states).Where(p => p.Known && !p.AlreadyProtected && p.Risk != M.Risk.Expert).ToList();
         var cats = items.GroupBy(p => p.Group).Select(g => new M.ReviewCategory("pv-" + Mapping.Slug(g.Key), g.Key, "privacy",
             g.Select(p => new M.ReviewItem("pv:" + p.Id, p.Name, p.Description, Risk: p.Risk, Selected: p.SelectedByDefault)).ToList())).ToList();
         var protectedNow = defender is { Available: true, RealTimeOn: true };
@@ -191,12 +215,20 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             ], cats);
     }
 
-    private async Task<M.ModuleScanResult> ScanPerformanceAsync(IProgress<M.ScanProgress> progress, CancellationToken ct)
+    private async Task<M.ModuleScanResult> ScanPerformanceAsync(M.ScanScope scope, IProgress<M.ScanProgress> progress, CancellationToken ct)
     {
-        progress.Report(new M.ScanProgress(0.2, L.T("ScanTickerMaintenance")));
-        var tasks = await RecommendedTasksAsync(ct).ConfigureAwait(false);
-        progress.Report(new M.ScanProgress(0.5, L.T("ScanTickerStartup")));
-        var startup = await Task.Run(() => rt.System.Startup.List(), ct).ConfigureAwait(false);
+        (List<M.ReviewItem> Items, int Selected, string? Note) tasks = ([], 0, null);
+        if (scope.Includes("maintenance"))
+        {
+            progress.Report(new M.ScanProgress(0.2, L.T("ScanTickerMaintenance")));
+            tasks = await RecommendedTasksAsync(ct).ConfigureAwait(false);
+        }
+        IReadOnlyList<StartupItem> startup = [];
+        if (scope.Includes("startup"))
+        {
+            progress.Report(new M.ScanProgress(0.5, L.T("ScanTickerStartup")));
+            startup = await Task.Run(() => rt.System.Startup.List(), ct).ConfigureAwait(false);
+        }
         progress.Report(new M.ScanProgress(1, ""));
         var enabled = startup.Where(s => s.Enabled).ToList();
         var switchable = enabled.Where(s => ClientPerformanceService.IsPerUser(s) && !Spruce.Presentation.ViewModels.StartupIds.IsRunOnce(s.Id)).ToList();
@@ -220,15 +252,23 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         ], cats);
     }
 
-    private async Task<M.ModuleScanResult> ScanApplicationsAsync(IProgress<M.ScanProgress> progress, CancellationToken ct)
+    private async Task<M.ModuleScanResult> ScanApplicationsAsync(M.ScanScope scope, IProgress<M.ScanProgress> progress, CancellationToken ct)
     {
         var mix = new ProgressMixer(progress, 2, 1, 1);
-        var updatesTask = Safe(UpdatesAsync(mix.Part(0), ct));
-        mix.Part(1).Report(new M.ScanProgress(0.3, L.T("ScanTickerInstalled")));
-        var installed = await _apps.GetInstalledAsync(ct).ConfigureAwait(false);
+        var updatesTask = scope.Includes("updater") ? Safe(UpdatesAsync(mix.Part(0), ct)) : Task.FromResult<IReadOnlyList<M.AppUpdate>?>([]);
+        IReadOnlyList<M.InstalledApp> installed = [];
+        if (scope.Includes("uninstaller"))
+        {
+            mix.Part(1).Report(new M.ScanProgress(0.3, L.T("ScanTickerInstalled")));
+            installed = await _apps.GetInstalledAsync(ct).ConfigureAwait(false);
+        }
         mix.Part(1).Report(new M.ScanProgress(1, ""));
-        mix.Part(2).Report(new M.ScanProgress(0.3, L.T("ScanTickerBuiltIn")));
-        var builtin = (await _apps.GetBuiltInAppsAsync(ct).ConfigureAwait(false)).Where(b => b.Installed).ToList();
+        List<M.BuiltInApp> builtin = [];
+        if (scope.Includes("builtin"))
+        {
+            mix.Part(2).Report(new M.ScanProgress(0.3, L.T("ScanTickerBuiltIn")));
+            builtin = (await _apps.GetBuiltInAppsAsync(ct).ConfigureAwait(false)).Where(b => b.Installed).ToList();
+        }
         mix.Part(2).Report(new M.ScanProgress(1, ""));
         var updates = await updatesTask.ConfigureAwait(false) ?? [];
         var now = rt.Time.GetUtcNow();
@@ -256,11 +296,17 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         ], cats);
     }
 
-    private async Task<M.ModuleScanResult> ScanClutterAsync(IProgress<M.ScanProgress> progress, CancellationToken ct)
+    private async Task<M.ModuleScanResult> ScanClutterAsync(M.ScanScope scope, IProgress<M.ScanProgress> progress, CancellationToken ct)
     {
         var mix = new ProgressMixer(progress, 3, 3, 2, 1);
         var tabs = new[] { M.ClutterTab.LargeOld, M.ClutterTab.Duplicates, M.ClutterTab.SimilarPhotos, M.ClutterTab.Downloads };
-        var parts = await Task.WhenAll(tabs.Select((t, i) => Task.Run(() => _clutter.Scan(t, mix.Part(i), ct), ct))).ConfigureAwait(false);
+        string[] keys = [ClientClutterService.CardLarge, ClientClutterService.CardDuplicates, ClientClutterService.CardPhotos, ClientClutterService.CardDownloads];
+        var parts = await Task.WhenAll(tabs.Select((t, i) =>
+        {
+            if (scope.Includes(keys[i])) return Task.Run(() => _clutter.Scan(t, mix.Part(i), ct), ct);
+            mix.Part(i).Report(new M.ScanProgress(1, ""));
+            return Task.FromResult<IReadOnlyList<M.ReviewCategory>>([]);
+        })).ConfigureAwait(false);
         var cats = parts.SelectMany(p => p).ToList();
         long Sum(string key) => cats.Where(c => c.CardKey == key).SelectMany(c => c.Items).Sum(i => i.SizeBytes ?? 0);
         long Sel(string key) => cats.Where(c => c.CardKey == key).SelectMany(c => c.Items).Where(i => i.Selected).Sum(i => i.SizeBytes ?? 0);

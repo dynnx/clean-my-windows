@@ -318,12 +318,12 @@ public class ToolsServiceTests
         Assert.NotNull(list);
         var found = list!.Select(t => t.Id).ToHashSet();
         Assert.Subset(ids.ToHashSet(), found); // only what was asked; ids that don't apply on this build are left out
-        // The Tweaks service lists only the Tweaks module, so it misses Quiet's Protection items and the timer toggle:
-        // that is why My Tools reads them by id. Read by id, every one of them is there.
+        // The Tweaks service lists the Tweaks and Performance modules (the timer toggle is there since brief 2), so it
+        // misses Quiet's Protection items: that is why My Tools reads them by id. Read by id, every one of them is there.
         var tweaksModule = (await new ClientTweakService(env.Rt).GetTweaksAsync(default)).Select(t => t.Id).ToHashSet();
-        var elsewhere = Spruce.Presentation.ViewModels.Tools.DebloatPresets.Quiet.Append(ClientToolsService.PlatformClockTweak)
+        Assert.Contains(ClientToolsService.PlatformClockTweak, tweaksModule);
+        var elsewhere = Spruce.Presentation.ViewModels.Tools.DebloatPresets.Quiet
             .Where(id => !tweaksModule.Contains(id)).ToList();
-        Assert.Contains(ClientToolsService.PlatformClockTweak, elsewhere);
         Assert.True(elsewhere.Count > 1);
         Assert.All(elsewhere, id => Assert.Contains(id, found));
     }

@@ -26,12 +26,14 @@
         <canvas class="snow-back" id="snowBack"></canvas>
       </div>
 
-      <!-- sidebar: the same gradient shows through; eight modules, a flexible gap, then Recommendations -->
+      <!-- sidebar (brief 2): the gradient shows through; eight main tabs, a clear gap, My Tools and My Activity, and the
+           settings gear pinned to the bottom-left corner -->
       <nav class="side" id="side" aria-label="Modules">
         <div class="side-cap" data-snowcap="ledge"></div>
         <div class="side-nav" id="sideNav" role="tablist" aria-orientation="vertical">
           <div class="side-pill" id="sidePill" aria-hidden="true"></div>
         </div>
+        <div class="side-foot"><button class="side-gear" id="settingsBtn" type="button" title="Settings" aria-label="Settings"></button></div>
       </nav>
 
       <!-- content column -->
@@ -52,7 +54,6 @@
         <div class="tb-util">
           <button class="tb-btn" id="holBtn" type="button" title="Holiday theme"></button>
           <button class="tb-btn" id="muteBtn" type="button" title="Sound" aria-pressed="true"></button>
-          <button class="tb-btn" id="settingsBtn" type="button" title="Settings"></button>
         </div>
         <div class="caps" aria-hidden="true">
           <button type="button" tabindex="-1" class="cap-min" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
@@ -106,6 +107,7 @@
 <script src="screens/tweaks.js" onerror="window.__spruceMissing=(window.__spruceMissing||[]).concat('tweaks')"></script>
 <script src="screens/tools.js" onerror="window.__spruceMissing=(window.__spruceMissing||[]).concat('tools')"></script>
 <script src="screens/installer.js" onerror="window.__spruceMissing=(window.__spruceMissing||[]).concat('installer')"></script>
+<script src="screens/activity.js" onerror="window.__spruceMissing=(window.__spruceMissing||[]).concat('activity')"></script>
 <script>S.boot();</script>
 </body>
 </html>

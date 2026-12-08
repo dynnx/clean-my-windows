@@ -460,7 +460,7 @@ public sealed partial class SettingsSheet : UserControl
         return g;
     }
 
-    private static Grid HistoryRow()
+    internal static Grid HistoryRow()
     {
         var g = Ui.Columns(Ui.Star(), Ui.Auto);
         g.ColumnSpacing = 12;
@@ -483,7 +483,7 @@ public sealed partial class SettingsSheet : UserControl
         return g;
     }
 
-    private static void BindHistoryRow(Grid row, HistoryEntryViewModel e, Binder b)
+    internal static void BindHistoryRow(Grid row, HistoryEntryViewModel e, Binder b)
     {
         var texts = (StackPanel)row.Children[0];
         var titleRow = (Grid)texts.Children[0];

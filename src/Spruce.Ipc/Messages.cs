@@ -35,6 +35,8 @@ namespace Spruce.Ipc;
 [JsonDerivedType(typeof(FixRegistryRequest), "fixRegistry")]
 [JsonDerivedType(typeof(ListShadowCopiesRequest), "listShadowCopies")]
 [JsonDerivedType(typeof(DeleteOldShadowCopiesRequest), "deleteOldShadowCopies")]
+[JsonDerivedType(typeof(OptimizeDriveRequest), "optimizeDrive")]
+[JsonDerivedType(typeof(ScheduleCheckDiskRequest), "scheduleCheckDisk")]
 [JsonDerivedType(typeof(CancelRequest), "cancel")]
 [JsonDerivedType(typeof(ResultMessage), "result")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
@@ -77,8 +79,9 @@ public sealed record UndoRunRequest(string RunId) : HelperRequest;
 public sealed record UndoTweakRequest(string RunId, string TweakId) : HelperRequest;
 public sealed record ListRunsRequest : HelperRequest;
 
-/// <summary>Scans the given junk rules. The helper keeps the file list; the reply carries a scan token and item ids.</summary>
-public sealed record ScanJunkRequest(IReadOnlyList<string> RuleIds) : HelperRequest;
+/// <summary>Scans the given junk rules. The helper keeps the file list; the reply carries a scan token and item ids.
+/// Expert-risk rules (Prefetch) are refused unless <paramref name="ExpertMode"/> is true.</summary>
+public sealed record ScanJunkRequest(IReadOnlyList<string> RuleIds, bool ExpertMode = false) : HelperRequest;
 
 /// <summary>Cleans items picked from an earlier scan. Only ids from that scan are accepted; the token is single-use.</summary>
 public sealed record CleanJunkRequest(string ScanToken, IReadOnlyList<string> ItemIds) : HelperRequest;
@@ -160,6 +163,18 @@ public sealed record ListShadowCopiesRequest : HelperRequest;
 /// <summary>Elevated administrators only, Expert mode: deletes every shadow copy except the newest on each volume. Not
 /// undoable.</summary>
 public sealed record DeleteOldShadowCopiesRequest(bool ExpertMode) : HelperRequest;
+
+/// <summary>Elevated administrators only: optimises one drive with Windows' own tool (defrag.exe X: /O /U /V: TRIM on an
+/// SSD, defragment on a hard disk), like runMaintenance's "maint.optimize-drives" for every drive. <paramref name="Drive"/>
+/// is one letter ("D"), never a path; the helper accepts only a local fixed NTFS or ReFS volume. <paramref name="StreamOutput"/>:
+/// the console output arrives as progress with stage <see cref="ProgressStages.Output"/>. Answered with a
+/// <see cref="MaintenanceResult"/> (actionId "optimizeDrive"). Not undoable (nothing to undo: data stays where it is).</summary>
+public sealed record OptimizeDriveRequest(string Drive, bool StreamOutput = false) : HelperRequest;
+
+/// <summary>Elevated administrators only: marks one drive so Windows checks it (chkdsk) at the next restart
+/// (fsutil dirty set X:). Same drive rule as <see cref="OptimizeDriveRequest"/>. Answered with a <see cref="MaintenanceResult"/>
+/// (actionId "scheduleCheckDisk", restart reboot). Not undoable: Windows clears the mark itself after the check.</summary>
+public sealed record ScheduleCheckDiskRequest(string Drive) : HelperRequest;
 
 /// <summary>Cancels an in-flight request on the same connection. Always answered with an OkResult;
 /// the target then ends with error "cancelled" (or its normal result if it finished first).</summary>

@@ -305,6 +305,10 @@ public sealed partial class CatalogTests
         "documents", "desktop", "pictures", "onedrive", "prefetch",
     ];
 
+    /// <summary>The one exception to "no rule touches Prefetch" (owner, brief 2): junk.prefetch, Expert, *.pf only.
+    /// CatalogSafetyTests.Gaming_suite_keeps_its_safety_decisions pins its shape.</summary>
+    private const string PrefetchRule = "junk.prefetch";
+
     private static readonly string[] AllowedRoots =
     [
         "%SystemRoot%", "%SystemDrive%", "%ProgramData%", "%LOCALAPPDATA%", "%APPDATA%", "%TEMP%", "%USERPROFILE%",
@@ -316,7 +320,7 @@ public sealed partial class CatalogTests
         Assert.All(Junk, j =>
         {
             foreach (var text in j.Paths.Append(j.Pattern))
-                foreach (var word in ForbiddenJunkWords)
+                foreach (var word in ForbiddenJunkWords.Where(w => w != "prefetch" || j.Id != PrefetchRule))
                     Assert.False(text.Contains(word, StringComparison.OrdinalIgnoreCase), $"{j.Id}: '{text}' contains '{word}'");
         });
     }

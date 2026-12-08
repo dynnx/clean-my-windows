@@ -74,9 +74,14 @@ internal sealed class CleanupEngine(ClientRuntime rt)
     /// <summary>How long scan results may be acted on: the same window the helper gives its scan tokens.</summary>
     public static readonly TimeSpan ScanValidFor = TimeSpan.FromMinutes(30);
 
-    public async Task<JunkSnapshot> ScanAsync(IProgress<M.ScanProgress>? progress, CancellationToken ct)
+    /// <summary>Scans the catalog's junk rules. Expert rules (Prefetch) take part only when <paramref name="includeExpert"/>
+    /// is true: Cleanup passes Expert mode, Smart Care never includes them. <paramref name="include"/> (Configure Scan)
+    /// leaves out the rules it returns false for: they aren't scanned at all.</summary>
+    public async Task<JunkSnapshot> ScanAsync(IProgress<M.ScanProgress>? progress, CancellationToken ct, bool includeExpert = false,
+        Func<JunkRule, bool>? include = null)
     {
-        var rules = rt.Catalog.Junk;
+        var rules = Rules(rt.Catalog.Junk, includeExpert);
+        if (include is not null) rules = rules.Where(include).ToList();
         var localRules = rules.Where(r => !r.NeedsAdmin).ToList();
         var adminRules = rules.Where(r => r.NeedsAdmin).ToList();
         var localWeight = localRules.Count == 0 ? 0 : adminRules.Count == 0 ? 1 : 0.6;
@@ -113,7 +118,7 @@ internal sealed class CleanupEngine(ClientRuntime rt)
             try
             {
                 var r = await rt.Helper.CallAsync((c, t) => c.ScanJunkAsync(adminRules.Select(x => x.Id).ToList(),
-                    Progresses.Fraction((f, d) => { lock (gate) hf = f; Report(d); }), t), ct).ConfigureAwait(false);
+                    Progresses.Fraction((f, d) => { lock (gate) hf = f; Report(d); }), t, includeExpert), ct).ConfigureAwait(false);
                 return (r, (string?)null);
             }
             catch (InvalidOperationException e) when (!ct.IsCancellationRequested)
@@ -156,6 +161,10 @@ internal sealed class CleanupEngine(ClientRuntime rt)
         progress?.Report(new M.ScanProgress(1, ""));
         return snap;
     }
+
+    /// <summary>The rules a scan covers: every rule but the Expert ones unless <paramref name="includeExpert"/>.</summary>
+    internal static IReadOnlyList<JunkRule> Rules(IReadOnlyList<JunkRule> all, bool includeExpert) =>
+        includeExpert ? all : all.Where(r => r.Risk != Risk.Expert).ToList();
 
     private static JunkStatus MapStatus(JunkItemStatus s) => s switch
     {

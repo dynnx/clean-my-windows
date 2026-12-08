@@ -39,7 +39,7 @@
   --out: cubic-bezier(.22,1,.36,1);
   --ease: cubic-bezier(.4,0,.2,1);
 
-  --side-w: 232px;
+  --side-w: 220px;
   --tb-h: 48px;
 
   /* Spruce accent on dark surfaces (sheets, menus, tray, graphite Tweaks) */
@@ -83,7 +83,7 @@ html.kbd :focus-visible{outline:2px solid rgba(255,255,255,.95);outline-offset:2
 /* colour field: one continuous gradient behind sidebar and content (core.js bgCss), cross-faded on module change,
    and a few tiny stars like the reference */
 .bg{position:absolute;inset:0;z-index:0;overflow:hidden}
-.bg-layer{position:absolute;inset:0;transition:opacity .4s var(--ease);will-change:opacity}
+.bg-layer{position:absolute;inset:0;transition:opacity .7s var(--ease);will-change:opacity}
 .bg-stars{position:absolute;inset:0;pointer-events:none}
 .bg-stars i{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%;background:#fff;opacity:var(--o);
   box-shadow:0 0 calc(var(--s) * 1.2) rgba(255,255,255,.45)}
@@ -128,37 +128,40 @@ body.fill .win{border-radius:0;box-shadow:none}
 .caps .cap-close:active{background:#C83C31;color:rgba(255,255,255,.75)}
 
 /* ---------------- sidebar ---------------- */
-/* CleanMyMac 2024: no panel of its own. The page gradient runs straight through; only a faint 1 px lighter line
-   (white 7%) marks the edge. Rows 44 px on a 54 px pitch, a 23 px white glyph (or the rendered sidebar icon), a
-   14 px label. The selected row (2026-12-08 brief): radius 16, white 12% fill, 1 px white 18% rim, and the row's
-   monochrome icon gets a soft white glow. */
+/* Brief 2: fixed 220 px, no panel of its own (the tab's gradient runs through), divided from the content by a 1 px
+   solid white 8% line. Rows: a 3D-rendered 26 px icon left of a white 14 px medium label. The active tab is a
+   full-width frosted pill: white 13% fill, 1 px white 22% border, radius 14, a soft inner glow; its icon brightens
+   and glows in the tab's colour. Main tabs on top, a clear gap, My Tools and My Activity, then the settings gear
+   pinned to the bottom-left corner. */
 .side{position:absolute;left:0;top:0;bottom:0;width:var(--side-w);z-index:20;display:flex;flex-direction:column;
-  padding:calc(var(--tb-h) + 3px) 9px 12px 10px;background:rgba(8,0,24,.04);box-shadow:inset -1px 0 0 rgba(255,255,255,.07)}
+  padding:calc(var(--tb-h) + 2px) 10px 10px 10px;background:rgba(8,0,24,.04);border-right:1px solid rgba(255,255,255,.08)}
 .side-cap{position:absolute;left:0;right:0;top:0;height:0}
-.side-nav{position:relative;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
-.side-gap{flex:1;min-height:10px}
-.side-row{position:relative;z-index:1;display:flex;align-items:center;height:50px;flex:none;padding:0 6px 0 16px;border-radius:16px;
-  font-size:15.5px;font-weight:500;letter-spacing:-.003em;color:#fff;text-align:left;width:100%;transition:background .15s}
-.side-ic{width:26px;height:26px;margin-right:15px;flex:none;display:grid;place-items:center;transition:transform .35s var(--spring2),filter .3s}
+.side-nav{position:relative;display:flex;flex-direction:column;gap:4px;flex:1;min-height:0}
+.side-gap{flex:1;min-height:14px}
+.side-row{position:relative;z-index:1;display:flex;align-items:center;height:44px;flex:none;padding:0 6px 0 11px;border-radius:14px;
+  font-size:14px;font-weight:500;letter-spacing:-.003em;color:#fff;text-align:left;width:100%;transition:background .15s}
+.side-ic{width:28px;height:28px;margin-right:11px;flex:none;display:grid;place-items:center;transition:transform .35s var(--spring2),filter .35s;
+  filter:saturate(.85) brightness(.94) drop-shadow(0 2px 3px rgba(0,0,0,.28))}
 .side-ic img{width:100%;height:100%;object-fit:contain;display:block}
-.side-ic.glyph svg{width:26px;height:26px;fill:none;stroke:rgba(255,255,255,.9);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.side-ic.glyph svg{width:22px;height:22px;fill:none;stroke:rgba(255,255,255,.9);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .side-row:active .side-ic{transform:scale(.9)}
-.side-row.on .side-ic{filter:drop-shadow(0 0 5px rgba(255,255,255,.55)) drop-shadow(0 0 12px rgba(255,255,255,.22))}
+.side-row.on .side-ic{filter:brightness(1.18) saturate(1.2) drop-shadow(0 0 4px color-mix(in srgb,var(--p-bgc) 60%,#fff)) drop-shadow(0 0 10px color-mix(in srgb,var(--p-bgc) 85%,transparent));transform:scale(1.06)}
 .side-lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.side-row:hover{background:rgba(255,255,255,.05)}
+.side-row:hover{background:rgba(255,255,255,.06)}
 .side-row.on:hover{background:none}
 .side-row .meta{margin-left:auto;font-size:11.5px;font-weight:500;color:var(--t3);font-variant-numeric:tabular-nums}
-.side-reco .side-lb{flex:1;letter-spacing:-.02em}
-.side-reco .side-ic{margin-right:10px}
-.side-reco .side-badge{margin-left:4px}
-.side-badge{margin-left:8px;flex:none;min-width:20px;height:18px;padding:0 6px;border-radius:9px;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;
-  background:rgba(255,255,255,.16)}
-.side-badge:empty{display:none}
 html.kbd .side-row:focus-visible{outline:2px solid #fff;outline-offset:-2px;box-shadow:none}
-.side-pill{position:absolute;left:0;right:0;top:0;height:50px;border-radius:16px;z-index:0;pointer-events:none;
-  background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);
+.side-pill{position:absolute;left:0;right:0;top:0;height:44px;border-radius:14px;z-index:0;pointer-events:none;
+  background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 0 14px rgba(255,255,255,.10),inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3);
   transition:transform .42s var(--spring2);opacity:0}
 .side-pill.ready{opacity:1}
+.side-foot{flex:none;display:flex;align-items:center;height:38px;margin-top:6px;padding-left:4px}
+.side-gear{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.62);transition:background .15s,color .15s,transform .3s var(--spring2)}
+.side-gear:hover{background:rgba(255,255,255,.08);color:#fff}
+.side-gear:active{transform:scale(.9) rotate(-20deg)}
+.side-gear svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------------- main column ---------------- */
 /* overflow:clip, not hidden: a hidden box can still be scrolled by focus, which slid the review header up under the
@@ -964,17 +967,33 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
   opacity:0;transform:translateX(28px);pointer-events:none;visibility:hidden;
   transition:opacity .25s var(--ease), transform .45s var(--out), visibility 0s .45s}
 .flow[data-state=landing] .fl-land{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity .45s .08s var(--ease), transform .7s .05s var(--out), visibility 0s}
-.fl-ltitle{font-family:var(--font-d);font-size:46px;font-weight:400;letter-spacing:-.012em;line-height:52px;color:#fff;white-space:nowrap}
-.fl-lsub{font-size:17.5px;line-height:24px;color:rgba(255,255,255,.72);margin-top:10px;max-width:350px;text-wrap:pretty}
+.fl-ltitle{font-family:var(--font-d);font-size:40px;font-weight:300;letter-spacing:-.01em;line-height:48px;color:#fff;white-space:nowrap}
+.fl-lsub{font-size:15px;line-height:22px;color:rgba(255,255,255,.78);margin-top:10px;max-width:330px;text-wrap:pretty}
 .fl-lsub b{color:#fff;font-weight:600}
-.fl-feats{list-style:none;display:flex;flex-direction:column;gap:24px;margin-top:40px}
+.fl-feats{list-style:none;display:flex;flex-direction:column;gap:16px;margin-top:30px}
 .fl-feats[hidden]{display:none}
-.fl-feats li{display:flex;align-items:center;gap:20px;height:30px}
-.fl-feats b{font-size:16.5px;font-weight:600;letter-spacing:-.003em;color:#fff;white-space:nowrap}
-.fl-fi{width:30px;height:30px;border-radius:9px;flex:none;display:grid;place-items:center;position:relative;
-  background:linear-gradient(180deg,var(--p-tile1),var(--p-tile2));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.12)}
-.fl-fi svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;position:relative}
+.fl-feats li{display:flex;align-items:center;gap:16px;height:36px}
+.fl-feats b{font-size:15px;font-weight:600;letter-spacing:-.003em;color:#fff;white-space:nowrap}
+/* the 3D badge (core.js S.badge3d): its glow is a drop shadow in its own colour */
+.b3d{display:inline-block;flex:none;position:relative;filter:drop-shadow(0 4px 7px color-mix(in srgb,var(--b3) 55%,transparent)) drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.b3d svg{display:block;width:100%;height:100%;overflow:visible}
+/* "Configure Scan": a frosted pill under the feature rows */
+.fl-cfg{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;height:34px;margin-top:26px;padding:0 16px 0 13px;border-radius:999px;
+  font-size:13.5px;font-weight:600;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);
+  transition:background .15s,transform .2s var(--spring)}
+.fl-cfg[hidden]{display:none}
+.fl-cfg:hover{background:rgba(255,255,255,.18)}
+.fl-cfg:active{transform:scale(.96)}
+.fl-cfg svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.fl-cfg.custom::after{content:"";width:6px;height:6px;border-radius:50%;background:#fff;margin-left:2px}
+.flow[data-state=landing] .fl-cfg{animation:swapIn .55s .36s var(--out) both}
+.cfg-list{display:flex;flex-direction:column;gap:2px;margin:-4px 0 2px}
+.cfg-row{display:flex;align-items:center;gap:12px;padding:9px 6px;border-radius:10px;cursor:default}
+.cfg-row:hover{background:rgba(255,255,255,.05)}
+.cfg-t{flex:1;min-width:0}
+.cfg-t b{display:block;font-size:13.5px;font-weight:600}
+.cfg-t span{display:block;font-size:12px;color:var(--t3);line-height:16px}
 .flow[data-state=landing] .fl-ltitle{animation:swapIn .55s .04s var(--out) both}
 .flow[data-state=landing] .fl-lsub{animation:swapIn .55s .1s var(--out) both}
 .flow[data-state=landing] .fl-feats li{animation:featIn .55s var(--out) both;animation-delay:calc(var(--dl) + 80ms)}
@@ -985,24 +1004,25 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
 .fl-extra:empty{display:none}
 .fl-extra{margin-top:26px}
 
-/* the round button: a solid module-colour sphere (dark centre, bright rim light, thin pale rim), a soft warm/cool
-   light around it, and a faint ring that breathes */
-.orb{background:radial-gradient(118% 118% at 50% 68%, var(--p-btn2) 0%, var(--p-btn2) 20%, color-mix(in srgb,var(--p-btn2) 50%,var(--p-btn1)) 50%, var(--p-btn1) 84%);
-  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--p-tile1) 70%,#fff 30%), 0 10px 30px -12px rgba(0,0,0,.5);
-  backdrop-filter:none;-webkit-backdrop-filter:none}
+/* the round button (brief 2): a semi-transparent glowing fill in the tab's colour, a crisp 1.5 px white 65% ring and a
+   wide soft radial halo; white "Scan". On the landing it is 86 px and sits fully on screen at the bottom centre
+   (the 132 px button scaled by 86/132; the ring is drawn 2.3 px so it reads 1.5 px after the scale). */
+.orb{background:radial-gradient(circle at 50% 38%, color-mix(in srgb,var(--p-bgc) 40%,rgba(255,255,255,.5)) 0%, color-mix(in srgb,var(--p-bgc) 70%,transparent) 55%, color-mix(in srgb,var(--p-bgc) 50%,transparent) 100%);
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.65), inset 0 0 22px color-mix(in srgb,var(--p-bgc) 60%,rgba(255,255,255,.35)), 0 0 26px color-mix(in srgb,var(--p-bgc) 70%,transparent);
+  backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4)}
 .orb::before{display:none}
-.orb:hover{box-shadow:inset 0 0 0 1.5px #fff, 0 10px 30px -12px rgba(0,0,0,.5);filter:brightness(1.06)}
-.orb-l{font-family:var(--font-d);font-size:17px;font-weight:600;letter-spacing:0;text-shadow:none;transition:transform .5s var(--out), font-size .3s}
-.fl-orbwrap::before{content:"";position:absolute;inset:-58px;border-radius:50%;pointer-events:none;filter:blur(10px);
-  background:radial-gradient(36% 34% at 27% 64%, rgba(255,128,64,.42), rgba(255,128,64,0) 100%),
-    radial-gradient(34% 34% at 74% 34%, rgba(70,110,255,.46), rgba(70,110,255,0) 100%),
-    radial-gradient(50% 50% at 50% 50%, color-mix(in srgb,var(--p-btn1) 40%,transparent), transparent 100%);
-  opacity:.55;transition:opacity .4s}
-.flow[data-state=landing] .fl-orbwrap::before{opacity:.8}
+.orb:hover{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9), inset 0 0 26px color-mix(in srgb,var(--p-bgc) 60%,rgba(255,255,255,.45)), 0 0 34px color-mix(in srgb,var(--p-bgc) 85%,transparent);filter:brightness(1.08)}
+.orb-l{font-family:var(--font-d);font-size:17px;font-weight:600;letter-spacing:0;text-shadow:0 1px 4px rgba(0,0,0,.25);transition:transform .5s var(--out), font-size .3s}
+.fl-orbwrap::before{content:"";position:absolute;inset:-70px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side, color-mix(in srgb,var(--p-bgc) 75%,rgba(255,255,255,.25)) 0%, color-mix(in srgb,var(--p-bgc) 35%,transparent) 45%, transparent 100%);
+  opacity:.5;transition:opacity .4s}
+.flow[data-state=landing] .fl-orbwrap::before{opacity:.9}
 .halo{box-shadow:0 0 0 1px rgba(255,255,255,.26)}
-.flow[data-state=landing] .halo{box-shadow:0 0 0 1px rgba(255,255,255,.13)}
+.flow[data-state=landing] .halo{box-shadow:0 0 0 1.5px rgba(255,255,255,.22)}
 .flow[data-state=landing] .ring-track{opacity:0}
-.flow[data-state=landing] .fl-orbwrap{transform:translateY(108px) scale(.97)}
+.flow[data-state=landing] .orb{box-shadow:inset 0 0 0 2.3px rgba(255,255,255,.65), inset 0 0 30px color-mix(in srgb,var(--p-bgc) 60%,rgba(255,255,255,.35)), 0 0 40px color-mix(in srgb,var(--p-bgc) 80%,transparent)}
+.flow[data-state=landing] .orb-l{font-size:24px}
+.flow[data-state=landing] .fl-orbwrap{transform:translateY(16px) scale(.6515)}
 .fl-orbwrap{transition:transform .7s cubic-bezier(.3,1.12,.4,1), opacity .3s}
 
 /* the other states share the landing's type: regular-weight titles */
@@ -1023,7 +1043,7 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
    cards (and the rows under them) by 40 px, and the button sits 30 px lower at 90%, so nothing overlaps (the App's FlowLayout does this by itself) */
 html.win-short .fl-orbwrap{bottom:14px}
 html.win-short .flow:not([data-state=landing]) .fl-orbwrap{scale:.9}
-html.win-short .flow[data-state=landing] .fl-orbwrap{transform:translateY(78px) scale(.97)}
+html.win-short .flow[data-state=landing] .fl-orbwrap{transform:translateY(22px) scale(.6515)}
 html.win-short :is(.fl-steps,.smart-reco,.cleanup-note,.protection-count,.protection-comps){translate:0 -40px}
 html.win-short .fl-ticker{bottom:4px}
 html.win-short .flow[data-state=results] .fl-art,html.win-short .flow[data-state=running] .fl-art{transform:translateY(-14px) scale(.36)}
@@ -1047,12 +1067,12 @@ html.win-short .fl-donebody{top:268px;bottom:14px}
 .gp{position:absolute;inset:0;display:flex;flex-direction:column}
 .gp-head{display:flex;align-items:flex-start;gap:20px;padding:14px 28px 0 30px;flex:none}
 .gp-ht{flex:1;min-width:0}
-/* GridPageStyle (DESIGN.md §2 My Tools): header 26 px semibold, sentence 14 px at 78% white */
-.gp-ht h1{font-family:var(--font-d);font-size:26px;line-height:34px;font-weight:600;letter-spacing:-.01em}
+/* brief 2: bold white 32 px title, a sentence under it */
+.gp-ht h1{font-family:var(--font-d);font-size:32px;line-height:40px;font-weight:700;letter-spacing:-.015em}
 .gp-ht p{margin-top:2px;font-size:14px;line-height:20px;color:rgba(255,255,255,.78);max-width:520px}
-.gp-search{position:relative;display:flex;align-items:center;width:230px;height:36px;margin-top:4px;flex:none;border-radius:999px;
-  background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:background .15s,box-shadow .15s}
-.gp-search:focus-within{background:rgba(255,255,255,.11);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.gp-search{position:relative;display:flex;align-items:center;width:230px;height:36px;margin-top:6px;flex:none;border-radius:12px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);transition:background .15s,border-color .15s}
+.gp-search:focus-within{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.4)}
 .gp-search svg{width:16px;height:16px;margin-left:13px;flex:none;fill:none;stroke:var(--t2);stroke-width:1.8;stroke-linecap:round}
 .gp-search input{flex:1;min-width:0;height:100%;background:none;border:0;outline:none;padding:0 10px;font-size:13.5px;user-select:text;-webkit-user-select:text}
 .gp-search input::placeholder{color:var(--t3)}
@@ -1060,7 +1080,8 @@ html.win-short .fl-donebody{top:268px;bottom:14px}
 .gp-search .x svg{margin:0;width:11px;height:11px}
 .gp-search .x:hover{background:rgba(255,255,255,.12)}
 .gp-search.has .x{display:grid}
-.gp-chips{display:flex;gap:8px;padding:14px 28px 6px 30px;flex:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+/* every category chip stays whole: the row wraps instead of scrolling sideways */
+.gp-chips{display:flex;flex-wrap:wrap;gap:8px;padding:14px 28px 6px 30px;flex:none}
 /* the App's chip: 32 px, a dot in the category colour, white 6% fill / 10% rim; the chosen one white 20% with a 40% rim */
 .gp-chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-radius:16px;font-size:13.5px;font-weight:600;color:rgba(255,255,255,.95);white-space:nowrap;flex:none;
   background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:background .15s,box-shadow .15s}
@@ -1089,58 +1110,79 @@ html.win-short .fl-donebody{top:268px;bottom:14px}
 .gp-empty{padding:60px 0;text-align:center;color:var(--t2);font-size:14px}
 .gp-empty b{display:block;color:#fff;font-size:16px;margin-bottom:4px}
 
-.gc{position:relative;display:flex;flex-direction:column;min-height:178px;padding:16px 16px 14px;border-radius:16px;text-align:left;
-  background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:background .18s,box-shadow .18s,transform .25s var(--spring)}
-.gc:hover{background:rgba(255,255,255,.08)}
-.gc-top{display:flex;align-items:center;gap:8px;height:40px}
-.gc-badge{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;color:#fff;
+/* brief 2 card: radius 16, white 4.5% fill, 1 px white 9% border, a subtle top inner highlight. Top left a 36 px 3D
+   hexagon/shield badge (core.js S.badge3d) with its coloured shadow, an optional magenta "New" pill ABOVE it; a bold
+   15 px title, 13 px description at 65%; bottom left an optional drive pill, bottom right a pure white rounded
+   rectangle (radius 8, 6 x 18 padding, #1A1625 semibold). */
+.gc{position:relative;display:flex;flex-direction:column;min-height:186px;padding:14px 16px 14px;border-radius:16px;text-align:left;
+  background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  transition:background .18s,border-color .18s,box-shadow .18s,transform .25s var(--spring)}
+.gc:hover{background:rgba(255,255,255,.07)}
+.gc-top{display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+.gc-flags{display:flex;gap:6px;height:18px}
+.gc-flags:empty{visibility:hidden}
+.gc-badge{width:36px;height:36px;border-radius:11px;flex:none;display:grid;place-items:center;color:#fff;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 1px 0 rgba(255,255,255,.3),0 6px 14px -8px rgba(0,0,0,.6)}
-.gc-badge svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.gc-badge.mono{font-family:var(--font-d);font-size:15px;font-weight:700;letter-spacing:-.02em}
-.gc-pill{height:20px;padding:0 8px;border-radius:999px;display:inline-flex;align-items:center;font-size:11px;font-weight:600;flex:none;
+.gc-badge svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gc-pill{height:18px;padding:0 8px;border-radius:999px;display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;letter-spacing:.01em;flex:none;color:#fff;
   background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.gc-pill.new{background:linear-gradient(180deg,#F040B8,#C2188F);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 3px 10px -3px rgba(236,72,153,.7)}
 .gc-pill.expert{background:rgba(255,72,72,.24);color:#FFB8B3;box-shadow:inset 0 0 0 1px rgba(255,130,120,.34)}
-.gc h3{margin-top:14px;font-size:15.5px;line-height:20px;font-weight:700;letter-spacing:-.005em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gc p{margin-top:4px;font-size:13px;line-height:18px;color:rgba(255,255,255,.72);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.gc h3{margin-top:12px;font-size:15px;line-height:20px;font-weight:700;letter-spacing:-.005em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc p{margin-top:4px;font-size:13px;line-height:18px;color:rgba(255,255,255,.65);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .gc-foot{margin-top:auto;padding-top:12px;display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:42px}
-.gc-meta{margin-right:auto;font-size:11.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.gc-btn{height:30px;padding:0 16px;border-radius:999px;flex:none;font-size:12.5px;font-weight:600;color:#15161b;background:#fff;
+.gc-meta{margin-right:auto;font-size:11.5px;color:rgba(255,255,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.gc-btn{padding:6px 18px;border-radius:8px;flex:none;font-size:13px;line-height:18px;font-weight:600;color:#1A1625;background:#FFFFFF;
   box-shadow:0 4px 12px -6px rgba(0,0,0,.6);transition:transform .2s var(--spring),background .15s}
-.gc-btn:hover{background:#F1F2F6}
+.gc-btn:hover{background:#F1F0F6}
 .gc-btn:active{transform:scale(.95)}
 .gc-btn[disabled]{opacity:.55;pointer-events:none}
+/* drive pill: "C:\ ⌄" with a tiny blue folder */
+.gc-drive{margin-right:auto;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px 0 9px;border-radius:999px;font-size:12.5px;font-weight:600;color:#fff;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);transition:background .15s}
+.gc-drive:hover{background:rgba(255,255,255,.12)}
+.gc-drive .fold{width:14px;height:11px;flex:none}
+.gc-drive .cv{width:12px;height:12px;fill:none;stroke:rgba(255,255,255,.75);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 html.kbd .gc:focus-visible,html.kbd .gc-btn:focus-visible,html.kbd .gp-chip:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
-/* App Installer: cards select on click (check badge top right), the bar installs the selection one by one */
+/* App Installer (brief 2): the app's real icon top left (assets/art/apps/<catalogId>.png), cards select on click with
+   a glowing check top right, and a floating "Install Selected (X)" capsule over the bottom of the grid that installs
+   the selection one by one with live progress on each card. */
 .gc.pick{cursor:default}
-.gc-check{position:absolute;right:14px;top:16px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
-  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.34);transition:background .15s,box-shadow .15s,transform .3s var(--spring2)}
-.gc-check svg{width:13px;height:13px;fill:none;stroke:#15161b;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.4);transition:opacity .12s,transform .3s var(--spring2)}
-.gc.pick:hover .gc-check{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
-.gc.sel{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
-.gc.sel .gc-check{background:#fff;box-shadow:0 2px 6px -2px rgba(0,0,0,.4)}
+.gc-app{width:40px;height:40px;flex:none;display:block;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
+.gc-check{position:absolute;right:14px;top:14px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;
+  border:1.5px solid rgba(255,255,255,.34);transition:background .15s,border-color .15s,box-shadow .25s,transform .3s var(--spring2)}
+.gc-check svg{width:13px;height:13px;fill:none;stroke:#1A1625;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.4);transition:opacity .12s,transform .3s var(--spring2)}
+.gc.pick:hover .gc-check{border-color:rgba(255,255,255,.7)}
+.gc.sel{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(120,170,255,.25),0 0 24px -6px rgba(110,160,255,.55)}
+.gc.sel .gc-check{background:#fff;border-color:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.14),0 0 14px rgba(255,255,255,.75),0 0 28px rgba(120,170,255,.6)}
 .gc.sel .gc-check svg{opacity:1;transform:none}
-.gc.done .gc-check{background:#3CCB86;box-shadow:none}
+.gc.done .gc-check{background:#3CCB86;border-color:#3CCB86;box-shadow:0 0 14px rgba(60,203,134,.6)}
 .gc.done .gc-check svg{opacity:1;transform:none;stroke:#04301b}
 .gc.installed{opacity:.62}
 .gc.installed .gc-check{visibility:hidden}
-.inst-gp .gc{min-height:160px}
+.inst-gp .gc{min-height:168px}
 .gc-state{font-size:11.5px;font-weight:600;color:#fff;white-space:nowrap}
 .gc-state.ok{color:#9FF0C4}
 .gc-state.err{color:#FFB3AE}
 .gc-prog{position:absolute;left:16px;right:16px;bottom:10px;height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;opacity:0;transition:opacity .2s}
 .gc-prog i{display:block;height:100%;width:100%;border-radius:4px;background:#fff;transform-origin:left;transform:scaleX(0);transition:transform .25s linear}
 .gc.busy .gc-prog{opacity:1}
-/* the App's FooterBar: a fixed dark bar along the bottom (black 22%, 1 px white 10% rim, radius 16), always there */
-.gp-bar{display:flex;align-items:center;gap:16px;flex:none;margin:14px 28px 20px 30px;padding:10px 12px 10px 18px;border-radius:16px;
-  background:rgba(0,0,0,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
-.gp-bar-t{flex:1;min-width:0;font-size:13.5px;line-height:18px;color:rgba(255,255,255,.9);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* the floating capsule: dark frosted glass, centred over the bottom of the grid; its white button glows */
+.inst-gp{--bar-room:88px}
+.inst-gp .gp-scroll{padding-bottom:var(--bar-room)}
+.gp-bar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(680px,calc(100% - 56px));z-index:5;
+  display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px;border-radius:999px;
+  background:rgba(20,18,34,.72);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 18px 40px -12px rgba(0,0,0,.65);
+  backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+.gp-bar-t{flex:1;min-width:0;font-size:12.5px;line-height:17px;color:rgba(255,255,255,.85);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .gp-bar-t b{color:#fff;font-weight:600}
 .gp-bar .meter-t{height:5px}
-.gp-bar-go{height:36px;padding:0 20px;border-radius:999px;font-size:13.5px;font-weight:650;color:#15161b;background:#fff;flex:none;transition:transform .2s var(--spring)}
+.gp-bar-go{height:40px;padding:0 22px;border-radius:999px;font-size:14px;font-weight:650;color:#1A1625;background:#fff;flex:none;
+  box-shadow:0 0 0 1px rgba(255,255,255,.6),0 0 22px rgba(140,180,255,.55),0 6px 16px -6px rgba(0,0,0,.6);transition:transform .2s var(--spring),box-shadow .2s,opacity .2s}
 .gp-bar-go:active{transform:scale(.96)}
-.gp-bar-go[disabled]{opacity:.5}
-.gp-bar-x{height:36px;padding:0 16px;border-radius:999px;font-size:13.5px;font-weight:600;color:#fff;flex:none;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.gp-bar-go[disabled]{opacity:.5;box-shadow:none}
+.gp-bar-x{height:40px;padding:0 18px;border-radius:999px;font-size:13.5px;font-weight:600;color:#fff;flex:none;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
 .gp-bar-x:hover{background:rgba(255,255,255,.18)}
 .gp-bar-x[hidden],.gp-bar-go[hidden]{display:none}
 
@@ -1227,3 +1269,33 @@ html.kbd .gc:focus-visible,html.kbd .gc-btn:focus-visible,html.kbd .gp-chip:focu
 .gp-bar-m[hidden]{display:none}
 .gp-bar-m i{display:block;height:100%;background:#fff;border-radius:5px;transform-origin:left;transform:scaleX(0);transition:transform .25s linear}
 .rp-out > div:empty{min-height:18px}
+
+/* ---------------- My Activity (brief 2) ---------------- */
+.act-note{margin:10px 2px 0;font-size:12px;color:rgba(255,255,255,.5)}
+.act-list{display:flex;flex-direction:column;gap:8px}
+.act-rp{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;font-size:12.5px;color:rgba(255,255,255,.78);
+  background:rgba(60,203,134,.08);border:1px solid rgba(60,203,134,.22)}
+.act-rp b{color:#fff;font-weight:600;margin-right:4px}
+.act-rp .act-rpt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-rp em{font-style:normal;font-size:11.5px;color:rgba(255,255,255,.5);white-space:nowrap}
+.act-run{border-radius:16px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden}
+.act-h{display:flex;align-items:center;gap:14px;min-height:62px;padding:10px 10px 10px 14px}
+.act-t{flex:1;min-width:0}
+.act-t b{display:block;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-t span{display:block;font-size:12.5px;color:rgba(255,255,255,.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-exp{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:rgba(255,255,255,.75);flex:none;transition:background .15s}
+.act-exp:hover{background:rgba(255,255,255,.08)}
+.act-exp svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s var(--spring2)}
+.act-run.open .act-exp svg{transform:rotate(180deg)}
+.act-run ul{list-style:none;display:none;padding:2px 16px 12px 60px}
+.act-run.open ul{display:block}
+.act-run li{display:flex;gap:16px;justify-content:space-between;padding:6px 0;font-size:12.5px;color:rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.act-run li span:last-child{color:rgba(255,255,255,.5);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.act-run.undone .act-t b{color:rgba(255,255,255,.6)}
+.act-run.undone .b3d{opacity:.5}
+
+/* Check & optimize drive panel: the drive row on top, the live console under it */
+.dv{display:flex;flex-direction:column;gap:12px;height:100%}
+.dv-info{flex:none;padding:6px 16px}
+.dv .rp-con{flex:1}
+.tp-acts .gc-drive{margin-right:0;height:30px}

@@ -15,16 +15,17 @@ using Windows.System;
 namespace Spruce.App.Pages;
 
 /// <summary>
-/// My Tools: the header ("My Tools", its sentence, a pill search box top right) over a responsive grid of tool cards
-/// (3 columns at the default window): a coloured badge with a line glyph, an optional "New" pill, a bold title, two or
-/// three lines of description and a white pill button. A card either goes to another page, installs or launches a
+/// My Tools: the header ("My Tools", its sentence, a rounded search box top right) over a responsive grid of tool cards
+/// (3 columns at the default window) built to brief 2's numbers (GridPageStyle): a 3D badge with an optional magenta
+/// "New" pill above it, a bold title, two or three lines of description, the drive pill where the tool acts on a drive
+/// and a white rounded-rectangle button. A card either goes to another page, installs or launches a
 /// third-party tool, or opens its panel inside this page (a back button returns to the grid). The panels are built in
 /// Pages/Tools/ToolsPage.*.cs.
 /// </summary>
 public sealed partial class ToolsPage(ShellViewModel shell, ToolsViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
-    /// <summary>Card surface: white 5 % fill, 1 px white 8 % rim, radius 16 (hover: 8 %).</summary>
-    internal const double CardFill = 0.05, CardHover = 0.08, CardRim = 0.08, CardRadius = 16;
+    /// <summary>The panel sections' surface: the grid cards' recipe (GridPageStyle).</summary>
+    internal const double CardFill = GridPageStyle.CardFill, CardRim = GridPageStyle.CardRim, CardRadius = GridPageStyle.CardRadius;
 
     private readonly Dictionary<string, FrameworkElement> _panelViews = [];
     private readonly Dictionary<string, FrameworkElement> _cardViews = [];
@@ -106,17 +107,14 @@ public sealed partial class ToolsPage(ShellViewModel shell, ToolsViewModel vm, I
 
         var head = Ui.Columns(Ui.Star(), Ui.Auto);
         head.ColumnSpacing = 16;
-        head.Margin = new Thickness(0, 0, 0, 18);
+        head.Margin = new Thickness(0, 0, 0, 20);
         var texts = new StackPanel { Spacing = 4 };
         texts.Children.Add(GridPageStyle.HeaderTitle(vm.Descriptor.Title));
         texts.Children.Add(GridPageStyle.HeaderSentence(vm.Descriptor.Sub));
         head.Children.Add(texts.At(0, 0));
 
-        var search = Ui.SearchBox(Loc.T("ToolsSearch"), 240);
-        search.CornerRadius = new CornerRadius(17);
-        search.Padding = new Thickness(14, 6, 12, 6);
-        search.VerticalAlignment = VerticalAlignment.Top;
-        search.Margin = new Thickness(0, 4, 0, 0);
+        var search = GridPageStyle.SearchBox(Loc.T("ToolsSearch"));
+        search.Margin = new Thickness(0, 8, 0, 0);
         var setSearch = Ui.TwoWay(search, v => vm.SearchText = v);
         Binder.On(vm, nameof(ToolsViewModel.SearchText), () => setSearch(vm.SearchText));
         search.KeyDown += (_, e) =>
@@ -128,11 +126,13 @@ public sealed partial class ToolsPage(ShellViewModel shell, ToolsViewModel vm, I
         head.Children.Add(search.At(0, 1));
         g.Children.Add(head.At(0));
 
+        // 3 columns at the default 1100 × 720 window (824 px of content), 2 when narrower.
         var cards = new ToolGrid { MinItemWidth = 250, MaxColumns = 3, Spacing = 14 };
         var empty = Ui.Text("", 14, 0.78);
         empty.HorizontalAlignment = HorizontalAlignment.Center;
         empty.Margin = new Thickness(0, 40, 0, 0);
-        var stack = new StackPanel { Padding = new Thickness(0, 2, 0, 24) };
+        // Room above the first row for the badges' shadows and below the last for its own.
+        var stack = new StackPanel { Padding = new Thickness(0, 2, 0, 28) };
         stack.Children.Add(cards);
         stack.Children.Add(empty);
         g.Children.Add(Ui.Scroll(stack).At(1));
@@ -151,19 +151,24 @@ public sealed partial class ToolsPage(ShellViewModel shell, ToolsViewModel vm, I
         return g;
     }
 
-    /// <summary>One card: badge (+ New) on top, title, description, status and the white pill at the bottom right.</summary>
+    /// <summary>The tools that wear the shield badge (the ones that protect or repair); the rest wear the hexagon.</summary>
+    private static readonly HashSet<string> ShieldTools = [ToolIds.Repair, ToolIds.RestorePoint, ToolIds.Registry, ToolIds.Hosts, ToolIds.ShadowCopies];
+
+    /// <summary>One card: the "New" pill above the badge (lock mark top right), the title, the description, then the
+    /// drive pill (or a status line) bottom left and the white button bottom right.</summary>
     private Border Card(ToolCardViewModel c)
     {
         var g = Ui.Rows(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
-        g.RowSpacing = 0;
 
-        var top = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
-        top.Children.Add(Badge(c.IconKey, c.Hue, GridPageStyle.BadgeSize, GridPageStyle.BadgeRadius).At(0, 0));
-        if (c.IsNew) top.Children.Add(NewPill().At(0, 2));
+        var top = Ui.Columns(Ui.Star(), Ui.Auto);
+        var mark = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        if (c.IsNew) mark.Children.Add(GridPageStyle.NewPill(Loc.T("ToolsNew")));
+        mark.Children.Add(Badge(c.IconKey, c.Hue, GridPageStyle.BadgeSize, ShieldTools.Contains(c.Id)));
+        top.Children.Add(mark.At(0, 0));
         var lockMark = Icons.Create("lock", 16, Ui.White(0.8));
         lockMark.VerticalAlignment = VerticalAlignment.Top;
-        lockMark.Margin = new Thickness(0, 4, 0, 0);
-        top.Children.Add(lockMark.At(0, 2));
+        lockMark.Margin = new Thickness(0, 2, 0, 0);
+        top.Children.Add(lockMark.At(0, 1));
         g.Children.Add(top.At(0));
 
         g.Children.Add(GridPageStyle.CardTitle(c.Title).At(1));
@@ -171,40 +176,30 @@ public sealed partial class ToolsPage(ShellViewModel shell, ToolsViewModel vm, I
 
         var bottom = Ui.Columns(Ui.Star(), Ui.Auto);
         bottom.ColumnSpacing = 10;
-        bottom.Margin = new Thickness(0, 14, 0, 0);
+        bottom.Margin = new Thickness(0, 16, 0, 0);
+        var left = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Bottom };
+        if (c.UsesDrive) left.Children.Add(DrivePill());
         var status = Ui.Text("", 12.5, 0.78);
-        status.VerticalAlignment = VerticalAlignment.Center;
-        bottom.Children.Add(status.At(0, 0));
+        status.TextWrapping = TextWrapping.WrapWholeWords;
+        status.MaxLines = 2;
+        left.Children.Add(status);
         var meter = Ui.Meter();
-        meter.VerticalAlignment = VerticalAlignment.Bottom;
-        meter.Margin = new Thickness(0, 0, 0, -6);
-        bottom.Children.Add(meter.At(0, 0));
-        var action = Ui.Pill(c.ActionLabel, PillKind.White, height: 30);
-        action.Padding = new Thickness(16, 0, 16, 0);
+        left.Children.Add(meter);
+        bottom.Children.Add(left.At(0, 0));
+        var action = GridPageStyle.WhiteButton(c.ActionLabel);
         action.Click += (_, _) => vm.ActivateCommand.Execute(c);
         _cardActions[c.Id] = action;
         bottom.Children.Add(action.At(0, 1));
         g.Children.Add(bottom.At(3));
 
-        var card = new Border
-        {
-            Child = g,
-            MinHeight = 200,
-            Padding = new Thickness(18, 18, 16, 16),
-            CornerRadius = new CornerRadius(CardRadius),
-            BorderThickness = new Thickness(1),
-            Background = HighContrast.IsOn ? HighContrast.Window : Ui.White(CardFill),
-            BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : Ui.White(CardRim),
-        };
-        card.PointerEntered += (_, _) => { if (!HighContrast.IsOn) card.Background = Ui.White(CardHover); };
-        card.PointerExited += (_, _) => { if (!HighContrast.IsOn) card.Background = Ui.White(CardFill); };
-        card.PointerCanceled += (_, _) => { if (!HighContrast.IsOn) card.Background = Ui.White(CardFill); };
+        var card = GridPageStyle.Card(g, new Thickness(18, 18, 16, 16));
+        card.MinHeight = 210;
         AutomationProperties.SetName(card, c.Title);
 
         Binder.On(c, [nameof(ToolCardViewModel.IsLocked), nameof(ToolCardViewModel.External), nameof(ToolCardViewModel.IsBusy),
             nameof(ToolCardViewModel.IsReady), nameof(ToolCardViewModel.Progress)], () =>
         {
-            Ui.SetPillLabel(action, c.ActionLabel);
+            GridPageStyle.SetLabel(action, c.ActionLabel);
             AutomationProperties.SetName(action, c.ActionLabel + ", " + c.Title);
             action.IsEnabled = c.CanAct;
             status.Text = c.StatusText ?? "";
@@ -218,42 +213,44 @@ public sealed partial class ToolsPage(ShellViewModel shell, ToolsViewModel vm, I
         return card;
     }
 
-    /// <summary>The coloured rounded badge with a white line glyph (the module palette's look: lighter at the top).
-    /// <paramref name="radius"/> null: in proportion to the size.</summary>
-    internal static Border Badge(string icon, string hue, double size, double? radius = null)
+    /// <summary>The drive pill ("C:\ ⌄" with a tiny blue folder): its menu lists the local drives; the pick is the
+    /// drive the tool's panel acts on.</summary>
+    private Button DrivePill()
     {
-        var mark = Icons.Create(icon, size * 0.5, Ui.White(1), 1.9);
-        mark.HorizontalAlignment = HorizontalAlignment.Center;
-        mark.VerticalAlignment = VerticalAlignment.Center;
-        var c = Ui.Hex(hue);
-        return new Border
+        var d = vm.Drive;
+        var pill = GridPageStyle.DrivePill(d.SelectedLabel);
+        pill.HorizontalAlignment = HorizontalAlignment.Left;
+        var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        pill.Flyout = menu;
+        void Fill()
         {
-            Width = size,
-            Height = size,
-            CornerRadius = new CornerRadius(radius ?? size * 0.28),
-            Background = HighContrast.IsOn ? HighContrast.Window : Ui.Gradient(Ui.Mix(c, Microsoft.UI.Colors.White, 0.22), Ui.Mix(c, Microsoft.UI.Colors.Black, 0.18)),
-            BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : Ui.White(0.22),
-            BorderThickness = new Thickness(1),
-            Child = mark,
-        };
+            menu.Items.Clear();
+            foreach (var drive in d.Drives)
+            {
+                var detail = DriveToolViewModel.Detail(drive);
+                var item = new ToggleMenuFlyoutItem
+                {
+                    Text = detail.Length == 0 ? DriveToolViewModel.Letter(drive.Letter) : DriveToolViewModel.Letter(drive.Letter) + "  " + detail,
+                    IsChecked = d.SelectedDrive == drive,
+                };
+                var picked = drive;
+                item.Click += (_, _) => d.SelectDriveCommand.Execute(picked);
+                menu.Items.Add(item);
+            }
+            pill.IsEnabled = d.Drives.Count > 0 && !d.IsRunning;
+        }
+        Binder.OnCollection(d.Drives, Fill);
+        Binder.On(d, [nameof(DriveToolViewModel.SelectedDrive), nameof(DriveToolViewModel.Status)], () =>
+        {
+            GridPageStyle.SetDriveLabel(pill, d.SelectedLabel, Loc.F("ToolDrivePick", d.SelectedLabel));
+            Fill();
+        });
+        return pill;
     }
 
-    private static Border NewPill() => new()
-    {
-        Background = HighContrast.IsOn ? HighContrast.Window : Ui.White(0.92),
-        BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : Ui.Transparent,
-        BorderThickness = new Thickness(HighContrast.IsOn ? 1 : 0),
-        CornerRadius = new CornerRadius(9),
-        Padding = new Thickness(9, 2, 9, 3),
-        VerticalAlignment = VerticalAlignment.Top,
-        Child = new TextBlock
-        {
-            Text = Loc.T("ToolsNew"),
-            FontSize = 11.5,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = HighContrast.IsOn ? HighContrast.WindowText : Ui.Brush("#1E1B2E"),
-        },
-    };
+    /// <summary>The 3D badge (rounded hexagon, or the shield) in the tool's colour with a white line glyph.</summary>
+    internal static Grid Badge(string icon, string hue, double size, bool shield = false) =>
+        GridPageStyle.Badge(icon, hue, size, shield ? GridPageStyle.BadgeShape.Shield : GridPageStyle.BadgeShape.Hexagon);
 
     // ---------------- the panel layer ----------------
 
@@ -328,6 +325,7 @@ public sealed partial class ToolsPage(ShellViewModel shell, ToolsViewModel vm, I
             DebloatViewModel p => DebloatPanel(p),
             DnsToolViewModel p => DnsPanel(p),
             RepairToolViewModel p => RepairPanel(p),
+            DriveToolViewModel p => DrivePanel(p),
             RestorePointToolViewModel p => RestorePointPanel(p),
             HostsToolViewModel p => HostsPanel(p),
             RegistryToolViewModel p => RegistryPanel(p),

@@ -26,7 +26,8 @@ public static class OpInfo
         ApplyTweaksRequest or UndoRunRequest or UndoTweakRequest or CleanJunkRequest or RunMaintenanceRequest
             or CreateRestorePointRequest or RemoveThreatsRequest or RemoveAppxRequest
             or ReinstallAppxRequest or TrimStandbyMemoryRequest or RestoreHoldingRequest
-            or SetDnsRequest or SetCoreParkingRequest or WriteHostsRequest or FixRegistryRequest or DeleteOldShadowCopiesRequest => true,
+            or SetDnsRequest or SetCoreParkingRequest or WriteHostsRequest or FixRegistryRequest or DeleteOldShadowCopiesRequest
+            or OptimizeDriveRequest or ScheduleCheckDiskRequest => true,
         _ => false,
     };
 
@@ -46,6 +47,9 @@ public static class OpInfo
         // shadow copies change Windows for every account, so they need a caller who went through a UAC prompt.
         SetDnsRequest or SetCoreParkingRequest or WriteHostsRequest or ScanRegistryRequest or FixRegistryRequest
             or DeleteOldShadowCopiesRequest => OpAccess.ElevatedAdminOnly,
+        // Drive tools: defrag/TRIM a volume or mark it for a check at the next start (as the maintenance jobs that change
+        // machine state: an administrator who went through a UAC prompt).
+        OptimizeDriveRequest or ScheduleCheckDiskRequest => OpAccess.ElevatedAdminOnly,
         // WMI's Win32_ShadowCopy only answers administrators.
         ListShadowCopiesRequest => OpAccess.AdminOnly,
         _ => OpAccess.AnyCaller,

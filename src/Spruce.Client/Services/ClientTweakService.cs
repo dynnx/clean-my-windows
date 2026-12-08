@@ -7,13 +7,18 @@ using Spruce.Presentation.Services;
 
 namespace Spruce.Client.Services;
 
-/// <summary>The Tweaks module: every catalog toggle of the Tweaks module, with its live state read by the helper
-/// (detectTweaks), changed by the helper as one journaled, undoable run (applyTweaks).</summary>
+/// <summary>The Tweaks page: every catalog toggle of the Tweaks module, plus the Performance module's (Gaming, Services,
+/// Optimization, Power, Network: SysMain, DiagTrack, Fax, Print Spooler, MMCSS, the platform clock…), which have no switch
+/// list of their own. Live state read by the helper (detectTweaks), changed by the helper as one journaled, undoable run
+/// (applyTweaks). Expert items show only in Expert mode, with the page's red label and second confirmation.</summary>
 public sealed class ClientTweakService(ClientRuntime rt) : ITweakService
 {
+    /// <summary>The modules whose toggles the Tweaks page lists.</summary>
+    internal static readonly Module[] ListedModules = [Module.Tweaks, Module.Performance];
+
     public async Task<IReadOnlyList<M.TweakInfo>> GetTweaksAsync(CancellationToken ct)
     {
-        var defs = rt.Catalog.Toggles(Module.Tweaks);
+        var defs = ListedModules.SelectMany(rt.Catalog.Toggles).ToList();
         var states = await rt.Tweaks.DetectAsync(defs.Select(d => d.Id).ToList(), ct).ConfigureAwait(false);
         return ToInfos(defs, states);
     }
@@ -33,10 +38,11 @@ public sealed class ClientTweakService(ClientRuntime rt) : ITweakService
                 TweakGateway.IsKnown(states, d.Id)))
             .ToList();
 
-    /// <summary>What a Tweaks scan suggests: the tweaks in the Gentle or Balanced speed presets, applied. Thorough-only
-    /// and Expert ones are left for the user to choose.</summary>
+    /// <summary>What a Tweaks scan suggests: the Tweaks module's tweaks in the Gentle or Balanced speed presets, applied.
+    /// Thorough-only and Expert ones are left for the user to choose; Performance items are suggested by Performance ›
+    /// Presets, not here.</summary>
     public static bool? Recommended(TweakDefinition d) =>
-        d.Risk != Risk.Expert && d.Presets.Any(p => p.Equals("gentle", StringComparison.OrdinalIgnoreCase) || p.Equals("balanced", StringComparison.OrdinalIgnoreCase))
+        d.Module == Module.Tweaks && d.Risk != Risk.Expert && d.Presets.Any(p => p.Equals("gentle", StringComparison.OrdinalIgnoreCase) || p.Equals("balanced", StringComparison.OrdinalIgnoreCase))
             ? true
             : null;
 

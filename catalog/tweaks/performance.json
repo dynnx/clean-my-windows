@@ -342,6 +342,30 @@
     ]
   },
   {
+    "id": "performance.system-responsiveness-zero",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Set SystemResponsiveness to 0",
+    "description": "Writes 0 to the Multimedia Class Scheduler's SystemResponsiveness value, which sets how much processor time is kept for background tasks while media or a registered game plays. Microsoft's documentation says values below 10 are clamped to 20, Windows' default, so by that documentation 0 keeps 20% for background tasks, more than the 10 that “Reserve less processor time for background tasks during media” writes. Undo puts back the value that was there before.",
+    "risk": "expert",
+    "warning": "Microsoft documents no effect below 10: Windows treats 0 as 20. Writes the same value as “Reserve less processor time for background tasks during media”, so turn on only one of the two.",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "name": "SystemResponsiveness",
+        "valueKind": "dWord",
+        "value": 0
+      }
+    ]
+  },
+  {
     "id": "performance.network-throttling-off",
     "module": "performance",
     "group": "Optimization",

@@ -11,44 +11,76 @@ public class ShellAndDemoTests
     public void Sidebar_order_matches_the_design()
     {
         var (shell, _, _, _) = TestEnv.Shell(FakeClock.On(2026, 11, 1));
+        // Brief 2: eight main tabs, a spacer, then the two utilities.
         Assert.Equal(
-            [ModuleId.Smart, ModuleId.Cleanup, ModuleId.Protection, ModuleId.Performance, ModuleId.Applications, ModuleId.Clutter, ModuleId.Tools, ModuleId.Installer],
+            [ModuleId.Smart, ModuleId.Cleanup, ModuleId.Protection, ModuleId.Performance, ModuleId.Applications, ModuleId.Clutter, ModuleId.Lens, ModuleId.Installer,
+             ModuleId.Tools, ModuleId.Activity],
             shell.Modules.Select(m => m.Id));
+        Assert.Equal([ModuleId.Tools, ModuleId.Activity], shell.Modules.Where(m => m.IsBottom).Select(m => m.Id));
         Assert.True(shell.Modules[0].IsSelected);
+        Assert.DoesNotContain(ModuleId.Tweaks, ModuleCatalog.Sidebar);
     }
 
     [Fact]
-    public void Every_sidebar_module_has_its_own_colour()
+    public void Every_tab_wears_the_briefs_gradient()
     {
-        var tops = ModuleCatalog.Sidebar.Select(id => ModuleCatalog.Get(id).Normal.Top).ToList();
-        Assert.Equal(tops.Count, tops.Distinct().Count());
-        // Hosted pages wear their host's colours.
-        Assert.Equal(ModuleCatalog.Get(ModuleId.Clutter).Normal, ModuleCatalog.Get(ModuleId.Lens).Normal);
+        Assert.Equal("radial-gradient(circle at 45% 45%, #7B1FA2 0%, #3E126B 55%, #230A42 100%)", ModuleCatalog.Get(ModuleId.Smart).Normal.Field!.Css);
+        Assert.Equal("radial-gradient(circle at 45% 45%, #1E7E3E 0%, #0E4D23 55%, #072B13 100%)", ModuleCatalog.Get(ModuleId.Cleanup).Normal.Field!.Css);
+        Assert.Equal("radial-gradient(circle at 45% 45%, #8E1B5E 0%, #520D36 55%, #2E061E 100%)", ModuleCatalog.Get(ModuleId.Protection).Normal.Field!.Css);
+        Assert.Equal("radial-gradient(circle at 45% 45%, #A6430F 0%, #5E2206 55%, #361202 100%)", ModuleCatalog.Get(ModuleId.Performance).Normal.Field!.Css);
+        Assert.Equal("radial-gradient(circle at 45% 45%, #243B9E 0%, #13205E 55%, #0A1138 100%)", ModuleCatalog.Get(ModuleId.Applications).Normal.Field!.Css);
+        Assert.Equal("radial-gradient(circle at 45% 45%, #117575 0%, #084747 55%, #042929 100%)", ModuleCatalog.Get(ModuleId.Clutter).Normal.Field!.Css);
+        Assert.Equal("radial-gradient(circle at 45% 45%, #117575 0%, #084747 55%, #042929 100%)", ModuleCatalog.Get(ModuleId.Lens).Normal.Field!.Css);
+        Assert.Equal("linear-gradient(180deg, #241B35 0%, #191326 100%)", ModuleCatalog.Get(ModuleId.Tools).Normal.Field!.Css);
+        Assert.Equal("radial-gradient(circle at 50% 20%, #1D357A 0%, #0F172A 100%)", ModuleCatalog.Get(ModuleId.Installer).Normal.Field!.Css);
+        // Not in the brief: My Activity and Tweaks (opened from My Tools) wear My Tools'.
+        Assert.Equal(ModuleCatalog.Get(ModuleId.Tools).Normal, ModuleCatalog.Get(ModuleId.Activity).Normal);
         Assert.Equal(ModuleCatalog.Get(ModuleId.Tools).Normal, ModuleCatalog.Get(ModuleId.Tweaks).Normal);
+        // CSS "circle" = farthest-corner: from (45%, 45%) of 1100 x 720 to the bottom-right corner.
+        Assert.Equal(Math.Sqrt(605.0 * 605 + 396.0 * 396), ModuleCatalog.Get(ModuleId.Smart).Normal.Field!.RadiusFor(1100, 720), 6);
+        Assert.Equal(Math.Sqrt(550.0 * 550 + 576.0 * 576), ModuleCatalog.Get(ModuleId.Installer).Normal.Field!.RadiusFor(1100, 720), 6);
     }
 
     [Fact]
-    public void Space_lens_opens_as_the_clutter_tab()
+    public void Tile_button_and_glow_colours_come_from_the_tabs_gradient()
+    {
+        foreach (var id in ModuleCatalog.Sidebar)
+        {
+            var p = ModuleCatalog.Get(id).Normal;
+            var g = p.Field!;
+            Assert.Equal(g.Stops[0].Color, p.Top);
+            Assert.Equal(g.Stops[^1].Color, p.Deep);
+            var hue = ModulePalette.ToHsl(p.Top).H;
+            foreach (var c in new[] { p.Glow, p.Button1, p.Button2, p.Tile1, p.Tile2 })
+            {
+                var d = Math.Abs(ModulePalette.ToHsl(c).H - hue);
+                Assert.True(Math.Min(d, 360 - d) < 3, $"{id}: {c} is off the hue of {p.Top}");
+                Assert.True(ModulePalette.ToHsl(c).S >= 0.49, $"{id}: {c} is grey");
+            }
+        }
+        Assert.Equal("#FF0000", ModulePalette.Hsl(0, 1, 0.5));
+        Assert.Equal("#336699", ModulePalette.Hsl(ModulePalette.ToHsl("#336699").H, ModulePalette.ToHsl("#336699").S, ModulePalette.ToHsl("#336699").L));
+    }
+
+    [Fact]
+    public void Space_lens_is_its_own_page_again()
     {
         var (shell, _, _, _) = TestEnv.Shell(FakeClock.On(2026, 11, 1));
         shell.GoTo(ModuleId.Lens);
-        Assert.Equal(ModuleId.Clutter, shell.SelectedModuleId);
-        var clutter = Assert.IsType<ClutterViewModel>(shell.CurrentModule);
-        Assert.Equal(ClutterViewModel.LensTab, clutter.SelectedTab);
-        Assert.True(clutter.IsLensTab);
-        Assert.Same(clutter.Lens, shell.GetModule(ModuleId.Lens));
-        Assert.True(shell.Modules.Single(m => m.Id == ModuleId.Clutter).IsSelected);
-        Assert.Contains(clutter.Tabs, t => t.Key == ClutterViewModel.LensTab);
+        Assert.Equal(ModuleId.Lens, shell.SelectedModuleId);
+        Assert.IsType<SpaceLensViewModel>(shell.CurrentModule);
+        Assert.Equal(ModuleId.Lens, shell.SidebarModuleId);
+        Assert.Equal(ModuleId.Lens, shell.Modules.Single(m => m.IsSelected).Id);
+        Assert.DoesNotContain(shell.GetModule(ModuleId.Clutter).Tabs, t => t.Key == "lens");
 
         // The sidebar command, a recommendation or a tray tile pointing at Space Lens lands in the same place.
         shell.GoTo(ModuleId.Smart);
         shell.SelectModuleCommand.Execute(ModuleId.Lens);
-        Assert.Equal(ModuleId.Clutter, shell.SelectedModuleId);
-        Assert.Equal(ClutterViewModel.LensTab, clutter.SelectedTab);
+        Assert.Equal(ModuleId.Lens, shell.SelectedModuleId);
         shell.GoTo(ModuleId.Smart);
         shell.OpenRecommendationCommand.Execute(new Recommendation("x", "t", "d", ModuleId.Lens, null));
-        Assert.Equal(ModuleId.Clutter, shell.SelectedModuleId);
-        Assert.Equal(ClutterViewModel.LensTab, clutter.SelectedTab);
+        Assert.Equal(ModuleId.Lens, shell.SelectedModuleId);
+        Assert.Same(shell.CurrentModule, shell.GetModule(ModuleId.Lens));
     }
 
     [Fact]
@@ -77,7 +109,7 @@ public class ShellAndDemoTests
         shell.SelectModuleCommand.Execute(ModuleId.Cleanup);
         Assert.Equal(ModuleId.Cleanup, shell.SelectedModuleId);
         Assert.IsType<CleanupViewModel>(shell.CurrentModule);
-        Assert.Equal("#186340", shell.GradientFrom);
+        Assert.Equal("#1E7E3E", shell.GradientFrom);
         Assert.True(shell.Modules[1].IsSelected);
         Assert.False(shell.Modules[0].IsSelected);
         shell.SelectModuleCommand.Execute(ModuleId.Cleanup); // same module: nothing

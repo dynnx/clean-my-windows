@@ -15,6 +15,7 @@ public sealed partial class ApplicationsViewModel : ModuleViewModelBase
         Uninstaller = new UninstallerViewModel(apps, context.Sound, context.Clock);
         Updater = new UpdaterViewModel(apps, context.Sound);
         BuiltIn = new BuiltInAppsViewModel(apps, context.Sound);
+        Layout = new Win11LayoutViewModel(context.Services.Tweaks, context.Services.Tools, context.Sound, context.Helper);
         Features = new FeaturesViewModel(apps, context.Sound, context.Helper);
     }
 
@@ -27,13 +28,15 @@ public sealed partial class ApplicationsViewModel : ModuleViewModelBase
     public UninstallerViewModel Uninstaller { get; }
     public UpdaterViewModel Updater { get; }
     public BuiltInAppsViewModel BuiltIn { get; }
+    /// <summary>The "Windows 11 layout" strip on the Built-in apps tab: classic right-click menu, taskbar on the left.</summary>
+    public Win11LayoutViewModel Layout { get; }
     public FeaturesViewModel Features { get; }
 
     protected override Task OnTabSelectedAsync(string tab) => tab switch
     {
         "uninstaller" => Uninstaller.LoadAsync(),
         "updater" => Updater.LoadAsync(),
-        "builtin" => BuiltIn.LoadAsync(),
+        "builtin" => Task.WhenAll(BuiltIn.LoadAsync(), Layout.LoadAsync()),
         "features" => Features.LoadAsync(),
         _ => Task.CompletedTask,
     };
@@ -302,6 +305,161 @@ public sealed partial class BuiltInAppsViewModel(IAppsService service, ISoundSer
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { row.Status = null; Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
+    }
+}
+
+/// <summary>One switch of the Windows 11 layout strip: a catalog toggle read and changed through ITweakService.</summary>
+public sealed partial class Win11LayoutSwitchViewModel : ObservableObject
+{
+    private readonly Win11LayoutViewModel _owner;
+
+    internal Win11LayoutSwitchViewModel(string tweakId, string name, string description, Win11LayoutViewModel owner)
+    {
+        TweakId = tweakId;
+        Name = name;
+        Description = description;
+        _owner = owner;
+    }
+
+    public string TweakId { get; }
+    public string Name { get; }
+    public string Description { get; }
+
+    /// <summary>What Windows has now (as last read or applied).</summary>
+    public bool Current { get; private set; }
+
+    /// <summary>False until the setting was read on this PC (or when it couldn't be): the switch can't be changed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UnreadNote))]
+    public partial bool CanChange { get; private set; }
+
+    public string? UnreadNote => CanChange ? null : L.T("SettingUnread");
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPending))]
+    public partial bool IsOn { get; set; }
+
+    public bool IsPending => CanChange && IsOn != Current;
+
+    partial void OnIsOnChanged(bool value)
+    {
+        if (!CanChange && value != Current) { IsOn = Current; return; } // gate: revert silently
+        _owner.OnChanged();
+    }
+
+    internal void Read(TweakInfo? t)
+    {
+        Current = t is { Known: true, IsOn: true };
+        CanChange = t is { Known: true };
+        IsOn = Current;
+        OnPropertyChanged(nameof(IsPending));
+    }
+
+    internal void Commit() { Current = IsOn; OnPropertyChanged(nameof(IsPending)); }
+    internal void Discard() => IsOn = Current;
+}
+
+/// <summary>
+/// "Windows 11 layout" on Applications › Built-in apps: the classic right-click menu (<c>context.classic-menu</c>) and
+/// left taskbar alignment (<c>taskbar.align-left</c>). Read with the same detect as the Tweaks page (by id where the
+/// service can, else the Tweaks list) and applied as ONE ITweakService run, so the history has one undoable entry for
+/// both. Hidden when neither setting exists here (Windows 10: both are Windows 11 only in the catalog).
+/// </summary>
+public sealed partial class Win11LayoutViewModel : ObservableObject
+{
+    public const string ClassicMenuId = "context.classic-menu", TaskbarLeftId = "taskbar.align-left";
+
+    private readonly ITweakService _tweaks;
+    private readonly ISystemToolsService _tools;
+    private readonly ISoundService _sound;
+    private readonly HelperNoticeViewModel? _helper;
+    private bool _loaded;
+
+    public Win11LayoutViewModel(ITweakService tweaks, ISystemToolsService tools, ISoundService sound, HelperNoticeViewModel? helper = null)
+    {
+        _tweaks = tweaks;
+        _tools = tools;
+        _sound = sound;
+        _helper = helper;
+        ClassicMenu = new Win11LayoutSwitchViewModel(ClassicMenuId, L.T("AppsLayoutClassicMenu"), L.T("AppsLayoutClassicMenuSub"), this);
+        TaskbarLeft = new Win11LayoutSwitchViewModel(TaskbarLeftId, L.T("AppsLayoutTaskbarLeft"), L.T("AppsLayoutTaskbarLeftSub"), this);
+    }
+
+    public Win11LayoutSwitchViewModel ClassicMenu { get; }
+    public Win11LayoutSwitchViewModel TaskbarLeft { get; }
+    public IReadOnlyList<Win11LayoutSwitchViewModel> Switches => [ClassicMenu, TaskbarLeft];
+
+    /// <summary>False until read, and when this PC has neither setting (Windows 10): the page hides the strip.</summary>
+    [ObservableProperty] public partial bool IsAvailable { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty] public partial double Progress { get; set; }
+    [ObservableProperty] public partial string? Message { get; set; }
+    [ObservableProperty] public partial bool RestartNeeded { get; set; }
+
+    public bool HasPending => Switches.Any(s => s.IsPending);
+
+    public async Task LoadAsync()
+    {
+        if (_loaded) return;
+        _loaded = true;
+        try
+        {
+            string[] ids = [ClassicMenuId, TaskbarLeftId];
+            var found = await _tools.GetTweaksByIdAsync(ids, CancellationToken.None)
+                ?? await _tweaks.GetTweaksAsync(CancellationToken.None);
+            var byId = found.GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
+            foreach (var s in Switches) s.Read(byId.GetValueOrDefault(s.TweakId));
+            IsAvailable = ids.Any(byId.ContainsKey);
+        }
+        catch (Exception e) { _loaded = false; Message = UserMessages.Error(e); }
+        OnChanged();
+    }
+
+    internal void OnChanged()
+    {
+        OnPropertyChanged(nameof(HasPending));
+        ApplyCommand.NotifyCanExecuteChanged();
+        DiscardCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanApply() => !IsBusy && HasPending;
+
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    private async Task ApplyAsync()
+    {
+        var pending = Switches.Where(s => s.IsPending).ToList();
+        IsBusy = true;
+        _sound.Play(SoundEvent.Sweep);
+        try
+        {
+            var r = await _tweaks.ApplyAsync(pending.Select(s => new TweakChange(s.TweakId, s.IsOn)).ToList(),
+                new UiProgress<double>(p => Progress = p), CancellationToken.None);
+            var failed = r.FailedIds.ToHashSet();
+            foreach (var s in pending) { if (failed.Contains(s.TweakId)) s.Discard(); else s.Commit(); }
+            RestartNeeded |= r.RestartNeeded;
+            Message = r.Failed == 0
+                ? UserMessages.Success(L.Plural("AppsLayoutChanged", r.Applied) + (RestartNeeded ? L.T("RestartToFinish") : ""))
+                : UserMessages.Failure(L.T("AppsLayoutFailed", Format.Num(r.Applied), Format.Num(r.Failed)));
+            _sound.Play(r.Failed == 0 ? SoundEvent.Done : SoundEvent.Error);
+        }
+        catch (Exception e)
+        {
+            foreach (var s in pending) s.Discard();
+            Message = HelperNoticeViewModel.Fail(_helper, e, ModuleId.Applications);
+            _sound.Play(SoundEvent.Error);
+        }
+        finally { IsBusy = false; Progress = 0; OnChanged(); }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasPending))]
+    private void Discard()
+    {
+        foreach (var s in Switches) s.Discard();
+        OnChanged();
     }
 }
 

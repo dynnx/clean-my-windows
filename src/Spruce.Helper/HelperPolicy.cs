@@ -49,6 +49,14 @@ internal static class HelperPolicy
         return caller.IsAdmin ? null : NeedsAdmin;
     }
 
+    /// <summary>Expert junk rules (Prefetch) are scanned, and so can be cleaned, only when the client says Expert mode is on
+    /// (as applyTweaks does for Expert tweaks). Null when allowed.</summary>
+    public static string? ExpertJunkRefusal(IReadOnlyList<JunkRule> rules, bool expertMode)
+    {
+        var expert = rules.Where(x => x.Risk == Risk.Expert).Select(x => x.Name).ToList();
+        return expert.Count > 0 && !expertMode ? "Expert mode is off. Needed for: " + string.Join(", ", expert) : null;
+    }
+
     /// <summary>Why cleaning these rules is refused, or null. Administrators only (as the scan). Rules whose files are
     /// not held for 7 days can't be taken back (Windows.old, the component store and the other handler rules, and file
     /// rules with <c>hold: false</c> such as update downloads and the full memory dump), so those also need an elevated
@@ -57,6 +65,24 @@ internal static class HelperPolicy
     {
         if (!caller.IsAdmin) return NeedsAdmin;
         return !caller.IsElevated && rules.Any(r => !JunkHolding.ShouldHold(r)) ? NeedsElevationMachine : null;
+    }
+
+    /// <summary>File systems defrag.exe /O and a check at start can work on here (FAT volumes are left to Windows' own tools).</summary>
+    internal static readonly string[] DriveToolFileSystems = ["NTFS", "ReFS"];
+
+    /// <summary>optimizeDrive / scheduleCheckDisk: the checked, upper-case drive letter, or a HelperException. The letter
+    /// must name one of <paramref name="localFixedDrives"/> (IMachineState.Drives lists only local fixed, ready drives)
+    /// formatted NTFS or ReFS. Network, removable and optical drives, and letters with nothing behind them, are NotFound;
+    /// other file systems Unsupported.</summary>
+    internal static char CheckDrive(string drive, IReadOnlyList<DriveInfoLite> localFixedDrives)
+    {
+        if (!RequestValidator.IsDriveLetter(drive)) throw new HelperException(IpcErrorCode.BadRequest, "Invalid drive.");
+        var letter = char.ToUpperInvariant(drive[0]);
+        var d = localFixedDrives.FirstOrDefault(x => x.Name.Length > 0 && char.ToUpperInvariant(x.Name[0]) == letter)
+            ?? throw new HelperException(IpcErrorCode.NotFound, $"Drive {letter}: is not a local fixed drive.");
+        if (!DriveToolFileSystems.Contains(d.FileSystem, StringComparer.OrdinalIgnoreCase))
+            throw new HelperException(IpcErrorCode.Unsupported, $"Drive {letter}: is {d.FileSystem ?? "an unknown file system"}, not NTFS or ReFS.");
+        return letter;
     }
 
     /// <summary>Maintenance jobs that change nothing lasting: emptying the DNS cache and restarting the sound service.

@@ -20,7 +20,7 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
     {
         "uninstaller" => Uninstaller(vm.Uninstaller),
         "updater" => Updater(vm.Updater),
-        "builtin" => BuiltIn(vm.BuiltIn),
+        "builtin" => BuiltIn(vm.BuiltIn, vm.Layout),
         "features" => Features(vm.Features),
         _ => null,
     };
@@ -193,7 +193,7 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
 
     // ---------------- Built-in apps ----------------
 
-    private Grid BuiltIn(BuiltInAppsViewModel bi)
+    private Grid BuiltIn(BuiltInAppsViewModel bi, Win11LayoutViewModel layout)
     {
         var factory = RowFactory.For<Grid, Selectable<BuiltInApp>>(
             () =>
@@ -235,7 +235,68 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
             meter.Value = bi.Progress;
         });
         MessageText(bi, nameof(BuiltInAppsViewModel.Message), () => bi.Message);
-        return ToolFrame(Loc.T("BuiltInTitle"), Loc.T("BuiltInSentence"), list, footer: bar);
+        var body = Ui.Rows(Ui.Auto, Ui.Star());
+        body.RowSpacing = 14;
+        body.Children.Add(LayoutStrip(layout).At(0));
+        body.Children.Add(list.At(1));
+        return ToolFrame(Loc.T("BuiltInTitle"), Loc.T("BuiltInSentence"), body, footer: bar);
+    }
+
+    /// <summary>"Windows 11 layout": the classic right-click menu and the taskbar on the left, two switches applied as one
+    /// undoable run. Hidden where neither setting exists (Windows 10).</summary>
+    private Border LayoutStrip(Win11LayoutViewModel layout)
+    {
+        var head = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        head.Children.Add(Ui.Text(Loc.T("AppsLayoutTitle"), 14.5, 1, semibold: true));
+        var sub = Ui.Text(Loc.T("AppsLayoutSub"), 12.5, 0.7);
+        sub.TextWrapping = TextWrapping.WrapWholeWords;
+        sub.TextTrimming = TextTrimming.None;
+        head.Children.Add(sub);
+
+        var switches = Ui.Columns(Ui.Star(), Ui.Star());
+        switches.ColumnSpacing = 12;
+        var col = 0;
+        foreach (var s in layout.Switches)
+        {
+            var g = RowSurface(Ui.Star(), Ui.Auto);
+            g.MinHeight = 48;
+            var lines = TwoLines(s.Name, s.Description);
+            ((TextBlock)lines.Children[1]).TextWrapping = TextWrapping.WrapWholeWords;
+            g.Children.Add(lines.At(0, 0));
+            var sw = Ui.Switch(s.Name);
+            g.Children.Add(sw.At(0, 1));
+            BindSwitch(sw, Binder, s, nameof(Win11LayoutSwitchViewModel.IsOn), () => s.IsOn, v => s.IsOn = v);
+            Binder.On(s, nameof(Win11LayoutSwitchViewModel.CanChange), () =>
+            {
+                sw.IsEnabled = s.CanChange;
+                SetLines(lines, s.Name, s.Description + (s.UnreadNote is { } unread ? " " + unread : ""));
+            });
+            switches.Children.Add(g.At(0, col++));
+        }
+
+        var meter = Ui.Meter(120);
+        meter.VerticalAlignment = VerticalAlignment.Center;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        buttons.Children.Add(meter);
+        buttons.Children.Add(Ui.Pill(Loc.T("Discard"), PillKind.Ghost, layout.DiscardCommand, height: 30));
+        buttons.Children.Add(Ui.Pill(Loc.T("ApplyChanges"), PillKind.White, layout.ApplyCommand, height: 30));
+
+        var top = Ui.Columns(Ui.Star(), Ui.Auto);
+        top.ColumnSpacing = 16;
+        top.Children.Add(head.At(0, 0));
+        top.Children.Add(buttons.At(0, 1));
+        var stack = new StackPanel { Spacing = 10 };
+        stack.Children.Add(top);
+        stack.Children.Add(switches);
+        var card = Ui.Card(stack, 16, 0.06, new Thickness(14, 12, 14, 12));
+        Binder.On(layout, [nameof(Win11LayoutViewModel.IsAvailable), nameof(Win11LayoutViewModel.IsBusy), nameof(Win11LayoutViewModel.Progress)], () =>
+        {
+            card.Visibility = Ui.Show(layout.IsAvailable);
+            meter.Visibility = Ui.Show(layout.IsBusy);
+            meter.Value = layout.Progress;
+        });
+        MessageText(layout, nameof(Win11LayoutViewModel.Message), () => layout.Message);
+        return card;
     }
 
     // ---------------- Windows features ----------------

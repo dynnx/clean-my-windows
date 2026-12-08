@@ -23,6 +23,8 @@ public sealed partial class ModuleItemViewModel : ObservableObject
     /// <summary>The prototype's group ("" for Smart Care, "Care", "Tools"; mockup/core.js). The sidebar draws no group titles.</summary>
     public string Group => Descriptor.Group;
     public string IconKey => Descriptor.IconKey;
+    /// <summary>One of the utilities under the spacer at the bottom of the sidebar (My Tools, My Activity).</summary>
+    public bool IsBottom => ModuleCatalog.SidebarBottom.Contains(Id);
 
     [ObservableProperty] public partial bool IsSelected { get; set; }
     [ObservableProperty] public partial ModulePalette Palette { get; set; }
@@ -76,7 +78,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
 
     public ModuleId Current => SelectedModuleId;
 
-    /// <summary>The sidebar row lit for the page on screen: My Tools while Tweaks (one of its cards) is open.</summary>
+    /// <summary>The sidebar row lit for the page on screen: itself, or My Tools while Tweaks (one of its cards) is open.</summary>
     public ModuleId SidebarModuleId => ModuleCatalog.SidebarRowFor(SelectedModuleId);
 
     /// <summary>Tweaks is open (reached from its card in My Tools): the page shows "‹ My Tools" top left.</summary>
@@ -97,38 +99,23 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
     [RelayCommand]
     private void SelectModule(ModuleId id)
     {
-        // Space Lens has no page of its own: it is My Clutter's "Space Lens" tab.
-        if (id == ModuleId.Lens)
-        {
-            SelectModule(ModuleId.Clutter);
-            Clutter.ShowSub(ClutterViewModel.LensTab);
-            return;
-        }
         if (id == SelectedModuleId) return;
         SelectedModuleId = id;
         _services.Sound.Play(SoundEvent.Tock);
     }
 
-    /// <summary>Opens a module (or a tab of it). Space Lens opens as My Clutter's Space Lens tab (recommendations,
-    /// tray tiles and history that point at it keep working); Tweaks opens its page with My Tools lit in the sidebar.</summary>
+    /// <summary>Opens a module (or a tab of it). Space Lens is its own page; Tweaks opens its page with My Tools lit in
+    /// the sidebar; recommendations, tray tiles and history that point anywhere land on that module's page.</summary>
     public void GoTo(ModuleId module, string? sub = null)
     {
         IsSettingsOpen = false;
         SelectModule(module);
-        if (module == ModuleId.Lens)
-        {
-            Clutter.ShowSub(ClutterViewModel.LensTab);
-            Clutter.Lens.ShowSub(sub);
-            return;
-        }
         GetModule(module).ShowSub(sub);
     }
 
     /// <summary>The "‹ My Tools" control on the Tweaks page.</summary>
     [RelayCommand]
     private void BackToTools() => GoTo(ModuleId.Tools);
-
-    private ClutterViewModel Clutter => (ClutterViewModel)GetModule(ModuleId.Clutter);
 
     [RelayCommand]
     public void OpenSettings()
@@ -150,8 +137,6 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
     public ModuleViewModelBase GetModule(ModuleId id)
     {
         if (_moduleVms.TryGetValue(id, out var vm)) return vm;
-        // One Space Lens: the one My Clutter hosts in its tab.
-        if (id == ModuleId.Lens) return _moduleVms[id] = Clutter.Lens;
         vm = id switch
         {
             ModuleId.Smart => new SmartCareViewModel(_context),
@@ -160,10 +145,11 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
             ModuleId.Performance => new PerformanceViewModel(_context),
             ModuleId.Applications => new ApplicationsViewModel(_context),
             ModuleId.Clutter => new ClutterViewModel(_context),
+            ModuleId.Lens => new SpaceLensViewModel(_context),
             ModuleId.Tweaks => new TweaksViewModel(_context),
             ModuleId.Tools => new ToolsViewModel(_context),
             ModuleId.Installer => new InstallerViewModel(_context),
-            ModuleId.Activity => new ActivityViewModel(_context),
+            ModuleId.Activity => new ActivityViewModel(_context, Settings, Recommendations),
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         if (vm.Flow is { } flow) flow.RunCompleted += (_, _) => _ = LoadRecommendationsAsync();
@@ -249,6 +235,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
         Recommendations.Clear();
         foreach (var r in list.Take(5)) Recommendations.Add(r);
         OnPropertyChanged(nameof(RecommendationsCount));
+        // The count rides on the My Activity row (the recommendations live on that page).
+        foreach (var m in Modules) if (m.Id == ModuleId.Activity) m.Badge = Recommendations.Count;
     }
 
     [RelayCommand]

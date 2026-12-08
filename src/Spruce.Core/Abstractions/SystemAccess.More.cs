@@ -67,7 +67,10 @@ public interface IWinget
     Task<bool> InstallAsync(string id, IProgress<double>? progress, CancellationToken ct);
 }
 
-public sealed record DriveInfoLite(string Name, string? Label, long TotalBytes, long FreeBytes, bool IsSystem, bool IsSsd);
+/// <summary>A local fixed drive. IsSsd: known to be solid state (false also when unknown). Ssd: true/false when Windows said,
+/// null when it couldn't tell. FileSystem: "NTFS", "ReFS", "FAT32"… (null: not read).</summary>
+public sealed record DriveInfoLite(string Name, string? Label, long TotalBytes, long FreeBytes, bool IsSystem, bool IsSsd,
+    string? FileSystem = null, bool? Ssd = null);
 public sealed record MetricsSnapshot(double CpuPercent, long MemoryUsedBytes, long MemoryTotalBytes, long NetDownBytesPerSec, long NetUpBytesPerSec,
     int? BatteryPercent, bool? OnBattery);
 

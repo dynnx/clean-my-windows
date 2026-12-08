@@ -32,6 +32,7 @@ Full lists: `references/windows11-optimizer-debloater/INVENTORY.md` (135 items) 
 | DirectX / GPU shader caches (NVIDIA, AMD, Intel, D3DSCache) | [M] | S |
 | Browser caches: Edge, Chrome, Brave, Firefox, Opera (caches only; never cookies or passwords) | [M] | S |
 | App caches: Teams, Discord, Spotify, Steam web cache, Epic Games Launcher web cache, npm/pip/NuGet caches | [M] | M |
+| Prefetch files (`%SystemRoot%\Prefetch\*.pf` only; never `Layout.ini` or ReadyBoot). Not ticked by default, never in Smart Care, shown only with Expert mode on; Windows rebuilds them and the next starts can be slower | [M] (owner 2026-12-08) | E |
 | Storage Sense settings (turn on, frequency, Downloads age) | [W] `gaming-storage-sense*` · [V] `DblStorage` | S |
 | Reserved Storage off (frees 7–10 GB) | [V] `DblReservedStorage` | E |
 | Hibernation file off (frees GBs; desktops only) | [V] `DblHiber` | M |
@@ -73,7 +74,7 @@ Full lists: `references/windows11-optimizer-debloater/INVENTORY.md` (135 items) 
 - Power plan: Balanced / High / **Ultimate Performance** [V] `UltimatePerformance` · [W] power plan picker; **Bitsum Highest Performance** when ParkControl installed it (never installed by us; undo returns to the previous plan) (M); laptop hibernate default [V] `DblLaptopHibernation`; power throttling [V] `DblPower` (M)
 - Visual effects for best performance [V] `DblDisplay` (M)
 - Gaming: Game Mode, GPU scheduling, fullscreen optimizations [V] `DblFullscreenOptimizations` · [W] gaming 122 items (we keep the 20 with documented effect)
-- Gaming/latency suite (2026-12-08) [M]: Nagle off on active adapters (`TcpAckFrequency`/`TCPNoDelay`, TCP only, previous values saved) (M); MMCSS Games task priority and SystemResponsiveness 10 (M; 0 is not offered: Windows clamps values below 10 to 20); "Let Windows choose the system timer" removes a forced `useplatformclock` (HPET) boot setting, never sets one, undoable (E); SysMain off (M), Fax off (S). Mouse acceleration off lives in Tweaks › Input. Not offered: `GlobalTimerResolutionRequests` (undocumented), idle demote/promote thresholds (no documented benefit), Prefetch clearing (never).
+- Gaming/latency suite (2026-12-08) [M]: Nagle off on active adapters (`TcpAckFrequency`/`TCPNoDelay`, TCP only, previous values saved) (M); MMCSS Games task priority and SystemResponsiveness 10 (M); SystemResponsiveness 0 as its own Expert item whose description quotes Microsoft (values below 10 are clamped to 20, so it reserves more background time than 10, not less) (E); "Let Windows choose the system timer" removes a forced `useplatformclock` (HPET) boot setting (E) and "Force the platform clock (HPET)" sets it (E), both undoable, reboot; SysMain off (M), DiagTrack off (S), Fax off (S). These Performance toggles also have switches on the Tweaks page. Mouse acceleration off lives in Tweaks › Input. Not offered: `GlobalTimerResolutionRequests` (not in Microsoft's documentation), idle demote/promote thresholds (no documented benefit).
 - Network: Teredo [V] `DblDisableTeredo`, prefer IPv4 [V] `DblIPv46` (M), IPv6 off [V] `DblIPv6` (E)
 - Search indexer off [V] `DblSearchIndexer` (M), svchost split [V] `DblSvcHostSplit` (M)
 
@@ -84,10 +85,10 @@ Full lists: `references/windows11-optimizer-debloater/INVENTORY.md` (135 items) 
 - Restart sound service [V] `FixesSound`
 - Rebuild icon cache, restart Explorer [W] context-menu ideas
 - System file check (`sfc /scannow`) and image repair (`DISM /RestoreHealth`) [W]
-- Optimise drives (TRIM SSD / defrag HDD) [M]
+- Optimise drives (TRIM SSD / defrag HDD): per drive, `defrag X: /O /U /V` through the helper with live output; local fixed NTFS/ReFS drives only; not undoable [M]
 - Repair Windows Update (reset components) [V] updates
 - Registry backup now + daily registry backup [V] `RegistryBackup`, `FeatureRegBackup`
-- Run disk check on next restart (`chkdsk`) [W]
+- Run disk check on next restart: `fsutil dirty set X:` on a chosen drive, so Windows runs `chkdsk` at the next start; not undoable [W]
 
 **Presets** (the vukilis Fast/Mega/Ultra, renamed and with the **E** items removed)
 - **Gentle** = vukilis `fastPresetButton` minus E items
@@ -99,7 +100,7 @@ Full lists: `references/windows11-optimizer-debloater/INVENTORY.md` (135 items) 
 | Tool | What it does | Source |
 |---|---|---|
 | **Uninstaller** | Every Win32 app, Store app and winget package in one list, with size, last used and publisher. Removes the app, then offers the leftovers (AppData folders, registry keys, shortcuts, services, tasks) | [M] · [W] |
-| **Built-in apps** | Remove Windows apps, preset list from vukilis (32 apps: Bing News/Weather, Clipchamp, Solitaire, Xbox overlays, Phone Link, Copilot, new Outlook…) plus Maps, Movies & TV and Teams (personal), with a "Reinstall" for each that has a Store listing. Xbox services that games sign in and save through are never turned off | [V] `msAppxDebloat.json` · [W] · [M] |
+| **Built-in apps** | Remove Windows apps, preset list from vukilis (32 apps: Bing News/Weather, Clipchamp, Solitaire, Xbox overlays, Phone Link, Copilot, new Outlook…) plus Maps, Movies & TV and Teams (personal), with a "Reinstall" for each that has a Store listing. Above the list, a "Windows 11 layout" strip: classic right-click menu and taskbar on the left, applied together as one undoable run. Xbox services that games sign in and save through are never turned off | [V] `msAppxDebloat.json` · [W] · [M] |
 | **OneDrive** | Uninstall and unlink, keeping the user's files | [V] `DblOneDrive` (M) |
 | **Updater** | `winget upgrade` list with version from→to and "Update all" | [M] · [W] |
 | **Install** | Catalogue by category (browsers, media, dev, gaming, utilities…) with presets Lite / Developer / Gaming | [V] `appPreset.json`, `applications.json` · [W] |
@@ -145,8 +146,8 @@ A searchable grid of cards, each a real tool with its own page or sheet: Tweaks;
 |---|---|
 | Shadow copies | Deletes all but the **newest** copy on each volume; never all of them. Not undoable, and says so. |
 | Registry cleaner | Only orphaned uninstall entries and broken App Paths, after a `.reg` backup that undo imports. No "registry cleaning" beyond that (see Not included). |
-| Timer | Shows the current timer resolution; the only change offered is removing a forced HPET (`gaming.platform-clock-default`), undoable. |
-| Prefetch | Not offered at all. |
+| Timer | Shows the current timer resolution and whether HPET is forced; removing a forced HPET (`gaming.platform-clock-default`) is the fix offered here. Forcing HPET exists only as an Expert switch on the Tweaks page, undoable. |
+| Prefetch | Only as an Expert Cleanup item (`*.pf`), never ticked by default and never in Smart Care. |
 
 The helper accepts only fixed operations with validated ids and values for these, never paths, command lines or scripts from the app.
 
@@ -179,5 +180,4 @@ Save the ticked items as a `.spruce` file (JSON), import on another PC, apply. v
 | Modern cursors (vukilis `DblModernCursorDark/Light`) | Third-party art, licence unclear |
 | Autounattend builder, WIMUtil ISO builder (Winhance) | A different product. Possible later as "Spruce Setup", written from scratch |
 | Registry "cleaners" (beyond the narrow Expert tool in My Tools) | No measurable benefit, and real risk of breaking things |
-| Prefetch clearing | Windows manages Prefetch; clearing it only makes the next app starts slower |
 | RAM "boosters" that run in the background | They make things slower. Free RAM is a one-off manual button only |

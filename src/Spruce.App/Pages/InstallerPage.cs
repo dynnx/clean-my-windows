@@ -15,18 +15,20 @@ using Windows.System;
 namespace Spruce.App.Pages;
 
 /// <summary>
-/// App Installer: the header ("App Installer", its sentence, a pill search box top right), category chips and the
-/// presets, then the apps by category in a responsive grid (3 columns at the default window) of selectable cards —
-/// our own monogram badge on the category colour (no third-party logos), the name, two or three lines of description,
-/// the winget id, a check badge when selected and an Installed pill when the app is already there. The bar along the
-/// bottom holds "Install Selected (n)"; while installing it turns into the run's progress (with Cancel) and the grid
-/// gives way to the list of apps with each one's live status; "Done" goes back to the grid.
+/// App Installer: the header ("App Installer", its sentence, a rounded search box top right), category chips and the
+/// presets, then the apps by category in a responsive grid (3 columns at the default window) of selectable cards in
+/// My Tools' card style (GridPageStyle) — the app's real icon (assets\art\apps\&lt;id&gt;.png, else our monogram on the
+/// category colour), the name, two or three lines of description, the winget id, a glowing check when selected (the
+/// card's rim brightens) and an Installed pill when the app is already there. A floating white "Install Selected (n)"
+/// button sits bottom right over the grid while anything is ticked; installing turns the grid into the list of apps with
+/// each one's live progress bar and status (Cancel), and "Done" goes back to the grid.
 /// </summary>
 public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
-    /// <summary>Card surface (the My Tools recipe): white 5 % fill, 1 px white 8 % rim, radius 16; selected: white 12 %
-    /// fill and a white 30 % rim.</summary>
-    private const double CardFill = 0.05, CardHover = 0.08, CardRim = 0.08, CardRadius = 16, SelectedFill = 0.12, SelectedRim = 0.30;
+    /// <summary>Card surface (the My Tools recipe, GridPageStyle): white 4.5 % fill, 1 px white 9 % rim, radius 16;
+    /// selected: white 7 % fill and a brighter white 45 % rim.</summary>
+    private const double CardFill = GridPageStyle.CardFill, CardHover = GridPageStyle.CardHover, CardRim = GridPageStyle.CardRim,
+        CardRadius = GridPageStyle.CardRadius, SelectedFill = 0.07, SelectedRim = 0.45;
 
     /// <summary>Badge colours by category (catalog order): amber, green, blue, pink, cyan, violet, then spares.</summary>
     private static readonly string[] CategoryHues = ["#F59E0B", "#22C55E", "#3B82F6", "#EC4899", "#06B6D4", "#8B5CF6", "#EF4444", "#14B8A6"];
@@ -46,21 +48,22 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
 
     protected override FrameworkElement CreateOverview()
     {
-        var root = Ui.Rows(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
-        root.Padding = new Thickness(28, 18, 28, 20);
+        var root = Ui.Rows(Ui.Auto, Ui.Auto, Ui.Star());
+        root.Padding = new Thickness(28, 18, 28, 16);
         root.Children.Add(Header().At(0));
         var filters = Filters();
         root.Children.Add(filters.At(1));
 
         var browse = Browse();
-        var run = RunView();
+        var (install, cancel, done) = Buttons();
+        var run = RunView(cancel, done);
         var loading = LoadingView(Loc.T("Loading"));
         var body = new Grid();
         body.Children.Add(browse);
         body.Children.Add(run);
         body.Children.Add(loading);
+        body.Children.Add(FloatingInstall(install));
         root.Children.Add(body.At(2));
-        root.Children.Add(Bar().At(3));
 
         bool first = true;
         Binder.On(vm, [nameof(InstallerViewModel.State), nameof(InstallerViewModel.IsLoading)], () =>
@@ -85,17 +88,14 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
     {
         var head = Ui.Columns(Ui.Star(), Ui.Auto);
         head.ColumnSpacing = 16;
-        head.Margin = new Thickness(0, 0, 0, 14);
+        head.Margin = new Thickness(0, 0, 0, 16);
         var texts = new StackPanel { Spacing = 4 };
         texts.Children.Add(GridPageStyle.HeaderTitle(vm.Descriptor.Title));
         texts.Children.Add(GridPageStyle.HeaderSentence(vm.Descriptor.Sub));
         head.Children.Add(texts.At(0, 0));
 
-        var search = Ui.SearchBox(Loc.T("InstallerSearch"), 240);
-        search.CornerRadius = new CornerRadius(17);
-        search.Padding = new Thickness(14, 6, 12, 6);
-        search.VerticalAlignment = VerticalAlignment.Top;
-        search.Margin = new Thickness(0, 4, 0, 0);
+        var search = GridPageStyle.SearchBox(Loc.T("InstallerSearch"));
+        search.Margin = new Thickness(0, 8, 0, 0);
         var setSearch = Ui.TwoWay(search, v => vm.SearchText = v);
         Binder.On(vm, nameof(InstallerViewModel.SearchText), () => setSearch(vm.SearchText));
         search.KeyDown += (_, e) =>
@@ -182,7 +182,8 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
 
     private Grid Browse()
     {
-        var sections = new StackPanel { Spacing = 22, Padding = new Thickness(0, 2, 0, 18) };
+        // The bottom padding keeps the last row clear of the floating Install button.
+        var sections = new StackPanel { Spacing = 22, Padding = new Thickness(0, 2, 0, 76) };
         var empty = Ui.Text(Loc.T("InstallerNoMatches"), 14, 0.78);
         empty.HorizontalAlignment = HorizontalAlignment.Center;
         empty.Margin = new Thickness(0, 40, 0, 0);
@@ -220,14 +221,14 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
         return g;
     }
 
-    /// <summary>One app: badge and the check (or Installed) on top, the name, the description, the winget id.</summary>
+    /// <summary>One app: its icon and the check (or Installed) on top, the name, the description, the winget id.</summary>
     private ToggleButton Card(InstallerAppViewModel a)
     {
         var g = Ui.Rows(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
 
         var top = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
-        top.Children.Add(Monogram(a.Monogram, a.CategoryIndex, GridPageStyle.BadgeSize, GridPageStyle.BadgeRadius).At(0, 0));
-        var check = CheckBadge();
+        top.Children.Add(AppIcon(a, GridPageStyle.BadgeSize).At(0, 0));
+        var (check, setCheck) = CheckBadge();
         check.VerticalAlignment = VerticalAlignment.Top;
         top.Children.Add(check.At(0, 2));
         var installed = Ui.Badge(Loc.T("InstallerInstalledBadge"), "safe");
@@ -242,11 +243,16 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
         id.Margin = new Thickness(0, 10, 0, 0);
         g.Children.Add(id.At(3));
 
+        // The highlight along the inside top edge, then the content in its padding.
+        var inner = new Grid();
+        inner.Children.Add(GridPageStyle.TopHighlight(CardRadius));
+        inner.Children.Add(new Border { Padding = new Thickness(18, 16, 16, 14), Child = g });
+
         var b = new ToggleButton
         {
-            Content = g,
+            Content = inner,
             MinHeight = 178,
-            Padding = new Thickness(18, 16, 16, 14),
+            Padding = new Thickness(0),
             CornerRadius = new CornerRadius(CardRadius),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -273,16 +279,23 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
             Ui.StyleToggle(b, Ui.White(on ? SelectedFill : CardFill), Ui.White(on ? SelectedFill + 0.03 : CardHover), Ui.White(on ? SelectedFill : CardFill),
                 Ui.White(1), Ui.White(on ? SelectedRim : CardRim));
             // The disabled look comes from opacity: the card's own colours are fixed.
-            b.Resources["ToggleButtonBackgroundDisabled"] = Ui.White(CardFill);
-            b.Resources["ToggleButtonBorderBrushDisabled"] = Ui.White(CardRim);
+            if (!HighContrast.IsOn)
+            {
+                b.Resources["ToggleButtonBackgroundDisabled"] = Ui.White(CardFill);
+                b.Resources["ToggleButtonBorderBrushDisabled"] = Ui.White(CardRim);
+            }
             b.Opacity = a.IsInstalled ? 0.72 : 1;
             check.Visibility = Ui.Show(!a.IsInstalled);
             installed.Visibility = Ui.Show(a.IsInstalled);
-            SetCheck(check, on);
+            setCheck(on);
         }
     }
 
-    /// <summary>Our monogram on the category colour (never a third-party logo).</summary>
+    /// <summary>The app's real icon when the art set has it (assets\art\apps\&lt;catalog id&gt;.png), else our monogram.</summary>
+    internal static FrameworkElement AppIcon(InstallerAppViewModel a, double size) =>
+        GridPageStyle.AppIcon(a.Id, size, () => Monogram(a.Monogram, a.CategoryIndex, size));
+
+    /// <summary>Our monogram on the category colour (light at the top, deeper at the bottom).</summary>
     internal static Border Monogram(string text, int categoryIndex, double size, double? radius = null)
     {
         var c = Ui.Hex(HueFor(categoryIndex));
@@ -291,9 +304,11 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(radius ?? size * 0.28),
-            Background = HighContrast.IsOn ? HighContrast.Window : Ui.Gradient(Ui.Mix(c, Microsoft.UI.Colors.White, 0.18), Ui.Mix(c, Microsoft.UI.Colors.Black, 0.22)),
+            Background = HighContrast.IsOn ? HighContrast.Window : Ui.Gradient(Ui.Mix(c, Microsoft.UI.Colors.White, 0.3), Ui.Mix(c, Microsoft.UI.Colors.Black, 0.25), diagonal: false),
             BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : Ui.White(0.22),
             BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
             Child = new TextBlock
             {
                 Text = text,
@@ -307,41 +322,42 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
         };
     }
 
-    /// <summary>The round check top right: an empty ring, or white with a dark check when selected.</summary>
-    private static Border CheckBadge() => new()
+    /// <summary>The round check top right: an empty ring, or, when selected, white with a dark check and a soft white
+    /// glow around it. Returns the badge and its setter.</summary>
+    private static (Grid Badge, Action<bool> Set) CheckBadge()
     {
-        Width = 24,
-        Height = 24,
-        CornerRadius = new CornerRadius(12),
-        BorderThickness = new Thickness(1.5),
-    };
-
-    private static void SetCheck(Border badge, bool on)
-    {
-        if (HighContrast.IsOn)
+        var g = new Grid { Width = 24, Height = 24 };
+        var glowHost = new Grid { IsHitTestVisible = false };
+        var ring = new Ellipse { Width = 24, Height = 24, StrokeThickness = 1.5 };
+        var mark = Icons.Create("check", 14, HighContrast.IsOn ? HighContrast.Window : Ui.Brush(GridPageStyle.ButtonInk), 2.4);
+        mark.HorizontalAlignment = HorizontalAlignment.Center;
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        g.Children.Add(glowHost);
+        g.Children.Add(ring);
+        g.Children.Add(mark);
+        var glow = GridPageStyle.AttachShadow(glowHost, ring, Microsoft.UI.Colors.White, blur: 12, offsetY: 0, opacity: 0);
+        void Set(bool on)
         {
-            badge.Background = on ? HighContrast.WindowText : HighContrast.Window;
-            badge.BorderBrush = HighContrast.WindowText;
+            if (HighContrast.IsOn)
+            {
+                ring.Fill = on ? HighContrast.WindowText : HighContrast.Window;
+                ring.Stroke = HighContrast.WindowText;
+            }
+            else
+            {
+                ring.Fill = on ? Ui.White(1) : Ui.Transparent;
+                ring.Stroke = on ? Ui.White(1) : Ui.White(0.35);
+            }
+            mark.Visibility = Ui.Show(on);
+            if (glow is not null) glow.Opacity = on ? 0.9f : 0f;
         }
-        else
-        {
-            badge.Background = on ? Ui.White(0.96) : Ui.Transparent;
-            badge.BorderBrush = on ? Ui.White(0.96) : Ui.White(0.35);
-        }
-        if (on && badge.Child is null)
-        {
-            var mark = Icons.Create("check", 14, HighContrast.IsOn ? HighContrast.Window : Ui.Brush("#1E1B2E"), 2.2);
-            mark.HorizontalAlignment = HorizontalAlignment.Center;
-            mark.VerticalAlignment = VerticalAlignment.Center;
-            badge.Child = mark;
-        }
-        else if (!on) badge.Child = null;
+        return (g, Set);
     }
 
     // ---------------- the run ----------------
 
     /// <summary>While installing and after: every app of the run with its live status, the overall meter on top.</summary>
-    private Border RunView()
+    private Border RunView(Button cancel, Button done)
     {
         var title = Ui.Text("", 18, 1, semibold: true, display: true);
         var line = Ui.Text("", 13.5, 0.8);
@@ -371,7 +387,7 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
             },
             (g, a, b) =>
             {
-                ((Border)g.Children[0]).Child = Monogram(a.Monogram, a.CategoryIndex, 32);
+                ((Border)g.Children[0]).Child = AppIcon(a, 32);
                 var lines = (StackPanel)g.Children[1];
                 var right = (Grid)g.Children[2];
                 var rowMeter = (ProgressBar)right.Children[0];
@@ -405,6 +421,17 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
         notes.TextWrapping = TextWrapping.WrapWholeWords;
         notes.TextTrimming = TextTrimming.None;
 
+        // Cancel while installing, Done when finished: bottom right of the run, where the floating button was.
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Bottom };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(done);
+        var foot = Ui.Columns(Ui.Star(), Ui.Auto);
+        foot.ColumnSpacing = 16;
+        foot.Margin = new Thickness(0, 10, 0, 0);
+        notes.VerticalAlignment = VerticalAlignment.Center;
+        foot.Children.Add(notes.At(0, 0));
+        foot.Children.Add(buttons.At(0, 1));
+
         var g = Ui.Rows(Ui.Auto, Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
         g.RowSpacing = 6;
         g.Children.Add(title.At(0));
@@ -412,10 +439,8 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
         g.Children.Add(meter.At(2));
         list.Margin = new Thickness(0, 8, 0, 0);
         g.Children.Add(list.At(3));
-        notes.Margin = new Thickness(0, 8, 0, 0);
-        g.Children.Add(notes.At(4));
-        var card = Ui.Card(g, CardRadius, CardFill, new Thickness(18, 16, 18, 14));
-        card.BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : Ui.White(CardRim);
+        g.Children.Add(foot.At(4));
+        var card = GridPageStyle.Card(g, new Thickness(18, 16, 18, 14), hover: false);
         card.Visibility = Visibility.Collapsed;
         return card;
     }
@@ -435,20 +460,17 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
         return Icons.Create(icon, 18, HighContrast.IsOn ? HighContrast.WindowText : brush, 2);
     }
 
-    // ---------------- the bar ----------------
+    // ---------------- the buttons ----------------
 
-    private Border Bar()
+    /// <summary>Install Selected (the floating button), Cancel and Done (the run's), with focus following the run.</summary>
+    private (Button Install, Button Cancel, Button Done) Buttons()
     {
-        var (bar, summary, meter, buttons) = FooterBar();
-        summary.TextWrapping = TextWrapping.WrapWholeWords;
-        summary.TextTrimming = TextTrimming.None;
-        summary.MaxLines = 2;
-        var install = Ui.Pill("", PillKind.White, vm.InstallSelectedCommand, "download", height: 36);
-        var cancel = Ui.Pill(Loc.T("Cancel"), PillKind.Secondary, vm.CancelCommand, height: 36);
-        var done = Ui.Pill(Loc.T("Done"), PillKind.White, vm.FinishCommand, height: 36);
-        buttons.Children.Add(install);
-        buttons.Children.Add(cancel);
-        buttons.Children.Add(done);
+        var install = GridPageStyle.WhiteButton("", 14);
+        install.Padding = new Thickness(22, 10, 22, 10);
+        var cancel = Ui.Pill(Loc.T("Cancel"), PillKind.Secondary, vm.CancelCommand, height: 34);
+        var done = GridPageStyle.WhiteButton(Loc.T("Done"));
+        done.Command = vm.FinishCommand;
+        install.Command = vm.InstallSelectedCommand;
         ToolTipService.SetToolTip(install, Loc.T("InstallerUacNote"));
         InstallerState? last = null;
         Binder.On(vm, nameof(InstallerViewModel.State), () =>
@@ -456,7 +478,7 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
             var now = vm.State;
             if (last is { } before && before != now)
             {
-                // Read before the new state's buttons show: was focus on this page (or in the pill that is going away)?
+                // Read before the new state's buttons show: was focus on this page (or in the button that is going away)?
                 bool ours = FocusIsOursOrLost();
                 if (now == InstallerState.Installing) Announce.Say(this, Loc.T("InstallerProgressTitle"));
                 // After this pass's layout, so the button that is now visible can take focus.
@@ -465,23 +487,41 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
             last = now;
         });
         Binder.On(vm, [nameof(InstallerViewModel.State), nameof(InstallerViewModel.SelectedCount), nameof(InstallerViewModel.SelectionSummary),
-            nameof(InstallerViewModel.ProgressText), nameof(InstallerViewModel.ResultText), nameof(InstallerViewModel.OverallProgress), nameof(InstallerViewModel.InstallButtonText)], () =>
+            nameof(InstallerViewModel.InstallButtonText)], () =>
         {
-            Ui.SetPillLabel(install, vm.InstallButtonText);
-            AutomationProperties.SetName(install, vm.InstallButtonText);
-            install.Visibility = Ui.Show(vm.IsBrowsing);
+            GridPageStyle.SetLabel(install, vm.InstallButtonText);
+            AutomationProperties.SetHelpText(install, vm.HasSelection ? Loc.F("InstallerSelectedWithNote", vm.SelectionSummary, Loc.T("InstallerUacNote")) : "");
             cancel.Visibility = Ui.Show(vm.IsInstalling);
             done.Visibility = Ui.Show(vm.IsFinished);
-            summary.Text = vm.State switch
-            {
-                InstallerState.Installing => vm.ProgressText,
-                InstallerState.Finished => vm.ResultText ?? "",
-                _ => vm.HasSelection ? Loc.F("InstallerSelectedWithNote", vm.SelectionSummary, Loc.T("InstallerUacNote")) : vm.SelectionSummary,
-            };
-            meter.Visibility = Ui.Show(vm.IsInstalling);
-            meter.Value = vm.OverallProgress;
         });
-        return bar;
+        return (install, cancel, done);
+    }
+
+    /// <summary>The floating "Install Selected (n)" button: white, dark text, a soft shadow, bottom right over the grid;
+    /// it shows while the grid is up and something is ticked.</summary>
+    private Grid FloatingInstall(Button install)
+    {
+        var host = new Grid
+        {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 6, 10),
+            Visibility = Visibility.Collapsed,
+        };
+        var shadowHost = new Grid { IsHitTestVisible = false };
+        var plate = new Rectangle { RadiusX = 8, RadiusY = 8, Fill = HighContrast.IsOn ? HighContrast.ButtonFace : Ui.White(1), IsHitTestVisible = false };
+        host.Children.Add(shadowHost);
+        host.Children.Add(plate);
+        host.Children.Add(install);
+        GridPageStyle.AttachShadow(shadowHost, plate, Microsoft.UI.Colors.Black, blur: 24, offsetY: 8, opacity: 0.45f);
+        Binder.On(vm, [nameof(InstallerViewModel.State), nameof(InstallerViewModel.SelectedCount)], () =>
+        {
+            bool show = vm.IsBrowsing && vm.HasSelection;
+            bool was = host.Visibility == Visibility.Visible;
+            host.Visibility = Ui.Show(show);
+            if (show && !was) Motion.SlideIn(host, 12, 260);
+        });
+        return host;
     }
 
     /// <summary>

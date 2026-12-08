@@ -82,6 +82,9 @@ public sealed partial class CatalogSafetyTests
         @"reg|hklm|software\policies\microsoft\windows\windowsai|disableaidataanalysis",
         @"reg|hklm|software\policies\microsoft\windows\windowscopilot|turnoffwindowscopilot",
         @"reg|hklm|system\currentcontrolset\services\tcpip6\parameters|disabledcomponents",
+        // performance.multimedia-responsiveness writes 10, the Expert performance.system-responsiveness-zero writes 0
+        // (owner, brief 2); each warns to turn on only one.
+        @"reg|hklm|software\microsoft\windows nt\currentversion\multimedia\systemprofile|systemresponsiveness",
         "svc|diagtrack",
         // services.manual sets Fax to start on demand, services.fax-off disables it (2026-12-08).
         "svc|fax",
@@ -356,11 +359,39 @@ public sealed partial class CatalogSafetyTests
         // SysMain's prefetched pages are standby cache: turning it off frees no memory for apps (review 2026-12-08).
         Assert.DoesNotContain("frees", T("services.sysmain-off").Description, StringComparison.OrdinalIgnoreCase);
 
-        // MMCSS: Windows clamps SystemResponsiveness below 10 back to 20, so no tweak writes less than 10.
-        Assert.All(Tweaks.SelectMany(t => t.Steps.OfType<RegistryStep>()).Where(r => r.Name == "SystemResponsiveness"),
-            r => Assert.True(r.Value.GetUInt32() >= 10, "SystemResponsiveness below 10 is a placebo"));
+        // MMCSS: Windows clamps SystemResponsiveness below 10 back to 20. The one item that writes less (0, the owner's
+        // call, brief 2) is Expert, says the clamp plainly, and the 10 item stays.
+        var below10 = Tweaks.Where(t => t.Steps.OfType<RegistryStep>().Any(r => r.Name == "SystemResponsiveness" && r.Value.GetUInt32() < 10)).ToList();
+        var zero = Assert.Single(below10);
+        Assert.Equal("performance.system-responsiveness-zero", zero.Id);
+        Assert.Equal(Risk.Expert, zero.Risk);
+        Assert.Empty(zero.Presets);
+        Assert.Contains("clamped to 20", zero.Description);
+        Assert.Equal(10u, T("performance.multimedia-responsiveness").Steps.OfType<RegistryStep>().Single().Value.GetUInt32());
 
-        // Prefetch is never cleared, by a junk rule or a command.
+        // HPET: the forcing item is Expert, sets the value with /set, saves the previous value apart from the default
+        // item's, and its detect is the exact opposite of the default item's for "yes" (both off for "no" is impossible:
+        // the default item reads "no" as not forced).
+        var force = T("gaming.platform-clock-force");
+        Assert.Equal(Risk.Expert, force.Risk);
+        Assert.Equal(RestartNeed.Reboot, force.Restart);
+        Assert.Contains("/set '{current}' useplatformclock true", Cmd(force.Id).Args[^1]);
+        Assert.Contains("ForcePlatformClockPrevious", Cmd(force.Id).Args[^1]);
+        Assert.Contains("ForcePlatformClockPrevious", Cmd(force.Id).UndoArgs![^1]);
+        Assert.Contains("latency", force.Description);
+        Assert.Contains("|nem)$'){exit 0};exit 1", Cmd(clock.Id).DetectArgs![^1]);
+        Assert.Contains("|nem)$'){exit 1};exit 0", Cmd(force.Id).DetectArgs![^1]);
+
+        // Prefetch: no command clears it; the one junk rule (brief 2) is Expert, unticked, *.pf only, not recursive
+        // (Layout.ini and the ReadyBoot folder stay), and Smart Care leaves it out (ClientScanService, SmartCare.cs).
         Assert.All(Commands(), x => Assert.DoesNotContain("prefetch", string.Join(' ', x.Step.Args), StringComparison.OrdinalIgnoreCase));
+        var prefetch = Assert.Single(Bundle.Value.Junk, j => j.Paths.Any(p => p.Contains("prefetch", StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal("junk.prefetch", prefetch.Id);
+        Assert.Equal(Risk.Expert, prefetch.Risk);
+        Assert.False(prefetch.DefaultSelected);
+        Assert.Equal("*.pf", prefetch.Pattern);
+        Assert.False(prefetch.Recursive);
+        Assert.Equal(new[] { @"%SystemRoot%\Prefetch" }, prefetch.Paths);
+        Assert.Contains("slower", prefetch.Description);
     }
 }

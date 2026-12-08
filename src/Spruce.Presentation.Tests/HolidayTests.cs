@@ -36,8 +36,8 @@ public class HolidayTests
         var smart = ModuleCatalog.Get(ModuleId.Smart);
         // The holiday theme keeps each module's own colours, as CleanMyMac's Christmas edition does.
         Assert.Equal(smart.Normal.From, shell.GradientFrom);
-        Assert.Equal("#612091", shell.GradientFrom);
-        Assert.Equal("#10033D", shell.GradientTo);
+        Assert.Equal("#7B1FA2", shell.GradientFrom);
+        Assert.Equal("#230A42", shell.GradientTo);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class HolidayTests
         Assert.Equal(HolidayMode.On, store.Current.HolidayMode);
         shell.HolidayMode = HolidayMode.Off;
         Assert.False(shell.IsHoliday);
-        Assert.Equal("#43357C", ModuleCatalog.Get(ModuleId.Tweaks).PaletteFor(false).From);
+        Assert.Equal("#241B35", ModuleCatalog.Get(ModuleId.Tweaks).PaletteFor(false).From);
     }
 
     [Fact]
@@ -136,18 +136,17 @@ public class HolidayTests
             }
         }
         Assert.Equal("#808080", ModulePalette.Mix("#000000", "#FFFFFF", 0.5));
-        // Smart Care uses the colours sampled from the reference.
-        Assert.Equal("#612091", ModuleCatalog.Get(ModuleId.Smart).Normal.Top);
-        Assert.Equal("#10033D", ModuleCatalog.Get(ModuleId.Smart).Normal.Deep);
+        // Smart Care's centre and outer stops are the brief's (brief 2, 2026-12-08).
+        Assert.Equal("#7B1FA2", ModuleCatalog.Get(ModuleId.Smart).Normal.Top);
+        Assert.Equal("#230A42", ModuleCatalog.Get(ModuleId.Smart).Normal.Deep);
     }
 
     [Fact]
     public void Module_groups_are_the_prototypes()
     {
-        // Smart Care alone on top, then Care (five modules), then Tools (My Tools, App Installer), in sidebar order.
-        Assert.Equal(["", "Care", "Care", "Care", "Care", "Care", "Tools", "Tools"], ModuleCatalog.Sidebar.Select(id => ModuleCatalog.Get(id).Group).ToArray());
-        // The hosted pages belong to their host's group.
-        Assert.Equal("Care", ModuleCatalog.Get(ModuleId.Lens).Group);
+        // Smart Care alone on top, then Care (the other main tabs), then Tools (the bottom utilities), in sidebar order.
+        Assert.Equal(["", "Care", "Care", "Care", "Care", "Care", "Care", "Care", "Tools", "Tools"], ModuleCatalog.Sidebar.Select(id => ModuleCatalog.Get(id).Group).ToArray());
+        // Tweaks belongs to My Tools, where it opens from.
         Assert.Equal("Tools", ModuleCatalog.Get(ModuleId.Tweaks).Group);
     }
 }

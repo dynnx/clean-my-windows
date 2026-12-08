@@ -80,7 +80,7 @@ Defender threats: for a standard account the helper keeps only resources in the 
 | Clutter, Space Lens | in-process | Recycle Bin, in-process; only paths the last scan listed |
 | Free RAM | WMI standby counters | helper `trimStandby` |
 | History | `%LocalAppData%\Clean My Windows\history.json` plus helper `listRuns` | see Undo |
-| My Tools (`ClientToolsService`) | in-process: DNS per adapter (`IDnsSettings`), core parking (WMI Processor Information counters, `powercfg /qh`), the hosts file, the timer (`NtQueryTimerResolution`), installed third-party tools (fixed folders only); helper `detectTweaks` for useplatformclock; helper `scanRegistry`, `listShadowCopies` | helper `setDns`, `setCoreParking`, `writeHosts`, `fixRegistry`, `deleteOldShadowCopies`, `runMaintenance` with `streamOutput`, `createRestorePoint`; third-party tools open in-process with the shell |
+| My Tools (`ClientToolsService`) | in-process: DNS per adapter (`IDnsSettings`), core parking (WMI Processor Information counters, `powercfg /qh`), the hosts file, the timer (`NtQueryTimerResolution`), installed third-party tools (fixed folders only), local fixed drives (`IMachineState.Drives()`: file system, SSD or not); helper `detectTweaks` for useplatformclock; helper `scanRegistry`, `listShadowCopies` | helper `setDns`, `setCoreParking`, `writeHosts`, `fixRegistry`, `deleteOldShadowCopies`, `runMaintenance` with `streamOutput`, `createRestorePoint`, `optimizeDrive` (streamed), `scheduleCheckDisk`; third-party tools open in-process with the shell |
 
 App installs (App Installer page, My Tools' third-party cards): `ClientAppsService.InstallAsync` accepts only catalog
 ids from `InstallCatalog`. An app that `winget export` already lists is skipped without running winget. Every other app
@@ -119,9 +119,28 @@ Why user junk isn't sent to the helper: the helper runs as SYSTEM, so `%LOCALAPP
   `GetPowerPlansAsync(ids)` reads CPU Parker's two plans, which are catalog actions: "in use" is the active powercfg
   scheme, and Bitsum Highest Performance is available only when `powercfg /list` (`IPowerSettings.Schemes()`, default
   empty) has it. `CoreParkingSnapshot.MinCoresOnBatteryPercent` is shown, never changed.
+- **Drives.** `GetDrivesAsync` lists local fixed drives in-process, system drive first; a drive with no label is
+  named "Windows" (system) or "Local Disk". `IsSsd` is null when Windows didn't say (WMI `MediaType`, then the
+  seek-penalty query). `OptimizeDriveAsync` sends `optimizeDrive` (needs `driveTools` in hello; the helper runs
+  `defrag X: /O /U /V`, which picks TRIM or defragmentation for the drive itself) and streams the output into the
+  console; `ScheduleCheckDiskAsync` sends `scheduleCheckDisk` (`fsutil dirty set X:`; the check runs at the next
+  restart, `RestartNeeded` is true). Both are recorded with `UndoKind.None` ("Can't be undone"); only one letter is
+  ever sent, and the helper accepts only a local fixed NTFS or ReFS drive.
 - **Repair jobs.** Stop is offered only for jobs the helper may kill; SFC and DISM run to the end and the panel says why.
 - **Platform seam.** `ToolsPlatform` holds the reads outside `SystemAccess` (counters, timer, hosts text, folders,
   launch) so tests replace them.
+
+## Scan scope, Expert junk and the Tweaks list
+
+- **Configure Scan.** `ClientScanService` implements `IScopedScanService`: a part the scope leaves out is not scanned
+  at all (no helper request, no file walk), not just hidden. In Smart Care a left-out card is skipped whole.
+- **Expert junk rules** (`risk: expert`, today only `junk.prefetch`): scanned only by Cleanup, only with Expert mode
+  on, never selected by default. Smart Care never includes them (`SmartCare.CreateDefault` filters them out and the
+  client sends `expertMode: false`); the helper refuses them in `scanJunk` without `expertMode`.
+- **Tweaks page.** `ClientTweakService` lists Tweaks and Performance module toggles (services, gaming, MMCSS), so every
+  catalog toggle has a switch somewhere; "Recommended" stays limited to the Tweaks module.
+- **Windows 11 layout.** The Built-in apps tab of Applications has a strip with `context.classic-menu` and
+  `taskbar.align-left`, read and applied through `ITweakService` as one journaled run (one undo).
 
 ## Ids
 
@@ -167,7 +186,7 @@ My Clutter and app leftovers default to the safe side: similar photos and AppDat
 
 ## Tests
 
-`src/Spruce.Client.Tests` runs on macOS. It drives the real `HelperSession` (framing, hello, validation) over an in-memory pipe with a fake handler, and uses `Spruce.Core.Tests` fakes for the machine. `ToolsServiceTests` covers My Tools: requests and history entries per change, capability and Expert gates, streamed and summary repair output, hosts parsing, the single-use registry token, the platform clock, and finding and opening third-party tools.
+`src/Spruce.Client.Tests` runs on macOS. It drives the real `HelperSession` (framing, hello, validation) over an in-memory pipe with a fake handler, and uses `Spruce.Core.Tests` fakes for the machine. `ToolsServiceTests` covers My Tools: requests and history entries per change, capability and Expert gates, streamed and summary repair output, hosts parsing, the single-use registry token, the platform clock, and finding and opening third-party tools. `Brief2FeatureTests` covers the Expert Prefetch rule (Cleanup only, Expert mode only, never Smart Care), scoped scans, the drive tools and the Performance toggles on the Tweaks list.
 
 ## Known gaps
 

@@ -136,7 +136,7 @@ the tweak twice never saves Spruce's own value as "the previous one"), and delet
 |---|---|---|
 | `HKLM\SOFTWARE\Spruce\SavedPower` | `<ALIAS>` = `scheme,ac,dc` per powercfg setting; `BitsumPrevious` = the plan active before (Bitsum's own id when it was already active, so undo leaves it on; nothing saved → undo changes nothing) | `power.*` processor/disk/USB/PCIe items, `power.bitsum-highest-performance` |
 | `HKLM\SOFTWARE\Spruce\SavedNagle` | `{interface guid}` = `TcpAckFrequency,TCPNoDelay` (empty = value was absent) | `gaming.nagle-off` |
-| `HKLM\SOFTWARE\Spruce\SavedBoot` | `useplatformclock` = the value bcdedit showed | `gaming.platform-clock-default` |
+| `HKLM\SOFTWARE\Spruce\SavedBoot` | `useplatformclock` = the value bcdedit showed; `ForcePlatformClockPrevious` = the value before forcing (empty = absent) | `gaming.platform-clock-default`, `gaming.platform-clock-force` |
 | `HKCU\Software\Spruce\SavedSounds`, `SavedDirectX`, `SavedRegion` | per item | `sound.windows-sounds-off`, the DirectX and region items |
 
 With nothing saved, undo falls back to Windows' default (Balanced plan, the values removed) and says so in the
@@ -162,26 +162,34 @@ mechanism and says plainly when the effect is small. What was added, and what wa
 | Item | Mechanism | Notes |
 |---|---|---|
 | `gaming.nagle-off` (M) | `TcpAckFrequency=1` under `Tcpip\Parameters\Interfaces\{guid}` for each adapter with an address (immediate ACKs on receive only; `TCPNoDelay` isn't honoured by Windows, so it isn't written; Nagle on sends is per socket) | TCP only; most games use UDP. Previous values saved per adapter. |
-| `gaming.platform-clock-default` (E) | `bcdedit /deletevalue {current} useplatformclock` | Only **removes** a forced HPET/platform clock; never sets one. Detect is ON when the value is absent (Windows' default). The old value is saved and `/set` back on undo. Reboot. |
+| `gaming.platform-clock-default` (E) | `bcdedit /deletevalue {current} useplatformclock` | Only **removes** a forced HPET/platform clock; never sets one. Detect is ON when the value is absent or "no" (Windows' default), OFF when it is "yes". The old value is saved and `/set` back on undo. Reboot. |
+| `gaming.platform-clock-force` (E) | saves the current value, then `bcdedit /set {current} useplatformclock true` | The opposite of the item above: forces HPET as the platform clock. Usually adds timer overhead on current PCs; offered for the rare game or tool that needs it. Detect ON only when bcdedit shows "yes". Undo deletes the value (or sets back the saved one). BitLocker may ask for the recovery key after a boot-setting change. Reboot. |
+| `performance.system-responsiveness-zero` (E) | MMCSS `SystemResponsiveness` DWORD 0 | Quotes Microsoft: values below 10 are clamped to 20 (more time reserved for background work than the 10 that `performance.multimedia-responsiveness` writes). Offered because people ask for it, described honestly; turn on only one of the two. Undo restores the prior value from the journal. Reboot. |
+| `services.diagtrack-off` (S) | DiagTrack disabled, stopped now | Connected User Experiences and Telemetry as its own toggle; overlaps `services.smart` and the privacy items. |
 | `power.bitsum-highest-performance` (M, action) | `powercfg /setactive` on the plan named "Bitsum Highest Performance" (found in `powercfg /list`) | Never installs the plan; exit 3 (skipped) when ParkControl's plan is absent. Undo returns to the saved previous plan. |
 | `services.sysmain-off` (M) | SysMain disabled | Doesn't free memory (prefetched pages are standby cache). Less idle disk reading; slower first launches, mostly on hard disks. |
 | `services.fax-off` (S) | Fax disabled | Overlaps `services.manual` (Fax on demand); listed in the known overlaps. |
 
 Already covered, so not added again: mouse acceleration (`input.mouse-acceleration-off`, Tweaks › Input; REG_SZ
 `0/0/0`, off `1/6/10`), Connected User Experiences and Telemetry (`DiagTrack` in `services.smart` and the privacy
-items), MMCSS `SystemResponsiveness` (`performance.multimedia-responsiveness` writes 10).
+items; now also its own toggle `services.diagtrack-off`), MMCSS `SystemResponsiveness` (`performance.multimedia-responsiveness`
+writes 10; the Expert `performance.system-responsiveness-zero` writes 0, listed in the known overlaps).
 
 Left out:
 
-- **`SystemResponsiveness = 0`.** Microsoft's Multimedia Class Scheduler documentation says values below 10 are
-  clamped to 20, so 0 would reserve *more* time for background work than the 10 we already write. A placebo; the test
-  `Gaming_suite_keeps_its_safety_decisions` keeps every `SystemResponsiveness` at 10 or more.
 - **`GlobalTimerResolutionRequests`** (Windows 11 kernel value). Not in Microsoft's documentation; the documented
   behaviour (`timeBeginPeriod`, Windows 10 2004+ and 11) is per process. Not added.
 - **Processor idle demote/promote thresholds and `CPMAXCORES=100`.** `CPMAXCORES` is already 100 on Windows' plans
   and `power.core-parking-off` (`CPMINCORES=100`) already keeps every core unparked, so it would change nothing; the
   idle thresholds pick C-states, not parking, with no documented benefit. Not added.
-- **Prefetch clearing**: never (rule below). Windows manages Prefetch itself and clearing it makes the next starts slower.
+
+Prefetch: one Expert junk rule, `junk.prefetch` (`%SystemRoot%\Prefetch\*.pf`, top level only, not selected by
+default, not in Smart Care, Cleanup only with Expert mode on). Windows rebuilds the files; the next starts can be
+slower. `Layout.ini` and the ReadyBoot folder are never touched, and no command clears Prefetch.
+
+The test `Gaming_suite_keeps_its_safety_decisions` pins these choices: only the Expert, preset-free
+`performance.system-responsiveness-zero` writes `SystemResponsiveness` below 10 and its description says "clamped to
+20"; the two platform-clock items detect opposite states; `junk.prefetch` is the only rule touching Prefetch.
 
 ### Built-in apps
 
@@ -229,7 +237,7 @@ Hard rules, checked by the tests:
 - Browser rules list **only** cache folders: `Cache`, `Code Cache`, `GPUCache`, `Service Worker\CacheStorage`
   (Chromium) and `cache2` (Firefox). Never cookies, history, `Login Data`, `Web Data`, Local Storage, IndexedDB,
   sessions, bookmarks or preferences.
-- No rule touches Documents, Desktop, Pictures, OneDrive or Prefetch. No command clears Prefetch either.
+- No rule touches Documents, Desktop, Pictures or OneDrive. Prefetch only through the Expert `junk.prefetch` (`*.pf`, top level, not default-selected, never in Smart Care); no command clears Prefetch.
 - Every rule sets `hold` (`true` or `false`), only `files` rules are held, `junk.spotify-cache` is held, and
   `junk.memory-dump` and `junk.windows-update-downloads` are not.
 

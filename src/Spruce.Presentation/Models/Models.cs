@@ -1,6 +1,5 @@
 namespace Spruce.Presentation.Models;
 
-/// <summary>Sidebar modules, in sidebar order.</summary>
 /// <summary>Every module. Tweaks is not a sidebar entry (it opens from a My Tools card) but keeps its id: history entries
 /// and settings refer to it. Activity = My Activity (undo history + recommendations). Append only (ModuleCatalog.All is indexed by it).</summary>
 public enum ModuleId { Smart, Cleanup, Protection, Performance, Applications, Clutter, Lens, Tweaks, Tools, Installer, Activity }
@@ -69,6 +68,29 @@ public sealed record RunSummary(string Sub, IReadOnlyList<DoneStat> Stats, long 
     long HeldBytes = 0, DateTimeOffset? HeldUntil = null);
 
 public sealed record Recommendation(string Id, string Title, string Detail, ModuleId Target, string? Sub = null);
+
+// ---------- Configure Scan ----------
+
+/// <summary>One part of a module's scan that Configure Scan can leave out. <paramref name="Key"/> is the key of the
+/// result card the part produces (and of its review categories' CardKey).</summary>
+public sealed record ScanPart(string Key, string Label);
+
+/// <summary>What a module's scan covers (Configure Scan, brief 2): the part keys the user left out. Empty = everything.
+/// Saved in <see cref="AppSettings.ScanExclusions"/> and honoured by the scan: parts left out are not shown, counted or
+/// run (ModuleFlowViewModel), and a scan service that implements IScopedScanService does not scan them at all.</summary>
+public sealed record ScanScope(ModuleId Module, IReadOnlyCollection<string> Excluded)
+{
+    public static ScanScope Everything(ModuleId module) => new(module, []);
+
+    public bool IsEverything => Excluded.Count == 0;
+
+    public bool Includes(string partKey) => !Excluded.Contains(partKey);
+
+    public bool Equals(ScanScope? other) =>
+        other is not null && Module == other.Module && Excluded.Count == other.Excluded.Count && Excluded.All(other.Excluded.Contains);
+
+    public override int GetHashCode() => HashCode.Combine(Module, Excluded.Count);
+}
 
 // ---------- Cleanup ----------
 
@@ -212,6 +234,8 @@ public sealed record HistoryEntry(
 
 // ---------- Settings ----------
 
+/// <summary><paramref name="ScanExclusions"/>: Configure Scan, per module (key = the ModuleId name): the scan parts left
+/// out (<see cref="ScanScope"/>). Missing = the whole scan.</summary>
 public sealed record AppSettings(
     HolidayMode HolidayMode = HolidayMode.Auto,
     bool SnowEnabled = true,
@@ -232,7 +256,8 @@ public sealed record AppSettings(
     bool? StartWithWindows = null,
     DateTimeOffset? UpdateLastChecked = null,
     string? UpdateNotifiedVersion = null,
-    string? Language = null);
+    string? Language = null,
+    Dictionary<string, string[]>? ScanExclusions = null);
 
 /// <summary>The main window's last restored rectangle in physical pixels (virtual-screen coordinates) and whether it
 /// was maximised. The app clamps it to the current work area when it opens.</summary>

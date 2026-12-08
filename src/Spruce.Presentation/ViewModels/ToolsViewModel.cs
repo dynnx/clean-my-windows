@@ -10,8 +10,8 @@ namespace Spruce.Presentation.ViewModels;
 
 /// <summary>
 /// My Tools: a searchable grid of tool cards. Each card goes to another page (Windows settings → Tweaks, Startup items →
-/// Performance › Optimization), opens a panel inside this page (CPU Parker, debloat presets, DNS, System Repair, restore
-/// point, hosts file, and in Expert mode the registry cleaner and shadow copies), or installs / launches a third-party
+/// Performance › Optimization), opens a panel inside this page (CPU Parker, debloat presets, DNS, System Repair, drive
+/// check & optimize, restore point, hosts file, and in Expert mode the registry cleaner and shadow copies), or installs / launches a third-party
 /// tool. Not a scan → run module (no flow). Everything a panel changes goes through the services, which record it for
 /// undo and make a restore point first where it touches system settings.
 /// </summary>
@@ -31,7 +31,8 @@ public sealed partial class ToolsViewModel : ModuleViewModelBase
         Hosts = new HostsToolViewModel(this);
         Registry = new RegistryToolViewModel(this);
         ShadowCopies = new ShadowCopiesToolViewModel(this);
-        _panels = new ToolPanelViewModel[] { CpuParker, Debloat, Dns, Repair, RestorePoint, Hosts, Registry, ShadowCopies }.ToDictionary(p => p.Id);
+        Drive = new DriveToolViewModel(this);
+        _panels = new ToolPanelViewModel[] { CpuParker, Debloat, Dns, Repair, Drive, RestorePoint, Hosts, Registry, ShadowCopies }.ToDictionary(p => p.Id);
 
         _all =
         [
@@ -40,11 +41,12 @@ public sealed partial class ToolsViewModel : ModuleViewModelBase
             new(ToolIds.Debloat, ToolCardKind.Panel, L.T("ToolDebloatTitle"), L.T("ToolDebloatDesc"), "start", "#3B82F6", L.T("Open"), isNew: true),
             new(ToolIds.Dns, ToolCardKind.Panel, L.T("ToolDnsTitle"), L.T("ToolDnsDesc"), "globe", "#06B6D4", L.T("Open"), isNew: true),
             new(ToolIds.Repair, ToolCardKind.Panel, L.T("ToolRepairTitle"), L.T("ToolRepairDesc"), "shield", "#22C55E", L.T("Open")),
+            new(ToolIds.Drive, ToolCardKind.Panel, L.T("ToolDriveTitle"), L.T("ToolDriveDesc"), "disk", "#10B981", L.T("Scan"), isNew: true, usesDrive: true),
             new(ToolIds.Startup, ToolCardKind.Navigate, L.T("ToolStartupTitle"), L.T("ToolStartupDesc"), "startup", "#EAB308", L.T("Open")),
             new(ToolIds.RestorePoint, ToolCardKind.Panel, L.T("ToolRestoreTitle"), L.T("ToolRestoreDesc"), "undo", "#14B8A6", L.T("Open")),
             new(ToolIds.Hosts, ToolCardKind.Panel, L.T("ToolHostsTitle"), L.T("ToolHostsDesc"), "file", "#6366F1", L.T("Open")),
             new(ToolIds.Registry, ToolCardKind.Panel, L.T("ToolRegistryTitle"), L.T("ToolRegistryDesc"), "archive", "#EF4444", L.T("Scan"), expertOnly: true),
-            new(ToolIds.ShadowCopies, ToolCardKind.Panel, L.T("ToolShadowTitle"), L.T("ToolShadowDesc"), "disk", "#EC4899", L.T("Open"), expertOnly: true),
+            new(ToolIds.ShadowCopies, ToolCardKind.Panel, L.T("ToolShadowTitle"), L.T("ToolShadowDesc"), "clock", "#EC4899", L.T("Open"), expertOnly: true),
             new(ToolIds.Autoruns, ToolCardKind.External, L.T("ToolAutorunsTitle"), L.T("ToolAutorunsDesc"), "power", "#0EA5E9", L.T("Install")) { IsReady = false },
             new(ToolIds.Revo, ToolCardKind.External, L.T("ToolRevoTitle"), L.T("ToolRevoDesc"), "trash", "#F43F5E", L.T("Install")) { IsReady = false },
             new(ToolIds.ProfileInspector, ToolCardKind.External, L.T("ToolInspectorTitle"), L.T("ToolInspectorDesc"), "game", "#84CC16", L.T("Install")) { IsReady = false },
@@ -72,6 +74,8 @@ public sealed partial class ToolsViewModel : ModuleViewModelBase
     public HostsToolViewModel Hosts { get; }
     public RegistryToolViewModel Registry { get; }
     public ShadowCopiesToolViewModel ShadowCopies { get; }
+    /// <summary>Check &amp; optimize drive; its drive list also feeds the drive pill on every card that acts on a drive.</summary>
+    public DriveToolViewModel Drive { get; }
 
     /// <summary>Every card, in grid order.</summary>
     public IReadOnlyList<ToolCardViewModel> AllCards => _all;
@@ -115,7 +119,7 @@ public sealed partial class ToolsViewModel : ModuleViewModelBase
         OnPropertyChanged(nameof(HasNoResults));
     }
 
-    protected override Task OnFirstActivateAsync() => LoadExternalAsync();
+    protected override Task OnFirstActivateAsync() => Task.WhenAll(LoadExternalAsync(), Drive.LoadDrivesAsync());
 
     /// <summary>Reads which third-party tools are installed.</summary>
     public async Task LoadExternalAsync()

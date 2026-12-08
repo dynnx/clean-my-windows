@@ -1,7 +1,9 @@
 /* My Tools (2026-12-08 brief): a searchable grid of tool cards (3 columns at the default width, 2 when narrow), each
    opening a panel (or another page). Mirrors src/Spruce.App/Pages/ToolsPage.cs over ToolsViewModel /
-   ISystemToolsService (ToolsContracts.cs): the same 14 cards in the same order, with the same glyphs, colours, titles,
-   descriptions and "New" flags (CPU Parker, Windows 11 layout & debloat, DNS & network). The timer is not a card of
+   ISystemToolsService (ToolsContracts.cs): the same 15 cards in the same order, with the same glyphs, colours, titles,
+   descriptions and "New" flags (CPU Parker, Windows 11 layout & debloat, DNS & network, Check & optimize drive).
+   Brief 2 card: a 36 px 3D hexagon/shield badge (S.badge3d) in the card's hue, a magenta "New" pill above it, a white
+   rounded-rectangle button; the drive card has a "C:\ ⌄" drive pill bottom left. The timer is not a card of
    its own: CPU Parker shows the timer resolution and, in Expert mode only, removes a forced HPET boot setting.
    Safety rules shown here are the App's: Expert tools (registry cleaner, shadow copies, the HPET removal) need Expert
    mode, show a red warning and ask a second time; every change is undoable or says plainly that it is not; system
@@ -18,13 +20,6 @@ const IC = {
   power: 'power', trash: 'trash', game: 'game', performance: 'performance'
 };
 
-/* the App's badge: the card's own hue, 22% lighter at the top and 18% darker at the bottom (ToolsPage.Badge) */
-const mix = (hex, to, t) => {
-  const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255];
-  return '#' + c.map(v => Math.round(v + (to - v) * t).toString(16).padStart(2, '0')).join('');
-};
-const grad = hue => `linear-gradient(180deg,${mix(hue, 255, .22)},${mix(hue, 0, .18)})`;
-
 /* ToolsViewModel's cards, in grid order (titles and descriptions are the App's strings) */
 const TOOLS = [
   { id: 'tweaks', ic: IC.tweaks, hue: '#8B5CF6', title: 'Windows settings', desc: 'Every Windows setting Clean My Windows can change: taskbar, Start, File Explorer, privacy and more. Each change can be undone.', btn: 'Open', go: 'tweaks' },
@@ -32,11 +27,12 @@ const TOOLS = [
   { id: 'layout', ic: IC.start, hue: '#3B82F6', title: 'Windows 11 layout & debloat', desc: 'Presets that apply sets of Windows settings in one go: a classic layout, or a quieter Windows without ads and tips.', btn: 'Open', isNew: true },
   { id: 'dns', ic: IC.globe, hue: '#06B6D4', title: 'DNS & network', desc: 'See the DNS each network adapter uses, switch to Cloudflare, Google or Quad9, flush DNS or reset the network stack.', btn: 'Open', isNew: true },
   { id: 'repair', ic: IC.shield, hue: '#22C55E', title: 'System Repair', desc: 'Run System File Checker and DISM to find and repair damaged Windows files, with their output as it happens.', btn: 'Open' },
+  { id: 'drive', ic: IC.disk, hue: '#10B981', title: 'Check & optimize drive', desc: 'Optimize a drive the way Windows does (TRIM on an SSD, defragment on a hard disk) with live output, or have Windows check it for errors at the next restart.', btn: 'Scan', isNew: true, drive: true },
   { id: 'startup', ic: IC.startup, hue: '#EAB308', title: 'Startup items', desc: 'Choose which apps start with Windows. Opens Performance › Optimization.', btn: 'Open', go: 'performance' },
   { id: 'restore', ic: IC.undo, hue: '#14B8A6', title: 'Restore point', desc: 'Make a System Restore point now, so you can take Windows back to this moment.', btn: 'Open' },
   { id: 'hosts', ic: IC.file, hue: '#6366F1', title: 'Hosts file', desc: 'View and edit the hosts file: add, remove or switch off entries. Every save can be undone.', btn: 'Open' },
   { id: 'registry', ic: IC.archive, hue: '#EF4444', title: 'Registry cleaner', desc: 'Removes only uninstall entries for programs that are gone and App Paths that point at missing files. A .reg backup is made first.', btn: 'Scan', expert: true },
-  { id: 'shadow', ic: IC.disk, hue: '#EC4899', title: 'Shadow copies', desc: 'See the shadow copies on each drive and delete all but the newest to free space. This can\'t be undone.', btn: 'Open', expert: true },
+  { id: 'shadow', ic: 'clock', hue: '#EC4899', title: 'Shadow copies', desc: 'See the shadow copies on each drive and delete all but the newest to free space. This can\'t be undone.', btn: 'Open', expert: true },
   { id: 'autoruns', ic: IC.power, hue: '#0EA5E9', title: 'Autoruns', desc: 'Microsoft Sysinternals tool that lists everything set to start automatically: services, drivers, scheduled tasks and more.', ext: 'Microsoft.Sysinternals.Autoruns', installed: true },
   { id: 'revo', ic: IC.trash, hue: '#F43F5E', title: 'Revo Uninstaller', desc: 'Third-party uninstaller that removes programs and looks for files and registry entries they leave behind.', ext: 'RevoUninstaller.RevoUninstaller' },
   { id: 'npi', ic: IC.game, hue: '#84CC16', title: 'NVIDIA Profile Inspector', desc: 'Community tool that shows and edits NVIDIA driver profile settings, including ones the NVIDIA app doesn\'t show.', ext: 'Orbmu2k.nvidiaProfileInspector' },
@@ -52,8 +48,20 @@ const expertOn = () => !!(S.store.get('prefs', {}) || {}).expert;
 const rm = () => S.state.reduceMotion;
 const lbl = (b, t) => { (b.querySelector('span') || b).textContent = t; };
 
-function badge(t) {
-  return `<span class="gc-badge" style="background:${grad(t.hue)}">${S.icon(t.ic || 'gear')}</span>`;
+function badge(t, size) {
+  return S.badge3d(t.ic || 'gear', t.hue, { size: size || 36, cls: 'gc-b3' });
+}
+/* the drive the drive card works on (ToolDrive list: C: SSD, D: hard disk on the demo PC) */
+let drive = 'C:';
+const driveInfo = id => (S.data.machine.drives || []).find(d => d.id === id) || { id, label: 'Local Disk', media: 'SSD', total: 0, free: 0 };
+const FOLDER = '<svg class="fold" viewBox="0 0 14 11" aria-hidden="true"><path d="M0 1.6C0 .7.7 0 1.6 0h3.2l1.4 1.5h6.2c.9 0 1.6.7 1.6 1.6v6.3c0 .9-.7 1.6-1.6 1.6H1.6C.7 11 0 10.3 0 9.4z" fill="#3B9BFF"/><path d="M0 3.6h14v5.8c0 .9-.7 1.6-1.6 1.6H1.6C.7 11 0 10.3 0 9.4z" fill="#6CB8FF"/></svg>';
+function drivePill(onPick) {
+  const b = S.h(`<button type="button" class="gc-drive" aria-haspopup="true" title="Drive">${FOLDER}<span>${S.esc(drive)}\\</span>${S.icon('chevD', 'cv')}</button>`);
+  b.addEventListener('click', e => {
+    e.stopPropagation();
+    S.ui.menu(b, (S.data.machine.drives || []).map(d => ({ label: `${d.id}\\  ${d.label} · ${d.media}`, checked: d.id === drive, onClick: () => { drive = d.id; b.querySelector('span').textContent = drive + '\\'; if (onPick) onPick(d.id); } })), { side: 'bottom', align: 'start' });
+  });
+  return b;
 }
 
 /* ------------------------------------------------------------------ grid */
@@ -80,12 +88,13 @@ function renderGrid() {
 }
 
 function card(t) {
-  const pills = (t.isNew ? '<span class="gc-pill">New</span>' : '') + (t.expert ? '<span class="gc-pill expert">Expert</span>' : '');
+  const pills = (t.isNew ? '<span class="gc-pill new">New</span>' : '') + (t.expert ? '<span class="gc-pill expert">Expert</span>' : '');
   const meta = t.ext ? (t.installed ? 'Installed' : 'winget') : (t.go ? 'Opens ' + (t.go === 'tweaks' ? 'Tweaks' : 'Performance') : '');
-  const c = S.h(`<div class="gc" data-id="${t.id}"><div class="gc-top">${badge(t)}${pills}</div><h3>${S.esc(t.title)}</h3><p>${S.esc(t.desc)}</p>
+  const c = S.h(`<div class="gc" data-id="${t.id}"><div class="gc-top"><div class="gc-flags">${pills}</div>${badge(t)}</div><h3>${S.esc(t.title)}</h3><p>${S.esc(t.desc)}</p>
     <div class="gc-foot"><span class="gc-meta">${S.esc(meta)}</span><button type="button" class="gc-btn">${S.esc(t.btn)}</button></div><div class="gc-prog"><i></i></div></div>`);
   const btn = c.querySelector('.gc-btn');
   btn.addEventListener('click', () => { S.sfx.tock(); activate(t, c); });
+  if (t.drive) c.querySelector('.gc-meta').replaceWith(drivePill());
   return c;
 }
 
@@ -119,7 +128,7 @@ function openPanel(id) {
   stopTimers(); view = id;
   root.innerHTML = '';
   const el = S.h(`<div class="tp" data-tool="${id}"><button type="button" class="tp-back">${S.icon('chevL')}<span>My Tools</span></button>
-    <div class="tp-head">${badge(t)}<div class="tp-ht"><h1>${S.esc(t.title)}${t.expert ? '<span class="gc-pill expert">Expert</span>' : ''}</h1><p>${S.esc(t.desc)}</p></div><div class="tp-acts"></div></div>
+    <div class="tp-head">${badge(t, 48)}<div class="tp-ht"><h1>${S.esc(t.title)}${t.expert ? '<span class="gc-pill expert">Expert</span>' : ''}</h1><p>${S.esc(t.desc)}</p></div><div class="tp-acts"></div></div>
     <div class="tp-body" data-scroll></div></div>`);
   el.querySelector('.tp-back').addEventListener('click', () => { S.sfx.tock(); renderGrid(); });
   root.appendChild(el);
@@ -295,6 +304,71 @@ const PANELS = {
         { t: 'Resetting Global, OK!', w: 150 }, { t: 'Resetting Interface, OK!', w: 150 }, { t: 'Resetting Unicast Address, OK!', w: 150 }, { t: 'Resetting Neighbor, OK!', w: 150 }, { t: 'Restart the computer to complete this action.', c: 'ok', w: 100 }]
     };
     panel.runJob = id => { const j = JOBS.find(x => x.id === id); if (j) run(j); };
+  },
+
+  /* ---------------- Check & optimize drive: Optimize-Volume (TRIM on an SSD, defragment on a hard disk) with live
+     output, or "Check at next restart" (fsutil dirty set). The drive pill picks the drive; the card's Scan opens
+     this panel and analyses the drive first (read only). */
+  drive(p) {
+    p.body.style.overflow = 'hidden';
+    const el = S.h('<div class="dv"><div class="tp-card dv-info"></div><div class="rp-con"><div class="rp-con-h"><b>Output</b><code></code></div><div class="rp-out" data-scroll></div><div class="rp-foot"></div></div></div>');
+    p.body.appendChild(el);
+    const info = el.querySelector('.dv-info'), out = el.querySelector('.rp-out'), cmd = el.querySelector('.rp-con-h code'), foot = el.querySelector('.rp-foot');
+    const meter = S.ui.meter(0), pct = S.h('<span>Idle</span>');
+    foot.append(meter, pct);
+    let busy = false;
+    const opt = S.ui.button('Optimize', { kind: 'primary', size: 's', onClick: () => run('optimize') });
+    const chk = S.ui.button('Check at next restart', { kind: 'secondary', size: 's', onClick: () => {
+      const d = driveInfo(drive);
+      S.sfx.open();
+      S.ui.sheet({ title: `Check ${d.id} at the next restart?`, width: 460, body: S.h(`<p class="tp-note" style="margin:0;font-size:13px;color:var(--t2)">Before Windows starts, it checks the drive's file system and repairs what it finds. On a large drive this can take a while, and the PC can't be used until it finishes.</p>`),
+        actions: [{ label: 'Cancel', kind: 'secondary' }, { label: 'Check at next restart', kind: 'primary', onClick: () => { S.sfx.done(); S.ui.toast(`Windows will check ${d.id} for errors at the next restart.`, { kind: 'ok' }); } }] });
+    } });
+    p.acts.append(drivePill(() => paintInfo(true)), chk, opt);
+    const ssd = d => /SSD/.test(d.media);
+    function paintInfo(analyse) {
+      const d = driveInfo(drive);
+      info.innerHTML = '';
+      info.appendChild(row(`${d.id}\\  ${d.label}`, `${d.media} · ${S.fmt.bytes(d.free)} free of ${S.fmt.bytes(d.total)}`, S.h(`<span class="tp-tag">${ssd(d) ? 'SSD: TRIM' : 'Hard disk: defragment'}</span>`)));
+      lbl(opt, ssd(d) ? 'Optimize (TRIM)' : 'Optimize (defragment)');
+      if (analyse && !busy) run('analyze');
+    }
+    const line = (txt, cls) => { const c0 = out.querySelector('.cur'); if (c0) c0.classList.remove('cur'); const l = S.h(`<div class="${cls || ''} cur"></div>`); l.textContent = txt; out.appendChild(l); out.scrollTop = out.scrollHeight; return l; };
+    function run(kind) {
+      if (busy) return;
+      const d = driveInfo(drive), L = d.id.replace(':', '');
+      busy = true; opt.disabled = true; out.innerHTML = ''; meter.set(0);
+      const an = kind === 'analyze';
+      cmd.textContent = an ? `Optimize-Volume -DriveLetter ${L} -Analyze -Verbose` : `Optimize-Volume -DriveLetter ${L} ${ssd(d) ? '-ReTrim' : '-Defrag'} -Verbose`;
+      pct.textContent = an ? 'Analyzing…' : `Optimizing ${d.id}…`;
+      const steps = an
+        ? [['VERBOSE: Invoking analysis on ' + d.label + ' (' + d.id + ')...', 300], ...[20, 45, 70, 100].map(x => ['VERBOSE: Analysis:  ' + x + '% complete...', 260, x]), ['', 80],
+          ['VERBOSE: Post Defragmentation Report:', 120], ['VERBOSE:  Volume Information:', 60], ['VERBOSE:   Volume size                 = ' + S.fmt.bytes(d.total), 50], ['VERBOSE:   Free space                  = ' + S.fmt.bytes(d.free), 50],
+          ['VERBOSE:   Total fragmented space      = ' + (ssd(d) ? '0%' : '7%'), 50], ['VERBOSE:   Largest free space size     = ' + S.fmt.bytes(d.free * .62), 50], ['', 40],
+          [ssd(d) ? 'VERBOSE:  It is recommended that you run TRIM on this volume (last run 9 days ago).' : 'VERBOSE:  It is recommended that you defragment this volume.', 60, null, 'ok']]
+        : ssd(d)
+          ? [['VERBOSE: Invoking retrim on ' + d.label + ' (' + d.id + ')...', 300], ...Array.from({ length: 10 }, (_, k) => ['VERBOSE: Retrim:  ' + (k + 1) * 10 + '% complete...', 260, (k + 1) * 10]), ['', 60],
+            ['VERBOSE: The operation completed successfully.', 80], ['VERBOSE: Post Defragmentation Report:', 60], ['VERBOSE:  Retrim:', 40], ['VERBOSE:   Backed allocations          = 931', 40], ['VERBOSE:   Allocations trimmed         = 8412', 40], ['VERBOSE:   Total space trimmed         = ' + S.fmt.bytes(d.free * .97), 40], ['', 30], [d.id + ' is optimized.', 40, null, 'ok']]
+          : [['VERBOSE: Invoking defragmentation on ' + d.label + ' (' + d.id + ')...', 300], ...Array.from({ length: 14 }, (_, k) => [`VERBOSE: Defragmentation:  ${Math.round((k + 1) / 14 * 100)}% complete...`, 420, (k + 1) / 14 * 100]), ['', 60],
+            ['VERBOSE: The operation completed successfully.', 80], ['VERBOSE:   Total fragmented space      = 0%', 40], ['', 30], [d.id + ' is optimized.', 40, null, 'ok']];
+      let k = 0;
+      const step = () => {
+        if (!root || !p.el.isConnected) return;
+        const st = steps[k++];
+        if (!st) {
+          busy = false; opt.disabled = false; meter.set(1);
+          pct.textContent = an ? 'Analysis finished' : `${d.id} is optimized.`;
+          if (!an) { S.sfx.done(); if (S.recordRun) S.recordRun({ module: 'tools', title: 'Check & optimize drive', stats: [], changes: [[`Optimized ${d.id}`, ssd(d) ? 'TRIM, nothing to undo' : 'Defragmented, nothing to undo']] }); }
+          return;
+        }
+        const [t, w, pc, cls] = st;
+        if (pc != null) { const last = out.lastElementChild; if (last && last.dataset.prog) last.textContent = t; else { const l = line(t); l.dataset.prog = '1'; } meter.set(pc / 100); }
+        else line(t, cls);
+        later(step, rm() ? w / 4 : w);
+      };
+      step();
+    }
+    paintInfo(true);
   },
 
   /* ---------------- Windows 11 layout & debloat */

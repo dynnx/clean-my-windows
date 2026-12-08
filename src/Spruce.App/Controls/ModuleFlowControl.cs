@@ -29,8 +29,8 @@ public sealed class FlowOptions
 
 /// <summary>
 /// The standard module flow (DESIGN.md §1, §5; docs/PRESENTATION.md ModuleFlowViewModel):
-/// landing (CleanMyMac 2024 layout: tilting art on the left, big title, sentence and three feature rows on the
-/// right, the round button half out of the bottom edge) → scanning (one column: ring fills, path ticker, art in
+/// landing (tilting art on the left; title, sentence, three feature badges and Configure Scan on the right; the 86 px
+/// round button floating at the bottom centre) → scanning (one column: ring fills, path ticker, art in
 /// motion) → result cards that slide up one after another → review pane → running (cards count down) → a check
 /// that draws itself, "Well done!", stats that count up. Everything is driven by the view-model's State; the
 /// arrangement is <see cref="FlowLayout"/>, which always fits the window.
@@ -97,6 +97,18 @@ public sealed partial class ModuleFlowControl : UserControl
 
         _title.FontWeight = FontWeights.Normal; // mockup .fl-title: regular weight, like the landing title
         _title.CharacterSpacing = -12;
+        if (flow.CanConfigureScan)
+        {
+            // Configure Scan (brief 2): the frosted pill under the feature rows and the sheet it opens.
+            _landing.SetConfigure(ConfigureScan.Pill(flow, _binder));
+            ui.Sheets.BindSheet(_binder, flow, nameof(ModuleFlowViewModel.IsConfigureOpen), () => flow.IsConfigureOpen,
+                () => ConfigureScan.Sheet(flow, ui, _binder, shell.CurrentPalette), () => flow.CancelConfigureCommand.Execute(null));
+        }
+        // Expert items ticked in the review (Cleanup's Prefetch rule): red second confirmation before the run.
+        ui.Sheets.BindSheet(_binder, flow, nameof(ModuleFlowViewModel.IsExpertConfirmOpen), () => flow.IsExpertConfirmOpen,
+            () => ui.Sheets.Confirm(Loc.T("ExpertConfirmTitle"), Loc.T("FlowExpertBody"), flow.ExpertPendingNames, Loc.T("CleanAnyway"),
+                () => flow.ConfirmExpertRunCommand.Execute(null), () => flow.CancelExpertRunCommand.Execute(null), danger: true),
+            () => flow.CancelExpertRunCommand.Execute(null));
         _landing.SetExtra(options.LandingExtra);
         _button.Command = options.Primary ?? flow.PrimaryCommand;
 
@@ -106,7 +118,8 @@ public sealed partial class ModuleFlowControl : UserControl
         _back.Margin = new Thickness(24, 4, 0, 0);
 
         var undo = Ui.Pill(Loc.T("UndoHistory"), PillKind.Ghost, null, "undo", height: 40);
-        undo.Click += (_, _) => _ui.OpenSettings("undo");
+        // The undo history lives on My Activity (brief 2).
+        undo.Click += (_, _) => _shell.GoTo(Spruce.Presentation.Models.ModuleId.Activity);
         var done = Ui.Pill(Loc.T("Done"), PillKind.White, flow.DoneCommand, height: 40);
         done.Padding = new Thickness(36, 0, 36, 0);
         _done = done;

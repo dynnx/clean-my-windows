@@ -34,18 +34,19 @@ Focus is on; today it does not (see Quiet below: the notification-state API does
 ```
 ShellViewModel  (INavigation)
 ├─ Preferences : PreferencesViewModel        persisted settings, saved on every change
-├─ Modules : ModuleItemViewModel[8]          sidebar rows, in order (ModuleCatalog.Sidebar)
+├─ Modules : ModuleItemViewModel[10]         sidebar rows, in order (ModuleCatalog.Sidebar = SidebarMain + SidebarBottom)
 ├─ CurrentModule : ModuleViewModelBase       the content area (created lazily, cached)
 │    ├─ SmartCareViewModel        Flow, Recommendations
 │    ├─ CleanupViewModel          Flow, Held (Undo cleanup)
 │    ├─ ProtectionViewModel       Flow, Malware : MalwareViewModel, Privacy : PrivacyViewModel
 │    ├─ PerformanceViewModel      Flow, Optimization, Maintenance, Presets
 │    ├─ ApplicationsViewModel     Flow, Uninstaller, Updater, BuiltIn, Features
-│    ├─ ClutterViewModel          Flow, TabReview : ReviewViewModel (per tab), Lens : SpaceLensViewModel
-│    │    └─ SpaceLensViewModel   (no Flow; the "lens" tab) drives, sunburst tree, breadcrumb
+│    ├─ ClutterViewModel          Flow, TabReview : ReviewViewModel (per tab)
+│    ├─ SpaceLensViewModel        (no Flow; its own page again, brief 2) drives, sunburst tree, breadcrumb
 │    ├─ ToolsViewModel            (no Flow) the My Tools card grid and the open tool
 │    ├─ TweaksViewModel           (own flow; opened from My Tools) groups, search, expert gate, pending changes
-│    └─ InstallerViewModel        (no Flow) the App Installer grid, selection, installs
+│    ├─ InstallerViewModel        (no Flow) the App Installer grid, selection, installs
+│    └─ ActivityViewModel         (no Flow) My Activity: Recommendations, History, Held
 ├─ Settings : SettingsViewModel              Appearance (= the shell), Schedule, History (undo)
 ├─ Onboarding : OnboardingViewModel          first-run pages
 ├─ Tray : TrayViewModel                      tray flyout tiles
@@ -60,14 +61,15 @@ control) and `IsFlowTab`. `ShowSub(key)` is called by `INavigation.GoTo(module, 
 
 | Property | Drives |
 |---|---|
-| `GradientFrom` / `GradientMid` / `GradientTo` (`"#RRGGBB"`) | Full-window gradient, top-left → bottom-right. Cross-fade 400 ms when they change (module change or holiday flip). `CurrentPalette` is the same as a record |
+| `CurrentPalette` (`.Field` : `ModuleGradient`) | Full-window field: the owner's CSS gradient for the page (DESIGN.md §3). `Kind` Radial (`CenterX`/`CenterY` 0..1, radius `RadiusFor(w, h)` = farthest corner, like CSS `circle at`) or Linear (top → bottom); `Stops` (`GradientStopHex`: hex + offset); `Css` echoes the brief's string. Cross-fade 400 ms when it changes. `GradientFrom` / `GradientMid` / `GradientTo` remain as hex shortcuts |
 | `ModuleItemViewModel.Palette` | Per-row colours if the sidebar shows module tints; holiday-aware |
-| `ModuleItemViewModel.IsSelected` | White 12 % pill with a white 18 % rim behind the sidebar row. Follows `SidebarModuleId` |
+| `ModuleItemViewModel.IsSelected` | White 13 % pill with a white 22 % rim and an inner glow behind the sidebar row. Follows `SidebarModuleId` |
+| `ModuleItemViewModel.IsBottom` | The row is a bottom utility (My Tools, My Activity), under the gap |
 | `SidebarModuleId` | The row lit for the page on screen: `ModuleCatalog.SidebarRowFor(SelectedModuleId)` (Tweaks → My Tools) |
 | `IsTweaksOpen`, `BackToToolsCommand` | Tweaks is showing; its "‹ My Tools" pill goes back to My Tools |
 | `ModuleItemViewModel.Group` | Group titles (Smart Care's group is `""`: no title) |
-| `ModuleItemViewModel.Badge` | Small count at the row's right edge (0 = hidden). Not filled by the VMs yet |
-| `SelectModuleCommand(ModuleId)` | Sidebar click. Plays Tock. `Lens` opens My Clutter on its Space Lens tab |
+| `ModuleItemViewModel.Badge` | Small count at the row's right edge (0 = hidden). My Activity's is the recommendation count |
+| `SelectModuleCommand(ModuleId)` | Sidebar click. Plays Tock. Every row opens its own page (Space Lens too) |
 | `IsHoliday` | Holiday mode right now (`HolidayMode` + today). Use for copy/art switches |
 | `ShowSnow` | Win2D snow layer (holiday && Snow switch && !reduce motion) |
 | `ShowLights`, `LightsTwinkle` | String of lights on the window top; twinkle only when motion is allowed |
@@ -77,10 +79,10 @@ control) and `IsFlowTab`. `ShowSub(key)` is called by `INavigation.GoTo(module, 
 | `ShowOnboarding` | First-run overlay (Onboarding VM) |
 | `ShowHolidayGreeting`, `DismissHolidayGreetingCommand` | "Happy holidays from Clean My Windows" card: Auto mode, in season, once per season, after onboarding |
 | `IsSettingsOpen`, `OpenSettingsCommand`, `CloseSettingsCommand` | Settings sheet (Open / Close sounds) |
-| `Recommendations`, `OpenRecommendationCommand(r)` | Tip cards; opens `r.Target` at tab `r.Sub` |
+| `Recommendations`, `OpenRecommendationCommand(r)` | Tip list (shown on My Activity); opens `r.Target` at tab `r.Sub` |
 | `IsDemo` | Show the "Demo data" mark once in the window |
 
-Holiday palettes come from DESIGN.md §3 / §7.1. Each palette has three stops: From, an even RGB mix, To.
+Palettes come from DESIGN.md §3: `ModulePalette.FromField(gradient)` derives all nine colours from the brief's gradient. The holiday palette equals the normal one (brief 2).
 
 ## ModuleFlowViewModel (`module.Flow`): the standard flow
 
@@ -119,6 +121,32 @@ Run → `Sweep`; finished → `Done`; any failure → `Error`. While scanning, `
 (small check). Card values follow the review selection.
 
 Events: `ScanCompleted`, `RunCompleted` (the shell refreshes recommendations after any run).
+
+### Configure Scan (brief 2)
+
+- `ModuleCatalog.ScanParts(id)` lists a module's parts as `ScanPart(Key, Label)`; the keys are its result cards'
+  keys (Smart Care: cleanup, protection, performance, applications, clutter; Cleanup: junk, browsers, recycle;
+  Protection: threats, privacy; Performance: maintenance, startup; Applications: updater, uninstaller, builtin;
+  My Clutter: large, duplicates, photos, downloads). Other modules have none.
+- `ScanScope(Module, Excluded)`: `Everything(id)`, `IsEverything`, `Includes(key)`; equal by set. Saved per module in
+  `AppSettings.ScanExclusions` (module name → excluded keys; removed when everything is on) through
+  `PreferencesViewModel.ScanScopeFor(id)` / `SetScanScope(scope)`.
+- On the flow: `CanConfigureScan` (more than one part), `Scope`, `IsConfigureOpen`, `ConfigureParts`
+  (`ScanPartChoice`: `Key`, `Label`, `IsIncluded`, rebuilt from the saved scope on open), `OpenConfigureCommand`
+  (Open sound), `SaveConfigureCommand` (needs at least one part ticked; Close sound), `CancelConfigureCommand`,
+  `IncludeAllPartsCommand`.
+- The scan honours it: a service that implements `IScopedScanService` is called with the scope and may skip the
+  parts left out; any service's result is then cut to the scope (`ModuleFlowViewModel.Within`: cards by key,
+  review categories by `CardKey`). If that leaves nothing, Run reports "nothing to do" without calling the service
+  (an empty selection would otherwise run all of the scan's safe items).
+
+### ActivityViewModel (My Activity)
+
+`Title`, `Sub`; `Recommendations` / `HasRecommendations` (the shell's list) and `OpenRecommendationCommand(r)`;
+`History` / `HasHistory` / `IsHistoryLoading` (the same entries and undo commands as `SettingsViewModel.History`);
+`Held` / `HasHeld` (cleanups in the 7-day hold, newest first) and `PutBackCommand(held)`; `Message` (results and
+failures, also the Settings view-model's); `RefreshCommand` / `RefreshAsync()` reads history and hold again (the
+page calls it each time it is shown).
 
 ## ReviewViewModel (two-column "Review details")
 
@@ -160,11 +188,10 @@ the WinUI CheckBox with `IsThreeState="False"` and `IsChecked="{x:Bind IsChecked
   app shows Queued / Downloading n% / Installing / Installed / Already installed / Failed + reason / Cancelled
   (`InstallProgress.TryRead` on `RunProgress`). Cancel stops a download at once, and the queue after an app that is
   installing. Applications no longer has an Install tab.
-- **My Clutter** — tabs `large`, `duplicates`, `photos`, `downloads`, `lens` (`ClutterViewModel.LensTab`, `IsLensTab`:
-  Space Lens, its view-model is `Lens` and `GetModule(ModuleId.Lens)` returns the same one); `TabReview` is a `ReviewViewModel` whose footer
+- **My Clutter** — tabs `large`, `duplicates`, `photos`, `downloads`; `TabReview` is a `ReviewViewModel` whose footer
   "Remove" moves items to the Recycle Bin; `IsLoading` / `LoadProgress` while a tab scans. Similar-photo items carry
   `IconKey = "photo:<seed>"` for the procedural thumbnail.
-- **Space Lens** — `Drives`, `SelectedDrive`, `DriveUsageText`, `State` (`Idle`/`Scanning`/`Map`), `PrimaryLabel`,
+- **Space Lens** (`GetModule(ModuleId.Lens)`, its own sidebar row) — `Drives`, `SelectedDrive`, `DriveUsageText`, `State` (`Idle`/`Scanning`/`Map`), `PrimaryLabel`,
   `ScanCommand`/`StopCommand`, `Progress`, `Ticker`. Sunburst: centre = `Current`; ring 1 = `Current.Children`,
   ring n = their children. Each `SpaceNodeViewModel` has `FractionOfParent` (sweep) and `StartInParent` (start), both
   0..1 of the parent's sweep, children largest first. Click a segment → `ZoomInCommand(node)`; click the centre →

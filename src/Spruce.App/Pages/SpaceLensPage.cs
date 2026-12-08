@@ -22,13 +22,10 @@ namespace Spruce.App.Pages;
 /// Space Lens (mockup 36–40): pick a drive and scan (landing), then a Win2D sunburst of the current folder —
 /// hover names a segment, click a folder to zoom in, click the centre to zoom out — with a breadcrumb, a side list
 /// of the folder's children with check boxes, and "Review and remove" (moves to the Recycle Bin after a confirmation).
-/// Since 2026-12-08 it is My Clutter's "Space Lens" tab: <see cref="ClutterPage"/> hosts this page as that tab's body.
+/// It has its own sidebar row (brief 2, 2026-12-08).
 /// </summary>
 public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
-    /// <summary>Room kept above the map for the host page's tab switch (the landing runs under it, like every flow).</summary>
-    internal double MapTop { get; init; }
-
     private ArtView? _art;
     private LandingStage? _stage;
     private Binder _rowBinder = new();
@@ -239,7 +236,7 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
         });
 
         var g = Ui.Rows(Ui.Auto, Ui.Star(), Ui.Auto);
-        g.Padding = new Thickness(28, MapTop, 28, 20);
+        g.Padding = new Thickness(28, 0, 28, 20);
         g.Children.Add(head.At(0));
         g.Children.Add(body.At(1));
         g.Children.Add(bar.At(2));

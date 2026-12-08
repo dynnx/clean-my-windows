@@ -4,7 +4,8 @@ Spruce sidebar icons: small 3D glyphs in pale frosted plastic (white to light la
   blender -b --factory-startup -P tools/blender/sidebar.py -- --key smart --out file.png [--res 384] [--samples 96]
 
 Rendered large and scaled down to 96 px by post.py (icon), so the soft edges stay clean.
-Keys: smart cleanup protection performance applications clutter lens tweaks recommendations settings.
+Keys: smart cleanup protection performance applications clutter lens tweaks recommendations settings tools installer
+      activity.
 """
 import math
 import os
@@ -21,6 +22,26 @@ def mats():
     deep = K.plastic('icon_deep', '#efe8ff', '#bba8f5', rough=0.3, coat=0.6, sss=0.3)
     glass = K.frosted('icon_glass', '#f4eeff', rough=0.3)
     return body, deep, glass
+
+
+def soft(pts, r, n=6):
+    """Fillet every corner of a closed 2D outline with radius r (clamped to the edges), so extrudes read soft."""
+    out = []
+    m = len(pts)
+    for i in range(m):
+        p0, p1, p2 = pts[i - 1], pts[i], pts[(i + 1) % m]
+        v1 = (p0[0] - p1[0], p0[1] - p1[1])
+        v2 = (p2[0] - p1[0], p2[1] - p1[1])
+        l1, l2 = math.hypot(*v1), math.hypot(*v2)
+        u1, u2 = (v1[0] / l1, v1[1] / l1), (v2[0] / l2, v2[1] / l2)
+        half = math.acos(max(-1.0, min(1.0, u1[0] * u2[0] + u1[1] * u2[1]))) / 2
+        t = min(r / math.tan(half), l1 * 0.45, l2 * 0.45)
+        a, b = (p1[0] + u1[0] * t, p1[1] + u1[1] * t), (p1[0] + u2[0] * t, p1[1] + u2[1] * t)
+        for k in range(n + 1):  # quadratic bezier with the corner as control point
+            s = k / n
+            out.append(((1 - s) ** 2 * a[0] + 2 * (1 - s) * s * p1[0] + s * s * b[0],
+                        (1 - s) ** 2 * a[1] + 2 * (1 - s) * s * p1[1] + s * s * b[1]))
+    return out
 
 
 def smart(b, d, g):
@@ -135,9 +156,52 @@ def settings(b, d, g):
     K.cyl('hole', 0.15, 0.5, (0, -0.01, R), rot=(90, 0, 0), mat=b, bevel=0.05)
 
 
+def tools(b, d, g):
+    K.rbox('box', (2.0, 0.9, 1.0), (0, 0, 0.54), r=0.14, mat=b)
+    K.rbox('band', (2.04, 0.94, 0.16), (0, 0, 0.98), r=0.07, mat=d)
+    K.rbox('lid', (1.86, 0.8, 0.42), (0, 0, 1.2), r=0.16, mat=b)
+    K.tube('handle', [(-0.5, 0, 1.38), (-0.44, 0, 1.76), (0.44, 0, 1.76), (0.5, 0, 1.38)], 0.09, d)
+    for i, x in enumerate((-0.62, 0.62)):
+        K.rbox(f'latch{i}', (0.26, 0.1, 0.34), (x, -0.47, 0.98), r=0.05, mat=d)
+
+
+def installer(b, d, g):
+    tray = [(-1.05, 0.9), (-1.05, 0.12), (-0.95, 0), (0.95, 0), (1.05, 0.12), (1.05, 0.9),
+            (0.8, 0.9), (0.8, 0.25), (-0.8, 0.25), (-0.8, 0.9)]
+    K.extrude('tray', soft(tray, 0.14), 0.7, (0, 0, 0.12), rot=(90, 0, 0), bevel=0.1, mat=d)
+    K.rbox('slot', (1.6, 0.5, 0.06), (0, 0.02, 0.4), r=0.03, mat=b)
+    arrow = [(-0.2, 0.5), (-0.2, 1.05), (0.2, 1.05), (0.2, 0.5), (0.48, 0.5), (0, 0.0), (-0.48, 0.5)]
+    K.extrude('arrow', soft(arrow, 0.08), 0.36, (0, -0.05, 0.72), rot=(90, 0, 0), bevel=0.12, mat=b)
+
+
+def activity(b, d, g):
+    R = 1.0
+    K.cyl('face', 0.72, 0.26, (0, 0, R), rot=(90, 0, 0), mat=b, bevel=0.1)
+    K.cyl('dial', 0.6, 0.05, (0, -0.12, R), rot=(90, 0, 0), mat=d, bevel=0.02)
+    for i in range(4):
+        a = math.radians(90 * i)
+        K.sphere(f'tick{i}', 0.05, (0.48 * math.cos(a), -0.15, R + 0.48 * math.sin(a)), mat=b)
+    K.rbox('hand_h', (0.1, 0.08, 0.36), (0, -0.18, R + 0.15), r=0.04, mat=b)
+    K.rbox('hand_m', (0.08, 0.08, 0.34), (0.13, -0.19, R - 0.1), rot=(0, -55, 0), r=0.035, mat=b)
+    K.cyl('hub', 0.08, 0.1, (0, -0.22, R), rot=(90, 0, 0), mat=b, bevel=0.03)
+    ra = 0.95
+    a0, a1 = 150, -165   # clockwise sweep from upper left round to lower left, arrow at a0 end
+    pts = []
+    for i in range(33):
+        a = math.radians(a0 + (a1 - a0) * i / 32)
+        pts.append((ra * math.cos(a), 0, R + ra * math.sin(a)))
+    K.tube('arc', pts, 0.1, d)
+    a = math.radians(a0)
+    tip = (ra * math.cos(a), R + ra * math.sin(a))
+    head = [(-0.24, 0), (0.24, 0), (0, -0.34)]  # points along -y local, rotated to point counter-clockwise
+    ang = a0 + 90  # tangent pointing counter-clockwise at a0
+    K.extrude('head', soft(head, 0.05), 0.17, (tip[0], 0, tip[1]), rot=(90, -(ang + 90), 0), bevel=0.06, mat=d)
+
+
 ICONS = {'smart': smart, 'cleanup': cleanup, 'protection': protection, 'performance': performance,
          'applications': applications, 'clutter': clutter, 'lens': lens, 'tweaks': tweaks,
-         'recommendations': recommendations, 'settings': settings}
+         'recommendations': recommendations, 'settings': settings, 'tools': tools,
+         'installer': installer, 'activity': activity}
 
 
 def main():

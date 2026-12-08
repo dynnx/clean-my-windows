@@ -39,7 +39,7 @@ public sealed class ClientToolsService : ISystemToolsService
 
     /// <summary>Hello capabilities the My Tools changes need (an older helper answers them with unknownOp).</summary>
     internal const string CapDns = "dns", CapCoreParking = "coreParking", CapHosts = "hosts", CapRegistry = "registryCleaner",
-        CapShadowCopies = "shadowCopies", CapMaintenanceOutput = "maintenanceOutput";
+        CapShadowCopies = "shadowCopies", CapMaintenanceOutput = "maintenanceOutput", CapDriveTools = "driveTools";
 
     /// <summary>The catalogue toggle whose detect says whether useplatformclock is set (ON = not forced).</summary>
     internal const string PlatformClockTweak = "gaming.platform-clock-default";
@@ -153,6 +153,23 @@ public sealed class ClientToolsService : ISystemToolsService
         var id = MaintenanceId(kind);
         var hello = await _rt.Helper.HelloAsync(ct).ConfigureAwait(false);
         var stream = hello.Capabilities.Contains(CapMaintenanceOutput, StringComparer.Ordinal);
+        var (sink, lines) = ConsoleSink(output);
+        var r = await _rt.Helper.CallAsync((c, t) => c.RunMaintenanceAsync(id, sink, t, streamOutput: stream), ct).ConfigureAwait(false);
+        // An older helper sends no lines: show its one-line summary instead, so the console isn't empty.
+        if (lines() == 0 && !string.IsNullOrWhiteSpace(r.Summary)) output.Report(new ConsoleLine(r.Summary, !r.Ok));
+        string? hid = null;
+        if (r.Ok)
+        {
+            _rt.MaintenanceDates.Set(id, _rt.Now);
+            hid = _rt.Record(M.ModuleId.Tools, L.T("ToolSvcHistoryRepair", RepairName(kind)), r.Summary ?? "").Id;
+        }
+        return new M.OperationResult(r.Ok ? 1 : 0, r.Ok ? 0 : 1, Mapping.NeedsRestart(r.Restart), hid,
+            r.Ok ? null : r.Summary ?? L.T("ToolSvcRepairDidntFinish", RepairName(kind)));
+    }
+
+    /// <summary>A progress sink that turns the helper's output events into console lines, and the count of lines so far.</summary>
+    private static (IProgress<ProgressMessage> Sink, Func<int> Lines) ConsoleSink(IProgress<ConsoleLine> output)
+    {
         var lines = 0;
         var sink = new SyncProgress<ProgressMessage>(p =>
         {
@@ -164,17 +181,54 @@ public sealed class ClientToolsService : ISystemToolsService
                 Interlocked.Increment(ref lines);
             }
         });
-        var r = await _rt.Helper.CallAsync((c, t) => c.RunMaintenanceAsync(id, sink, t, streamOutput: stream), ct).ConfigureAwait(false);
-        // An older helper sends no lines: show its one-line summary instead, so the console isn't empty.
-        if (Volatile.Read(ref lines) == 0 && !string.IsNullOrWhiteSpace(r.Summary)) output.Report(new ConsoleLine(r.Summary, !r.Ok));
+        return (sink, () => Volatile.Read(ref lines));
+    }
+
+    // ---- drives (Optimise / check a drive) ----
+
+    /// <summary>Local fixed drives, read here as the signed-in user (DriveInfo, Storage WMI MediaType and, where that says
+    /// "unspecified", the volume's seek penalty). System drive first.</summary>
+    public Task<IReadOnlyList<ToolDrive>> GetDrivesAsync(CancellationToken ct) => Task.Run<IReadOnlyList<ToolDrive>>(() =>
+        _rt.System.Machine.Drives()
+            .Where(d => d.Name.Length > 0 && char.IsAsciiLetter(d.Name[0]))
+            .OrderByDescending(d => d.IsSystem).ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(ToToolDrive).ToList(), ct);
+
+    internal static ToolDrive ToToolDrive(DriveInfoLite d) => new(char.ToUpperInvariant(d.Name[0]),
+        string.IsNullOrWhiteSpace(d.Label) ? (d.IsSystem ? L.T("LensDriveWindows") : L.T("LensDriveLocalDisk")) : d.Label,
+        d.TotalBytes, d.FreeBytes, d.Ssd ?? (d.IsSsd ? true : null));
+
+    private static string DriveArg(char drive) =>
+        char.IsAsciiLetter(drive) ? char.ToUpperInvariant(drive).ToString() : throw new InvalidOperationException(L.T("ToolSvcDriveInvalid"));
+
+    /// <summary>The helper's optimizeDrive (defrag.exe X: /O /U /V) with its console output streamed. Recorded in the history as
+    /// not undoable (nothing to undo: TRIM and defragmenting don't change what's on the drive).</summary>
+    public async Task<M.OperationResult> OptimizeDriveAsync(char drive, IProgress<ConsoleLine> output, CancellationToken ct)
+    {
+        var letter = DriveArg(drive);
+        await RequireAsync(CapDriveTools, ct).ConfigureAwait(false);
+        var (sink, lines) = ConsoleSink(output);
+        var r = await _rt.Helper.CallAsync((c, t) => c.OptimizeDriveAsync(letter, sink, t, streamOutput: true), ct).ConfigureAwait(false);
+        if (lines() == 0 && !string.IsNullOrWhiteSpace(r.Summary)) output.Report(new ConsoleLine(r.Summary, !r.Ok));
         string? hid = null;
         if (r.Ok)
-        {
-            _rt.MaintenanceDates.Set(id, _rt.Now);
-            hid = _rt.Record(M.ModuleId.Tools, L.T("ToolSvcHistoryRepair", RepairName(kind)), r.Summary ?? "").Id;
-        }
-        return new M.OperationResult(r.Ok ? 1 : 0, r.Ok ? 0 : 1, Mapping.NeedsRestart(r.Restart), hid,
-            r.Ok ? null : r.Summary ?? L.T("ToolSvcRepairDidntFinish", RepairName(kind)));
+            hid = _rt.Record(M.ModuleId.Tools, L.T("ToolSvcHistoryOptimizeDrive", letter), L.T("ToolSvcHistoryNotUndoable")).Id;
+        return new M.OperationResult(r.Ok ? 1 : 0, r.Ok ? 0 : 1, false, hid,
+            r.Ok ? null : r.Summary ?? L.T("ToolSvcOptimizeDriveFailed", letter));
+    }
+
+    /// <summary>The helper's scheduleCheckDisk (fsutil dirty set X:): Windows checks the drive at the next restart. Recorded
+    /// as not undoable (Windows clears the mark itself after the check).</summary>
+    public async Task<M.OperationResult> ScheduleCheckDiskAsync(char drive, CancellationToken ct)
+    {
+        var letter = DriveArg(drive);
+        await RequireAsync(CapDriveTools, ct).ConfigureAwait(false);
+        var r = await _rt.Helper.CallAsync((c, t) => c.ScheduleCheckDiskAsync(letter, t), ct).ConfigureAwait(false);
+        string? hid = null;
+        if (r.Ok)
+            hid = _rt.Record(M.ModuleId.Tools, L.T("ToolSvcHistoryCheckDisk", letter), L.T("ToolSvcHistoryNotUndoable")).Id;
+        return new M.OperationResult(r.Ok ? 1 : 0, r.Ok ? 0 : 1, r.Ok, hid,
+            r.Ok ? L.T("ToolSvcCheckDiskScheduled", letter) : r.Summary ?? L.T("ToolSvcCheckDiskFailed", letter));
     }
 
     // ---- restore point ----

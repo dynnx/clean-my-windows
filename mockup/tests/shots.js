@@ -1,4 +1,5 @@
-// Run: (cd mockup && python3 -m http.server 18431 --bind 127.0.0.1) in one shell (another port: set BASE=http://127.0.0.1:PORT/index.html), then
+// Run: python3 -m http.server 18431 --bind 127.0.0.1 from the REPO ROOT in one shell (the sidebar and App Installer icons
+// are read from ../assets; another port: set BASE=http://127.0.0.1:PORT/mockup/index.html), then
 //   node mockup/tests/shots.js <outDir>
 // Needs playwright-core (npm i -D playwright-core, or set PLAYWRIGHT_CORE to its folder) and Chrome (set CHROME
 // to its executable if it isn't in the default macOS place).
@@ -13,8 +14,8 @@ const { chromium } = (() => {
 })();
 const fs = require('fs');
 const OUT = process.argv[2];
-const BASE = process.env.BASE || 'http://127.0.0.1:18431/index.html';
-const ORIGIN = BASE.replace(/index\.html.*$/, '');
+const BASE = process.env.BASE || 'http://127.0.0.1:18431/mockup/index.html';
+const ORIGIN = new URL(BASE).origin + '/';
 const errs = [], external = [];
 let n = 0, reload = 0;
 const wait = (p, ms) => p.waitForTimeout(ms);
@@ -96,7 +97,7 @@ async function runToDone(p) { await orb(p); await until(p, 'done'); await wait(p
   for (const t of ['dups', 'photos', 'dl']) { await click(p, `#win .clu-tab[data-id="${t}"]`); await wait(p, 900); await shot(p, 'clutter-' + ({ dups: 'duplicates', photos: 'similar-photos', dl: 'downloads' })[t]); }
   await back(p); await runToDone(p); await shot(p, 'clutter-done');
 
-  // Space Lens (My Clutter's second tab; #lens opens it)
+  // Space Lens (its own sidebar page again, brief 2)
   await open(p, 'lens'); await shot(p, 'lens-landing');
   await orb(p); await until(p, 'results'); await wait(p, 1800); await shot(p, 'lens-map');
   await click(p, '#screen .fl-custom .go'); await wait(p, 1200);
@@ -116,6 +117,8 @@ async function runToDone(p) { await orb(p); await until(p, 'done'); await wait(p
   await tools(() => S.screenDef('tools')._panel().runJob('sfc')); await wait(p, 4200); await shot(p, 'tools-system-repair-running');
   await wait(p, 6500); await shot(p, 'tools-system-repair-done');
   await tools(() => S.screenDef('tools')._open('dns')); await wait(p, 800); await shot(p, 'tools-dns');
+  await tools(() => S.screenDef('tools')._open('drive')); await wait(p, 3200); await shot(p, 'tools-drive-analyzed');
+  await click(p, '#screen .tp-acts .btn.primary'); await wait(p, 4200); await shot(p, 'tools-drive-optimized');
   await tools(() => S.store.set('prefs', Object.assign({}, S.store.get('prefs', {}), { expert: true })));
   await tools(() => S.screenDef('tools')._open('registry')); await wait(p, 400);
   await click(p, '#screen .tp-body .btn.primary'); await wait(p, 2400); await shot(p, 'tools-registry-expert');
@@ -131,7 +134,7 @@ async function runToDone(p) { await orb(p); await until(p, 'done'); await wait(p
   await open(p, 'installer'); await shot(p, 'installer-grid');
   await click(p, '#screen .gp-chip[data-id="browsers"]'); await wait(p, 500); await shot(p, 'installer-browsers');
   await click(p, '#screen .gp-chip[data-id="all"]'); await wait(p, 400);
-  for (const id of ['Guru3D.Afterburner', 'REALiX.HWiNFO', 'TechPowerUp.GPU-Z', 'Discord.Discord']) await click(p, `#screen .gc[data-id="${id}"]`);
+  for (const id of ['c-afterburner', 'c-hwinfo', 'c-gpuz', 'c-discord']) await click(p, `#screen .gc[data-id="${id}"]`);
   await wait(p, 500); await shot(p, 'installer-selected');
   await click(p, '#screen .gp-bar-go'); await wait(p, 2600); await shot(p, 'installer-installing');
   { const t = Date.now(); while (Date.now() - t < 40000 && await p.evaluate(() => !!document.querySelector('#screen .gc.busy'))) await wait(p, 400); }
@@ -150,7 +153,12 @@ async function runToDone(p) { await orb(p); await until(p, 'done'); await wait(p
   // Shell: settings, recommendations, tray, notification, onboarding
   await open(p, 'smart');
   for (const s of ['general', 'appearance', 'schedule', 'undo', 'ignore', 'about']) { await p.evaluate(s => S.openSettings(s), s); await wait(p, 700); await shot(p, 'settings-' + s); await p.keyboard.press('Escape'); await p.mouse.click(8, 8); await wait(p, 400); }
-  await click(p, '#recoBtn'); await wait(p, 600); await shot(p, 'recommendations'); await p.keyboard.press('Escape'); await p.mouse.click(8, 8); await wait(p, 300);
+  await click(p, '#screen .fl-cfg'); await wait(p, 700); await shot(p, 'configure-scan'); await p.keyboard.press('Escape'); await p.mouse.click(8, 8); await wait(p, 400);
+  // My Activity: recommendations + history (replaced the Recommendations popover)
+  await open(p, 'activity'); await shot(p, 'activity');
+  await click(p, '#screen .act-exp'); await wait(p, 400);
+  await p.evaluate(() => { const s = document.querySelector('#screen .gp-scroll'); s.scrollTop = s.scrollHeight; }); await wait(p, 400); await shot(p, 'activity-history');
+  await open(p, 'smart');
   await click(p, '#holBtn'); await wait(p, 600); await shot(p, 'holiday-switch-menu'); await p.keyboard.press('Escape'); await p.mouse.click(8, 8); await wait(p, 300);
   await click(p, '#trayBtn'); await wait(p, 1500); await shot(p, 'tray-menu'); await p.keyboard.press('Escape'); await p.mouse.click(8, 8); await wait(p, 300);
   await p.evaluate(() => { S.ui.toast('3 history entries cleared.', { kind: 'ok', action: { label: 'Undo', onClick() {} } }); S.ui.toast('Restart to finish 2 changes.', { kind: 'info' }); S.ui.toast('Defender real-time protection is off.', { kind: 'warn' }); });

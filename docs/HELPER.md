@@ -57,7 +57,7 @@ the helper's.
 | `undoRun` | `runId` | `undo`: `runId`, `restored`, `skipped`, `failures[]` of `{id, ok, error, code}`; `code` `notRestoredUnfinished` = the step was cut off mid-change and its target no longer holds the value the step was setting, so it was left alone | yes |
 | `undoTweak` | `runId`, `tweakId` | `undo` | yes |
 | `listRuns` | (none) | `runList`: `runs[]` of `{runId, startedUtc, kind, itemCount, undone, interrupted}`. `interrupted` (optional, default false): the run has no end record because the helper stopped mid-run; it can still be undone (§3.2) | no |
-| `scanJunk` | `ruleIds[]` | `junkScan`: `scanToken`, `expiresUtc`, `items[]` of `{itemId, ruleId, name, group, status, sizeBytes, fileCount, defaultSelected, samplePaths[], note}` | no |
+| `scanJunk` | `ruleIds[]`, `expertMode` (optional, default false: Expert rules such as `junk.prefetch` are refused without it) | `junkScan`: `scanToken`, `expiresUtc`, `items[]` of `{itemId, ruleId, name, group, status, sizeBytes, fileCount, defaultSelected, samplePaths[], note}` | no |
 | `cleanJunk` | `scanToken`, `itemIds[]` | `clean`: `freedBytes` (bytes deleted now; held bytes are not counted), `heldBytes` (optional, default 0: bytes moved into the 7-day hold, freed when it expires), `holdExpiresUtc` (optional: when this clean's hold is purged, `null` when nothing was held), `filesRemoved`, `filesSkipped`, `failedItemIds[]`, `holdRunId` (the run id of the hold this clean moved files into, `null` when it held nothing; the client links its history entry to exactly this hold) | yes |
 | `runMaintenance` | `actionId` (see §2.3), `streamOutput` (optional, default false: the program's console output arrives as `output` / `outputError` progress, below) | `maintenance`: `actionId`, `ok`, `exitCode`, `summary`, `restart` | yes |
 | `createRestorePoint` | (none) | `restorePoint`: `created`, `reusedRecent`, `lastCreatedUtc` | yes |
@@ -78,6 +78,8 @@ the helper's.
 | `fixRegistry` | `scanToken`, `itemIds[]` (ids `r0`, `r1`... from that scan), `expertMode` | `registryFix`: `runId`, `fixed`, `failed`, `backupFolder` (the `.reg` exports) | yes (journaled) |
 | `listShadowCopies` | (none) | `shadowCopies`: `copies[]` of `{id, volume, createdUtc, isNewest}` | no |
 | `deleteOldShadowCopies` | `expertMode` | `shadowCopyDelete`: `deleted`, `failed`, `kept` | yes (**not undoable**, not journaled; audit lines only) |
+| `optimizeDrive` | `drive` (one letter, e.g. `D`; never a path), `streamOutput` (optional) | `maintenance` (`actionId` `optimizeDrive`): `defrag.exe X: /O /U /V`, the right job for the media (TRIM on an SSD, defragment on a hard disk). Only a local fixed NTFS or ReFS drive (§3); console lines as `output` progress like `runMaintenance` with `streamOutput`. Elevated administrators only | yes (nothing to undo: no data moves out of place; audit lines) |
+| `scheduleCheckDisk` | `drive` (one letter) | `maintenance` (`actionId` `scheduleCheckDisk`, restart `reboot`): `fsutil dirty set X:`, so Windows checks that drive at the next start. Same drive rule. Elevated administrators only | yes (**not undoable**: Windows clears the mark itself after the check) |
 | `cancel` | `targetId` | `ok` (`ok:false` when no such request is in flight) | no |
 
 Example:
@@ -108,7 +110,8 @@ are sent; older helpers counted held bytes in `freedBytes`), `runEnds` (`listRun
 My Tools: `maintenanceOutput` (`runMaintenance` honours `streamOutput`; an older helper ignores the field and the app
 shows the one-line summary), `hosts` (`writeHosts`), `registryCleaner` (`scanRegistry`, `fixRegistry`), and, only when
 this build can do them, `dns` (`setDns`), `coreParking` (`setCoreParking`) and `shadowCopies` (`listShadowCopies`,
-`deleteOldShadowCopies`). The app checks the capability before sending and tells the user to update the helper when
+`deleteOldShadowCopies`), and `driveTools` (`optimizeDrive`, `scheduleCheckDisk`; listed when the helper can list drives).
+The app checks the capability before sending and tells the user to update the helper when
 it's missing.
 
 ### 2.2 Who may call what (`OpInfo.Access`)
@@ -118,7 +121,7 @@ it's missing.
 | Any verified caller | everything not listed below (per-item rules still apply: tweak risk and HKCU-only steps, scan tokens bound to the scanning account) |
 | Own or admin | `listRuns`, `undoRun`, `undoTweak`, `listHoldings`, `restoreHolding`: a caller reaches what their own account made; an administrator reaches everyone's. Someone else's run or hold answers `notFound`, exactly like a missing one |
 | Admin only | `runMaintenance` (most jobs also need an elevated client, §3); `exportDiagnostics` (the audit log names every account's requests and programs); `listShadowCopies` (read-only, but the list is machine-wide) |
-| Elevated admin only | `removeThreats`: removal acts on every account's files, so an unelevated administrator's Clean My Windows (drivable by any program at its integrity level) gets `notAllowed`; `lensVolume`: the tree names every account's files, read as SYSTEM, so only a caller who could read the raw volume itself may ask; `setDns`, `setCoreParking`, `writeHosts`, `scanRegistry`, `fixRegistry`, `deleteOldShadowCopies`: machine-wide settings, files and keys (the scan reads every account's loaded hive and keeps findings a fix acts on), so a standard user gets `notAllowed` ("administrators only") and an unelevated administrator `notAllowed` asking to restart Clean My Windows as administrator |
+| Elevated admin only | `removeThreats`: removal acts on every account's files, so an unelevated administrator's Clean My Windows (drivable by any program at its integrity level) gets `notAllowed`; `lensVolume`: the tree names every account's files, read as SYSTEM, so only a caller who could read the raw volume itself may ask; `setDns`, `setCoreParking`, `writeHosts`, `scanRegistry`, `fixRegistry`, `deleteOldShadowCopies`, `optimizeDrive`, `scheduleCheckDisk`: machine-wide settings, files and keys (the scan reads every account's loaded hive and keeps findings a fix acts on), so a standard user gets `notAllowed` ("administrators only") and an unelevated administrator `notAllowed` asking to restart Clean My Windows as administrator |
 
 ### 2.3 Maintenance ids
 
@@ -133,6 +136,9 @@ Each maps to programs in `%WINDIR%\System32` with fixed arguments (`MaintenanceA
 | `maint.component-cleanup` | `dism /Online /Cleanup-Image /StartComponentCleanup` |
 | `maint.optimize-drives` | `defrag /C /O` |
 | `maint.check-disk-on-restart` | `fsutil dirty set C:` (restart: reboot) |
+
+Per drive (their own ops, not maintenance ids, because they take a drive letter): `optimizeDrive` runs
+`defrag X: /O /U /V` (killable, 4 h limit) and `scheduleCheckDisk` runs `fsutil dirty set X:` (restart: reboot).
 | `maint.restart-audio` | stop and start the `Audiosrv` service |
 
 Restarting Explorer and rebuilding the icon cache are **not** helper jobs: they must run as the signed-in user, so the UI
@@ -171,7 +177,8 @@ does them without elevation.
     change holds it past 30 s, that tweak and the rest of the list come back `unknown` ("another change is running")
     instead of queueing. `trimStandbyMemory` runs at most once every 30 s for the whole helper.
 12. `scanRegistry`: one at a time across the helper (`busy`) and at most one start every 5 s (`rateLimited`). The My
-    Tools changes (`setDns`, `setCoreParking`, `writeHosts`, `fixRegistry`, `deleteOldShadowCopies`) are changing
+    Tools changes (`setDns`, `setCoreParking`, `writeHosts`, `fixRegistry`, `deleteOldShadowCopies`, `optimizeDrive`,
+    `scheduleCheckDisk`) are changing
     operations (rule 5) and also take the program lock, so they never run beside a tweak, clean or undo.
 
 ## 3. What the helper checks per operation (`HelperOperations.cs`)
@@ -179,7 +186,7 @@ does them without elevation.
 | Operation | Check |
 |---|---|
 | Tweaks | Every id must be in the catalog loaded from the install folder. Expert-risk items need `expertMode` (checked here and again by the engine). Detect/apply/undo run through `Spruce.Core` `TweakEngine` + `UndoJournal` (`%ProgramData%\Clean My Windows\journal`). A tweak that would touch a critical target (`Spruce.Core` `CriticalTargets`: disable or stop RpcSs, BFE, Windows Update, Defender and ~30 more services, switch off update or Defender tasks, delete a key under HKLM `SYSTEM` or `SOFTWARE\Microsoft` less than five levels deep, write a critical service's own key) is dropped when the catalog loads and logged; `Spruce.Windows` refuses the same targets again at the moment of change |
-| Junk scan | Administrators only (every rule the helper cleans is a machine-wide `needsAdmin` rule; a per-user rule id is refused, the UI cleans those as the user). Every rule id must be in the catalog. The helper keeps the findings; the client gets a 192-bit random token and item ids `i0`, `i1`... |
+| Junk scan | Administrators only (every rule the helper cleans is a machine-wide `needsAdmin` rule; a per-user rule id is refused, the UI cleans those as the user). Every rule id must be in the catalog. An Expert rule (`junk.prefetch`) needs `expertMode` (`HelperPolicy.ExpertJunkRefusal`), so only a scan made with Expert mode on can lead to its clean. The helper keeps the findings; the client gets a 192-bit random token and item ids `i0`, `i1`... |
 | Junk clean | Token must exist, belong to the same Windows account that scanned, be under 30 minutes old, and every item id must come from that scan. The token works once. Cleaning goes through `Spruce.Core` `JunkCleaner`, which re-checks every file against what the scanner found, the rule's roots, the denylist and reparse points |
 | Store apps | Name must be the package of an `appx` step in the catalog, and never one of the protected set (Store, App Installer, Windows Security, shell hosts, frameworks) |
 | Tweaks (who) | A change confined to the caller's own account (every step in `HKCU`, no policy path) is allowed for any caller at Safe risk, and for administrators at any risk. Every other change, turning on or off, needs an elevated administrator: a standard user gets `notAllowed` (administrators only), an unelevated administrator gets `notAllowed` asking to restart Clean My Windows as administrator. Expert items always need an elevated administrator |
@@ -194,6 +201,7 @@ does them without elevation.
 | Core parking | Elevated administrators only. `powercfg /setacvalueindex SCHEME_CURRENT <processor> <CPMINCORES> <value>` and `/setactive` again, after journaling the old AC index (`powerSetting` state). Values are read with `powercfg /qh` by position, so a localized Windows parses. Unsupported when the plan has no CPMINCORES |
 | Hosts file | Elevated administrators only; entries checked again (§2.4). Comment-only and blank lines are kept as they are; the records are rewritten one per line. Refused when the file is read-only or a link (reparse point). The old file is copied to `%ProgramData%\Clean My Windows\backups\hosts\hosts-<UTC time>-<random>.bak` with its SHA-256 journaled (`file` state); the new text is written to a temp file beside it and swapped in with write-through. DNS cache flushed. Undo checks the copy's hash, puts it back the same way, unless the hosts file was changed since |
 | Registry cleaner | Elevated administrators only. The scan reads the Uninstall keys of `HKLM`, `HKLM\SOFTWARE\WOW6432Node` and the caller's own hive (`HKU\<sid>`) and the App Paths keys of `HKLM` and the caller's hive, and reports only (1) uninstall entries whose `UninstallString` program is gone, and so is their `InstallLocation` folder when one is named, and (2) App Paths whose program is gone. It skips system components, Windows Installer entries, updates (`ParentKeyName`, `ReleaseType`), `msiexec` commands, and any path it can't judge: per-user environment variables, network paths, drives that aren't present. A fix needs `expertMode` and a restore point (`restorePointFailed` otherwise), checks each finding is still broken, exports the key with `reg.exe export` to `%ProgramData%\Clean My Windows\backups\registry\<runId>\NNN.reg`, journals the key's whole tree with its permissions (`registryKey` state, the same as a tweak's key delete), then deletes it. Undo recreates the keys exactly |
+| Drive tools | `optimizeDrive`, `scheduleCheckDisk`: elevated administrators only. The letter must be one ASCII letter (validator) and name one of the drives `IMachineState.Drives` lists (local, fixed, ready) formatted NTFS or ReFS (`HelperPolicy.CheckDrive`): network, removable and optical drives and empty letters are `notFound`, FAT and unknown file systems `unsupported`. The program lock is held for the job, like a maintenance job. The command lines are fixed; the letter is the only part from the client |
 | Shadow copies | List: administrators. Delete: elevated administrators with `expertMode`. Every copy except the newest on each volume is deleted through WMI `Win32_ShadowCopy.Delete` by its validated GUID id. Can't be undone: not journaled, recorded in the audit log, and the app records it in Undo history as not undoable |
 
 ### 3.1 The 7-day hold (`HelperHoldings.cs`, `HoldingRules.cs`, `HeldFileMover.cs`)
@@ -536,7 +544,8 @@ on one connection; cancellation reaching the handler and freeing the change gate
 compiled in from `Spruce.Helper/HoldingRules.cs` (owner check, admin-only original paths, manifest tampering, path
 checks, item selection, 200-item cap); the My Tools ops (`ToolsProtocolTests`: shapes, hosts entry checks, access and
 change-gate classification, console output never throttled while ordinary progress still is, bad bodies refused before
-the handler);
+the handler); the drive tools (`DriveToolsTests`: one letter only, elevated admin, changing op, wire shapes, the
+local-fixed NTFS/ReFS check) and the Expert junk rule needing `expertMode`;
 in-flight cap; fault messages not leaking; progress throttling; the connection-level `unauthorized` path; and the real
 named-pipe transport (on macOS/Linux .NET maps it to a Unix socket, so the Windows access list and caller check need a
 Windows run: see the orchestrator report).

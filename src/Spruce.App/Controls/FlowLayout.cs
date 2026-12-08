@@ -11,9 +11,9 @@ namespace Spruce.App.Controls;
 /// <item><b>Landing</b> (same numbers as mockup app.css / core.js landingGeo): the illustration in a square of
 /// min(52% of the width, 68% of the height), centred at 45% of the height and at 25% of the width (or just inside
 /// the left edge); the title, sentence and feature rows left-aligned from 53% of the width (or just right of the art)
-/// to 32 px from the right edge, centred on the area above the bottom 68 px. The round button sits at the bottom
-/// centre as a 128 px circle (<see cref="LandingButtonScale"/>) centred 14 px above the bottom edge, so its lower
-/// part is cut off by the window, as in the reference.</item>
+/// to 32 px from the right edge, centred on the area above the button. The round button (86 px, brief 2) floats at
+/// the bottom centre, wholly on screen: its centre <see cref="ButtonCenterFromBottom"/> px above the bottom edge
+/// (the circle's lower edge 25 px up; only the outer halo may fade past the edge).</item>
 /// <item><b>Column</b> (scanning, results, done, error): art, title + sentence, the middle block (cards, stats…),
 /// the button and the ticker stacked in one centred column. Only the art (a Viewbox) gives way when the height is
 /// short, so the cards, the button and the ticker always fit; spare height first opens the gap above the button
@@ -24,10 +24,13 @@ namespace Spruce.App.Controls;
 /// </summary>
 public sealed partial class FlowLayout : Panel
 {
-    /// <summary>The landing button is a little smaller than the column one (132 px → 128 px circle, mockup scale .97).</summary>
-    public const double LandingButtonScale = 128.0 / 132.0;
-    private const double ButtonCenterFromBottom = 14;
-    /// <summary>The button box has room for the light around the 156 px ring area; the column only reserves the ring.</summary>
+    /// <summary>The landing button is the same 86 px circle as in the column (brief 2): no scaling.</summary>
+    public const double LandingButtonScale = 1;
+    /// <summary>The landing button's centre above the bottom edge: the ring area's half (56) plus 12 px.</summary>
+    public const double ButtonCenterFromBottom = ScanButton.Wrap / 2 + 12;
+    /// <summary>The height the landing keeps clear for the button at the bottom (the text column centres above it).</summary>
+    private const double ButtonBand = ScanButton.Wrap + 12;
+    /// <summary>The button box has room for the halo around the ring area; the column only reserves the ring.</summary>
     private const double ButtonTrim = (ScanButton.Box - ScanButton.Wrap) / 2;
 
     public FrameworkElement? Glow { get; set; }
@@ -71,7 +74,7 @@ public sealed partial class FlowLayout : Panel
         double art = Math.Max(72, Math.Min(0.52 * w, 0.68 * h));
         double cx = Math.Max(0.25 * w, art / 2 + 4);
         double textX = Math.Max(0.53 * w, cx + art / 2 + 4);
-        return new LandingGeometry(art, cx, 0.45 * h, textX, Math.Max(120, w - textX - 32), (h - 68) / 2, h - ButtonCenterFromBottom);
+        return new LandingGeometry(art, cx, 0.45 * h, textX, Math.Max(120, w - textX - 32), (h - ButtonBand) / 2, h - ButtonCenterFromBottom);
     }
 
     protected override Size MeasureOverride(Size availableSize)

@@ -26,6 +26,7 @@ const ICONS = {
   /* tools (a toolbox) and installer (an arrow into a tray, with the tray's notch) are Icons.cs's paths */
   tools: 'M3.5 9h17v10.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z M8.5 9V6a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 6v3 M3.5 13.5h7 M13.5 13.5h7 M10.5 12h3v3h-3z',
   installer: 'M12 3.5v10 M8 9.5l4 4 4-4 M3.5 14v4.5a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V14 M3.5 14h5l1 2h5l1-2h5',
+  activity: 'M4.2 13.2A8 8 0 1 0 6.4 6.3 M3.8 4.6v3.6h3.6 M12 8v4.4l3 1.8',
   tweaks: 'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M4 12h5 M13 12h7 M9 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   chevR: 'M9 5l7 7-7 7', chevL: 'M15 5l-7 7 7 7', chevD: 'M5 9l7 7 7-7', chevU: 'M5 15l7-7 7 7',
@@ -82,6 +83,44 @@ S.icon = (nameOrD, cls) => {
   return `<svg viewBox="0 0 24 24" class="${cls || ''}" aria-hidden="true"><path d="${d}"/></svg>`;
 };
 
+/* Brief 2's 3D badge: a coloured rounded hexagon (or a shield) with depth (a darker copy 1.6 px below), a lit top,
+   a glossy upper half, a pale rim and a white glyph, on a soft drop shadow in its own colour. Used by the hero feature
+   rows (30 px), the My Tools / My Activity cards (36 px) and the tool panels. The App's GridPageStyle.Badge draws the
+   same. S.badge3d(icon, hue, {size, shape:'hex'|'shield', cls}) → HTML string. */
+const hexPath = (() => {
+  const cx = 20, cy = 20.4, R = 17.6, r = 4.6, pts = [];
+  for (let k = 0; k < 6; k++) { const a = (-90 + 60 * k) * Math.PI / 180; pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); }
+  const f = n => n.toFixed(2);
+  let d = '';
+  pts.forEach((p, k) => {
+    const a = pts[(k + 5) % 6], b = pts[(k + 1) % 6];
+    const la = Math.hypot(p[0] - a[0], p[1] - a[1]), t = r / la;
+    const p1 = [p[0] + (a[0] - p[0]) * t, p[1] + (a[1] - p[1]) * t], p2 = [p[0] + (b[0] - p[0]) * t, p[1] + (b[1] - p[1]) * t];
+    d += (k ? 'L' : 'M') + f(p1[0]) + ' ' + f(p1[1]) + 'Q' + f(p[0]) + ' ' + f(p[1]) + ' ' + f(p2[0]) + ' ' + f(p2[1]);
+  });
+  return d + 'Z';
+})();
+const SHIELD_PATH = 'M20 2.8C24.4 4.8 28.9 5.8 33.3 6.2C34.1 6.3 34.7 7 34.7 7.8V18.4C34.7 27 28.6 33.4 20.6 36.6C20.2 36.8 19.8 36.8 19.4 36.6C11.4 33.4 5.3 27 5.3 18.4V7.8C5.3 7 5.9 6.3 6.7 6.2C11.1 5.8 15.6 4.8 20 2.8Z';
+S.badgeShape = icon => (['shield', 'lock', 'protection'].includes(icon) ? 'shield' : 'hex');
+S.badge3d = (icon, hue, o) => {
+  o = o || {};
+  const id = nid('b3'), size = o.size || 36, shape = o.shape || S.badgeShape(icon);
+  const d = shape === 'shield' ? SHIELD_PATH : hexPath;
+  const g = shape === 'shield' && icon === 'shield' ? ICONS.check : (ICONS[icon] || icon || ICONS.check);
+  const hi = mixHex(hue, '#ffffff', .34), lo = mixHex(hue, '#000000', .3), edge = mixHex(hue, '#000000', .55);
+  return `<span class="b3d ${o.cls || ''}" style="width:${size}px;height:${size}px;--b3:${hue}"><svg viewBox="0 0 40 40" aria-hidden="true">
+    <defs><linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset=".55" stop-color="${hue}"/><stop offset="1" stop-color="${lo}"/></linearGradient>
+    <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".5" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="${id}c"><path d="${d}"/></clipPath></defs>
+    <path d="${d}" fill="${edge}" transform="translate(0 1.6)"/>
+    <path d="${d}" fill="url(#${id}f)"/>
+    <ellipse cx="20" cy="7" rx="17" ry="11" fill="url(#${id}g)" clip-path="url(#${id}c)" opacity=".7"/>
+    <path d="${d}" fill="none" stroke="url(#${id}r)" stroke-width="1"/>
+    <g transform="translate(9.6 10.2) scale(.866)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${g}" stroke="${edge}" stroke-opacity=".45" stroke-width="2.6" transform="translate(0 .9)"/><path d="${g}" stroke="#fff" stroke-width="2.3"/></g>
+  </svg></span>`;
+};
+
 /* =========================================================== format */
 S.fmt = {
   bytes(n) {
@@ -135,7 +174,27 @@ const PAL = {
   tweaks: { normal: { top: '#43357C', left: '#333075', corner: '#1C1E4A', deep: '#0E1332', glow: '#6858A7', btn1: '#804FB9', btn2: '#3D2D71', tile1: '#A39EE0', tile2: '#5C5DB6' } },
   tools: { normal: { top: '#43357C', left: '#333075', corner: '#1C1E4A', deep: '#0E1332', glow: '#6858A7', btn1: '#804FB9', btn2: '#3D2D71', tile1: '#A39EE0', tile2: '#5C5DB6' } },
   installer: { normal: { top: '#205591', left: '#1B608A', corner: '#0E4358', deep: '#03323D', glow: '#3F7AC0', btn1: '#2E51DA', btn2: '#184786', tile1: '#8AC9F4', tile2: '#40A4D2' } },
+  activity: { normal: { top: '#43357C', left: '#333075', corner: '#1C1E4A', deep: '#0E1332', glow: '#6858A7', btn1: '#804FB9', btn2: '#3D2D71', tile1: '#A39EE0', tile2: '#5C5DB6' } },
 };
+/* Brief 2 (owner 2026-12-08, "do what I said"): each tab's full-window background, exactly as written. My Activity
+   (not in the brief) and Tweaks (opened from My Tools) use the My Tools gradient. glow = the colour the Scan button
+   and the hero badges' light take (the gradient's centre stop). */
+const BG = {
+  smart: ['radial-gradient(circle at 45% 45%, #7B1FA2 0%, #3E126B 55%, #230A42 100%)', '#7B1FA2'],
+  cleanup: ['radial-gradient(circle at 45% 45%, #1E7E3E 0%, #0E4D23 55%, #072B13 100%)', '#1E7E3E'],
+  protection: ['radial-gradient(circle at 45% 45%, #8E1B5E 0%, #520D36 55%, #2E061E 100%)', '#8E1B5E'],
+  performance: ['radial-gradient(circle at 45% 45%, #A6430F 0%, #5E2206 55%, #361202 100%)', '#A6430F'],
+  applications: ['radial-gradient(circle at 45% 45%, #243B9E 0%, #13205E 55%, #0A1138 100%)', '#243B9E'],
+  clutter: ['radial-gradient(circle at 45% 45%, #117575 0%, #084747 55%, #042929 100%)', '#117575'],
+  lens: ['radial-gradient(circle at 45% 45%, #117575 0%, #084747 55%, #042929 100%)', '#117575'],
+  tools: ['linear-gradient(180deg, #241B35 0%, #191326 100%)', '#5B4A86'],
+  tweaks: ['linear-gradient(180deg, #241B35 0%, #191326 100%)', '#5B4A86'],
+  activity: ['linear-gradient(180deg, #241B35 0%, #191326 100%)', '#5B4A86'],
+  installer: ['radial-gradient(circle at 50% 20%, #1D357A 0%, #0F172A 100%)', '#2B4FB0']
+};
+S.bg = BG;
+/* one bright hue per module for 3D badges that stand for a module (My Activity, recommendations) */
+S.modHue = id => ({ smart: '#A855F7', cleanup: '#22C55E', protection: '#EC4899', performance: '#F97316', applications: '#3B82F6', clutter: '#14B8A6', lens: '#14B8A6', installer: '#3B82F6', tools: '#8B5CF6', tweaks: '#8B5CF6', activity: '#8B5CF6' })[id] || '#8B5CF6';
 const P3 = p => [p.deep, p.left, p.top];
 S.modules = [
   { id: 'smart', name: 'Smart Care', group: 'main', icon: ICONS.smart },
@@ -144,14 +203,16 @@ S.modules = [
   { id: 'performance', name: 'Performance', group: 'main', icon: ICONS.performance },
   { id: 'applications', name: 'Applications', group: 'main', icon: ICONS.applications },
   { id: 'clutter', name: 'My Clutter', group: 'main', icon: ICONS.clutter },
-  { id: 'tools', name: 'My Tools', group: 'main', icon: ICONS.tools },
+  { id: 'lens', name: 'Space Lens', group: 'main', icon: ICONS.lens },
   { id: 'installer', name: 'App Installer', group: 'main', icon: ICONS.installer },
-  /* not in the sidebar (owner 2026-12-08): Space Lens is a tab of My Clutter, Tweaks opens from a My Tools card.
-     parent = the sidebar row that stays selected while they show. */
-  { id: 'lens', name: 'Space Lens', group: 'hidden', parent: 'clutter', icon: ICONS.lens },
+  /* brief 2: the bottom utilities, under a clear gap */
+  { id: 'tools', name: 'My Tools', group: 'util', icon: ICONS.tools },
+  { id: 'activity', name: 'My Activity', group: 'util', icon: ICONS.activity },
+  /* not in the sidebar: Tweaks opens from a My Tools card. parent = the sidebar row that stays selected while it shows. */
   { id: 'tweaks', name: 'Tweaks', group: 'hidden', parent: 'tools', icon: ICONS.tweaks }
 ];
-S.sideModules = () => S.modules.filter(m => m.group === 'main');
+/* the ten sidebar rows in order (main, then util); Ctrl+1..9 and Ctrl+0 follow it */
+S.sideModules = () => S.modules.filter(m => m.group === 'main').concat(S.modules.filter(m => m.group === 'util'));
 S.modules.forEach(m => { m.pal = PAL[m.id]; m.colors = { normal: P3(m.pal.normal), holiday: P3(m.pal.normal) }; });
 const modById = id => S.modules.find(m => m.id === id);
 S.module = modById;
@@ -423,22 +484,13 @@ const hexRgb = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt
 const mixHex = (a, b, t) => { const x = hexRgb(a), y = hexRgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 const rgba = (h, a) => `rgba(${hexRgb(h).join(',')},${a})`;
 S.mixHex = mixHex;
-/* The backdrop (same recipe in the App's Backdrop.cs): a 135° field where s = (x + y) / (width + height),
-   the base holding its colour to s ≈ .48 then falling off fast to the deep tone by s ≈ .78; a bright lift at the
-   top centre; a darker top-left corner; a slight darkening along the bottom edge. */
-function bgCss(p) {
-  const L = p.left, D = p.deep, m = t => mixHex(L, D, t);
-  return `radial-gradient(34% 44% at 47% 3%, ${rgba(p.top, .95)}, ${rgba(p.top, .55)} 45%, ${rgba(p.top, 0)} 100%),
-    radial-gradient(24% 62% at 0% 0%, ${rgba(p.corner, .95)}, ${rgba(p.corner, .6)} 45%, ${rgba(p.corner, 0)} 100%),
-    linear-gradient(180deg, ${rgba(D, 0)} 84%, ${rgba(D, .14)} 100%),
-    linear-gradient(135deg, ${L} 0%, ${L} 30%, ${m(.06)} 46%, ${m(.22)} 53%, ${m(.45)} 59%, ${m(.7)} 66%, ${m(.9)} 73%, ${D} 80%, ${D} 100%)`;
-}
 function applyTheme() {
   const win = $('win'); if (!win) return;
   const c = cols(), p = palOf(), root = document.documentElement.style;
   root.setProperty('--c1', c[0]); root.setProperty('--c2', c[1]); root.setProperty('--c3', c[2]); root.setProperty('--ink', mixHex(p.deep, p.left, .35));
   ['top', 'left', 'corner', 'deep', 'glow', 'btn1', 'btn2', 'tile1', 'tile2'].forEach(k => root.setProperty('--p-' + k, p[k]));
-  const css = bgCss(p);
+  const css = (BG[S.current] || BG.smart)[0];
+  root.setProperty('--p-bgc', (BG[S.current] || BG.smart)[1]);
   if (css !== lastBg) {
     lastBg = css; bgFlip = !bgFlip;
     const on = $(bgFlip ? 'bgA' : 'bgB'), off = $(bgFlip ? 'bgB' : 'bgA');
@@ -456,7 +508,6 @@ function applyTheme() {
   const tk = $('tkSpruceIco'); if (tk) tk.innerHTML = S.mark();
   const mb = $('muteBtn'); if (mb) { mb.innerHTML = S.icon(st.soundOn ? 'speaker' : 'mute'); mb.classList.toggle('off', !st.soundOn); mb.setAttribute('aria-pressed', st.soundOn); mb.title = st.soundOn ? 'Sound on' : 'Sound off'; }
   const hb = $('holBtn'); if (hb) { hb.innerHTML = S.icon('snow'); hb.classList.toggle('off', !st.holiday); hb.hidden = !st.holiday && st.holidayMode !== 'on' && !S.isHolidaySeason(); hb.title = 'Holiday theme: ' + ({ auto: 'Automatic', on: 'Always', off: 'Off' }[st.holidayMode]); }
-  const sb = $('settingsBtn'); if (sb && !sb.firstChild) sb.innerHTML = S.icon('gear');
   if (lights.built !== st.holiday) buildLights();
   snow.sync();
 }
@@ -473,7 +524,7 @@ S.WIN = { w: 1100, h: 720 };
    (max(.25W, A/2 + 4), .45H), text column from max(.53W, art right edge + 4). The art and glow move there by transform
    from their column places (art: 250 px, top 34, origin top centre; glow: 620 x 520 centred at (W/2, 190)). */
 function landingGeo() {
-  const W = S.WIN.w - 232, H = S.WIN.h - 48, A = Math.min(.52 * W, .68 * H);
+  const W = S.WIN.w - 220, H = S.WIN.h - 48, A = Math.min(.52 * W, .68 * H);
   const cx = Math.max(.25 * W, A / 2 + 4), cy = .45 * H, tx = Math.max(.53 * W, cx + A / 2 + 4);
   const r = document.documentElement.style, px = v => v.toFixed(1) + 'px';
   r.setProperty('--win-w', S.WIN.w + 'px'); r.setProperty('--win-h', S.WIN.h + 'px');
@@ -506,15 +557,16 @@ S.art3dSrc = (key, holiday) => {
   const k = holiday && S.art3d.land.includes(key + '-holiday') ? key + '-holiday' : key;
   return S.art3d.land.includes(k) ? `art3d/${k}.webp` : null;
 };
-/* 2026-12-08 brief: monochrome line icons in the sidebar (the selected one glows); the rendered sidebar-<key>.webp
-   icons are no longer used there. */
-const sideIcon = key => `<span class="side-ic glyph">${S.icon(key === 'recommendations' ? 'bulb' : (ICONS[key] || ICONS.smart))}</span>`;
+/* Brief 2: every sidebar row has a 3D-rendered icon (the Blender lane's assets/art/sidebar/<key>.png, 96 x 96, the
+   same files the App ships). The prototype reads them from the repo (../assets), so serve the repo root, or open
+   mockup/index.html from disk. A missing file falls back to the line glyph. */
+const sideIcon = key => `<span class="side-ic"><img src="../assets/art/sidebar/${key}.png" alt="" draggable="false" onerror="this.parentNode.classList.add('glyph');this.outerHTML=window.S.icon('${key}')"></span>`;
 
 function buildSide() {
-  /* CleanMyMac 2024: one flush list, no header and no group titles. The main modules on top, a flexible gap, then
-     Tweaks and Recommendations at the bottom, styled exactly like the others. */
+  /* Brief 2: the eight main tabs on top, a clear gap, My Tools and My Activity, and a quiet settings gear pinned to
+     the bottom-left corner. */
   const nav = $('sideNav');
-  const add = (row, i) => {
+  const add = row => {
     row.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault(); const rows = [...nav.querySelectorAll('.side-row')]; const k = rows.indexOf(row);
@@ -524,16 +576,13 @@ function buildSide() {
     nav.appendChild(row);
   };
   S.sideModules().forEach((m, i) => {
-    const row = S.h(`<button class="side-row" type="button" role="tab" data-id="${m.id}" aria-selected="false" title="${S.esc(m.name)}  (Ctrl+${i + 1})">${sideIcon(m.id)}<span class="side-lb">${S.esc(m.name)}</span><span class="meta"></span></button>`);
+    if (m.group === 'util' && !nav.querySelector('.side-gap')) nav.appendChild(S.h('<div class="side-gap" aria-hidden="true"></div>'));
+    const row = S.h(`<button class="side-row" type="button" role="tab" data-id="${m.id}" aria-selected="false" title="${S.esc(m.name)}  (Ctrl+${(i + 1) % 10})">${sideIcon(m.id)}<span class="side-lb">${S.esc(m.name)}</span><span class="meta"></span></button>`);
     row.addEventListener('click', () => { if (S.current !== m.id) S.sfx.tock(); S.go(m.id); });
     row.addEventListener('pointerenter', () => { if (row.classList.contains('on')) caps.puffEl($('sidePill')); });
-    add(row, i);
+    add(row);
   });
-  nav.appendChild(S.h('<div class="side-gap" aria-hidden="true"></div>'));
-  const reco = S.h(`<button class="side-row side-reco" type="button" id="recoBtn" aria-haspopup="true" title="Recommendations">${sideIcon('recommendations')}<span class="side-lb">Recommendations</span><span class="side-badge num" id="recoCount"></span></button>`);
-  reco.addEventListener('click', () => openRecos());
-  add(reco);
-  $('recoCount').textContent = String(S.recommendations.length);
+  $('settingsBtn').innerHTML = S.icon('gear');
   $('settingsBtn').addEventListener('click', () => { S.sfx.open(); if (S.openSettings) S.openSettings(); });
   $('muteBtn').addEventListener('click', () => { const v = !S.state.soundOn; S.set('soundOn', v); applyTheme(); if (v) S.sfx.toggle(true); });
   $('holBtn').addEventListener('click', e => {
@@ -578,24 +627,13 @@ S.machine = {
 
 /* recommendations (fixed rules, demo data) */
 S.recommendations = [
-  { icon: 'folder', mod: 'clutter', title: 'Your Downloads folder is 38.4 GB', sub: '212 files have not been opened in over 6 months.', act: 'Review' },
+  { icon: 'folder', mod: 'clutter', title: 'Downloads is 38.4 GB', sub: '212 files have not been opened in over 6 months.', act: 'Review' },
   { icon: 'startup', mod: 'performance', title: '24 apps start with Windows', sub: '8 of them have high impact. Turning those off saves about 21 s at sign-in.', act: 'Manage' },
-  { icon: 'download', mod: 'applications', title: '18 app updates are waiting', sub: 'Including 7-Zip 24.08 and Notepad++ 8.7.4.', act: 'Update' }
+  { icon: 'download', mod: 'applications', title: '18 app updates are waiting', sub: 'Including 7-Zip 24.08 and Notepad++ 8.7.4.', act: 'Update' },
+  { icon: 'disk', mod: 'lens', title: 'C: is 85% full', sub: '135.2 GB free of 931 GB. See which folders take the space.', act: 'Open' },
+  { icon: 'eye', mod: 'protection', sub2: 'privacy', title: 'Advertising ID is on', sub: 'Apps can use it to show you personalised ads. Turning it off can be undone.', act: 'Review' },
+  { icon: 'trash', mod: 'cleanup', title: 'No cleanup for 31 days', sub: 'The last Cleanup freed 6.72 GB. Junk builds up again over a month.', act: 'Scan' }
 ];
-function openRecos() {
-  S.sfx.open();
-  const list = S.recommendations;
-  const el = S.h(`<div class="recos"><div class="recos-h"><b>Recommendations</b><span>${list.length} suggestions</span></div></div>`);
-  list.forEach(r => {
-    const c = cols(r.mod);
-    const b = S.h(`<button class="rec" type="button"><span class="rec-i" style="background:linear-gradient(150deg,${c[2]},${c[1]})">${S.icon(r.icon)}</span><span class="rec-t"><b>${S.esc(r.title)}</b><span>${S.esc(r.sub)}</span></span><span class="rec-a">${S.esc(r.act)}</span></button>`);
-    b.addEventListener('click', () => { pop.close(); S.sfx.tock(); S.go(r.mod); });
-    el.appendChild(b);
-  });
-  el.appendChild(S.h('<div class="recos-f">Suggestions come from fixed rules checked on this PC. Nothing is sent anywhere.</div>'));
-  const pop = S.ui.popover($('recoBtn'), el, { side: 'right', align: 'end', scrim: true, cls: 'pop-recos' });
-}
-
 /* =========================================================== router */
 const registry = {};
 let mounted = null, booted = false, routeTimer = 0;
@@ -619,15 +657,47 @@ function mount(id, sub) {
 /* landing column copy for each module (two-column landing like the reference): a short sentence and three feature rows.
    A screen can override any of it with S.flow(root, {landing: {title, sub, hsub, feats}}). */
 S.landingCopy = {
-  smart: { title: 'Smart Care', sub: 'Quick care that covers the essentials of your PC.', hsub: 'Quick care that gets your PC ready for the holidays.', feats: [['clock', 'Quick scan'], ['gear', 'System tune-up'], ['shield', 'Security check']] },
-  cleanup: { title: 'Cleanup', sub: 'Clear out the junk that Windows and your apps leave behind.', feats: [['trash', 'System junk'], ['globe', 'Browser caches'], ['download', 'Update leftovers']] },
-  protection: { title: 'Protection', sub: 'Check for malware with Microsoft Defender and tighten privacy settings.', feats: [['shield', 'Malware scan'], ['eye', 'Privacy settings'], ['lock', 'Defender status']] },
-  privacy: { title: 'Privacy', sub: 'Turn off tracking in Windows and clear browser traces.', feats: [['sliders', 'Telemetry and ads'], ['clock', 'Activity history'], ['globe', 'Browser traces']] },
-  performance: { title: 'Performance', sub: 'Keep your PC quick, from sign-in to shutdown.', feats: [['startup', 'Startup items'], ['gear', 'Maintenance tasks'], ['rocket', 'Speed presets']] },
-  applications: { title: 'Applications', sub: 'Remove apps completely and keep the rest up to date.', feats: [['trash', 'Uninstaller'], ['download', 'Updater'], ['applications', 'Built-in apps']] },
-  clutter: { title: 'My Clutter', sub: 'Find large, old and duplicate files you no longer need.', feats: [['file', 'Large and old files'], ['archive', 'Duplicates'], ['photo', 'Similar photos']] },
-  lens: { title: 'Space Lens', sub: 'See what takes up your disk, folder by folder.', feats: [['folder', 'Folder map'], ['sort', 'Biggest items'], ['check', 'Safe removal']] },
-  tweaks: { title: 'Tweaks', sub: 'Set up Windows the way you like it. Every change can be undone.', feats: [['sliders', 'Taskbar and Start'], ['folder', 'File Explorer'], ['undo', 'Undo any change']] }
+  smart: { title: 'Smart Care', sub: 'Quick care that covers the essentials of your PC.', hsub: 'Quick care that gets your PC ready for the holidays.', feats: [['clock', 'Quick scan', '#A855F7'], ['gear', 'System tune-up', '#3B82F6'], ['shield', 'Security check', '#22C55E']] },
+  cleanup: { title: 'Cleanup', sub: 'Clear out the junk that Windows and your apps leave behind.', feats: [['trash', 'System junk', '#22C55E'], ['globe', 'Browser caches', '#0EA5E9'], ['download', 'Update leftovers', '#F59E0B']] },
+  protection: { title: 'Protection', sub: 'Check for malware with Microsoft Defender and tighten privacy settings.', feats: [['shield', 'Malware scan', '#EC4899'], ['eye', 'Privacy settings', '#8B5CF6'], ['lock', 'Defender status', '#22C55E']] },
+  privacy: { title: 'Privacy', sub: 'Turn off tracking in Windows and clear browser traces.', feats: [['sliders', 'Telemetry and ads', '#EC4899'], ['clock', 'Activity history', '#8B5CF6'], ['globe', 'Browser traces', '#0EA5E9']] },
+  performance: { title: 'Performance', sub: 'Keep your PC quick, from sign-in to shutdown.', feats: [['startup', 'Startup items', '#F97316'], ['gear', 'Maintenance tasks', '#EAB308'], ['rocket', 'Speed presets', '#EF4444']] },
+  applications: { title: 'Applications', sub: 'Remove apps completely and keep the rest up to date.', feats: [['trash', 'Uninstaller', '#6366F1'], ['download', 'Updater', '#0EA5E9'], ['applications', 'Built-in apps', '#A855F7']] },
+  clutter: { title: 'My Clutter', sub: 'Find large, old and duplicate files you no longer need.', feats: [['file', 'Large and old files', '#14B8A6'], ['archive', 'Duplicates', '#0EA5E9'], ['photo', 'Similar photos', '#F59E0B']] },
+  lens: { title: 'Space Lens', sub: 'See what takes up your disk, folder by folder.', feats: [['folder', 'Folder map', '#14B8A6'], ['sort', 'Biggest items', '#0EA5E9'], ['check', 'Safe removal', '#22C55E']] },
+  tweaks: { title: 'Tweaks', sub: 'Set up Windows the way you like it. Every change can be undone.', feats: [['sliders', 'Taskbar and Start', '#8B5CF6'], ['folder', 'File Explorer', '#0EA5E9'], ['undo', 'Undo any change', '#14B8A6']] }
+};
+/* Brief 2's "Configure Scan" pill under the hero's feature rows: a small sheet with one check box per area the scan
+   covers. Saved per module (store 'scope.<id>'); a screen reads S.scanScope(id) → {key: on}. At least one stays on. */
+S.scanScopes = {
+  smart: [['cleanup', 'Cleanup', 'System junk, caches and update leftovers'], ['protection', 'Protection', 'Defender status and privacy settings'], ['performance', 'Performance', 'Startup items and maintenance tasks'], ['applications', 'Applications', 'App updates through winget'], ['clutter', 'My Clutter', 'Large and old files in your folders']],
+  cleanup: [['system', 'System junk', 'Temp folders, logs, crash dumps; Prefetch only in Expert mode'], ['browsers', 'Browser caches', 'Edge, Chrome, Firefox and Brave caches'], ['updates', 'Update leftovers', 'Windows Update download cache and old components'], ['bin', 'Recycle Bin', 'Files you already deleted']],
+  protection: [['malware', 'Malware scan', 'A Microsoft Defender quick scan'], ['privacy', 'Privacy settings', 'Telemetry, advertising ID and activity history'], ['traces', 'Browser traces', 'History and cookies, if you choose to clear them']],
+  performance: [['startup', 'Startup items', 'Run keys, startup folders and scheduled tasks'], ['services', 'Services', 'SysMain, DiagTrack, Fax and Print Spooler'], ['maintenance', 'Maintenance tasks', 'DNS flush, TRIM and the other scripts']],
+  applications: [['updates', 'App updates', 'Every app winget can update'], ['leftovers', 'Leftovers', 'Files and registry keys of removed apps'], ['builtin', 'Built-in apps', 'Preinstalled Microsoft Store apps']],
+  clutter: [['large', 'Large and old files', 'Files over 100 MB or unopened for a year'], ['dups', 'Duplicates', 'Identical files, checked byte for byte'], ['photos', 'Similar photos', 'Near-identical shots in Pictures'], ['dl', 'Downloads', 'Old installers and archives']]
+};
+S.scanScope = id => {
+  const list = S.scanScopes[id] || [], saved = S.store.get('scope.' + id, null) || {};
+  return Object.fromEntries(list.map(([k]) => [k, saved[k] !== false]));
+};
+S.configureScan = (id, anchor) => {
+  const list = S.scanScopes[id]; if (!list) return;
+  const cur = S.scanScope(id);
+  const body = S.h('<div class="cfg-list"></div>');
+  const boxes = list.map(([k, label, sub]) => {
+    const row = S.h(`<label class="cfg-row"><span class="cfg-t"><b>${S.esc(label)}</b><span>${S.esc(sub)}</span></span></label>`);
+    const c = S.ui.check(cur[k], () => { if (!boxes.some(b => b.get())) c.set(true); }, { label });
+    row.prepend(c); row.addEventListener('click', e => { if (e.target === row || !c.contains(e.target)) { e.preventDefault(); c.click(); } });
+    body.appendChild(row); return c;
+  });
+  S.sfx.open();
+  S.ui.sheet({ title: 'Configure scan', cls: 'cfg-sheet', width: 420, body, actions: [{ label: 'Cancel', kind: 'secondary' }, { label: 'Save', kind: 'primary', onClick: () => {
+    const v = {}; list.forEach(([k], i) => { v[k] = boxes[i].get(); }); S.store.set('scope.' + id, v);
+    const n = Object.values(v).filter(Boolean).length;
+    S.ui.toast(n === list.length ? 'The scan covers everything again.' : `The scan covers ${n} of ${list.length} areas.`, { kind: 'ok' });
+    if (anchor) anchor.classList.toggle('custom', n !== list.length);
+  } }] });
 };
 const SOON = {
   smart: ['One scan checks every module at once, then one button runs the safe fixes.', ['Junk and caches', 'Defender status', 'Startup and background apps', 'App updates', 'Large and old files', 'One-click run']],
@@ -648,8 +718,6 @@ function renderSoon(root, id) {
 S.screenDef = id => registry[id];
 S.go = (id, sub) => {
   if (!modById(id)) return;
-  /* Space Lens lives in My Clutter now: old links (#lens, recommendations) open that tab. */
-  if (id === 'lens') { id = 'clutter'; sub = 'lens'; }
   closeAllTransient();
   const changed = S.current !== id;
   S.current = id;
@@ -1058,7 +1126,7 @@ S.flow = (root, o) => {
   const el = S.h(`<div class="flow${o.customResults ? ' custom' : ''}" data-state="landing">
     <div class="glow"></div>
     <div class="fl-art enter"><div class="fl-tilt"><div class="fl-art-in"><div class="fl-layers"></div><div class="fl-spec"></div></div></div></div>
-    <div class="fl-land"><h1 class="fl-ltitle"></h1><p class="fl-lsub"></p><ul class="fl-feats"></ul><div class="fl-chips"></div><div class="fl-extra"></div></div>
+    <div class="fl-land"><h1 class="fl-ltitle"></h1><p class="fl-lsub"></p><ul class="fl-feats"></ul><button type="button" class="fl-cfg" hidden>${S.icon('sliders')}<span>Configure Scan</span></button><div class="fl-chips"></div><div class="fl-extra"></div></div>
     <div class="fl-done"><span class="fl-badge"><svg viewBox="0 0 56 56"><circle class="fb-disc" cx="28" cy="28" r="27"/><path class="fb-tick" d="M17.5 29.2l7 7 14-15"/></svg></span></div>
     <div class="fl-head"><h1 class="fl-title"></h1><p class="fl-sub"></p></div>
     <div class="fl-steps"></div>
@@ -1078,6 +1146,7 @@ S.flow = (root, o) => {
   let state = 'landing', raf = 0, tickT = 0, results = null, cardEls = [], artState = 'idle', runToken = 0;
   const alive = () => el.isConnected;
   const layersEl = q('.fl-layers'), specEl = q('.fl-spec'), landEl = q('.fl-land');
+  q('.fl-cfg').addEventListener('click', e => S.configureScan(art, e.currentTarget));
   /* The art comes as one SVG whose top-level <g class="al-l" data-d=".."> groups are depth layers
      (art.js). Each layer moves to its own stacked <svg> so the pointer parallax only moves
      composited layers and never repaints the filters. Gradient and filter ids stay document-wide. */
@@ -1085,7 +1154,7 @@ S.flow = (root, o) => {
     artState = st;
     const img = S.art3dSrc(art, S.state.holiday);
     artBox.classList.toggle('rendered', !!img);
-    if (img) { layersEl.innerHTML = `<img class="fl-img" src="${img}" alt="" draggable="false">`; specEl.style.webkitMaskImage = specEl.style.maskImage = `url("${img}")`; return; }
+    if (img) { layersEl.innerHTML = `<img class="fl-img" src="${img}" alt="" draggable="false">`; /* a CSS mask is a CORS fetch, which file:// refuses: no sheen there */ specEl.style.webkitMaskImage = specEl.style.maskImage = location.protocol === 'file:' ? 'none' : `url("${img}")`; return; }
     const str = S.art(art, { state: st, size: 250, badge: false });
     layersEl.innerHTML = str;
     const root0 = layersEl.firstElementChild;
@@ -1107,8 +1176,12 @@ S.flow = (root, o) => {
     const lt = q('.fl-ltitle'); lt.textContent = (L.title || o.title || '');
     const ls = (S.state.holiday && L.hsub) ? L.hsub : (L.sub || landingCopy());
     q('.fl-lsub').innerHTML = String(ls).includes('<b>') ? ls : S.esc(ls);
-    q('.fl-feats').innerHTML = (L.feats || []).map((f, i) => `<li style="--dl:${120 + i * 70}ms"><span class="fl-fi">${S.icon(f[0])}</span><b>${S.esc(f[1])}</b></li>`).join('');
+    const HUES = ['#A855F7', '#3B82F6', '#22C55E'];
+    q('.fl-feats').innerHTML = (L.feats || []).map((f, i) => `<li style="--dl:${120 + i * 70}ms">${S.badge3d(f[0], f[2] || HUES[i % 3], { size: 34, cls: 'fl-fi' })}<b>${S.esc(f[1])}</b></li>`).join('');
     q('.fl-feats').hidden = !(L.feats || []).length;
+    const cfg = q('.fl-cfg'), sc = o.configure === false ? null : S.scanScopes[art];
+    cfg.hidden = !sc;
+    if (sc) { const v = S.scanScope(art); cfg.classList.toggle('custom', Object.values(v).some(x => !x)); }
   };
   /* CleanMyMac's landing has no status line under the feature rows, so o.chips is no longer shown. */
   const paintChips = () => { chipsEl.innerHTML = ''; };
@@ -1565,8 +1638,8 @@ function onKey(e) {
     if (S.closeDesk && S.closeDesk()) e.preventDefault();
     return;
   }
-  if ((e.ctrlKey || e.metaKey) && /^[1-8]$/.test(e.key)) {
-    e.preventDefault(); const m = S.sideModules()[+e.key - 1];
+  if ((e.ctrlKey || e.metaKey) && /^[0-9]$/.test(e.key)) {
+    e.preventDefault(); const m = S.sideModules()[(+e.key + 9) % 10];
     if (stack.some(s => s.kind === 'sheet')) return;
     if (m && S.current !== m.id) { S.sfx.tock(); S.go(m.id); }
     return;

@@ -1,11 +1,9 @@
-/* App Installer (2026-12-08 brief): a searchable, categorised grid of apps. Click cards to select them (check badge),
-   then "Install Selected (X)" installs them one at a time through winget, silently, with each app's own progress.
-   Mirrors src/Spruce.App/Pages/InstallerPage.cs over InstallerViewModel and the Install catalog (winget ids are
-   public facts; descriptions and categories are ours). Monogram badges on the category's colour, never logos
-   (InstallerPage.CategoryHues, catalog order); chips carry the same colour as a dot, the chosen chip is white 20%;
-   presets and Clear sit under the chips; the bar along the bottom is always there (InstallerPage.Bar over
-   ModulePage.FooterBar). The prototype has no winget, so the progress is simulated here; the App shows winget's real
-   progress. */
+/* App Installer (brief 2): a searchable, categorised grid of apps. Each card shows the app's real icon
+   (assets/art/apps/<catalogId>.png, the owner's call; credits in assets/art/apps/SOURCES.md). Click cards to select
+   them (a glowing check), then the floating "Install Selected (X)" installs them one at a time through winget,
+   silently, with each app's own progress. Mirrors src/Spruce.App/Pages/InstallerPage.cs over InstallerViewModel and
+   src/Spruce.Client/Catalog/InstallCatalog.cs: the same 52 apps, ids, winget ids, descriptions (Strings.resw) and
+   presets. The prototype has no winget, so the progress is simulated here; the App shows winget's real progress. */
 (function () {
 'use strict';
 const S = window.S;
@@ -20,67 +18,82 @@ const CATS = [
   { id: 'runtimes', name: 'Runtimes & drivers', hue: '#06B6D4' },
   { id: 'dev', name: 'Development & other', hue: '#8B5CF6' }
 ];
-const HUE = Object.fromEntries(CATS.map(c => [c.id, c.hue]));
-/* InstallCatalog.Presets, by winget id (the ones this prototype's list has) */
+/* InstallCatalog.Presets */
 const PRESETS = [
-  { name: 'Essentials', desc: 'A browser, media player, archiver, file search, screenshots and a text editor.', ids: ['Mozilla.Firefox', 'VideoLAN.VLC', '7zip.7zip', 'voidtools.Everything', 'ShareX.ShareX', 'Notepad++.Notepad++'] },
-  { name: 'Gaming', desc: 'Steam, Discord, the Visual C++ and DirectX runtimes, Afterburner and RivaTuner.', ids: ['Valve.Steam', 'Discord.Discord', 'Microsoft.VCRedist.2015+.x64', 'Microsoft.DirectX', 'Guru3D.Afterburner'] },
-  { name: 'Tweaking', desc: 'Startup and uninstall tools, hardware details and sensors, and PowerToys.', ids: ['REALiX.HWiNFO', 'CPUID.CPU-Z', 'TechPowerUp.GPU-Z', 'CrystalDewWorld.CrystalDiskInfo', 'Microsoft.PowerToys'] },
-  { name: 'Developer', desc: 'Editor, Git, terminal and runtimes.', ids: ['Microsoft.VisualStudioCode', 'Git.Git', 'Microsoft.WindowsTerminal', 'Microsoft.PowerShell', 'OpenJS.NodeJS.LTS', 'Python.Python.3.12', 'Microsoft.PowerToys'] }
+  { name: 'Essentials', desc: 'A browser, media player, archiver, file search, screenshots and a text editor.', ids: ['c-firefox', 'c-vlc', 'c-7zip', 'c-everything', 'c-sharex', 'c-notepadpp'] },
+  { name: 'Gaming', desc: 'Steam, Discord, the Visual C++ and DirectX runtimes, Afterburner and RivaTuner.', ids: ['c-steam', 'c-discord', 'c-vcredist-x64', 'c-vcredist-x86', 'c-directx', 'c-afterburner', 'c-rtss'] },
+  { name: 'Tweaking', desc: 'Startup and uninstall tools, hardware details and sensors, and PowerToys.', ids: ['c-autoruns', 'c-revo', 'c-hwinfo', 'c-cpuz', 'c-gpuz', 'c-crystaldiskinfo', 'c-powertoys'] },
+  { name: 'Developer', desc: 'Editor, Git, terminal and runtimes.', ids: ['c-vscode', 'c-git', 'c-terminal', 'c-pwsh', 'c-node', 'c-python', 'c-powertoys'] }
 ];
-/* [name, monogram, (unused: was a per-app hue), winget id, description, size, installed?] */
+/* InstallCatalog.Apps: [catalog id, name, winget id, description, download size (demo), installed on the demo PC?] */
 const APPS = {
   tweak: [
-    ['MSI Afterburner', 'Ab', 2, 'Guru3D.Afterburner', 'Graphics card overclocking, fan curves and an in-game frame rate overlay.', '54 MB'],
-    ['HWiNFO', 'Hw', 210, 'REALiX.HWiNFO', 'Every sensor in the PC: temperatures, clocks, voltages and fan speeds.', '12 MB'],
-    ['CPU-Z', 'Cz', 255, 'CPUID.CPU-Z', 'Processor, memory and motherboard details at a glance.', '3 MB'],
-    ['GPU-Z', 'Gz', 130, 'TechPowerUp.GPU-Z', 'Graphics card details, live clocks and BIOS information.', '10 MB'],
-    ['CrystalDiskInfo', 'Cd', 190, 'CrystalDewWorld.CrystalDiskInfo', 'Drive health and S.M.A.R.T. status for every disk.', '6 MB', true],
-    ['Display Driver Uninstaller', 'Du', 350, 'Wagnardsoft.DisplayDriverUninstaller', 'Removes graphics drivers completely before a clean install.', '2 MB']
+    ["c-autoruns", "Autoruns", "Microsoft.Sysinternals.Autoruns", "Microsoft Sysinternals: every program, service and driver that starts with Windows, and where it is set.", "3 MB"],
+    ["c-revo", "Revo Uninstaller", "RevoUninstaller.RevoUninstaller", "Uninstaller that also looks for the files and registry entries an app leaves behind.", "25 MB"],
+    ["c-nvidia-profile-inspector", "NVIDIA Profile Inspector", "Orbmu2k.nvidiaProfileInspector", "Edits NVIDIA driver profiles, including settings the NVIDIA control panel doesn't show. NVIDIA cards only.", "1 MB"],
+    ["c-afterburner", "MSI Afterburner", "Guru3D.Afterburner", "Graphics card clocks, fan curves and an in-game monitor. Works with most cards, not only MSI's.", "54 MB"],
+    ["c-rtss", "RivaTuner Statistics Server", "Guru3D.RTSS", "Frame rate limiter and the on-screen display MSI Afterburner uses.", "48 MB"],
+    ["c-cpuz", "CPU-Z", "CPUID.CPU-Z", "Processor, motherboard and memory details, including memory timings.", "3 MB"],
+    ["c-gpuz", "GPU-Z", "TechPowerUp.GPU-Z", "Graphics card model, clocks, sensors and BIOS version.", "10 MB"],
+    ["c-hwinfo", "HWiNFO64", "REALiX.HWiNFO", "Detailed hardware report and live sensors: temperatures, voltages and fan speeds.", "12 MB"],
+    ["c-crystaldiskinfo", "CrystalDiskInfo", "CrystalDewWorld.CrystalDiskInfo", "Each drive's S.M.A.R.T. health data and temperature.", "6 MB", true],
+    ["c-ddu", "Display Driver Uninstaller", "Wagnardsoft.DisplayDriverUninstaller", "Removes graphics drivers completely before a clean reinstall. Best run in Safe Mode.", "2 MB"],
+    ["c-processlasso", "Process Lasso", "BitSum.ProcessLasso", "Sets process priorities and CPU affinity automatically, and keeps them that way.", "9 MB"],
+    ["c-parkcontrol", "ParkControl", "BitSum.ParkControl", "Bitsum's tool for the power plan's core parking and processor performance settings.", "4 MB"],
+    ["c-winaero", "Winaero Tweaker", "winaero.tweaker", "Hundreds of Windows settings in one place, many of them hidden. Each change can be reset.", "4 MB"],
+    ["c-powertoys", "PowerToys", "Microsoft.PowerToys", "Extra tools for Windows from Microsoft", "260 MB"],
+    ["c-explorerpatcher", "ExplorerPatcher", "valinet.ExplorerPatcher", "Brings back the Windows 10 taskbar and Start menu on Windows 11. It patches Explorer, so a Windows update can break it.", "5 MB"],
+    ["c-windhawk", "Windhawk", "RamenSoftware.Windhawk", "Installs small community mods for Windows and apps. Read what a mod does before turning it on.", "30 MB"]
   ],
   gaming: [
-    ['Steam', 'St', 215, 'Valve.Steam', 'The biggest PC game store and launcher, with friends and chat.', '3 MB', true],
-    ['Epic Games Launcher', 'Eg', 0, 'EpicGames.EpicGamesLauncher', 'Epic’s store, weekly free games and Unreal Engine.', '180 MB'],
-    ['Discord', 'Dc', 238, 'Discord.Discord', 'Voice, video and text chat for groups and gaming.', '96 MB'],
-    ['GOG Galaxy', 'Gg', 280, 'GOG.Galaxy', 'DRM-free games and one library across stores.', '210 MB'],
-    ['EA app', 'Ea', 8, 'ElectronicArts.EADesktop', 'EA’s launcher for its PC games.', '250 MB'],
-    ['Ubisoft Connect', 'Uc', 222, 'Ubisoft.Connect', 'Ubisoft’s launcher, rewards and cloud saves.', '120 MB']
+    ["c-steam", "Steam", "Valve.Steam", "PC games store and launcher", "3 MB", true],
+    ["c-epic", "Epic Games Launcher", "EpicGames.EpicGamesLauncher", "Epic Games store", "180 MB"],
+    ["c-battlenet", "Battle.net", "Blizzard.BattleNet", "Blizzard's launcher and store.", "5 MB"],
+    ["c-eaapp", "EA app", "ElectronicArts.EADesktop", "Electronic Arts' launcher and store (it replaced Origin).", "250 MB"],
+    ["c-ubisoft", "Ubisoft Connect", "Ubisoft.Connect", "Ubisoft's launcher and store.", "120 MB"],
+    ["c-gog", "GOG Galaxy", "GOG.Galaxy", "GOG's launcher. It can also list games from other stores.", "210 MB"],
+    ["c-discord", "Discord", "Discord.Discord", "Voice and text chat", "96 MB"],
+    ["c-obs", "OBS Studio", "OBSProject.OBSStudio", "Screen recording and streaming", "140 MB"],
+    ["c-parsec", "Parsec", "Parsec.Parsec", "Low-latency remote desktop for playing or working on another PC.", "14 MB"]
   ],
   browsers: [
-    ['Firefox', 'Ff', 22, 'Mozilla.Firefox', 'Mozilla’s open-source browser with tracking protection on by default.', '68 MB'],
-    ['Brave', 'Br', 14, 'Brave.Brave', 'A Chromium browser that blocks ads and trackers out of the box.', '120 MB'],
-    ['Google Chrome', 'Gc', 140, 'Google.Chrome', 'Google’s browser, synced with your Google account.', '110 MB'],
-    ['Vivaldi', 'Vi', 355, 'Vivaldi.Vivaldi', 'A browser you can rearrange: tab stacks, side panels, mail.', '105 MB'],
-    ['LibreWolf', 'Lw', 205, 'LibreWolf.LibreWolf', 'A Firefox build with privacy settings turned up.', '75 MB']
+    ["c-brave", "Brave", "Brave.Brave", "Browser that blocks ads and trackers", "120 MB"],
+    ["c-chrome", "Google Chrome", "Google.Chrome", "Google's browser", "110 MB"],
+    ["c-firefox", "Firefox", "Mozilla.Firefox", "Fast, private browser from Mozilla", "68 MB"],
+    ["c-zen", "Zen Browser", "Zen-Team.Zen-Browser", "Firefox-based browser with vertical tabs and a minimal layout.", "80 MB"],
+    ["c-vivaldi", "Vivaldi", "Vivaldi.Vivaldi", "Chromium-based browser with many tab and layout options.", "105 MB"]
   ],
   media: [
-    ['VLC media player', 'Vl', 28, 'VideoLAN.VLC', 'Plays nearly every video and audio file without extra codecs.', '42 MB'],
-    ['Spotify', 'Sp', 145, 'Spotify.Spotify', 'Music and podcasts streaming.', '95 MB'],
-    ['7-Zip', '7z', 195, '7zip.7zip', 'Opens and makes zip, 7z, rar and most other archives.', '2 MB', true],
-    ['Notepad++', 'N+', 100, 'Notepad++.Notepad++', 'A fast text and code editor with tabs and syntax colours.', '5 MB'],
-    ['ShareX', 'Sx', 200, 'ShareX.ShareX', 'Screenshots and screen recordings with quick annotations.', '9 MB'],
-    ['OBS Studio', 'Ob', 260, 'OBSProject.OBSStudio', 'Record and stream your screen, camera and games.', '140 MB'],
-    ['Everything', 'Ev', 30, 'voidtools.Everything', 'Finds any file by name the moment you type.', '2 MB'],
-    ['PowerToys', 'Pt', 225, 'Microsoft.PowerToys', 'Microsoft’s extra tools: FancyZones, PowerRename, colour picker.', '260 MB']
+    ["c-vlc", "VLC media player", "VideoLAN.VLC", "Plays almost any video or audio file", "42 MB"],
+    ["c-7zip", "7-Zip", "7zip.7zip", "Open and make archives", "2 MB", true],
+    ["c-nanazip", "NanaZip", "M2Team.NanaZip", "7-Zip with the Windows 11 context menu built in.", "8 MB"],
+    ["c-everything", "Everything", "voidtools.Everything", "Instant file name search", "2 MB"],
+    ["c-sharex", "ShareX", "ShareX.ShareX", "Screenshots and screen recording", "9 MB"],
+    ["c-notepadpp", "Notepad++", "Notepad++.Notepad++", "Text and code editor", "5 MB"],
+    ["c-qbittorrent", "qBittorrent", "qBittorrent.qBittorrent", "Open-source BitTorrent client without ads.", "35 MB"],
+    ["c-spotify", "Spotify", "Spotify.Spotify", "Music and podcasts", "95 MB"]
   ],
   runtimes: [
-    ['.NET Desktop Runtime 8', '.N', 265, 'Microsoft.DotNet.DesktopRuntime.8', 'Needed by many Windows apps built with .NET 8.', '55 MB'],
-    ['Visual C++ Redistributable', 'C+', 250, 'Microsoft.VCRedist.2015+.x64', 'The 2015–2022 runtime most games and apps expect.', '25 MB', true],
-    ['DirectX End-User Runtime', 'Dx', 120, 'Microsoft.DirectX', 'Older DirectX 9–11 parts that some games still need.', '95 MB'],
-    ['Eclipse Temurin JRE 21', 'Jv', 15, 'EclipseAdoptium.Temurin.21.JRE', 'A free Java runtime, for Minecraft mods and Java apps.', '45 MB'],
-    ['WebView2 Runtime', 'Wv', 205, 'Microsoft.EdgeWebView2Runtime', 'Lets apps show web content; usually already on Windows 11.', '170 MB', true]
+    ["c-vcredist-x64", "Visual C++ 2015-2022 (x64)", "Microsoft.VCRedist.2015+.x64", "Microsoft Visual C++ 2015-2022 runtime (64-bit). Many games need it. There is no official all-in-one; older versions are separate.", "25 MB", true],
+    ["c-vcredist-x86", "Visual C++ 2015-2022 (x86)", "Microsoft.VCRedist.2015+.x86", "The same Visual C++ runtime for 32-bit apps and games. 64-bit Windows usually needs both.", "14 MB"],
+    ["c-directx", "DirectX End-User Runtime", "Microsoft.DirectX", "Microsoft's DirectX End-User Runtime: the older DirectX 9-11 files some games still need.", "95 MB"],
+    ["c-dotnet-desktop-8", ".NET Desktop Runtime 8", "Microsoft.DotNet.DesktopRuntime.8", "Microsoft .NET Desktop Runtime 8 (long-term support), for Windows apps built on .NET 8.", "55 MB"],
+    ["c-dotnet-desktop-9", ".NET Desktop Runtime 9", "Microsoft.DotNet.DesktopRuntime.9", "Microsoft .NET Desktop Runtime 9, for Windows apps built on .NET 9.", "56 MB"]
   ],
   dev: [
-    ['Visual Studio Code', 'Vs', 208, 'Microsoft.VisualStudioCode', 'A free code editor with extensions for every language.', '98 MB'],
-    ['Git', 'Gt', 12, 'Git.Git', 'Version control, with Git Bash.', '64 MB'],
-    ['Windows Terminal', 'Wt', 220, 'Microsoft.WindowsTerminal', 'Tabs for PowerShell, Command Prompt and WSL.', '30 MB', true],
-    ['PowerShell 7', 'Ps', 215, 'Microsoft.PowerShell', 'The current, cross-platform PowerShell.', '105 MB'],
-    ['Node.js LTS', 'Nd', 110, 'OpenJS.NodeJS.LTS', 'JavaScript runtime with npm.', '30 MB'],
-    ['Python 3.12', 'Py', 48, 'Python.Python.3.12', 'Python with pip and the py launcher.', '27 MB']
+    ["c-vscode", "Visual Studio Code", "Microsoft.VisualStudioCode", "Code editor", "98 MB"],
+    ["c-git", "Git", "Git.Git", "Version control", "64 MB"],
+    ["c-terminal", "Windows Terminal", "Microsoft.WindowsTerminal", "Tabs for PowerShell, Command Prompt and WSL", "30 MB", true],
+    ["c-pwsh", "PowerShell 7", "Microsoft.PowerShell", "The current PowerShell", "105 MB"],
+    ["c-node", "Node.js LTS", "OpenJS.NodeJS.LTS", "JavaScript runtime", "30 MB"],
+    ["c-python", "Python 3.12", "Python.Python.3.12", "Python runtime", "27 MB"],
+    ["c-keepass", "KeePassXC", "KeePassXCTeam.KeePassXC", "Offline password manager", "40 MB"],
+    ["c-sumatra", "SumatraPDF", "SumatraPDF.SumatraPDF", "Small, fast PDF reader", "7 MB"],
+    ["c-audacity", "Audacity", "Audacity.Audacity", "Record and edit audio", "40 MB"]
   ]
 };
 const ALL = [];
-CATS.forEach(c => APPS[c.id].forEach(([name, mono, , id, desc, size, installed]) => ALL.push({ cat: c.id, name, mono, id, desc, size, installed: !!installed, state: installed ? 'installed' : 'idle', p: 0 })));
+CATS.forEach(c => APPS[c.id].forEach(([id, name, wid, desc, size, installed]) => ALL.push({ cat: c.id, id, name, wid, desc, size, installed: !!installed, state: installed ? 'installed' : 'idle', p: 0 })));
 
 /* phase: 'browse' (pick apps), 'run' (installing), 'done' (finished, until Done) */
 let root = null, cat = 'all', query = '', timers = [], phase = 'browse', cancelled = false, els = null, run = [];
@@ -88,15 +101,8 @@ const sel = new Set();
 const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
 const rm = () => S.state.reduceMotion;
 
-/* InstallerPage.Monogram: the category colour, 18% lighter at the top and 22% darker at the bottom */
-const mix = (hex, to, t) => {
-  const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255];
-  return '#' + c.map(v => Math.round(v + (to - v) * t).toString(16).padStart(2, '0')).join('');
-};
-function badge(a) {
-  const h = HUE[a.cat];
-  return `<span class="gc-badge mono" style="background:linear-gradient(180deg,${mix(h, 255, .18)},${mix(h, 0, .22)})">${S.esc(a.mono)}</span>`;
-}
+/* the app's own icon, from the repo's assets (the App ships the same files next to the exe) */
+const icon = a => `<img class="gc-app" src="../assets/art/apps/${S.esc(a.id)}.png" alt="" draggable="false">`;
 const installing = () => phase === 'run';
 
 function render() {
@@ -138,7 +144,7 @@ function render() {
 
 function paint() {
   const q = query.trim().toLowerCase();
-  const match = a => !q || (a.name + ' ' + a.desc + ' ' + a.id).toLowerCase().includes(q);
+  const match = a => !q || (a.name + ' ' + a.desc + ' ' + a.wid).toLowerCase().includes(q);
   els.scroll.innerHTML = ''; els.cards.clear();
   let n = 0;
   CATS.filter(c => cat === 'all' || c.id === cat).forEach(c => {
@@ -154,8 +160,8 @@ function paint() {
 }
 
 function card(a) {
-  const c = S.h(`<div class="gc pick" role="checkbox" tabindex="0" data-id="${S.esc(a.id)}"><span class="gc-check">${S.icon('check')}</span><div class="gc-top">${badge(a)}</div><h3>${S.esc(a.name)}</h3><p>${S.esc(a.desc)}</p>
-    <div class="gc-foot"><span class="gc-meta">${S.esc(a.id)}</span><span class="gc-state"></span></div><div class="gc-prog"><i></i></div></div>`);
+  const c = S.h(`<div class="gc pick" role="checkbox" tabindex="0" data-id="${S.esc(a.id)}"><span class="gc-check">${S.icon('check')}</span><div class="gc-top">${icon(a)}</div><h3>${S.esc(a.name)}</h3><p>${S.esc(a.desc)}</p>
+    <div class="gc-foot"><span class="gc-meta">${S.esc(a.wid)}</span><span class="gc-state"></span></div><div class="gc-prog"><i></i></div></div>`);
   c.querySelector('h3').style.paddingRight = '26px';
   const toggle = () => {
     if (installing() || a.state === 'installed' || a.state === 'done') { if (a.state === 'installed') S.ui.toast(`${a.name} is already installed.`, { kind: 'info' }); return; }
@@ -227,7 +233,7 @@ function install() {
       phase = 'done';
       const ok = queue.filter(x => x.state === 'done');
       S.sfx.done();
-      if (S.recordRun && ok.length) S.recordRun({ module: 'installer', title: 'App Installer', stats: [], changes: ok.map(x => [x.name, 'Installed with winget ' + x.id]) });
+      if (S.recordRun && ok.length) S.recordRun({ module: 'installer', title: 'App Installer', stats: [], changes: ok.map(x => [x.name, 'Installed with winget ' + x.wid]) });
       queue.forEach(x => { sel.delete(x.id); paintCard(x); });
       paintBar();
       return;

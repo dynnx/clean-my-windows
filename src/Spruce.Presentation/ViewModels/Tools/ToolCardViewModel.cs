@@ -28,6 +28,7 @@ public static class ToolIds
     public const string Hosts = "hosts";
     public const string Registry = "registry";
     public const string ShadowCopies = "shadow-copies";
+    public const string Drive = "drive";
 
     // Third-party tools: the ids ISystemToolsService.GetExternalToolsAsync reports them with.
     public const string Autoruns = "autoruns";
@@ -38,13 +39,13 @@ public static class ToolIds
 
 /// <summary>
 /// One card in the My Tools grid: a coloured badge with a line glyph (optional "New"), a title, two or three lines of
-/// description and one white pill button (Open / Scan / Install / Launch). Expert-only tools are shown locked, with the
+/// description, the drive pill where the tool acts on one drive, and one white button (Open / Scan / Install / Launch). Expert-only tools are shown locked, with the
 /// reason, until Expert mode is on.
 /// </summary>
 public sealed partial class ToolCardViewModel : ObservableObject
 {
     internal ToolCardViewModel(string id, ToolCardKind kind, string title, string description, string iconKey, string hue,
-        string actionLabel, bool isNew = false, bool expertOnly = false)
+        string actionLabel, bool isNew = false, bool expertOnly = false, bool usesDrive = false)
     {
         Id = id;
         Kind = kind;
@@ -55,6 +56,7 @@ public sealed partial class ToolCardViewModel : ObservableObject
         _baseAction = actionLabel;
         IsNew = isNew;
         ExpertOnly = expertOnly;
+        UsesDrive = usesDrive;
     }
 
     private readonly string _baseAction;
@@ -69,6 +71,9 @@ public sealed partial class ToolCardViewModel : ObservableObject
     public string Hue { get; }
     public bool IsNew { get; }
     public bool ExpertOnly { get; }
+    /// <summary>The card acts on one drive: it shows the drive pill ("C:\ ⌄"), which picks
+    /// <see cref="ToolsViewModel.Drive"/>'s drive.</summary>
+    public bool UsesDrive { get; }
 
     /// <summary>Expert-only and Expert mode is off: the button asks to turn it on first.</summary>
     [ObservableProperty]

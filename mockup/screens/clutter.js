@@ -730,34 +730,10 @@ function review(key) {
   });
 }
 
-/* Space Lens is a tab of My Clutter (owner 2026-12-08): a pill toolbar at the top right switches between the clutter
-   scan and the lens screen (screens/lens.js, mounted into its own host). S.go('lens') and #lens open the lens tab. */
-let tab = 'clutter', tabHost = null, lensDef = null;
-function mountTab() {
-  if (lensDef && lensDef.unmount) { try { lensDef.unmount(); } catch (e) { console.error(e); } }
-  lensDef = null;
-  if (browser) browser.close(true); browser = null; flow = null;
-  tabHost.innerHTML = '';
-  if (tab === 'lens') {
-    lensDef = S.screenDef ? S.screenDef('lens') : null;
-    if (lensDef && lensDef.mount) lensDef.mount(tabHost); else tabHost.appendChild(S.ui.empty('lens', 'Space Lens', 'Not loaded.'));
-  } else mountClutter(tabHost);
-}
+/* Brief 2: Space Lens is a sidebar page again (screens/lens.js), so My Clutter is only the clutter scan. */
 S.register('clutter', {
-  mount(root, sub) {
-    if (sub === 'lens' || sub === 'clutter') tab = sub;
-    tabHost = S.h('<div class="clu-host" style="position:absolute;inset:0"></div>');
-    root.appendChild(tabHost);
-    S.toolbar(root, [{ id: 'clutter', label: 'My Clutter', icon: 'clutter' }, { id: 'lens', label: 'Space Lens', icon: 'lens' }].map(x => Object.assign(x, {
-      active: tab === x.id,
-      onClick: id => { if (id === tab) return; tab = id; mountTab(); }
-    })));
-    mountTab();
-  },
-  unmount() {
-    if (lensDef && lensDef.unmount) { try { lensDef.unmount(); } catch (e) { console.error(e); } }
-    lensDef = null; if (browser) browser.close(true); browser = null; flow = null; tabHost = null;
-  }
+  mount(root) { mountClutter(root); },
+  unmount() { if (browser) browser.close(true); browser = null; flow = null; }
 });
 function mountClutter(root) {
   style();

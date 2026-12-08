@@ -7,6 +7,22 @@ using Spruce.Presentation.Services;
 
 namespace Spruce.Presentation.ViewModels;
 
+/// <summary>A scan service that can leave parts of a module's scan out (Configure Scan). The flow uses it when the scan
+/// service implements it; otherwise it scans everything and drops the parts left out from the result.</summary>
+public interface IScopedScanService
+{
+    Task<ModuleScanResult> ScanAsync(ModuleId module, ScanScope scope, IProgress<ScanProgress> progress, CancellationToken ct);
+}
+
+/// <summary>One tick box in the Configure Scan sheet.</summary>
+public sealed partial class ScanPartChoice(ScanPart part, bool included) : ObservableObject
+{
+    public ScanPart Part { get; } = part;
+    public string Key => Part.Key;
+    public string Label => Part.Label;
+    [ObservableProperty] public partial bool IsIncluded { get; set; } = included;
+}
+
 /// <summary>The standard module flow (DESIGN.md §1): landing → scanning → results → (review) → running → done.</summary>
 public enum FlowState { Idle, Scanning, Results, Review, Running, Done, Error }
 
@@ -63,6 +79,8 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
     private int _generation;
     private long? _lastTick;
     private IReadOnlyList<ReviewCategory> _categories = [];
+    /// <summary>The scope left every review category of this scan out: a run has nothing to do.</summary>
+    private bool _scopedOutAll;
 
     public ModuleFlowViewModel(
         ModuleDescriptor module,
@@ -108,6 +126,74 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
         if (e.PropertyName != nameof(HelperNoticeViewModel.BlocksActions)) return;
         OnPropertyChanged(nameof(PrimaryLabel));
         OnPropertyChanged(nameof(NeedsHelper));
+    }
+
+    /// <summary>Where Configure Scan's choice is kept (the shell's preferences). Null: the scan always covers everything.</summary>
+    public PreferencesViewModel? Preferences { get; set; }
+
+    /// <summary>The parts Configure Scan offers for this module (none: no Configure Scan pill).</summary>
+    public IReadOnlyList<ScanPart> ScanParts => ModuleCatalog.ScanParts(Module.Id);
+
+    /// <summary>The landing shows "Configure Scan" (a module whose scan has more than one part).</summary>
+    public bool CanConfigureScan => ScanParts.Count > 1;
+
+    /// <summary>What the next scan covers.</summary>
+    public ScanScope Scope => Preferences?.ScanScopeFor(Module.Id) ?? ScanScope.Everything(Module.Id);
+
+    /// <summary>The Configure Scan sheet is open.</summary>
+    [ObservableProperty] public partial bool IsConfigureOpen { get; set; }
+
+    /// <summary>The sheet's tick boxes (rebuilt each time it opens from the saved scope).</summary>
+    public ObservableCollection<ScanPartChoice> ConfigureParts { get; } = [];
+
+    /// <summary>Opens Configure Scan with the saved choice ticked.</summary>
+    [RelayCommand]
+    private void OpenConfigure()
+    {
+        if (!CanConfigureScan || IsBusy) return;
+        foreach (var c in ConfigureParts) c.PropertyChanged -= OnChoiceChanged;
+        ConfigureParts.Clear();
+        var scope = Scope;
+        foreach (var part in ScanParts)
+        {
+            var c = new ScanPartChoice(part, scope.Includes(part.Key));
+            c.PropertyChanged += OnChoiceChanged;
+            ConfigureParts.Add(c);
+        }
+        SaveConfigureCommand.NotifyCanExecuteChanged();
+        IsConfigureOpen = true;
+        _sound.Play(SoundEvent.Open);
+    }
+
+    private void OnChoiceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => SaveConfigureCommand.NotifyCanExecuteChanged();
+
+    /// <summary>At least one part stays in the scan.</summary>
+    private bool CanSaveConfigure() => ConfigureParts.Any(c => c.IsIncluded);
+
+    /// <summary>Saves the ticked parts as this module's scan scope and closes the sheet.</summary>
+    [RelayCommand(CanExecute = nameof(CanSaveConfigure))]
+    private void SaveConfigure()
+    {
+        if (!CanSaveConfigure()) return;
+        Preferences?.SetScanScope(new ScanScope(Module.Id, ConfigureParts.Where(c => !c.IsIncluded).Select(c => c.Key).ToArray()));
+        IsConfigureOpen = false;
+        OnPropertyChanged(nameof(Scope));
+        _sound.Play(SoundEvent.Close);
+    }
+
+    [RelayCommand]
+    private void CancelConfigure()
+    {
+        if (!IsConfigureOpen) return;
+        IsConfigureOpen = false;
+        _sound.Play(SoundEvent.Close);
+    }
+
+    /// <summary>Ticks every part again (the sheet's "Select all"; saved with Save).</summary>
+    [RelayCommand]
+    private void IncludeAllParts()
+    {
+        foreach (var c in ConfigureParts) c.IsIncluded = true;
     }
 
     /// <summary>Set false to skip the faint per-path ticks (they are throttled to 8 per second).</summary>
@@ -200,10 +286,13 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
             }
         });
 
+        var scope = Scope;
         ModuleScanResult result;
         try
         {
-            result = await _scan.ScanAsync(Module.Id, progress, ct);
+            result = !scope.IsEverything && _scan is IScopedScanService scoped
+                ? await scoped.ScanAsync(Module.Id, scope, progress, ct)
+                : await _scan.ScanAsync(Module.Id, progress, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -217,6 +306,13 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
         }
         if (gen != _generation || State != FlowState.Scanning) return;
 
+        _scopedOutAll = false;
+        if (!scope.IsEverything)
+        {
+            var kept = Within(result, scope);
+            _scopedOutAll = result.Categories.Count > 0 && kept.Categories.Count == 0;
+            result = kept;
+        }
         ShowResults(result);
         _sound.Play(SoundEvent.Found);
         ScanCompleted?.Invoke(this, result);
@@ -249,10 +345,37 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
 
     private bool CanRun() => State is FlowState.Results or FlowState.Review && (Review is null || Review.HasSelection || _categories.Count == 0);
 
+    /// <summary>Run was pressed with Expert items ticked (Cleanup's Prefetch rule): the second confirmation PLAN.md §5
+    /// rule 5 asks for is open. <see cref="ExpertPendingNames"/> lists them.</summary>
+    [ObservableProperty] public partial bool IsExpertConfirmOpen { get; set; }
+
+    public IReadOnlyList<string> ExpertPendingNames =>
+        Review?.AllItems.Where(i => i.IsSelected && i.IsExpert).Select(i => i.Name).ToList() ?? [];
+
+    private bool _expertConfirmed;
+
+    [RelayCommand]
+    private async Task ConfirmExpertRunAsync()
+    {
+        IsExpertConfirmOpen = false;
+        _expertConfirmed = true;
+        try { await RunAsync(); }
+        finally { _expertConfirmed = false; }
+    }
+
+    [RelayCommand]
+    private void CancelExpertRun() => IsExpertConfirmOpen = false;
+
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunAsync()
     {
         if (!CanRun()) return;
+        if (!_expertConfirmed && ExpertPendingNames.Count > 0)
+        {
+            IsExpertConfirmOpen = true;
+            _sound.Play(SoundEvent.Open);
+            return;
+        }
         if (NeedsHelper)
         {
             // Example data: say what's needed instead of pretending to clean.
@@ -287,7 +410,11 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
         RunSummary summary;
         try
         {
-            summary = await _scan.RunAsync(Module.Id, selected, progress, ct);
+            // Every part with something to run was left out of this scan: run nothing (an empty selection would make
+            // the service fall back to all of the scan's safe items, including the parts left out).
+            summary = _scopedOutAll
+                ? new RunSummary(L.T("RunNothingToDo"), [])
+                : await _scan.RunAsync(Module.Id, selected, progress, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -369,6 +496,16 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
     }
 
     // ---------------- helpers ----------------
+
+    /// <summary><paramref name="result"/> without the cards and review categories of the parts <paramref name="scope"/>
+    /// leaves out.</summary>
+    public static ModuleScanResult Within(ModuleScanResult result, ScanScope scope) => scope.IsEverything
+        ? result
+        : result with
+        {
+            Cards = result.Cards.Where(c => scope.Includes(c.Key)).ToList(),
+            Categories = result.Categories.Where(c => scope.Includes(c.CardKey)).ToList(),
+        };
 
     private void Reset()
     {

@@ -71,11 +71,22 @@ public sealed class HelperClient : IAsyncDisposable
     public Task<UndoResult> UndoTweakAsync(string runId, string tweakId, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
         SendAsync<UndoResult>(new UndoTweakRequest(runId, tweakId), progress, ct);
 
+    /// <summary>Optimises one drive (defrag.exe X: /O /U /V); <paramref name="streamOutput"/> sends its console lines as
+    /// progress (stage output).</summary>
+    public Task<MaintenanceResult> OptimizeDriveAsync(string drive, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default,
+        bool streamOutput = false) =>
+        SendAsync<MaintenanceResult>(new OptimizeDriveRequest(drive, streamOutput), progress, ct);
+
+    /// <summary>Marks one drive for a check at the next restart (fsutil dirty set X:).</summary>
+    public Task<MaintenanceResult> ScheduleCheckDiskAsync(string drive, CancellationToken ct = default) =>
+        SendAsync<MaintenanceResult>(new ScheduleCheckDiskRequest(drive), null, ct);
+
     public Task<RunListResult> ListRunsAsync(CancellationToken ct = default) =>
         SendAsync<RunListResult>(new ListRunsRequest(), null, ct);
 
-    public Task<JunkScanResult> ScanJunkAsync(IReadOnlyList<string> ruleIds, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
-        SendAsync<JunkScanResult>(new ScanJunkRequest(ruleIds), progress, ct);
+    public Task<JunkScanResult> ScanJunkAsync(IReadOnlyList<string> ruleIds, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default,
+        bool expertMode = false) =>
+        SendAsync<JunkScanResult>(new ScanJunkRequest(ruleIds, expertMode), progress, ct);
 
     public Task<CleanResult> CleanJunkAsync(string scanToken, IReadOnlyList<string> itemIds, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
         SendAsync<CleanResult>(new CleanJunkRequest(scanToken, itemIds), progress, ct);

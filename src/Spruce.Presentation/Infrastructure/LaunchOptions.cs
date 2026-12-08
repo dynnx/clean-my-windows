@@ -109,45 +109,45 @@ public sealed class HolidayOverrideSettingsStore(ISettingsStore inner, HolidayMo
 
 /// <summary>
 /// What the screenshot tour (<c>--tour</c>) captures, in order: every module in sidebar order (<see cref="Modules"/>:
-/// Tweaks right after My Tools, which opens it; Space Lens is a shot of My Clutter), then the shell's own
-/// screens (<see cref="ShellShots"/>: Recommendations), each Settings section, each onboarding page and (when it can
-/// be shown) the tray flyout. Files are <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c>.
+/// Tweaks right after My Tools, which opens it), then the shell's own screens (<see cref="ShellShots"/>), each Settings
+/// section, each onboarding page and (when it can be shown) the tray flyout. Files are
+/// <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c>.
 /// </summary>
 public static class TourPlan
 {
     public static readonly string[] SettingsSections = ["general", "appearance", "schedule", "undo", "about"];
 
     /// <summary>
-    /// Shots of the shell between the modules and Settings, as (area, state): the Recommendations list opened from the
-    /// sidebar, and the "helper missing" strip (example data). Add a new shell state here and give it a case in
-    /// <c>TourRunner.ShellShotAsync</c>; the numbering and the required count follow.
+    /// Shots of the shell between the modules and Settings, as (area, state): the "helper missing" strip (example
+    /// data) and Smart Care's Configure Scan sheet. (The recommendations are on the My Activity page, its "landing"
+    /// shot.) Add a new shell state here and give it a case in <c>TourRunner.ShellShotAsync</c>; the numbering and the
+    /// required count follow.
     /// </summary>
     public static readonly (string Area, string State)[] ShellShots =
     [
-        ("recommendations", "list"),
         ("helper", "missing"),
+        ("configure", "smart"),
     ];
 
-    /// <summary>The modules the tour walks, in order: the sidebar rows, with Tweaks after My Tools (its card opens it).
-    /// Space Lens has no entry: it is My Clutter's "lens" shot.</summary>
+    /// <summary>The modules the tour walks, in order: the sidebar rows (brief 2), with Tweaks after My Tools (its card
+    /// opens it).</summary>
     public static readonly IReadOnlyList<ModuleId> Modules =
     [
         ModuleId.Smart, ModuleId.Cleanup, ModuleId.Protection, ModuleId.Performance, ModuleId.Applications,
-        ModuleId.Clutter, ModuleId.Tools, ModuleId.Tweaks, ModuleId.Installer,
+        ModuleId.Clutter, ModuleId.Lens, ModuleId.Installer, ModuleId.Tools, ModuleId.Tweaks, ModuleId.Activity,
     ];
 
-    /// <summary>Shots per module. "review" is the review pane (My Clutter: its review tab; Tweaks: its own review with
-    /// the staged changes); "done" only where the run is part of the tour (Tweaks: the recommended changes applied to
-    /// the demo data). My Clutter's "lens" is the Space Lens tab with the scanned map. My Tools: the grid ("landing")
-    /// and one tool open ("tool"); App Installer: the grid and three apps ticked ("selected").</summary>
+    /// <summary>Shots per module. "review" is the review pane (My Clutter: its review tab; Space Lens: the selection and
+    /// the remove confirmation; Tweaks: its own review with the staged changes); "done" only where the run is part of
+    /// the tour (Tweaks: the recommended changes applied to the demo data). My Tools: the grid ("landing") and one tool
+    /// open ("tool"); App Installer: the grid and three apps ticked ("selected"); My Activity: its page.</summary>
     public static IReadOnlyList<string> StatesFor(ModuleId id) => id switch
     {
         ModuleId.Smart or ModuleId.Cleanup or ModuleId.Tweaks => ["landing", "scanning", "results", "review", "done"],
-        ModuleId.Clutter => ["landing", "scanning", "results", "review", "lens"],
-        ModuleId.Protection or ModuleId.Performance or ModuleId.Applications => ["landing", "scanning", "results", "review"],
+        ModuleId.Clutter or ModuleId.Lens or ModuleId.Protection or ModuleId.Performance or ModuleId.Applications => ["landing", "scanning", "results", "review"],
         ModuleId.Tools => ["landing", "tool"],
         ModuleId.Installer => ["landing", "selected"],
-        ModuleId.Lens => [],
+        ModuleId.Activity => ["landing"],
         _ => throw new ArgumentOutOfRangeException(nameof(id)),
     };
 

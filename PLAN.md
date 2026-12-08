@@ -98,7 +98,7 @@ Spruce.sln
 1. Nothing is ever deleted without showing it first. Every result list can be opened to show the actual files.
 2. Cleaned files go to a holding folder for 7 days unless they are caches. There's an "Undo cleanup" button.
 3. Never touch the Documents, Desktop, Pictures or OneDrive folders in automatic runs. Clutter only *suggests* items there.
-4. Never clear Prefetch (it slows the PC down), never remove the Store or App Installer, and never break Windows Update. The vukilis "reset Windows Update" action is offered only as a repair.
+4. Prefetch is never cleared automatically (it slows the PC down). Owner 2026-12-08 (brief 2): one Expert-only Cleanup rule may remove `Prefetch\*.pf` on request, unticked by default, never in Smart Care, with the red label and a second confirmation. Otherwise: never remove the Store or App Installer, and never break Windows Update. The vukilis "reset Windows Update" action is offered only as a repair.
 5. Every Expert item gets a red label, a one-line warning, and a second confirmation.
 6. The tests run each action on a fresh VM snapshot, check it worked, undo it, and check the PC is back where it started.
 

@@ -84,6 +84,24 @@ public sealed class PreferencesViewModel : ObservableObject
     /// app's PrimaryLanguageOverride at the next start.</summary>
     public string? Language { get => _s.Language; set => Set(_s with { Language = value }, _s.Language != value); }
 
+    /// <summary>Configure Scan: each module's scan parts left out (key = the ModuleId name). Use <see cref="ScanScopeFor"/>
+    /// and <see cref="SetScanScope"/>.</summary>
+    public Dictionary<string, string[]>? ScanExclusions => _s.ScanExclusions;
+
+    /// <summary>What <paramref name="module"/>'s scan covers (everything until Configure Scan leaves a part out).</summary>
+    public ScanScope ScanScopeFor(ModuleId module) =>
+        _s.ScanExclusions is { } d && d.TryGetValue(module.ToString(), out var parts) ? new ScanScope(module, parts) : ScanScope.Everything(module);
+
+    /// <summary>Saves what <paramref name="scope"/>'s module scans (an empty exclusion set removes the entry).</summary>
+    public void SetScanScope(ScanScope scope)
+    {
+        if (ScanScopeFor(scope.Module) == scope) return;
+        var d = _s.ScanExclusions is { } old ? new Dictionary<string, string[]>(old) : [];
+        if (scope.IsEverything) d.Remove(scope.Module.ToString());
+        else d[scope.Module.ToString()] = [.. scope.Excluded.Order(StringComparer.Ordinal)];
+        Set(_s with { ScanExclusions = d.Count == 0 ? null : d }, true, nameof(ScanExclusions));
+    }
+
     private void Set(AppSettings next, bool changed, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
         if (!changed) return;

@@ -50,7 +50,9 @@ public static partial class RequestValidator
             RemoveAppxRequest r => Packages(r.Names),
             ReinstallAppxRequest r => Packages(r.Names),
             ListHoldingsRequest or ExportDiagnosticsRequest => null,
-            LensVolumeRequest r => r.Drive is { Length: 1 } d && char.IsAsciiLetter(d[0]) ? null : "Invalid drive.",
+            LensVolumeRequest r => IsDriveLetter(r.Drive) ? null : "Invalid drive.",
+            OptimizeDriveRequest r => IsDriveLetter(r.Drive) ? null : "Invalid drive.",
+            ScheduleCheckDiskRequest r => IsDriveLetter(r.Drive) ? null : "Invalid drive.",
             RestoreHoldingRequest r => !IsValidId(r.RunId) ? "Invalid runId."
                 : r.ItemIds is null ? null
                 : Ids(r.ItemIds, "itemIds", allowEmpty: true),
@@ -63,6 +65,9 @@ public static partial class RequestValidator
             _ => "Unsupported request type.",
         };
     }
+
+    /// <summary>Exactly one ASCII letter ("C"): a drive, never a path.</summary>
+    public static bool IsDriveLetter(string? drive) => drive is { Length: 1 } d && char.IsAsciiLetter(d[0]);
 
     public const int MaxHostsEntries = 2000;
 

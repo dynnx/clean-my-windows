@@ -1304,7 +1304,7 @@
   <data name="ToolSvcExtLaunchFailed" xml:space="preserve"><value>{0} couldn't be opened.</value></data>
   <data name="ToolSvcExtUnknown" xml:space="preserve"><value>That tool isn't one Clean My Windows knows.</value></data>
   <data name="ToolSvcRestorePointFailed" xml:space="preserve"><value>Windows couldn't make a restore point. System Protection may be off for the system drive.</value></data>
-  <data name="ToolsSearch" xml:space="preserve"><value>Search…</value></data>
+  <data name="ToolsSearch" xml:space="preserve"><value>Search...</value></data>
   <data name="ToolsNoResults" xml:space="preserve"><value>No tools match “{0}”.</value></data>
   <data name="ToolsNew" xml:space="preserve"><value>New</value></data>
   <data name="ToolsApply" xml:space="preserve"><value>Apply</value></data>
@@ -1377,4 +1377,60 @@
   <data name="InstallerSelectedWithNote" xml:space="preserve"><value>{0}. {1}</value></data>
   <data name="ModuleActivity" xml:space="preserve"><value>My Activity</value></data>
   <data name="ModuleActivitySub" xml:space="preserve"><value>Everything Clean My Windows changed, with undo, and what it suggests next.</value></data>
+  <data name="ToolDriveTitle" xml:space="preserve"><value>Check &amp; optimize drive</value></data>
+  <data name="ToolDriveDesc" xml:space="preserve"><value>Optimize a drive the way Windows does (TRIM on an SSD, defragment on a hard disk) with live output, or have Windows check it for errors at the next restart.</value></data>
+  <data name="ToolDriveOptimize" xml:space="preserve"><value>Optimize</value></data>
+  <data name="ToolDriveCheck" xml:space="preserve"><value>Check at next restart</value></data>
+  <data name="ToolDriveRunning" xml:space="preserve"><value>Optimizing {0}…</value></data>
+  <data name="ToolDriveSucceeded" xml:space="preserve"><value>{0} is optimized.</value></data>
+  <data name="ToolDriveFailedStatus" xml:space="preserve"><value>Optimizing {0} didn't finish.</value></data>
+  <data name="ToolDriveIdle" xml:space="preserve"><value>Pick a drive and press Optimize.</value></data>
+  <data name="ToolDriveNone" xml:space="preserve"><value>No local drives were found.</value></data>
+  <data name="ToolDriveFailed" xml:space="preserve"><value>Optimizing didn't finish. The output above says why.</value></data>
+  <data name="ToolDriveCheckScheduled" xml:space="preserve"><value>Windows will check {0} for errors at the next restart.</value></data>
+  <data name="ToolDriveCheckFailed" xml:space="preserve"><value>Couldn't set up the check of {0}.</value></data>
+  <data name="ToolDriveCheckConfirmTitle" xml:space="preserve"><value>Check {0} at the next restart?</value></data>
+  <data name="ToolDriveCheckConfirmBody" xml:space="preserve"><value>Before Windows starts, it checks the drive's file system and repairs what it finds. On a large drive this can take a while, and the PC can't be used until it finishes.</value></data>
+  <data name="ToolDriveLetter" xml:space="preserve"><value>{0}:\</value></data>
+  <data name="ToolDriveFree" xml:space="preserve"><value>{0} free of {1}</value></data>
+  <data name="ToolDriveSsd" xml:space="preserve"><value>SSD</value></data>
+  <data name="ToolDriveHdd" xml:space="preserve"><value>Hard disk</value></data>
+  <data name="ToolDrivePick" xml:space="preserve"><value>Drive {0}</value></data>
+  <data name="ToolDriveDrivesTitle" xml:space="preserve"><value>Drive</value></data>
+  <data name="ToolDriveOptimizeTitle" xml:space="preserve"><value>Optimize</value></data>
+  <data name="ToolDriveOptimizeNote" xml:space="preserve"><value>TRIM tells an SSD which blocks are free; a hard disk is defragmented. Windows does the same on a schedule; this runs it now.</value></data>
+  <data name="ToolDriveCheckTitle" xml:space="preserve"><value>Check for errors</value></data>
+  <data name="ToolDriveCheckNote" xml:space="preserve"><value>Windows checks the drive's file system before it starts the next time and repairs what it finds.</value></data>
+  <data name="AppsLayoutTitle" xml:space="preserve"><value>Windows 11 layout</value></data>
+  <data name="AppsLayoutSub" xml:space="preserve"><value>Bring back two things from Windows 10. Each change can be undone from your history.</value></data>
+  <data name="AppsLayoutClassicMenu" xml:space="preserve"><value>Classic right-click menu</value></data>
+  <data name="AppsLayoutClassicMenuSub" xml:space="preserve"><value>Right-clicking shows the full menu straight away, without “Show more options”.</value></data>
+  <data name="AppsLayoutTaskbarLeft" xml:space="preserve"><value>Taskbar icons on the left</value></data>
+  <data name="AppsLayoutTaskbarLeftSub" xml:space="preserve"><value>The Start button and app icons sit on the left, as in Windows 10.</value></data>
+  <data name="AppsLayoutChanged_one" xml:space="preserve"><value>Changed {0} setting.</value></data>
+  <data name="AppsLayoutChanged_other" xml:space="preserve"><value>Changed {0} settings.</value></data>
+  <data name="AppsLayoutFailed" xml:space="preserve"><value>Changed {0}, {1} could not be changed.</value></data>
+  <data name="ToolSvcDriveInvalid" xml:space="preserve"><value>That isn't a drive letter.</value></data>
+  <data name="ToolSvcHistoryOptimizeDrive" xml:space="preserve"><value>Optimised drive {0}:</value></data>
+  <data name="ToolSvcOptimizeDriveFailed" xml:space="preserve"><value>Optimising drive {0}: didn't finish.</value></data>
+  <data name="ToolSvcHistoryCheckDisk" xml:space="preserve"><value>Drive {0}: set to be checked at the next restart</value></data>
+  <data name="ToolSvcCheckDiskScheduled" xml:space="preserve"><value>Windows will check drive {0}: the next time the PC restarts.</value></data>
+  <data name="ToolSvcCheckDiskFailed" xml:space="preserve"><value>Drive {0}: couldn't be set to be checked.</value></data>
+  <data name="ActivityHistoryIntro" xml:space="preserve"><value>Everything Clean My Windows changed, newest first. Undo any of it.</value></data>
+  <data name="ActivityHeldTitle" xml:space="preserve"><value>Kept for 7 days</value></data>
+  <data name="ActivityHeldIntro" xml:space="preserve"><value>Cleaned files wait in a holding folder for 7 days before they are deleted. Put a cleanup back if you miss something.</value></data>
+  <data name="ActivityNoHeld" xml:space="preserve"><value>Nothing is waiting in the holding folder.</value></data>
+  <data name="ActivityHeldOn" xml:space="preserve"><value>Cleanup on {0}</value></data>
+  <data name="ActivityPutBack" xml:space="preserve"><value>Put back</value></data>
+  <data name="ActivityPutBackThis" xml:space="preserve"><value>Put back the cleanup on {0}</value></data>
+  <data name="ActivityRecommendationsIntro" xml:space="preserve"><value>Suggestions from your last scans.</value></data>
+  <data name="ConfigureScan" xml:space="preserve"><value>Configure Scan</value></data>
+  <data name="ConfigureScanTitle" xml:space="preserve"><value>Configure {0} scan</value></data>
+  <data name="ConfigureScanIntro" xml:space="preserve"><value>Choose what this scan looks at. Parts you leave out are not scanned, shown or cleaned.</value></data>
+  <data name="ConfigureScanSelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="ConfigureScanSave" xml:space="preserve"><value>Save</value></data>
+  <data name="ConfigureScanNeedOne" xml:space="preserve"><value>Leave at least one part in the scan.</value></data>
+  <data name="ConfigureScanPartial" xml:space="preserve"><value>Scans {0} of {1} parts</value></data>
+  <data name="FlowExpertBody" xml:space="preserve"><value>Some ticked items are for experts. Windows rebuilds them, and the next starts of Windows and your apps can be slower. Untick them to skip them.</value></data>
+  <data name="CleanAnyway" xml:space="preserve"><value>Clean anyway</value></data>
 </root>

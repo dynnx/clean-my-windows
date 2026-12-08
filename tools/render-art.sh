@@ -30,7 +30,7 @@ if [[ -z "$BLENDER" ]]; then
 fi
 
 HEROES=(smart cleanup protection performance applications clutter lens tweaks privacy)
-ICONS=(smart cleanup protection performance applications clutter lens tweaks recommendations settings)
+ICONS=(smart cleanup protection performance applications clutter lens tweaks recommendations settings tools installer activity)
 RES=1024; SAMPLES=160; ICON_RES=384; ICON_SAMPLES=96
 DO_HEROES=1; DO_ICONS=1; DO_BRAND=0; ONLY=""
 OUT_ART="$ROOT/assets/art"; OUT_WEB="$ROOT/mockup/art3d"; OUT_ICO="$ROOT/src/Spruce.App/Assets"

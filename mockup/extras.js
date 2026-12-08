@@ -25,6 +25,12 @@ let history = S.store.get('history', null);
 if (!Array.isArray(history)) history = SEED;
 const saveHistory = () => S.store.set('history', history.slice(0, 30));
 S.history = () => history.slice();
+/* My Activity's Undo (the same journal the Settings sheet shows): resolves true once the run is put back */
+S.undoRun = id => new Promise(res => {
+  const r = history.find(x => x.id === id);
+  if (!r || r.undone) { res(false); return; }
+  setTimeout(() => { r.undone = true; saveHistory(); S.sfx.sweep(); S.ui.toast(`Undid \u201c${r.title}\u201d. ${(r.changes || []).length} changes put back.`, { kind: 'ok' }); res(true); }, 900);
+});
 S.recordRun = (r) => {
   const stats = (r.stats || []).map(s => `${s.value} ${String(s.label || '').toLowerCase()}`).join(', ');
   history.unshift({ id: 'r' + Date.now(), module: r.module || S.current, title: r.title || 'Run', when: now(), summary: stats || 'Applied your selections',

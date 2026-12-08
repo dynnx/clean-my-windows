@@ -290,6 +290,64 @@ public class ToolsViewModelTests
         Assert.False(vm.Repair.StopCommand.CanExecute(null));
     }
 
+    // ---------- Check & optimize drive ----------
+
+    [Fact]
+    public async Task Drive_card_shows_the_drive_pill_and_defaults_to_C()
+    {
+        var (vm, _, _, _) = Create();
+        var card = vm.Card(ToolIds.Drive)!;
+        Assert.True(card.UsesDrive);
+        Assert.Equal(ToolCardKind.Panel, card.Kind);
+        Assert.Equal(L.T("Scan"), card.ActionLabel);
+        Assert.All(vm.AllCards.Where(c => c.Id != ToolIds.Drive), c => Assert.False(c.UsesDrive));
+        Assert.Equal(L.T("ToolDriveLetter", 'C'), vm.Drive.SelectedLabel); // before the list is read
+
+        await vm.Drive.LoadDrivesAsync();
+        Assert.Equal(['C', 'D'], vm.Drive.Drives.Select(d => d.Letter));
+        Assert.Equal('C', vm.Drive.SelectedDrive!.Letter);
+        Assert.Contains("SSD", DriveToolViewModel.Detail(vm.Drive.SelectedDrive));
+
+        vm.Drive.SelectDriveCommand.Execute(vm.Drive.Drives.Single(d => d.Letter == 'D'));
+        Assert.Equal(L.T("ToolDriveLetter", 'D'), vm.Drive.SelectedLabel);
+        // Opening the panel reads the drives again and keeps the pick.
+        vm.OpenTool(ToolIds.Drive);
+        await Task.Yield();
+        Assert.Equal(ToolIds.Drive, vm.OpenToolId);
+        Assert.Equal('D', vm.Drive.SelectedDrive!.Letter);
+    }
+
+    [Fact]
+    public async Task Optimize_streams_the_console_for_the_picked_drive()
+    {
+        var (vm, _, _, tools) = Create();
+        await vm.Drive.LoadDrivesAsync();
+        await vm.Drive.OptimizeCommand.ExecuteAsync(null);
+        Assert.Equal(['C'], tools.Optimized);
+        Assert.Equal(2, vm.Drive.Lines.Count);
+        Assert.Equal(RepairStatus.Succeeded, vm.Drive.Status);
+        Assert.Contains("Retrim", vm.Drive.ConsoleText);
+        Assert.Equal(MessageKind.Success, UserMessages.KindOf(vm.Drive.Message));
+    }
+
+    [Fact]
+    public async Task Check_at_next_restart_asks_first()
+    {
+        var (vm, _, _, tools) = Create();
+        await vm.Drive.LoadDrivesAsync();
+        vm.Drive.CheckAtRestartCommand.Execute(null);
+        Assert.True(vm.Drive.IsCheckConfirmOpen);
+        Assert.Empty(tools.CheckScheduled);
+        vm.Drive.CancelCheckCommand.Execute(null);
+        Assert.False(vm.Drive.IsCheckConfirmOpen);
+        Assert.Empty(tools.CheckScheduled);
+
+        vm.Drive.CheckAtRestartCommand.Execute(null);
+        await vm.Drive.ConfirmCheckCommand.ExecuteAsync(null);
+        Assert.Equal(['C'], tools.CheckScheduled);
+        Assert.Equal(MessageKind.Success, UserMessages.KindOf(vm.Drive.Message));
+    }
+
     // ---------- hosts ----------
 
     [Theory]
@@ -681,6 +739,31 @@ internal sealed class FakeToolsService : ISystemToolsService
     }
 
     internal void MarkInstalled(string id) => _installed.Add(id);
+
+    // Drive check & optimize
+    public List<char> Optimized { get; } = [];
+    public List<char> CheckScheduled { get; } = [];
+
+    public Task<IReadOnlyList<ToolDrive>> GetDrivesAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ToolDrive>>(
+        [
+            new('D', "Data", 2_000_000_000_000, 900_000_000_000, false),
+            new('C', "Windows", 512_000_000_000, 120_000_000_000, true),
+        ]);
+
+    public Task<OperationResult> OptimizeDriveAsync(char drive, IProgress<ConsoleLine> output, CancellationToken ct)
+    {
+        Optimized.Add(drive);
+        output.Report(new ConsoleLine("Retrim: 100% complete."));
+        output.Report(new ConsoleLine("The operation completed successfully."));
+        return Task.FromResult(new OperationResult(1, 0));
+    }
+
+    public Task<OperationResult> ScheduleCheckDiskAsync(char drive, CancellationToken ct)
+    {
+        CheckScheduled.Add(drive);
+        return Task.FromResult(new OperationResult(1, 0, true));
+    }
 }
 
 /// <summary>Only InstallAsync is used by My Tools: it installs into the fake tool list.</summary>

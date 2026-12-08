@@ -15,8 +15,9 @@ namespace Spruce.App.Tour;
 /// <summary>
 /// The screenshot tour (<c>CleanMyWindows.exe --tour &lt;outDir&gt; [--holiday on|off]</c>, docs/APP.md). Runs on demo data
 /// with in-memory settings (App.SettingsStoreFor), drives the real view-models through every module in sidebar order
-/// (<see cref="TourPlan.Modules"/>: Tweaks right after My Tools, Space Lens as My Clutter's "lens" shot) and saves <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c> for each state in <see cref="TourPlan"/>, then the
-/// shell shots (Recommendations), each Settings section, each onboarding page and the tray flyout. Waits are on view-model state (with timeouts); short
+/// (<see cref="TourPlan.Modules"/>: Space Lens on its own page, Tweaks right after My Tools, My Activity last) and saves
+/// <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c> for each state in <see cref="TourPlan"/>, then the shell shots (the
+/// example-data strip, Configure Scan), each Settings section, each onboarding page and the tray flyout. Waits are on view-model state (with timeouts); short
 /// fixed pauses only let slide-ins and art loads finish before a capture. Exits with 0 when every required shot was
 /// saved, 1 when a step failed (details in %LocalAppData%\Clean My Windows\logs\app.log and &lt;outDir&gt;\tour.txt), 3 when
 /// the whole tour overran.
@@ -110,8 +111,10 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
 
         switch (vm)
         {
+            case SpaceLensViewModel lens: await LensAsync(lens); break;
             case TweaksViewModel tweaks: await TweaksAsync(tweaks); break;
             case ToolsViewModel tools: await ToolsAsync(tools); break;
+            case ActivityViewModel activity: await ActivityAsync(activity); break;
             case InstallerViewModel installer: await InstallerAsync(installer); break;
             default: await FlowAsync(vm); break;
         }
@@ -156,11 +159,6 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
                         }
                         await Settle(800);
                         break;
-                    case "lens" when vm is ClutterViewModel withLens:
-                        // My Clutter's Space Lens tab: pick the drive, scan, the sunburst map.
-                        withLens.ShowSub(ClutterViewModel.LensTab);
-                        await LensMapAsync(withLens.Lens);
-                        break;
                     case "done":
                         if (vm.SelectedTab.Length > 0) vm.SelectedTab = "";
                         _ = flow.RunCommand.ExecuteAsync(null);
@@ -174,8 +172,6 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
         finally
         {
             if (vm.SelectedTab.Length > 0) vm.SelectedTab = "";
-            if (vm is ClutterViewModel c)
-                foreach (var n in c.Lens.SelectedItems.ToList()) n.IsSelected = false;
             await ResetFlowAsync(flow);
         }
     }
@@ -195,17 +191,54 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
         await WaitFor("the landing screen", () => flow.State == FlowState.Idle, Short, flow);
     }
 
-    /// <summary>Space Lens (My Clutter's tab): the drive list, a scan, then the sunburst with two folders ticked.</summary>
-    private static async Task LensMapAsync(SpaceLensViewModel lens)
+    /// <summary>Space Lens (its own page again, brief 2): drive picker → scanning → the sunburst → a selection with the
+    /// remove confirmation.</summary>
+    private async Task LensAsync(SpaceLensViewModel lens)
     {
-        await WaitFor("the drive list", () => lens.SelectedDrive is not null, Short, lens);
-        if (lens.State != LensState.Map)
+        var slug = TourPlan.Slug(lens.Id);
+        try
         {
-            if (lens.State == LensState.Idle) _ = lens.ScanCommand.ExecuteAsync(null);
-            await WaitFor("the map", () => lens.State == LensState.Map && lens.Current is not null, Long, lens);
+            foreach (var state in TourPlan.StatesFor(lens.Id))
+            {
+                switch (state)
+                {
+                    case "landing":
+                        await WaitFor("the drive list", () => lens.SelectedDrive is not null, Short, lens);
+                        await Settle(400);
+                        break;
+                    case "scanning":
+                        if (lens.State == LensState.Idle) _ = lens.ScanCommand.ExecuteAsync(null);
+                        await WaitFor("scan under way", () => lens.State == LensState.Scanning && lens.Progress >= 0.35, Short, lens);
+                        await Settle(250);
+                        break;
+                    case "results":
+                        await WaitFor("the map", () => lens.State == LensState.Map && lens.Current is not null, Long, lens);
+                        await Settle(1000);
+                        break;
+                    case "review":
+                        foreach (var n in lens.Current!.Children.Take(2)) n.IsSelected = true;
+                        lens.RemoveSelectedCommand.Execute(null); // the first press opens the confirmation
+                        await WaitFor("the remove confirmation", () => lens.IsConfirmingRemove, Short, lens);
+                        await Settle(700);
+                        break;
+                }
+                await ShotAsync(slug, state);
+            }
         }
-        foreach (var n in lens.Current!.Children.Take(2)) n.IsSelected = true;
-        await Settle(1000);
+        finally
+        {
+            if (lens.IsConfirmingRemove) lens.CancelRemoveCommand.Execute(null);
+            foreach (var n in lens.SelectedItems.ToList()) n.IsSelected = false;
+        }
+    }
+
+    /// <summary>My Activity: its page with the recommendations, the 7-day hold and the undo history loaded.</summary>
+    private async Task ActivityAsync(ActivityViewModel activity)
+    {
+        await activity.RefreshAsync();
+        await WaitFor("the undo history", () => !activity.IsHistoryLoading, Short, activity);
+        await Settle(700);
+        await ShotAsync(TourPlan.Slug(activity.Id), "landing");
     }
 
     /// <summary>My Tools: the grid, then one tool open (the CPU core parking tool), closed again afterwards.</summary>
@@ -327,7 +360,7 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
 
     /// <summary>
     /// The shell's own screens (<see cref="TourPlan.ShellShots"/>), on the Smart Care page.
-    /// "recommendations": the sidebar's Recommendations row is pressed and its list flyout is captured over the window.
+    /// "helper": the "Showing example data" strip. "configure": Smart Care's Configure Scan sheet over its landing.
     /// <para>Hook for the "helper missing" strip: add <c>("helper", "missing")</c> to <c>TourPlan.ShellShots</c> and a
     /// <c>case "helper":</c> here that puts the shell into that state, captures with <see cref="ShotAsync"/> and
     /// restores it in a finally block.</para>
@@ -339,8 +372,21 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
         await Settle(500);
         switch (area)
         {
-            case "recommendations":
-                await RecommendationsAsync(area, state);
+            case "configure":
+                var flow = smart.Flow!;
+                await ResetFlowAsync(flow);
+                flow.OpenConfigureCommand.Execute(null);
+                try
+                {
+                    await WaitFor("the Configure Scan sheet", () => flow.IsConfigureOpen && window.Sheets.IsOpen, Short, flow);
+                    await Settle(700);
+                    await ShotAsync(area, state);
+                }
+                finally
+                {
+                    flow.CancelConfigureCommand.Execute(null);
+                    await WaitFor("the sheet to close", () => !window.Sheets.IsOpen, Short, flow);
+                }
                 break;
             case "helper":
                 // The tour runs on demo data on purpose and hides the "Showing example data" strip; one shot shows it.
@@ -359,41 +405,6 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
             default:
                 throw new InvalidOperationException($"no tour step for shell shot {area}-{state}");
         }
-    }
-
-    private async Task RecommendationsAsync(string area, string state)
-    {
-        var root = window.CaptureRoot;
-        var name = Loc.T("Recommendations");
-        var row = Find<Microsoft.UI.Xaml.Controls.Button>(root, b => Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b) == name)
-            ?? throw new InvalidOperationException("the sidebar's Recommendations row was not found");
-        new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(row).Invoke();
-        IReadOnlyList<Microsoft.UI.Xaml.Controls.Primitives.Popup> Open() => Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot);
-        try
-        {
-            await WaitFor("the Recommendations list", () => Open().Any(p => p.Child is FrameworkElement { ActualWidth: > 0 }), Short);
-            await Settle(600);
-            var popups = Open().Select(p => p.Child).OfType<FrameworkElement>().ToList();
-            await ShotAsync(area, state, popups: popups);
-        }
-        finally
-        {
-            foreach (var p in Open()) p.IsOpen = false;
-            await Settle(300);
-        }
-    }
-
-    /// <summary>Depth-first search of the visual tree under <paramref name="from"/>.</summary>
-    private static T? Find<T>(DependencyObject from, Func<T, bool> match) where T : DependencyObject
-    {
-        int n = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(from);
-        for (int i = 0; i < n; i++)
-        {
-            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(from, i);
-            if (child is T t && match(t)) return t;
-            if (Find(child, match) is { } hit) return hit;
-        }
-        return null;
     }
 
     private async Task SettingsAsync()

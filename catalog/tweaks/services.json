@@ -921,5 +921,25 @@
         "stopNow": true
       }
     ]
+  },
+  {
+    "id": "services.diagtrack-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off Connected User Experiences and Telemetry (DiagTrack)",
+    "description": "Stops and disables the service that sends diagnostic data to Microsoft. Only the service: the diagnostic data policy stays as it is (Protection › Privacy has “Turn off telemetry”, which also turns this service off).",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "DiagTrack",
+        "startup": "disabled",
+        "stopNow": true
+      }
+    ]
   }
 ]

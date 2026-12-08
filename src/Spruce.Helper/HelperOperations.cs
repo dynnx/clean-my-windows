@@ -48,6 +48,8 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         FixRegistryRequest r => Tools.FixRegistryAsync(r, ctx),
         ListShadowCopiesRequest => Tools.ListShadowCopiesAsync(ctx),
         DeleteOldShadowCopiesRequest r => Tools.DeleteOldShadowCopiesAsync(r, ctx),
+        OptimizeDriveRequest r => DriveJobAsync(r.Drive, ctx, (d, c) => MaintenanceActions.OptimizeDriveAsync(d, sys.Access, ctx.Progress, c, r.StreamOutput)),
+        ScheduleCheckDiskRequest r => DriveJobAsync(r.Drive, ctx, (d, c) => MaintenanceActions.ScheduleCheckDiskAsync(d, sys.Access, ctx.Progress, c)),
         _ => throw new HelperException(IpcErrorCode.Unsupported, "This helper cannot do that."),
     };
 
@@ -86,6 +88,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         if (sys.ShadowCopies is not null) caps.Add("shadowCopies");
         if (sys.Machine is not null) caps.Add("trimStandby");
         if (sys.VolumeLens is not null) caps.Add("lensVolume");
+        if (sys.Machine is not null) caps.Add("driveTools");
         return new HelloResult(IpcConstants.ProtocolVersion, state.Version, caps, sys.Access.Info.IsElevated, state.CatalogHash);
     }
 
@@ -181,6 +184,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
             .Select(id => state.JunkRules.TryGetValue(id, out var rule) ? rule : throw new HelperException(IpcErrorCode.NotFound, $"Unknown junk rule \"{id}\"."))
             .ToList();
         if (HelperPolicy.JunkScanRefusal(rules, ctx.Client) is { } why) throw new HelperException(IpcErrorCode.NotAllowed, why);
+        if (HelperPolicy.ExpertJunkRefusal(rules, r.ExpertMode) is { } off) throw new HelperException(IpcErrorCode.NotAllowed, off);
         var (items, keep) = await engine.ScanJunkAsync(rules, ctx).ConfigureAwait(false);
         var entry = state.Scans.Add(Owner(ctx), keep);
         return new JunkScanResult(entry.Token, entry.ExpiresUtc, items);
@@ -206,6 +210,27 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         try
         {
             return await MaintenanceActions.RunAsync(r.ActionId, sys.Access, ctx.Progress, ct, state.Time, r.StreamOutput).ConfigureAwait(false);
+        }
+        finally
+        {
+            state.ProgramGate.Release();
+        }
+    }
+
+    // ---- drive tools ----
+
+    /// <summary>optimizeDrive and scheduleCheckDisk: elevated administrators only (OpInfo), the letter checked, then the job
+    /// under the program lock like every maintenance job.</summary>
+    private async Task<HelperResult> DriveJobAsync(string drive, RequestContext ctx, Func<char, CancellationToken, Task<MaintenanceResult>> job)
+    {
+        if (HelperPolicy.MaintenanceRefusal(jobNeedsElevation: true, ctx.Client) is { } why) throw new HelperException(IpcErrorCode.NotAllowed, why);
+        if (sys.Machine is null) throw new HelperException(IpcErrorCode.Unsupported, "This helper can't list drives.");
+        var letter = HelperPolicy.CheckDrive(drive, sys.Machine.Drives());
+        var ct = ctx.CancellationToken;
+        await state.ProgramGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await job(letter, ct).ConfigureAwait(false);
         }
         finally
         {

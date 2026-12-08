@@ -202,6 +202,63 @@ public sealed class DemoToolsService(DemoTiming t, IHistoryService history) : IS
         return new OperationResult(1, 0, kind == RepairKind.ResetNetwork, e.Id);
     }
 
+    // ---- drives ----
+
+    private static readonly ToolDrive[] DemoDrives =
+    [
+        new('C', "Windows", 1_000_000_000_000, 212_400_000_000, true),
+        new('D', "Games", 2_000_000_000_000, 1_140_000_000_000, false),
+    ];
+
+    public async Task<IReadOnlyList<ToolDrive>> GetDrivesAsync(CancellationToken ct)
+    {
+        await _t.Delay(150, ct).ConfigureAwait(false);
+        return DemoDrives;
+    }
+
+    private static ToolDrive DemoDrive(char drive) =>
+        DemoDrives.FirstOrDefault(d => d.Letter == char.ToUpperInvariant(drive))
+        ?? throw new InvalidOperationException(L.T("ToolSvcDriveInvalid"));
+
+    /// <summary>What defrag.exe X: /O /U /V prints, shortened: a retrim on the SSD, a defragmentation on the hard disk.</summary>
+    private static string[] OptimizeOutput(ToolDrive d) => d.IsSsd == true
+        ?
+        [
+            "Microsoft Drive Optimizer", "Copyright (c) Microsoft Corp.", "",
+            $"Invoking retrim on {d.Label} ({d.Letter}:)...", "", "\tRetrim:  25% complete...", "\tRetrim:  60% complete...",
+            "\tRetrim: 100% complete.", "", "The operation completed successfully.",
+        ]
+        :
+        [
+            "Microsoft Drive Optimizer", "Copyright (c) Microsoft Corp.", "",
+            $"Invoking defragmentation on {d.Label} ({d.Letter}:)...", "", "\tAnalysis:  100% complete.",
+            "\tDefragmentation:  30% complete...", "\tDefragmentation:  75% complete...", "\tDefragmentation: 100% complete.", "",
+            "Post Defragmentation Report:", "\tFragmented space = 0%", "", "The operation completed successfully.",
+        ];
+
+    public async Task<OperationResult> OptimizeDriveAsync(char drive, IProgress<ConsoleLine> output, CancellationToken ct)
+    {
+        var d = DemoDrive(drive);
+        var lines = OptimizeOutput(d);
+        foreach (var l in lines)
+        {
+            await _t.Delay(3600 / lines.Length, ct).ConfigureAwait(false);
+            output.Report(new ConsoleLine(l));
+        }
+        var e = await _history.RecordAsync(ModuleId.Tools, L.T("ToolSvcHistoryOptimizeDrive", d.Letter), L.T("ToolSvcHistoryNotUndoable"), false, ct)
+            .ConfigureAwait(false);
+        return new OperationResult(1, 0, false, e.Id);
+    }
+
+    public async Task<OperationResult> ScheduleCheckDiskAsync(char drive, CancellationToken ct)
+    {
+        var d = DemoDrive(drive);
+        await _t.Delay(600, ct).ConfigureAwait(false);
+        var e = await _history.RecordAsync(ModuleId.Tools, L.T("ToolSvcHistoryCheckDisk", d.Letter), L.T("ToolSvcHistoryNotUndoable"), false, ct)
+            .ConfigureAwait(false);
+        return new OperationResult(1, 0, true, e.Id, L.T("ToolSvcCheckDiskScheduled", d.Letter));
+    }
+
     public async Task<ToolRestorePointResult> CreateRestorePointAsync(CancellationToken ct)
     {
         await _t.Delay(1800, ct).ConfigureAwait(false);

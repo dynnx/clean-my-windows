@@ -11,7 +11,8 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace Spruce.App.Pages;
 
-/// <summary>My Tools panels: CPU Parker, Windows 11 layout & debloat, DNS & network, System Repair, Restore point.</summary>
+/// <summary>My Tools panels: CPU Parker, Windows 11 layout & debloat, DNS & network, System Repair, Check & optimize
+/// drive, Restore point.</summary>
 public sealed partial class ToolsPage
 {
     // ---------------- CPU Parker ----------------
@@ -303,7 +304,45 @@ public sealed partial class ToolsPage
         var jobs = Choices(r.Jobs, j => (j.Name, j.Detail, null), j => r.PickCommand.Execute(j),
             r, nameof(RepairToolViewModel.SelectedJob), () => r.SelectedJob, 3);
 
-        // The console: monospace, selectable, follows the newest line unless the user scrolled up.
+        var consoleHost = LiveConsole(r.Lines);
+
+        var status = Ui.Text("", 13.5, 0.9);
+        status.VerticalAlignment = VerticalAlignment.Center;
+        Binder.On(r, [nameof(RepairToolViewModel.Status), nameof(RepairToolViewModel.RanJob)], () =>
+        {
+            status.Text = r.StatusText;
+            status.Foreground = r.Status == RepairStatus.Failed ? Ui.Danger : Ui.White(0.9);
+        });
+        var ring = new ProgressRing { Width = 18, Height = 18, Foreground = Ui.White(0.9), VerticalAlignment = VerticalAlignment.Center };
+        Binder.On(r, nameof(RepairToolViewModel.Status), () => { ring.IsActive = r.IsRunning; ring.Visibility = Ui.Show(r.IsRunning); });
+
+        var copy = CopyButton(() => r.Lines.Count == 0 ? null : r.ConsoleText, r.Copied);
+        var stop = Ui.Pill(Loc.T("Stop"), PillKind.Secondary, r.StopCommand, height: 32);
+        var run = Ui.Pill(Loc.T("ToolRepairRun"), PillKind.White, r.RunCommand, height: 32);
+        var bar = Row2(ButtonRow(ring, status), ButtonRow(copy, stop, run));
+        bar.Margin = new Thickness(0, 12, 0, 20);
+        // SFC and DISM can't be stopped safely: Stop is hidden for them and this says why.
+        var stopNote = Para("", 12.5, 0.78);
+        stopNote.Margin = new Thickness(0, 10, 0, 0);
+        Binder.On(r, [nameof(RepairToolViewModel.Status), nameof(RepairToolViewModel.RanJob), nameof(RepairToolViewModel.SelectedJob)], () =>
+        {
+            stopNote.Text = r.StopNote ?? "";
+            stopNote.Visibility = Ui.Show(r.StopNote is not null);
+            stop.Visibility = Ui.Show((r.IsRunning ? r.RanJob : r.SelectedJob) is { CanStop: true });
+        });
+
+        var g = Ui.Rows(Ui.Auto, Ui.Star(), Ui.Auto, Ui.Auto);
+        g.Children.Add(jobs.At(0));
+        g.Children.Add(consoleHost.At(1));
+        g.Children.Add(stopNote.At(2));
+        g.Children.Add(bar.At(3));
+        return g;
+    }
+
+    /// <summary>A live console over <paramref name="lines"/>: monospace, selectable, follows the newest line unless the
+    /// user scrolled up, with a placeholder while empty.</summary>
+    private static Grid LiveConsole(System.Collections.ObjectModel.ObservableCollection<ConsoleLine> lines)
+    {
         var text = new TextBlock
         {
             FontFamily = Mono,
@@ -351,7 +390,7 @@ public sealed partial class ToolsPage
             scroller.UpdateLayout();
             scroller.ChangeView(null, scroller.ScrollableHeight, null, true);
         }
-        r.Lines.CollectionChanged += (_, e) =>
+        lines.CollectionChanged += (_, e) =>
         {
             // CollectionChanged comes on the UI thread (UiProgress posts there).
             bool atBottom = scroller.VerticalOffset >= scroller.ScrollableHeight - 24;
@@ -360,55 +399,86 @@ public sealed partial class ToolsPage
             else
             {
                 text.Inlines.Clear();
-                foreach (var l in r.Lines) AddRun(l);
+                foreach (var l in lines) AddRun(l);
             }
-            placeholder.Visibility = Ui.Show(r.Lines.Count == 0);
+            placeholder.Visibility = Ui.Show(lines.Count == 0);
             Follow(atBottom);
         };
+        return consoleHost;
+    }
 
-        var status = Ui.Text("", 13.5, 0.9);
-        status.VerticalAlignment = VerticalAlignment.Center;
-        Binder.On(r, [nameof(RepairToolViewModel.Status), nameof(RepairToolViewModel.RanJob)], () =>
-        {
-            status.Text = r.StatusText;
-            status.Foreground = r.Status == RepairStatus.Failed ? Ui.Danger : Ui.White(0.9);
-        });
-        var ring = new ProgressRing { Width = 18, Height = 18, Foreground = Ui.White(0.9), VerticalAlignment = VerticalAlignment.Center };
-        Binder.On(r, nameof(RepairToolViewModel.Status), () => { ring.IsActive = r.IsRunning; ring.Visibility = Ui.Show(r.IsRunning); });
-
+    /// <summary>A "Copy output" pill that puts <paramref name="text"/> on the clipboard and calls <paramref name="copied"/>.</summary>
+    private Button CopyButton(Func<string?> text, Action copied)
+    {
         var copy = Ui.Pill(Loc.T("ToolRepairCopy"), PillKind.Ghost, icon: "file", height: 32);
         copy.Click += (_, _) =>
         {
-            if (r.Lines.Count == 0) return;
+            if (text() is not { Length: > 0 } value) return;
             try
             {
                 var data = new DataPackage();
-                data.SetText(r.ConsoleText);
+                data.SetText(value);
                 Clipboard.SetContent(data);
-                r.Copied();
+                copied();
             }
             catch (Exception ex) { ShellUi.ShowError(Spruce.Presentation.Infrastructure.UserMessages.Error(ex)); }
         };
-        var stop = Ui.Pill(Loc.T("Stop"), PillKind.Secondary, r.StopCommand, height: 32);
-        var run = Ui.Pill(Loc.T("ToolRepairRun"), PillKind.White, r.RunCommand, height: 32);
-        var bar = Row2(ButtonRow(ring, status), ButtonRow(copy, stop, run));
-        bar.Margin = new Thickness(0, 12, 0, 20);
-        // SFC and DISM can't be stopped safely: Stop is hidden for them and this says why.
-        var stopNote = Para("", 12.5, 0.78);
-        stopNote.Margin = new Thickness(0, 10, 0, 0);
-        Binder.On(r, [nameof(RepairToolViewModel.Status), nameof(RepairToolViewModel.RanJob), nameof(RepairToolViewModel.SelectedJob)], () =>
-        {
-            stopNote.Text = r.StopNote ?? "";
-            stopNote.Visibility = Ui.Show(r.StopNote is not null);
-            stop.Visibility = Ui.Show((r.IsRunning ? r.RanJob : r.SelectedJob) is { CanStop: true });
-        });
+        return copy;
+    }
 
-        var g = Ui.Rows(Ui.Auto, Ui.Star(), Ui.Auto, Ui.Auto);
-        g.Children.Add(jobs.At(0));
-        g.Children.Add(consoleHost.At(1));
-        g.Children.Add(stopNote.At(2));
-        g.Children.Add(bar.At(3));
-        return g;
+    // ---------------- Check & optimize drive ----------------
+
+    private FrameworkElement DrivePanel(DriveToolViewModel d)
+    {
+        // The drives: one choice each ("C:\", its name, free space, SSD or hard disk).
+        var drives = new Grid();
+        var none = Para(Loc.T("ToolDriveNone"), 13, 0.78);
+        void Rebuild()
+        {
+            drives.Children.Clear();
+            if (d.Drives.Count == 0) { drives.Children.Add(none); return; }
+            drives.Children.Add(Choices(d.Drives.ToList(), x => (DriveToolViewModel.Letter(x.Letter), DriveToolViewModel.Detail(x), "disk"),
+                x => d.SelectDriveCommand.Execute(x), d, nameof(DriveToolViewModel.SelectedDrive), () => d.SelectedDrive, 4));
+        }
+        Binder.OnCollection(d.Drives, Rebuild);
+
+        var consoleHost = LiveConsole(d.Lines);
+        var status = Ui.Text("", 13.5, 0.9);
+        status.VerticalAlignment = VerticalAlignment.Center;
+        status.TextWrapping = TextWrapping.WrapWholeWords;
+        var ring = new ProgressRing { Width = 18, Height = 18, Foreground = Ui.White(0.9), VerticalAlignment = VerticalAlignment.Center };
+        Binder.On(d, [nameof(DriveToolViewModel.Status), nameof(DriveToolViewModel.RanDrive), nameof(DriveToolViewModel.SelectedDrive)], () =>
+        {
+            status.Text = d.StatusText;
+            status.Foreground = d.Status == RepairStatus.Failed ? Ui.Danger : Ui.White(0.9);
+            ring.IsActive = d.IsRunning;
+            ring.Visibility = Ui.Show(d.IsRunning);
+        });
+        Binder.OnCollection(d.Drives, () => status.Text = d.StatusText);
+        var copy = CopyButton(() => d.Lines.Count == 0 ? null : d.ConsoleText, d.Copied);
+        var optimize = Ui.Pill(Loc.T("ToolDriveOptimize"), PillKind.White, d.OptimizeCommand, height: 32);
+        var bar = Row2(ButtonRow(ring, status), ButtonRow(copy, optimize));
+        bar.Margin = new Thickness(0, 12, 0, 0);
+        var optimizeBox = new StackPanel { Spacing = 0 };
+        optimizeBox.Children.Add(consoleHost);
+        optimizeBox.Children.Add(bar);
+
+        var check = Ui.Pill(Loc.T("ToolDriveCheck"), PillKind.Secondary, d.CheckAtRestartCommand, "refresh", height: 32);
+        check.HorizontalAlignment = HorizontalAlignment.Left;
+        var checkRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        checkRow.Children.Add(check);
+        checkRow.Children.Add(BusyRing(d, () => d.IsBusy));
+
+        var body = new StackPanel { Spacing = 14, Padding = new Thickness(0, 0, 0, 24) };
+        body.Children.Add(Section(Loc.T("ToolDriveDrivesTitle"), drives));
+        body.Children.Add(Section(Loc.T("ToolDriveOptimizeTitle"), optimizeBox, Loc.T("ToolDriveOptimizeNote")));
+        body.Children.Add(Section(Loc.T("ToolDriveCheckTitle"), checkRow, Loc.T("ToolDriveCheckNote")));
+
+        BindConfirm(d, nameof(DriveToolViewModel.IsCheckConfirmOpen), () => d.IsCheckConfirmOpen,
+            () => Sheets.Confirm(Loc.F("ToolDriveCheckConfirmTitle", d.SelectedLabel), Loc.T("ToolDriveCheckConfirmBody"), null, Loc.T("ToolDriveCheck"),
+                () => d.ConfirmCheckCommand.Execute(null), () => d.CancelCheckCommand.Execute(null), icon: "disk"),
+            () => d.CancelCheckCommand.Execute(null));
+        return Ui.Scroll(body);
     }
 
     // ---------------- Restore point ----------------

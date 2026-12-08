@@ -106,26 +106,16 @@ public sealed partial class CleanupViewModel : ModuleViewModelBase
 }
 
 /// <summary>My Clutter: the scan flow, then one review pane per tab (large &amp; old, duplicates, similar photos,
-/// downloads), and Space Lens as the last tab (owner 2026-12-08: Space Lens lives inside My Clutter).</summary>
+/// downloads). Space Lens is its own sidebar row again (brief 2, 2026-12-08).</summary>
 public sealed partial class ClutterViewModel : ModuleViewModelBase
 {
-    /// <summary>The tab key of Space Lens.</summary>
-    public const string LensTab = "lens";
-
     private readonly Dictionary<ClutterTab, ReviewViewModel> _reviews = [];
     private CancellationTokenSource? _cts;
 
     public ClutterViewModel(ModuleContext context) : base(ModuleId.Clutter, context)
     {
         Flow!.ScanCompleted += (_, result) => SeedFromScan(result);
-        Lens = new SpaceLensViewModel(context);
     }
-
-    /// <summary>Space Lens, shown in the "Space Lens" tab (the shell hands out this one for ModuleId.Lens).</summary>
-    public SpaceLensViewModel Lens { get; }
-
-    /// <summary>The Space Lens tab is showing.</summary>
-    public bool IsLensTab => SelectedTab == LensTab;
 
     public override IReadOnlyList<TabItem> Tabs { get; } =
     [
@@ -134,7 +124,6 @@ public sealed partial class ClutterViewModel : ModuleViewModelBase
         new("duplicates", L.T("ClutterTabDuplicates")),
         new("photos", L.T("ClutterTabPhotos")),
         new("downloads", L.T("ClutterTabDownloads")),
-        new(LensTab, L.T("ModuleLens")),
     ];
 
     public static ClutterTab? TabFor(string key) => key switch
@@ -161,8 +150,6 @@ public sealed partial class ClutterViewModel : ModuleViewModelBase
 
     protected override async Task OnTabSelectedAsync(string tab)
     {
-        OnPropertyChanged(nameof(IsLensTab));
-        if (tab == LensTab) { await Lens.ActivateAsync(); return; }
         if (TabFor(tab) is not { } t) { TabReview = null; return; }
         if (_reviews.TryGetValue(t, out var cached)) { TabReview = cached; return; }
         await LoadTabAsync(t);
