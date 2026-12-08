@@ -196,7 +196,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
     private readonly PreferencesViewModel _prefs;
     private readonly ISoundService _sound;
     private List<PrivacyItemViewModel> _all = [];
-    private bool _loaded;
+    private bool _loaded, _loading, _rereadWanted, _rereading;
 
     private readonly HelperNoticeViewModel? _helper;
 
@@ -207,6 +207,8 @@ public sealed partial class PrivacyViewModel : ObservableObject
         _prefs = prefs;
         _sound = sound;
         _prefs.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PreferencesViewModel.ExpertMode)) Rebuild(); };
+        // The notice lives as long as the app, and so does this page (the shell keeps its modules): no unsubscribe.
+        if (helper is not null) helper.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(HelperNoticeViewModel.Issue)) _ = RereadUnreadAsync(); };
     }
 
     /// <summary>Visible groups. Expert items appear only in Expert mode.</summary>
@@ -226,17 +228,54 @@ public sealed partial class PrivacyViewModel : ObservableObject
 
     public async Task LoadAsync()
     {
-        if (_loaded) return;
+        if (_loaded || _loading) return;
+        _loading = true;
         try
         {
             var items = await _service.GetPrivacyItemsAsync(CancellationToken.None);
-            _all = items.Select(i => new PrivacyItemViewModel(i)).ToList();
-            foreach (var i in _all) i.PropertyChanged += (_, _) => { OnPropertyChanged(nameof(SelectedCount)); ApplyCommand.NotifyCanExecuteChanged(); };
+            _all = items.Select(Track).ToList();
             _loaded = true;
             Rebuild();
         }
         catch (Exception e) { Message = UserMessages.Error(e); }
+        finally { _loading = false; }
+        // The helper came back while this first read ran: that read may predate it, so read the unread items again.
+        if (_rereadWanted) await RereadUnreadAsync();
     }
+
+    private PrivacyItemViewModel Track(PrivacyItem model)
+    {
+        var item = new PrivacyItemViewModel(model);
+        item.PropertyChanged += (_, _) => { OnPropertyChanged(nameof(SelectedCount)); ApplyCommand.NotifyCanExecuteChanged(); };
+        return item;
+    }
+
+    /// <summary>The helper came back while the app runs (its notice went to None, no restart needed): items whose state
+    /// couldn't be read are read again, so they stop being locked. Only the unread items are replaced, and they come in
+    /// unticked: the list never grows a selection the user didn't make. The items that were read keep their ticks. While
+    /// Protect runs, the re-read waits for it to finish. If the re-read fails, the list stays as it was.</summary>
+    private async Task RereadUnreadAsync()
+    {
+        if (_rereading || _helper?.Issue != HelperIssue.None) return;
+        if (_loading) { _rereadWanted = true; return; } // the list is still empty; LoadAsync re-reads when it finishes
+        if (!_all.Any(i => !i.Model.Known)) return;
+        if (IsBusy) { _rereadWanted = true; return; }
+        _rereadWanted = false;
+        _rereading = true; // Protect waits for the re-read (not IsBusy: that shows "Applying")
+        ApplyCommand.NotifyCanExecuteChanged();
+        try
+        {
+            var fresh = await _service.GetPrivacyItemsAsync(CancellationToken.None);
+            var read = new Dictionary<string, PrivacyItemViewModel>();
+            foreach (var i in _all) if (i.Model.Known) read.TryAdd(i.Model.Id, i);
+            _all = fresh.Select(m => read.TryGetValue(m.Id, out var item) ? item : Unticked(Track(m))).ToList();
+            Rebuild();
+        }
+        catch (Exception) { /* keep the list as it was; a restart reads it again */ }
+        finally { _rereading = false; ApplyCommand.NotifyCanExecuteChanged(); }
+    }
+
+    private static PrivacyItemViewModel Unticked(PrivacyItemViewModel item) { item.IsSelected = false; return item; }
 
     private void Rebuild()
     {
@@ -245,7 +284,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedCount));
     }
 
-    private bool CanApply() => !IsBusy && SelectedCount > 0;
+    private bool CanApply() => !IsBusy && !_rereading && SelectedCount > 0;
 
     [RelayCommand(CanExecute = nameof(CanApply))]
     private async Task ApplyAsync()
@@ -264,7 +303,11 @@ public sealed partial class PrivacyViewModel : ObservableObject
             _sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = HelperNoticeViewModel.Fail(_helper, e, ModuleId.Protection); _sound.Play(SoundEvent.Error); }
-        finally { IsBusy = false; Progress = 0; }
+        finally
+        {
+            IsBusy = false; Progress = 0;
+            if (_rereadWanted) _ = RereadUnreadAsync();
+        }
     }
 
     [RelayCommand]

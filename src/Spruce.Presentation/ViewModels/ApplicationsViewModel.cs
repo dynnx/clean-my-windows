@@ -431,8 +431,22 @@ public sealed partial class FeatureViewModel : ObservableObject
     internal void Discard() => IsEnabled = Model.Enabled;
 }
 
-public sealed partial class FeaturesViewModel(IAppsService service, ISoundService sound, HelperNoticeViewModel? helper = null) : ObservableObject
+public sealed partial class FeaturesViewModel : ObservableObject
 {
+    private readonly IAppsService service;
+    private readonly ISoundService sound;
+    private readonly HelperNoticeViewModel? helper;
+    private bool _rereadWanted, _rereading, _loading;
+
+    public FeaturesViewModel(IAppsService service, ISoundService sound, HelperNoticeViewModel? helper = null)
+    {
+        this.service = service;
+        this.sound = sound;
+        this.helper = helper;
+        // The notice lives as long as the app, and so does this page (the shell keeps its modules): no unsubscribe.
+        if (helper is not null) helper.PropertyChanged += OnHelperChanged;
+    }
+
     public ObservableCollection<FeatureViewModel> Features { get; } = [];
 
     [ObservableProperty]
@@ -448,13 +462,48 @@ public sealed partial class FeaturesViewModel(IAppsService service, ISoundServic
 
     public async Task LoadAsync()
     {
-        if (Features.Count > 0) return;
+        if (Features.Count > 0 || _loading) return;
+        _loading = true;
         try
         {
             foreach (var f in await service.GetOptionalFeaturesAsync(CancellationToken.None)) Features.Add(new FeatureViewModel(f, this));
         }
         catch (Exception e) { Message = UserMessages.Error(e); }
+        finally { _loading = false; }
         OnChanged();
+        // The helper came back while this first read ran: that read may predate it, so read the unread rows again.
+        if (_rereadWanted) await RereadUnreadAsync();
+    }
+
+    private void OnHelperChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(HelperNoticeViewModel.Issue)) _ = RereadUnreadAsync();
+    }
+
+    /// <summary>The helper came back while the app runs (its notice went to None, no restart needed): features whose
+    /// state couldn't be read are read again, so they stop being locked. Only the unread rows are replaced; the rows that
+    /// were read stay as they are, with the user's pending switches kept. While Apply runs, the re-read waits for it to
+    /// finish. If the re-read fails, the list stays as it was.</summary>
+    private async Task RereadUnreadAsync()
+    {
+        if (_rereading || helper?.Issue != HelperIssue.None) return;
+        if (_loading) { _rereadWanted = true; return; } // the list is still empty; LoadAsync re-reads when it finishes
+        if (!Features.Any(f => !f.Model.Known)) return;
+        if (IsBusy) { _rereadWanted = true; return; }
+        _rereadWanted = false;
+        _rereading = true; // Apply waits for the re-read (not IsBusy: that shows the progress bar)
+        OnChanged();
+        try
+        {
+            var fresh = await service.GetOptionalFeaturesAsync(CancellationToken.None);
+            var read = new Dictionary<string, FeatureViewModel>();
+            foreach (var f in Features) if (f.Model.Known) read.TryAdd(f.Model.Id, f);
+            var rows = fresh.Select(m => read.TryGetValue(m.Id, out var row) ? row : new FeatureViewModel(m, this)).ToList();
+            Features.Clear();
+            foreach (var row in rows) Features.Add(row);
+        }
+        catch (Exception) { /* keep the list as it was; a restart reads it again */ }
+        finally { _rereading = false; OnChanged(); }
     }
 
     internal void OnChanged()
@@ -465,7 +514,7 @@ public sealed partial class FeaturesViewModel(IAppsService service, ISoundServic
         DiscardCommand.NotifyCanExecuteChanged();
     }
 
-    private bool CanApply() => !IsBusy && HasPending;
+    private bool CanApply() => !IsBusy && !_rereading && HasPending;
 
     [RelayCommand(CanExecute = nameof(CanApply))]
     private async Task ApplyAsync()
@@ -482,7 +531,11 @@ public sealed partial class FeaturesViewModel(IAppsService service, ISoundServic
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = HelperNoticeViewModel.Fail(helper, e, ModuleId.Applications); sound.Play(SoundEvent.Error); }
-        finally { IsBusy = false; Progress = 0; OnChanged(); }
+        finally
+        {
+            IsBusy = false; Progress = 0; OnChanged();
+            if (_rereadWanted) _ = RereadUnreadAsync();
+        }
     }
 
     [RelayCommand(CanExecute = nameof(HasPending))]
