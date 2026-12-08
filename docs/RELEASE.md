@@ -97,8 +97,12 @@ Later). A feed that can't be reached isn't counted as that day's check.
    only (it can't be changed, renamed or deleted while open), hashed through that handle, and must match **both** the
    SHA-256 listed for it in `SHA256SUMS.txt` **and** the detached signature. Anything else deletes the file.
 3. **Run.** The still-locked installer is started with `/SP- /SILENT /NOCANCEL /NORESTART /CLOSEAPPLICATIONS
-   /RESTARTAPPLICATIONS` (UAC asks for approval; declining is a cancellation). The installer closes the app, upgrades
-   in place and starts it again.
+   /RESTARTAPPLICATIONS /RELAUNCH` (UAC asks for approval; declining is a cancellation) and the app quits. The installer
+   upgrades in place and starts the app again: its `[Run]` entry with `Check: ShouldRelaunch` runs on any silent
+   install that is an upgrade (the AppId's uninstall key exists) or that was given `/RELAUNCH`; the upgrade rule is
+   what covers updaters from 0.2.0, which don't pass `/RELAUNCH`. `/NORELAUNCH` turns it off for scripted installs.
+   Restart Manager alone isn't enough: the app has closed itself before setup gets to it, so there is nothing for it
+   to restart. Interactive installs keep the "Launch" box instead.
 
 The update signature: ECDSA P-256 / SHA-256 (IEEE P1363, base64) over this exact UTF-8 text, every line ending in `\n`:
 
@@ -114,10 +118,8 @@ served as a newer version, nor the arm64 build as the x64 one. The public key is
 (`UpdateOptions.ReleasePublicKey`); the private key is the secret `UPDATE_SIGNING_KEY_PEM`. A hostile or wrong feed
 can at most make the check say "update available" for a download that then fails verification.
 
-**The repository is private, so the default feed answers 404 and nobody gets updates until the releases are public.**
-Either make `dynnx/clean-my-windows` public, or publish releases to a public releases-only repository (for example
-`dynnx/clean-my-windows-releases`, empty except for releases: add `--repo` to the `gh release create` line in
-`release.yml` and a token that can write there) and point the feed at it:
+The repository and its releases are public, so the default feed works without a token. To point the app at another
+feed (for example a test repository, or a releases-only mirror):
 
 * in code: `UpdateOptions.DefaultFeedUrl` (and `ClientOptions.UpdateFeedUrl`, which defaults to it);
 * per machine: registry `HKLM\SOFTWARE\Policies\Spruce\Update`, string `FeedUrl`;
@@ -131,7 +133,7 @@ manual "Check for updates" plus the daily check.
 * Crash reports: the app's crash window has **Report**, which first shows exactly what will be included and asks, then
   opens `https://github.com/dynnx/clean-my-windows/issues/new` prefilled (version, Windows build, error type and
   message with paths, e-mail addresses, account and PC names removed). Nothing is sent unless the user submits the
-  issue. Like the update feed, this needs the repository (or a public issues repository) to be reachable.
+  issue.
 * Diagnostics: Settings › About › Export diagnostics saves a zip to the user's Downloads (app log; for administrators
   also the helper's log, audit log and manifest from its `exportDiagnostics` job; versions; catalog hash) for the user
   to attach themselves.
@@ -142,11 +144,11 @@ manual "Check for updates" plus the daily check.
 
 | Secret (GitHub Actions) | What | Backup |
 |---|---|---|
-| `CODESIGN_PFX_BASE64` | Self-signed code-signing certificate with its private key (PFX, base64) | owner's Mac, `~/.secrets/clean-my-windows/codesign.pfx.base64` (+ `codesign.cer.pem`, `codesign.info.txt`) |
-| `CODESIGN_PFX_PASSWORD` | PFX password | `~/.secrets/clean-my-windows/codesign.pfx.password` |
-| `UPDATE_SIGNING_KEY_PEM` | ECDSA P-256 update key, PKCS#8 PEM | `~/.secrets/clean-my-windows/update-signing.key.pem` (+ `update-signing.pub.txt`) |
+| `CODESIGN_PFX_BASE64` | Self-signed code-signing certificate with its private key (PFX, base64) | kept offline by the maintainer (with the public certificate and its details) |
+| `CODESIGN_PFX_PASSWORD` | PFX password | kept offline by the maintainer |
+| `UPDATE_SIGNING_KEY_PEM` | ECDSA P-256 update key, PKCS#8 PEM | kept offline by the maintainer (with the public key) |
 
-Keep an offline copy of `~/.secrets/clean-my-windows`. Losing the **update key** means installed copies can never
+Keep a second offline backup of these keys, away from the first. Losing the **update key** means installed copies can never
 verify another update (they would have to download a new installer by hand). To change it on purpose: ship one release
 whose app trusts both the old and the new public key (signed with the old one), then switch the secret.
 

@@ -192,6 +192,7 @@ public sealed class UpdateServiceTests : IDisposable
         var (path, args) = Assert.Single(started);
         Assert.Equal(v.InstallerPath, path);
         Assert.Contains("/SILENT", args);
+        Assert.Contains(UpdateOptions.RelaunchSwitch, args); // setup starts the app again (UpdateRelaunchTests)
         Assert.Throws<InvalidOperationException>(() => svc.LaunchInstaller(v)); // the lock is gone: no second run
     }
 
