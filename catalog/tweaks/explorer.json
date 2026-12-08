@@ -589,5 +589,1027 @@
         "present": false
       }
     ]
+  },
+  {
+    "id": "explorer.always-show-menus",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Always show the menu bar",
+    "description": "Shows the classic File, Edit and View menu bar in folder windows and dialogs that have one, without pressing Alt.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "AlwaysShowMenus",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.thumbnail-type-icon-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide the app icon on thumbnails",
+    "description": "Thumbnails no longer carry the small icon of the app that opens the file.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowTypeOverlay",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.folder-size-tips-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide file size in folder tips",
+    "description": "Pointing at a folder no longer works out and shows its size and contents.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "FolderContentsInfoTip",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.info-tips-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Turn off pop-up descriptions",
+    "description": "Pointing at files, folders and desktop items no longer shows a description box.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowInfoTip",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.show-merge-conflicts",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show folder merge conflicts",
+    "description": "When you copy a folder onto one with the same name, File Explorer asks about each clash instead of merging quietly.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "HideMergeConflicts",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.restore-folder-windows",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Reopen folder windows at sign-in",
+    "description": "Folder windows that were open when you signed out open again when you sign in.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "PersistBrowsers",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.compressed-color",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show compressed and encrypted files in colour",
+    "description": "Names of NTFS-compressed files show in blue and encrypted files in green.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowCompColor",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.preview-handlers-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Turn off previews in the preview pane",
+    "description": "The preview pane no longer opens files to show their contents. Turn this on if previews make File Explorer slow.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowPreviewHandlers",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.status-bar-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide the status bar",
+    "description": "Removes the bar at the bottom of folder windows that shows how many items there are and which are selected.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowStatusBar",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.sharing-wizard-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Turn off the Sharing Wizard",
+    "description": "Folder sharing opens the full permissions page instead of the simple step-by-step wizard.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "SharingWizardOn",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.type-to-search",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Typing in a folder goes to the search box",
+    "description": "Typing in an open folder starts a search instead of jumping to the item whose name starts with those letters.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TypeAhead",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.drive-letters-first",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show drive letters before drive names",
+    "description": "This PC shows drives as “(C:) Local Disk” instead of “Local Disk (C:)”.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "name": "ShowDriveLettersFirst",
+        "valueKind": "dWord",
+        "value": 4,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.office-files-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide files from Office.com in Home",
+    "description": "Home and Quick access stop listing cloud files from your Microsoft account. Files on this PC still show.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "name": "ShowCloudFilesInQuickAccess",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.show-libraries",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show Libraries in the navigation pane",
+    "description": "Adds Libraries (Documents, Music, Pictures, Videos) to the left side of File Explorer.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CLSID\\{031E4825-7B94-4dc3-B131-E946B44C8DD5}",
+        "name": "System.IsPinnedToNameSpaceTree",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.removable-drives-once",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show removable drives only once in the navigation pane",
+    "description": "USB drives and memory cards appear under This PC only, not a second time as their own entry.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registryKey",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\DelegateFolders\\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}",
+        "present": false,
+        "defaultValue": "Removable Drives"
+      },
+      {
+        "type": "registryKey",
+        "hive": "hklm",
+        "path": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\DelegateFolders\\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}",
+        "present": false,
+        "defaultValue": "Removable Drives"
+      }
+    ]
+  },
+  {
+    "id": "explorer.desktop-recycle-bin-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide the Recycle Bin on the desktop",
+    "description": "Removes the Recycle Bin icon from the desktop. It stays in File Explorer and Start search.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+        "name": "{645FF040-5081-101B-9F08-00AA002F954E}",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.desktop-user-folder",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show your user folder on the desktop",
+    "description": "Adds an icon for your user folder (Documents, Downloads, Pictures and the rest) to the desktop.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+        "name": "{59031a47-3f72-44a7-89c5-5595fe6b30ee}",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.desktop-control-panel",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show Control Panel on the desktop",
+    "description": "Adds a Control Panel icon to the desktop.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+        "name": "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.desktop-network",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Show Network on the desktop",
+    "description": "Adds a Network icon to the desktop, which lists the PCs and devices on your network.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+        "name": "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.this-pc-desktop-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide Desktop from This PC",
+    "description": "Removes the Desktop folder from This PC in File Explorer. The folder and its files stay where they are.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      }
+    ]
+  },
+  {
+    "id": "explorer.this-pc-documents-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide Documents from This PC",
+    "description": "Removes the Documents folder from This PC in File Explorer. The folder and its files stay where they are.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{f42ee2d3-909f-4907-8871-4c22fc0bf756}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{f42ee2d3-909f-4907-8871-4c22fc0bf756}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      }
+    ]
+  },
+  {
+    "id": "explorer.this-pc-downloads-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide Downloads from This PC",
+    "description": "Removes the Downloads folder from This PC in File Explorer. The folder and its files stay where they are.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{7d83ee9b-2244-4e70-b1f5-5393042af1e4}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{7d83ee9b-2244-4e70-b1f5-5393042af1e4}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      }
+    ]
+  },
+  {
+    "id": "explorer.this-pc-music-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide Music from This PC",
+    "description": "Removes the Music folder from This PC in File Explorer. The folder and its files stay where they are.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{a0c69a99-21c8-4671-8703-7934162fcf1d}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{a0c69a99-21c8-4671-8703-7934162fcf1d}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      }
+    ]
+  },
+  {
+    "id": "explorer.this-pc-pictures-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide Pictures from This PC",
+    "description": "Removes the Pictures folder from This PC in File Explorer. The folder and its files stay where they are.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{0ddd015d-b06c-45d5-8c4c-f59713854639}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{0ddd015d-b06c-45d5-8c4c-f59713854639}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      }
+    ]
+  },
+  {
+    "id": "explorer.this-pc-videos-off",
+    "module": "tweaks",
+    "group": "Explorer",
+    "name": "Hide Videos from This PC",
+    "description": "Removes the Videos folder from This PC in File Explorer. The folder and its files stay where they are.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{35286a68-3c57-41a1-bbb1-0eae73d76c95}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FolderDescriptions\\{35286a68-3c57-41a1-bbb1-0eae73d76c95}\\PropertyBag",
+        "name": "ThisPCPolicy",
+        "valueKind": "string",
+        "value": "Hide",
+        "offValue": "Show"
+      }
+    ]
+  },
+  {
+    "id": "snap.groups-off",
+    "module": "tweaks",
+    "group": "Snap",
+    "name": "Hide snap groups in Alt+Tab, Task View and the taskbar",
+    "description": "Snapped windows show one by one when you switch windows, not as a group.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "EnableTaskGroups",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "snap.edge-only",
+    "module": "tweaks",
+    "group": "Snap",
+    "name": "Snap only at the very edge of the screen",
+    "description": "A dragged window snaps only when the pointer reaches the screen edge, not when it is close to it.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "DITest",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.alt-tab-all-desktops",
+    "module": "tweaks",
+    "group": "Multitasking",
+    "name": "Show windows from all desktops in Alt+Tab",
+    "description": "Alt+Tab lists open windows from every virtual desktop, not only the one you are on.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "VirtualDesktopAltTabFilter",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.window-shake-off",
+    "module": "tweaks",
+    "group": "Multitasking",
+    "name": "Turn off title bar window shake",
+    "description": "Shaking a window by its title bar no longer minimises every other window. Set by policy, so Settings shows it as managed.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "NoWindowMinimizingShortcuts",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "explorer.clipboard-history",
+    "module": "tweaks",
+    "group": "Multitasking",
+    "name": "Turn on clipboard history",
+    "description": "Win+V shows the last things you copied, not only the latest. Has no effect while clipboard history is turned off by policy.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 17763
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Clipboard",
+        "name": "EnableClipboardHistory",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.printer-default-manual",
+    "module": "tweaks",
+    "group": "Other",
+    "name": "Don't let Windows change the default printer",
+    "description": "Your default printer stays the one you chose, instead of the one you used last at your current location.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows",
+        "name": "LegacyDefaultPrinterMode",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.lighting-foreground-apps-off",
+    "module": "tweaks",
+    "group": "Other",
+    "name": "Stop apps from taking over device lighting",
+    "description": "Games and other apps in the foreground no longer override the Dynamic Lighting effect you set for keyboards, mice and other RGB devices.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22631
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Lighting",
+        "name": "ControlledByForegroundApp",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "explorer.notepad-word-wrap",
+    "module": "tweaks",
+    "group": "Other",
+    "name": "Turn on word wrap in Notepad (Windows 10)",
+    "description": "Long lines in Notepad wrap to fit the window instead of running off to the right.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "maxBuild": 19045
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Notepad",
+        "name": "fWrap",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.notepad-status-bar",
+    "module": "tweaks",
+    "group": "Other",
+    "name": "Show the status bar in Notepad (Windows 10)",
+    "description": "Notepad shows the line and column number, zoom and line-ending type at the bottom of the window.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "maxBuild": 19045
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Notepad",
+        "name": "StatusBar",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "explorer.photo-viewer",
+    "module": "tweaks",
+    "group": "Other",
+    "name": "Offer Windows Photo Viewer for photos",
+    "description": "Adds Windows Photo Viewer to “Open with” and the default apps list for JPEG, PNG, GIF and BMP pictures. Your default photo app doesn't change.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations",
+        "name": ".bmp",
+        "valueKind": "string",
+        "value": "PhotoViewer.FileAssoc.Tiff",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations",
+        "name": ".dib",
+        "valueKind": "string",
+        "value": "PhotoViewer.FileAssoc.Tiff",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations",
+        "name": ".gif",
+        "valueKind": "string",
+        "value": "PhotoViewer.FileAssoc.Tiff",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations",
+        "name": ".jfif",
+        "valueKind": "string",
+        "value": "PhotoViewer.FileAssoc.Tiff",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations",
+        "name": ".jpe",
+        "valueKind": "string",
+        "value": "PhotoViewer.FileAssoc.Tiff",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations",
+        "name": ".jpeg",
+        "valueKind": "string",
+        "value": "PhotoViewer.FileAssoc.Tiff",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations",
+        "name": ".jpg",
+        "valueKind": "string",
+        "value": "PhotoViewer.FileAssoc.Tiff",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations",
+        "name": ".jxr",
+        "valueKind": "string",
+        "value": "PhotoViewer.FileAssoc.Tiff",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations",
+        "name": ".png",
+        "valueKind": "string",
+        "value": "PhotoViewer.FileAssoc.Tiff",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations",
+        "name": ".wdp",
+        "valueKind": "string",
+        "value": "PhotoViewer.FileAssoc.Tiff",
+        "offDelete": true
+      }
+    ]
   }
 ]

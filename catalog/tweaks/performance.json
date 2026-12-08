@@ -270,5 +270,225 @@
         "offDelete": true
       }
     ]
+  },
+  {
+    "id": "performance.hover-time-short",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Show hover previews sooner",
+    "description": "Tooltips and taskbar previews appear after 0.1 seconds of hovering instead of 0.4 seconds.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Mouse",
+        "name": "MouseHoverTime",
+        "valueKind": "string",
+        "value": "100"
+      }
+    ]
+  },
+  {
+    "id": "performance.processor-background-services",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Favour background services in processor scheduling",
+    "description": "Gives every program equal, longer turns on the processor, as Windows Server does, instead of favouring the window you're using. Only worth it on a PC that mainly runs servers or background jobs; the program in front can feel slower.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+        "name": "Win32PrioritySeparation",
+        "valueKind": "dWord",
+        "value": 24
+      }
+    ]
+  },
+  {
+    "id": "performance.multimedia-responsiveness",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Reserve less processor time for background tasks during media",
+    "description": "While music, video or a game registered with the Multimedia Class Scheduler plays, Windows keeps 10% of the processor for background tasks instead of 20%.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "name": "SystemResponsiveness",
+        "valueKind": "dWord",
+        "value": 10
+      }
+    ]
+  },
+  {
+    "id": "performance.network-throttling-off",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Turn off network throttling during media playback",
+    "description": "Windows stops limiting how fast other programs can receive network data while music or video plays. Can help downloads and online games on fast connections; uses a little more processor time.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "name": "NetworkThrottlingIndex",
+        "valueKind": "dWord",
+        "value": 4294967295
+      }
+    ]
+  },
+  {
+    "id": "performance.removable-drive-indexing-off",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Don't index removable drives",
+    "description": "Windows Search stops indexing USB drives and memory cards, and their folders can't be added to libraries. You can still search them, just more slowly.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "name": "DisableRemovableDriveIndexing",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "performance.app-archiving-off",
+    "module": "performance",
+    "group": "Optimization",
+    "name": "Don't archive apps you rarely use",
+    "description": "Windows stops removing the files of Store apps you haven't opened in a while. Those apps stay ready to open at once but keep using disk space.",
+    "risk": "safe",
+    "kind": "toggle",
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Appx",
+        "name": "AllowAutomaticAppArchiving",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "storage.sense-keep-recycle-bin",
+    "module": "cleanup",
+    "group": "Storage",
+    "name": "Storage Sense never empties the Recycle Bin",
+    "description": "When Storage Sense runs it leaves deleted files in the Recycle Bin, however old they are. Applies to every account on this PC.",
+    "risk": "safe",
+    "kind": "toggle",
+    "os": {
+      "minBuild": 18362
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\StorageSense",
+        "name": "ConfigStorageSenseRecycleBinCleanupThreshold",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "storage.sense-keep-downloads",
+    "module": "cleanup",
+    "group": "Storage",
+    "name": "Storage Sense never deletes from Downloads",
+    "description": "Storage Sense leaves files in Downloads alone, even ones you haven't opened for months, and the option is locked for every account on this PC.",
+    "risk": "safe",
+    "kind": "toggle",
+    "os": {
+      "minBuild": 18362
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\StorageSense",
+        "name": "ConfigStorageSenseDownloadsCleanupThreshold",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "storage.sense-keep-cloud-files",
+    "module": "cleanup",
+    "group": "Storage",
+    "name": "Storage Sense never makes cloud files online-only",
+    "description": "Storage Sense stops turning OneDrive files you haven't opened in a while into online-only files, so they stay available without internet. They keep using disk space.",
+    "risk": "safe",
+    "kind": "toggle",
+    "os": {
+      "minBuild": 18362
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\StorageSense",
+        "name": "ConfigStorageSenseCloudContentDehydrationThreshold",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
   }
 ]

@@ -77,5 +77,491 @@
         "offDelete": true
       }
     ]
+  },
+  {
+    "id": "context.terminal-off",
+    "module": "tweaks",
+    "group": "Right-click menu",
+    "name": "Remove “Open in Terminal”",
+    "description": "Removes Windows Terminal's entry from the right-click menu of folders and folder backgrounds.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Blocked",
+        "name": "{9F156763-7844-4DC4-B2B1-901F640F5155}",
+        "valueKind": "string",
+        "value": "",
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "context.repair-menu",
+    "module": "tweaks",
+    "group": "Right-click menu",
+    "name": "Add a Repair Windows menu to the desktop",
+    "description": "Right-clicking the desktop offers System File Checker, DISM image repair and a disk check. Each asks for administrator approval and opens in its own window. On Windows 11 it is under “Show more options”.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Sfc",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Check system files (SFC)",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Sfc",
+        "name": "HasLUAShield",
+        "valueKind": "string",
+        "value": "",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Sfc\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Sfc\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -WindowStyle Hidden -Command \"Start-Process -Verb RunAs -FilePath '%SystemRoot%\\System32\\cmd.exe' -ArgumentList '/k %SystemRoot%\\System32\\sfc.exe /scannow'\"",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Dism",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Repair the Windows image (DISM)",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Dism",
+        "name": "HasLUAShield",
+        "valueKind": "string",
+        "value": "",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Dism\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Dism\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -WindowStyle Hidden -Command \"Start-Process -Verb RunAs -FilePath '%SystemRoot%\\System32\\cmd.exe' -ArgumentList '/k %SystemRoot%\\System32\\dism.exe /Online /Cleanup-Image /RestoreHealth'\"",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Chkdsk",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Check the system drive for errors",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Chkdsk",
+        "name": "HasLUAShield",
+        "valueKind": "string",
+        "value": "",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Chkdsk\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Repair\\Shell\\Chkdsk\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -WindowStyle Hidden -Command \"Start-Process -Verb RunAs -FilePath '%SystemRoot%\\System32\\cmd.exe' -ArgumentList '/k %SystemRoot%\\System32\\chkdsk.exe %SystemDrive% /scan'\"",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\DesktopBackground\\Shell\\CleanMyWindows.Repair",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\DesktopBackground\\Shell\\CleanMyWindows.Repair",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Repair Windows",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\DesktopBackground\\Shell\\CleanMyWindows.Repair",
+        "name": "ExtendedSubCommandsKey",
+        "valueKind": "string",
+        "value": "CleanMyWindows.Repair",
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "context.maintenance-menu",
+    "module": "tweaks",
+    "group": "Right-click menu",
+    "name": "Add a Maintenance menu to the desktop",
+    "description": "Right-clicking the desktop opens Disk Cleanup, Optimize Drives, Windows Memory Diagnostic and Reliability Monitor, or makes a restore point. On Windows 11 it is under “Show more options”.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\DiskCleanup",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Disk Cleanup",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\DiskCleanup\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\DiskCleanup\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\cleanmgr.exe",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\OptimizeDrives",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Optimize drives",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\OptimizeDrives",
+        "name": "HasLUAShield",
+        "valueKind": "string",
+        "value": "",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\OptimizeDrives\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\OptimizeDrives\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\dfrgui.exe",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\MemoryDiagnostic",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Check memory (Windows Memory Diagnostic)",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\MemoryDiagnostic",
+        "name": "HasLUAShield",
+        "valueKind": "string",
+        "value": "",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\MemoryDiagnostic\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\MemoryDiagnostic\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\MdSched.exe",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\Reliability",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Reliability Monitor",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\Reliability\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\Reliability\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\perfmon.exe /rel",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\RestorePoint",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Create a restore point",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\RestorePoint",
+        "name": "HasLUAShield",
+        "valueKind": "string",
+        "value": "",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\RestorePoint\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.Maintenance\\Shell\\RestorePoint\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -WindowStyle Hidden -Command \"Start-Process -Verb RunAs -FilePath '%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe' -ArgumentList '-NoProfile -NoExit -Command Checkpoint-Computer -Description ''Desktop menu restore point'' -RestorePointType MODIFY_SETTINGS'\"",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\DesktopBackground\\Shell\\CleanMyWindows.Maintenance",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\DesktopBackground\\Shell\\CleanMyWindows.Maintenance",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Maintenance",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\DesktopBackground\\Shell\\CleanMyWindows.Maintenance",
+        "name": "ExtendedSubCommandsKey",
+        "valueKind": "string",
+        "value": "CleanMyWindows.Maintenance",
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "context.quick-fixes-menu",
+    "module": "tweaks",
+    "group": "Right-click menu",
+    "name": "Add a Quick fixes menu to the desktop",
+    "description": "Right-clicking the desktop can restart File Explorer, close apps that stopped responding, refresh the icon cache or reset the Microsoft Store cache. On Windows 11 it is under “Show more options”.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\RestartExplorer",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Restart File Explorer",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\RestartExplorer\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\RestartExplorer\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -WindowStyle Hidden -Command \"Stop-Process -Name explorer -Force; Start-Sleep -Seconds 3; if (-not (Get-Process explorer -ErrorAction Ignore)) { Start-Process '%SystemRoot%\\explorer.exe' }\"",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\EndFrozenApps",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Close apps that aren't responding",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\EndFrozenApps\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\EndFrozenApps\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\taskkill.exe /f /fi \"STATUS eq NOT RESPONDING\"",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\RefreshIcons",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Refresh the icon cache",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\RefreshIcons\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\RefreshIcons\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\ie4uinit.exe -show",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\ResetStore",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Reset the Microsoft Store cache",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\ResetStore\\command",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\CleanMyWindows.QuickFixes\\Shell\\ResetStore\\command",
+        "name": "",
+        "valueKind": "expandString",
+        "value": "%SystemRoot%\\System32\\WSReset.exe",
+        "offDelete": true
+      },
+      {
+        "type": "registryKey",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\DesktopBackground\\Shell\\CleanMyWindows.QuickFixes",
+        "present": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\DesktopBackground\\Shell\\CleanMyWindows.QuickFixes",
+        "name": "MUIVerb",
+        "valueKind": "string",
+        "value": "Quick fixes",
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Classes\\DesktopBackground\\Shell\\CleanMyWindows.QuickFixes",
+        "name": "ExtendedSubCommandsKey",
+        "valueKind": "string",
+        "value": "CleanMyWindows.QuickFixes",
+        "offDelete": true
+      }
+    ]
   }
 ]

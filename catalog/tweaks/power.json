@@ -276,5 +276,656 @@
         ]
       }
     ]
+  },
+  {
+    "id": "power.screen-on-plugged-in",
+    "module": "performance",
+    "group": "Power",
+    "name": "Never turn off the screen while plugged in",
+    "description": "The screen stays on until you turn it off or the PC sleeps, which uses more power. The time on battery is not changed.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_VIDEO';$n='3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_VIDEO';$n='3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,300,0};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_VIDEO';$n='3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 0){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.disks-always-on",
+    "module": "performance",
+    "group": "Power",
+    "name": "Never turn off hard disks while plugged in",
+    "description": "Hard disks keep spinning instead of stopping when idle, so files open without a spin-up wait. Uses a little more power; SSDs are not affected.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_DISK';$n='6738e2c4-e8a5-4a42-b16a-e040e769756e';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_DISK';$n='6738e2c4-e8a5-4a42-b16a-e040e769756e';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,1200,0};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_DISK';$n='6738e2c4-e8a5-4a42-b16a-e040e769756e';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 0){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.no-sleep-plugged-in",
+    "module": "performance",
+    "group": "Power",
+    "name": "Never sleep while plugged in",
+    "description": "The PC stays awake while plugged in until you put it to sleep yourself. Uses more power. The time on battery is not changed.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_SLEEP';$n='29f6c1db-86da-48c5-9fdb-f2b67b1f44da';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_SLEEP';$n='29f6c1db-86da-48c5-9fdb-f2b67b1f44da';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,900,0};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_SLEEP';$n='29f6c1db-86da-48c5-9fdb-f2b67b1f44da';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 0){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.wake-timers-off",
+    "module": "performance",
+    "group": "Power",
+    "name": "Turn off wake timers",
+    "description": "Scheduled tasks, such as Windows maintenance and updates, can no longer wake the PC from sleep. They run the next time it is on.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_SLEEP';$n='bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setdcvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_SLEEP';$n='bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,2,2};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setdcvalueindex $s $u $n $d;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_SLEEP';$n='bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 0 -and $v[-1] -eq 0){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.hybrid-sleep-off",
+    "module": "performance",
+    "group": "Power",
+    "name": "Turn off hybrid sleep",
+    "description": "Sleep no longer also saves open work to disk, so the PC goes to sleep faster. If the power fails while it sleeps, unsaved work is lost.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "os": {
+      "desktopOnly": true
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_SLEEP';$n='94ac6d29-73ce-41a6-809f-6363ba21b47e';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setdcvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_SLEEP';$n='94ac6d29-73ce-41a6-809f-6363ba21b47e';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,1,1};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setdcvalueindex $s $u $n $d;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_SLEEP';$n='94ac6d29-73ce-41a6-809f-6363ba21b47e';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 0 -and $v[-1] -eq 0){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.usb-suspend-off",
+    "module": "performance",
+    "group": "Power",
+    "name": "Keep USB devices powered while plugged in",
+    "description": "Turns off USB selective suspend, so Windows stops cutting power to idle USB devices. Fixes mice, audio interfaces and drives that drop out; uses a little more power.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='2a737441-1930-4402-8d77-b2bebba308a3';$n='48e6b7a6-50f5-4782-a5d4-53bb8f07e226';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='2a737441-1930-4402-8d77-b2bebba308a3';$n='48e6b7a6-50f5-4782-a5d4-53bb8f07e226';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,1,0};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='2a737441-1930-4402-8d77-b2bebba308a3';$n='48e6b7a6-50f5-4782-a5d4-53bb8f07e226';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 0){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.pcie-power-saving-off",
+    "module": "performance",
+    "group": "Power",
+    "name": "Turn off PCI Express power saving while plugged in",
+    "description": "Graphics cards, NVMe drives and other PCI Express devices stay at full power instead of idling in a low-power link state. Can fix stutters on some PCs; uses more power.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_PCIEXPRESS';$n='ee12f906-d277-404b-b6da-e5fa1a576df5';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_PCIEXPRESS';$n='ee12f906-d277-404b-b6da-e5fa1a576df5';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,1,0};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_PCIEXPRESS';$n='ee12f906-d277-404b-b6da-e5fa1a576df5';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 0){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.cpu-full-speed-plugged-in",
+    "module": "performance",
+    "group": "Power",
+    "name": "Keep the processor at full speed while plugged in",
+    "description": "Sets the minimum processor state to 100%, so the processor doesn't slow down when idle. The PC runs warmer and louder and uses more power.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_PROCESSOR';$n='PROCTHROTTLEMIN';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 100;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_PROCESSOR';$n='PROCTHROTTLEMIN';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,5,0};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_PROCESSOR';$n='PROCTHROTTLEMIN';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 100){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.core-parking-off",
+    "module": "performance",
+    "group": "Power",
+    "name": "Turn off core parking while plugged in",
+    "description": "Keeps every processor core ready instead of parking some while the PC is idle. Can make the PC respond faster; uses more power.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_PROCESSOR';$n='CPMINCORES';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 100;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_PROCESSOR';$n='CPMINCORES';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,10,0};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_PROCESSOR';$n='CPMINCORES';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 100){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.cpu-boost-off-on-battery",
+    "module": "performance",
+    "group": "Power",
+    "name": "Turn off processor boost on battery",
+    "description": "On battery the processor stays at its base speed, so the laptop runs cooler and quieter and the battery lasts longer. Demanding apps run slower.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "os": {
+      "laptopOnly": true
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_PROCESSOR';$n='be337238-0d82-4146-a960-4f3749d470c7';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setdcvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_PROCESSOR';$n='be337238-0d82-4146-a960-4f3749d470c7';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,0,2};& $p /setdcvalueindex $s $u $n $d;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_PROCESSOR';$n='be337238-0d82-4146-a960-4f3749d470c7';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-1] -eq 0){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.lid-close-nothing-plugged-in",
+    "module": "performance",
+    "group": "Power",
+    "name": "Keep working when the lid is closed while plugged in",
+    "description": "Closing the lid no longer puts the laptop to sleep while it is plugged in, for use with an external screen. Shut it down before putting it in a bag.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "os": {
+      "laptopOnly": true
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_BUTTONS';$n='5ca83367-6e45-459f-a27b-476b1d01c936';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_BUTTONS';$n='5ca83367-6e45-459f-a27b-476b1d01c936';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,1,0};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_BUTTONS';$n='5ca83367-6e45-459f-a27b-476b1d01c936';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 0){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.power-button-shuts-down",
+    "module": "performance",
+    "group": "Power",
+    "name": "Shut down when the power button is pressed",
+    "description": "Pressing the power button shuts the laptop down instead of putting it to sleep.",
+    "risk": "safe",
+    "kind": "toggle",
+    "os": {
+      "laptopOnly": true
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_BUTTONS';$n='7648efa3-dd9c-4e3e-b566-50f929386280';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 3;if($LASTEXITCODE){exit 1};& $p /setdcvalueindex $s $u $n 3;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_BUTTONS';$n='7648efa3-dd9c-4e3e-b566-50f929386280';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,1,1};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setdcvalueindex $s $u $n $d;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_BUTTONS';$n='7648efa3-dd9c-4e3e-b566-50f929386280';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 3 -and $v[-1] -eq 3){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.sleep-button-off",
+    "module": "performance",
+    "group": "Power",
+    "name": "Ignore the keyboard sleep button",
+    "description": "Pressing a Sleep key on the keyboard no longer puts the PC to sleep. Sleep in the Start menu still works.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_BUTTONS';$n='96996bc0-ad50-47ec-923b-6f41874dd9eb';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setacvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setdcvalueindex $s $u $n 0;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_BUTTONS';$n='96996bc0-ad50-47ec-923b-6f41874dd9eb';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,1,1};& $p /setacvalueindex $s $u $n $c;if($LASTEXITCODE){exit 1};& $p /setdcvalueindex $s $u $n $d;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_BUTTONS';$n='96996bc0-ad50-47ec-923b-6f41874dd9eb';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-2] -eq 0 -and $v[-1] -eq 0){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.battery-saver-no-dim",
+    "module": "performance",
+    "group": "Power",
+    "name": "Don't dim the screen in battery saver",
+    "description": "Battery saver (energy saver on newer Windows 11) keeps the screen at its normal brightness instead of dimming it. The battery runs down a little faster.",
+    "risk": "safe",
+    "kind": "toggle",
+    "os": {
+      "laptopOnly": true
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_ENERGYSAVER';$n='13d09884-f74e-474a-a852-b6bde8ad03a8';$s=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$s){exit 3};$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)});if($v.Count -lt 2){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};if($null -eq (Get-ItemProperty $b -Name $n -EA 0)){Set-ItemProperty $b -Name $n -Value \"$s,$($v[-2]),$($v[-1])\"};& $p /setdcvalueindex $s $u $n 100;if($LASTEXITCODE){exit 1};& $p /setactive $s;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$b='HKLM:\\SOFTWARE\\Spruce\\SavedPower';$u='SUB_ENERGYSAVER';$n='13d09884-f74e-474a-a852-b6bde8ad03a8';$a=[regex]::Match((& $p /getactivescheme),'[0-9a-f-]{36}').Value;if(!$a){exit 1};$o=(Get-ItemProperty $b -Name $n -EA 0).$n;if($o){$s,$c,$d=$o -split ',';& $p /query $s *>$null;if($LASTEXITCODE){$o=$null}};if(!$o){$s,$c,$d=$a,0,70};& $p /setdcvalueindex $s $u $n $d;if($LASTEXITCODE){exit 1};& $p /setactive $a;if($LASTEXITCODE){exit 1};Remove-ItemProperty $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$p=Join-Path $env:SystemRoot 'System32\\powercfg.exe';$s='SCHEME_CURRENT';$u='SUB_ENERGYSAVER';$n='13d09884-f74e-474a-a852-b6bde8ad03a8';$v=@([regex]::Matches((& $p /qh $s $u $n),'(?i)0x([0-9a-f]{8})')|%{[Convert]::ToUInt32($_.Groups[1].Value,16)})}catch{exit 2};if($v.Count -lt 2){exit 2};if($v[-1] -eq 100){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "power.hide-sleep-option",
+    "module": "performance",
+    "group": "Power",
+    "name": "Hide Sleep in the power menu",
+    "description": "Removes Sleep from the power menu in Start, for PCs that don't wake up properly. The PC can still go to sleep on its own.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "ShowSleepOption",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "power.hide-lock-option",
+    "module": "performance",
+    "group": "Power",
+    "name": "Hide Lock in the account menu",
+    "description": "Removes Lock from the account menu in Start. Windows key + L still locks the PC.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "ShowLockOption",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
   }
 ]

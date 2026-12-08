@@ -182,5 +182,103 @@
         "offDelete": true
       }
     ]
+  },
+  {
+    "id": "notifications.lock-screen-calls-off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Hide reminders and incoming calls on the lock screen",
+    "description": "Reminders and incoming VoIP calls no longer appear while the PC is locked.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings",
+        "name": "NOC_GLOBAL_SETTING_ALLOW_CRITICAL_TOASTS_ABOVE_LOCK",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "notifications.usb-problems-off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Turn off USB problem notifications",
+    "description": "Windows stops notifying you about problems connecting USB devices.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Shell\\USB",
+        "name": "NotifyOnUsbErrors",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "notifications.startup-app-off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Turn off notifications about new startup apps",
+    "description": "Windows stops telling you when an app sets itself to start with Windows. You can still review startup apps in Performance.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.StartupApp",
+        "name": "Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "notifications.security-summary-off",
+    "module": "tweaks",
+    "group": "Notifications",
+    "name": "Hide non-critical Windows Security notifications",
+    "description": "Windows Security stops showing summaries and notices that need no action. Alerts about threats and other problems still appear.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows Defender Security Center\\Notifications",
+        "name": "DisableEnhancedNotifications",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
   }
 ]

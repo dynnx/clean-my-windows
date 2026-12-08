@@ -1,0 +1,74 @@
+[
+  {
+    "id": "look.accent-start-taskbar",
+    "module": "tweaks",
+    "group": "Look",
+    "name": "Show the accent colour on Start and the taskbar",
+    "description": "Start, the taskbar and the notification centre take your accent colour. On Windows 11 this needs dark mode for Windows.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        "name": "ColorPrevalence",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "look.accent-title-bars",
+    "module": "tweaks",
+    "group": "Look",
+    "name": "Show the accent colour on title bars and window borders",
+    "description": "Window title bars and borders take your accent colour instead of white or black.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\DWM",
+        "name": "ColorPrevalence",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "look.transparency-off",
+    "module": "tweaks",
+    "group": "Look",
+    "name": "Turn off transparency effects",
+    "description": "Start, the taskbar and some windows become solid instead of see-through. Can help on slower PCs.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        "name": "EnableTransparency",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  }
+]

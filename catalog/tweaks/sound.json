@@ -127,5 +127,30 @@
         "offDelete": true
       }
     ]
+  },
+  {
+    "id": "sound.narrator-ducking-off",
+    "module": "tweaks",
+    "group": "Sound",
+    "name": "Don't lower other sounds while Narrator speaks",
+    "description": "Other apps keep their volume when Narrator reads something out.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Narrator\\NoRoam",
+        "name": "DuckAudio",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
   }
 ]

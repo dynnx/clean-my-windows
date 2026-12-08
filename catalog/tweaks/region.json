@@ -1,0 +1,153 @@
+[
+  {
+    "id": "region.week-starts-monday",
+    "module": "tweaks",
+    "group": "Region",
+    "name": "Start the week on Monday",
+    "description": "Calendars and date pickers that follow Windows start each week on Monday. Undo puts back the first day you had before.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Control Panel\\International';$b='HKCU:\\Software\\Spruce\\SavedRegion';$n='iFirstDayOfWeek';try{$o=(Get-ItemProperty -LiteralPath $k -Name $n -ErrorAction Stop).$n}catch{exit 3};if(!(Test-Path -LiteralPath $b)){New-Item -Path $b -Force|Out-Null};if($null -eq (Get-ItemProperty -LiteralPath $b -Name $n -EA 0)){Set-ItemProperty -LiteralPath $b -Name $n -Value ([string]$o)};Set-ItemProperty -LiteralPath $k -Name $n -Value '0' -ErrorAction Stop;exit 0"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Control Panel\\International';$b='HKCU:\\Software\\Spruce\\SavedRegion';$n='iFirstDayOfWeek';$v=(Get-ItemProperty -LiteralPath $b -Name $n -EA 0).$n;if($null -eq $v){$c=[Globalization.CultureInfo]::new((Get-Culture).Name,$false);$v=[string]((([int]$c.DateTimeFormat.FirstDayOfWeek)+6)%7)};Set-ItemProperty -LiteralPath $k -Name $n -Value ([string]$v) -ErrorAction Stop;Remove-ItemProperty -LiteralPath $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$v=(Get-ItemProperty -LiteralPath 'HKCU:\\Control Panel\\International' -Name iFirstDayOfWeek -ErrorAction Stop).iFirstDayOfWeek}catch{exit 2};if($v -eq '0'){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "region.iso-short-date",
+    "module": "tweaks",
+    "group": "Region",
+    "name": "Show short dates as year-month-day",
+    "description": "Short dates appear as 2026-12-07 (ISO 8601) in File Explorer, the taskbar clock and apps that follow Windows. Undo puts back your previous format.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Control Panel\\International';$b='HKCU:\\Software\\Spruce\\SavedRegion';$n='sShortDate';try{$o=(Get-ItemProperty -LiteralPath $k -Name $n -ErrorAction Stop).$n}catch{exit 3};if(!(Test-Path -LiteralPath $b)){New-Item -Path $b -Force|Out-Null};if($null -eq (Get-ItemProperty -LiteralPath $b -Name $n -EA 0)){Set-ItemProperty -LiteralPath $b -Name $n -Value ([string]$o)};Set-ItemProperty -LiteralPath $k -Name $n -Value 'yyyy-MM-dd' -ErrorAction Stop;exit 0"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Control Panel\\International';$b='HKCU:\\Software\\Spruce\\SavedRegion';$n='sShortDate';$v=(Get-ItemProperty -LiteralPath $b -Name $n -EA 0).$n;if($null -eq $v){$c=[Globalization.CultureInfo]::new((Get-Culture).Name,$false);$v=$c.DateTimeFormat.ShortDatePattern};Set-ItemProperty -LiteralPath $k -Name $n -Value ([string]$v) -ErrorAction Stop;Remove-ItemProperty -LiteralPath $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$v=(Get-ItemProperty -LiteralPath 'HKCU:\\Control Panel\\International' -Name sShortDate -ErrorAction Stop).sShortDate}catch{exit 2};if($v -eq 'yyyy-MM-dd'){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "region.metric",
+    "module": "tweaks",
+    "group": "Region",
+    "name": "Use the metric system",
+    "description": "Apps that follow Windows' measurement setting use centimetres and kilograms instead of inches and pounds.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Control Panel\\International';$b='HKCU:\\Software\\Spruce\\SavedRegion';$n='iMeasure';try{$o=(Get-ItemProperty -LiteralPath $k -Name $n -ErrorAction Stop).$n}catch{exit 3};if(!(Test-Path -LiteralPath $b)){New-Item -Path $b -Force|Out-Null};if($null -eq (Get-ItemProperty -LiteralPath $b -Name $n -EA 0)){Set-ItemProperty -LiteralPath $b -Name $n -Value ([string]$o)};Set-ItemProperty -LiteralPath $k -Name $n -Value '0' -ErrorAction Stop;exit 0"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Control Panel\\International';$b='HKCU:\\Software\\Spruce\\SavedRegion';$n='iMeasure';$v=(Get-ItemProperty -LiteralPath $b -Name $n -EA 0).$n;if($null -eq $v){$c=[Globalization.CultureInfo]::new((Get-Culture).Name,$false);$v=$(if([Globalization.RegionInfo]::new($c.Name).IsMetric){'0'}else{'1'})};Set-ItemProperty -LiteralPath $k -Name $n -Value ([string]$v) -ErrorAction Stop;Remove-ItemProperty -LiteralPath $b -Name $n -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$v=(Get-ItemProperty -LiteralPath 'HKCU:\\Control Panel\\International' -Name iMeasure -ErrorAction Stop).iMeasure}catch{exit 2};if($v -eq '0'){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "region.auto-time-zone",
+    "module": "tweaks",
+    "group": "Region",
+    "name": "Set the time zone automatically",
+    "description": "Windows changes the time zone by itself when you travel. It needs location services to be on.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "tzautoupdate",
+        "startup": "manual"
+      }
+    ]
+  }
+]

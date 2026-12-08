@@ -317,5 +317,61 @@
         "offDelete": true
       }
     ]
+  },
+  {
+    "id": "start.personalized-sites-off",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Hide website recommendations in Start",
+    "description": "Start's Recommended section stops suggesting websites from your browsing history. Set by policy for your account.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "HideRecommendedPersonalizedSites",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "start.category-view-off",
+    "module": "tweaks",
+    "group": "Start",
+    "name": "Use the grid instead of categories in Start",
+    "description": "Start's app list opens as a grid of all apps instead of grouping them into categories. Needs the redesigned Start from late 2025 updates.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 26100
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "HideCategoryView",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
   }
 ]

@@ -442,5 +442,220 @@
         "offValue": 0
       }
     ]
+  },
+  {
+    "id": "taskbar.all-desktops",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Show windows from all desktops on the taskbar",
+    "description": "The taskbar shows buttons for open windows on every virtual desktop, not only the one you are on.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "VirtualDesktopTaskbarFilter",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "taskbar.other-displays-where-open",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Show taskbar buttons only where the window is open",
+    "description": "With more than one display, each taskbar shows only the windows on its own display.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "MMTaskbarMode",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "taskbar.other-displays-never-combine",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Never combine buttons on other displays' taskbars",
+    "description": "Taskbars on your other displays show each window as its own button with its title.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "MMTaskbarGlomLevel",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "taskbar.show-desktop-corner-off",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Turn off show desktop in the taskbar corner",
+    "description": "Clicking the far right corner of the taskbar no longer minimises every window.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarSd",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "taskbar.flashing-off",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Stop taskbar buttons from flashing",
+    "description": "Apps that want your attention no longer make their taskbar button flash.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarFlashing",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "taskbar.share-window-off",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Hide “Share this window” on taskbar buttons",
+    "description": "Pointing at a taskbar button during a Teams or other call no longer offers to share that window.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarSn",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "taskbar.lock-win10",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Lock the taskbar (Windows 10)",
+    "description": "The taskbar can't be moved or resized by dragging it.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "maxBuild": 19045
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarSizeMove",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "taskbar.all-tray-icons-win10",
+    "module": "tweaks",
+    "group": "Taskbar",
+    "name": "Always show all notification area icons (Windows 10)",
+    "description": "Every app icon shows next to the clock instead of behind the up arrow.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "os": {
+      "maxBuild": 19045
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "name": "EnableAutoTray",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
   }
 ]

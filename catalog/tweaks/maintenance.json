@@ -334,5 +334,143 @@
         "timeoutSeconds": 1800
       }
     ]
+  },
+  {
+    "id": "tasks.startup-app-scan-off",
+    "module": "performance",
+    "group": "Scheduled tasks",
+    "name": "Turn off the startup apps check",
+    "description": "Windows stops scanning your startup apps to warn you when there are too many. The Startup list in Clean My Windows still shows them.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Application Experience\\StartupAppTask",
+        "enabled": false
+      }
+    ]
+  },
+  {
+    "id": "tasks.sqm-off",
+    "module": "performance",
+    "group": "Scheduled tasks",
+    "name": "Turn off the TPM and Secure Boot report",
+    "description": "Stops the task that gathers details about the TPM, Secure Boot and Measured Boot for the Customer Experience Improvement Program. Secure Boot itself is not changed.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\PI\\Sqm-Tasks",
+        "enabled": false
+      }
+    ]
+  },
+  {
+    "id": "tasks.family-safety-off",
+    "module": "performance",
+    "group": "Scheduled tasks",
+    "name": "Turn off Microsoft Family Safety tasks",
+    "description": "Stops the tasks that enforce Microsoft Family settings and sync them. Screen-time limits and activity reports for child accounts stop working on this PC.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Shell\\FamilySafetyMonitor",
+        "enabled": false
+      },
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Shell\\FamilySafetyRefreshTask",
+        "enabled": false
+      }
+    ]
+  },
+  {
+    "id": "tasks.power-efficiency-check-off",
+    "module": "performance",
+    "group": "Scheduled tasks",
+    "name": "Turn off the power efficiency check",
+    "description": "Windows stops its regular check for settings and programs that use a lot of energy.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Power Efficiency Diagnostics\\AnalyzeSystem",
+        "enabled": false
+      }
+    ]
+  },
+  {
+    "id": "tasks.maps-toasts-off",
+    "module": "performance",
+    "group": "Scheduled tasks",
+    "name": "Turn off Maps notifications",
+    "description": "Stops the task that shows notifications from the Maps app.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Maps\\MapsToastTask",
+        "enabled": false
+      }
+    ]
+  },
+  {
+    "id": "tasks.winsat-off",
+    "module": "performance",
+    "group": "Scheduled tasks",
+    "name": "Turn off the system performance assessment",
+    "description": "Windows stops measuring the speed of the processor, memory, disk and graphics in the background. Apps that read the old Windows Experience Index scores see the last ones measured.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\Maintenance\\WinSAT",
+        "enabled": false
+      }
+    ]
+  },
+  {
+    "id": "tasks.disk-footprint-off",
+    "module": "performance",
+    "group": "Scheduled tasks",
+    "name": "Turn off the disk usage diagnostics task",
+    "description": "Stops the task that records how much disk reading and writing each process does.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "scheduledTask",
+        "path": "\\Microsoft\\Windows\\DiskFootprint\\Diagnostics",
+        "enabled": false
+      }
+    ]
   }
 ]

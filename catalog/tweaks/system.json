@@ -454,5 +454,277 @@
         "offDelete": true
       }
     ]
+  },
+  {
+    "id": "look.save-taskbar-thumbnails",
+    "module": "tweaks",
+    "group": "Look",
+    "name": "Save taskbar thumbnail previews",
+    "description": "Windows keeps a picture of minimised windows for their taskbar previews. Uses a little more memory.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\DWM",
+        "name": "AlwaysHibernateThumbnails",
+        "valueKind": "dWord",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "look.icons-instead-of-thumbnails",
+    "module": "tweaks",
+    "group": "Look",
+    "name": "Show icons instead of thumbnails",
+    "description": "File Explorer shows file-type icons instead of picture and video previews. Folders with many photos open faster.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "explorer",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "IconsOnly",
+        "valueKind": "dWord",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "look.font-smoothing-off",
+    "module": "tweaks",
+    "group": "Look",
+    "name": "Turn off smooth screen fonts",
+    "description": "Text is drawn without smoothed edges and looks jagged. Saves almost nothing on today's PCs.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Control Panel\\Desktop",
+        "name": "FontSmoothing",
+        "valueKind": "string",
+        "value": "0"
+      }
+    ]
+  },
+  {
+    "id": "input.filter-keys-shortcut-off",
+    "module": "tweaks",
+    "group": "Input",
+    "name": "Turn off the Filter Keys shortcut",
+    "description": "Holding the right Shift key for eight seconds no longer turns on Filter Keys. Your other Filter Keys settings stay as they are.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Control Panel\\Accessibility\\Keyboard Response';if(!(Test-Path $k)){exit 3};$p=(Get-ItemProperty $k).Flags;if($null -eq $p){exit 3};Set-ItemProperty $k -Name Flags -Value ([string]([int]$p -band -bnot 4)) -Type String"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Control Panel\\Accessibility\\Keyboard Response';if(!(Test-Path $k)){exit 3};$p=(Get-ItemProperty $k).Flags;if($null -eq $p){exit 3};Set-ItemProperty $k -Name Flags -Value ([string]([int]$p -bor 4)) -Type String"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Control Panel\\Accessibility\\Keyboard Response';if(!(Test-Path $k)){exit 2};try{$p=(Get-ItemProperty $k -ErrorAction Stop).Flags}catch{exit 2};if($null -eq $p){exit 2};if([int]$p -band 4){exit 1};exit 0"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "input.toggle-keys-shortcut-off",
+    "module": "tweaks",
+    "group": "Input",
+    "name": "Turn off the Toggle Keys shortcut",
+    "description": "Holding Num Lock for five seconds no longer turns on Toggle Keys. Your other Toggle Keys settings stay as they are.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Control Panel\\Accessibility\\ToggleKeys';if(!(Test-Path $k)){exit 3};$p=(Get-ItemProperty $k).Flags;if($null -eq $p){exit 3};Set-ItemProperty $k -Name Flags -Value ([string]([int]$p -band -bnot 4)) -Type String"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Control Panel\\Accessibility\\ToggleKeys';if(!(Test-Path $k)){exit 3};$p=(Get-ItemProperty $k).Flags;if($null -eq $p){exit 3};Set-ItemProperty $k -Name Flags -Value ([string]([int]$p -bor 4)) -Type String"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Control Panel\\Accessibility\\ToggleKeys';if(!(Test-Path $k)){exit 2};try{$p=(Get-ItemProperty $k -ErrorAction Stop).Flags}catch{exit 2};if($null -eq $p){exit 2};if([int]$p -band 4){exit 1};exit 0"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "input.mouse-keys-shortcut-off",
+    "module": "tweaks",
+    "group": "Input",
+    "name": "Turn off the Mouse Keys shortcut",
+    "description": "Left Alt + left Shift + Num Lock no longer turns on Mouse Keys. Your other Mouse Keys settings stay as they are.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Control Panel\\Accessibility\\MouseKeys';if(!(Test-Path $k)){exit 3};$p=(Get-ItemProperty $k).Flags;if($null -eq $p){exit 3};Set-ItemProperty $k -Name Flags -Value ([string]([int]$p -band -bnot 4)) -Type String"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Control Panel\\Accessibility\\MouseKeys';if(!(Test-Path $k)){exit 3};$p=(Get-ItemProperty $k).Flags;if($null -eq $p){exit 3};Set-ItemProperty $k -Name Flags -Value ([string]([int]$p -bor 4)) -Type String"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Control Panel\\Accessibility\\MouseKeys';if(!(Test-Path $k)){exit 2};try{$p=(Get-ItemProperty $k -ErrorAction Stop).Flags}catch{exit 2};if($null -eq $p){exit 2};if([int]$p -band 4){exit 1};exit 0"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "input.high-contrast-shortcut-off",
+    "module": "tweaks",
+    "group": "Input",
+    "name": "Turn off the high contrast shortcut",
+    "description": "Left Alt + left Shift + Print Screen no longer switches high contrast on or off.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Control Panel\\Accessibility\\HighContrast';if(!(Test-Path $k)){exit 3};$p=(Get-ItemProperty $k).Flags;if($null -eq $p){exit 3};Set-ItemProperty $k -Name Flags -Value ([string]([int]$p -band -bnot 4)) -Type String"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Control Panel\\Accessibility\\HighContrast';if(!(Test-Path $k)){exit 3};$p=(Get-ItemProperty $k).Flags;if($null -eq $p){exit 3};Set-ItemProperty $k -Name Flags -Value ([string]([int]$p -bor 4)) -Type String"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Control Panel\\Accessibility\\HighContrast';if(!(Test-Path $k)){exit 2};try{$p=(Get-ItemProperty $k -ErrorAction Stop).Flags}catch{exit 2};if($null -eq $p){exit 2};if([int]$p -band 4){exit 1};exit 0"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "input.narrator-shortcut-off",
+    "module": "tweaks",
+    "group": "Input",
+    "name": "Turn off the Narrator shortcut",
+    "description": "Windows + Ctrl + Enter no longer starts Narrator. You can still start it from Settings > Accessibility.",
+    "risk": "safe",
+    "kind": "toggle",
+    "restart": "signOut",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Narrator\\NoRoam",
+        "name": "WinEnterLaunchEnabled",
+        "valueKind": "dWord",
+        "value": 0
+      }
+    ]
   }
 ]

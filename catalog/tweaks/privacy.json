@@ -1354,5 +1354,378 @@
         "offDelete": true
       }
     ]
+  },
+  {
+    "id": "privacy.settings-suggestions-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off suggested content in Settings",
+    "description": "Settings stops showing suggested apps, features and Microsoft offers on its pages. This is the same switch as Privacy & security > General > Show me suggested content in the Settings app.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SubscribedContent-338393Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SubscribedContent-353694Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      },
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SubscribedContent-353696Enabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "privacy.lock-screen-tips-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off tips and facts on the lock screen",
+    "description": "The lock screen keeps its picture but stops showing fun facts, tips and links on top of it.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "RotatingLockScreenOverlayEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "privacy.online-speech-policy",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Block online speech recognition for every account",
+    "description": "No account on this PC can turn on online speech recognition, so voice clips are never sent to Microsoft. Voice typing (Win+H) and other features that need the cloud stop working; offline speech recognition still works.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\InputPersonalization",
+        "name": "AllowInputPersonalization",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.typing-data-policy",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Never send inking and typing data to Microsoft",
+    "description": "Stops Windows from sending samples of what you type and write by hand to Microsoft to improve recognition, for every account. Suggestions and handwriting recognition keep working.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\TextInput",
+        "name": "AllowLinguisticDataCollection",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.cloud-search-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Keep Windows Search off your cloud accounts",
+    "description": "Search in Start and the taskbar stops looking through OneDrive, Outlook and SharePoint content of your Microsoft and work accounts. Files on this PC are still found.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "name": "AllowCloudSearch",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.search-location-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Don't let Windows Search use your location",
+    "description": "Search results stop using this PC's location, so local results such as nearby places or weather are no longer tailored to where you are.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "name": "AllowSearchToUseLocation",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.camera-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Block apps from using the camera",
+    "description": "Windows apps from the Store, such as Camera, can no longer use the camera, and the setting is locked in Settings. Desktop programs that open the camera directly are not covered by this policy.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy",
+        "name": "LetAppsAccessCamera",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.microphone-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Block apps from using the microphone",
+    "description": "Store apps can no longer use the microphone, so calls, voice recorder and voice typing in those apps stop working, and the setting is locked in Settings. Desktop programs that open the microphone directly are not covered by this policy.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy",
+        "name": "LetAppsAccessMicrophone",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.onedrive-backup-prompt-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Stop OneDrive asking to back up your folders",
+    "description": "OneDrive stops prompting you to move Desktop, Documents and Pictures into OneDrive, and its Manage backup button is turned off. Folders that are already backed up stay in OneDrive.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\OneDrive",
+        "name": "KFMBlockOptIn",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.settings-agent-off",
+    "module": "protection",
+    "group": "Copilot and AI",
+    "name": "Turn off the AI agent in Settings search",
+    "description": "Search in the Settings app stops using an AI model to answer plain-language requests and goes back to ordinary matching. Microsoft documents this policy for Enterprise and Education editions on Copilot+ PCs.",
+    "risk": "safe",
+    "kind": "toggle",
+    "os": {
+      "minBuild": 26100
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "name": "DisableSettingsAgent",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.office-telemetry-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Stop Microsoft 365 apps sending diagnostic data",
+    "description": "Word, Excel, PowerPoint, Outlook and the other Microsoft 365 apps stop sending diagnostic data about the Office software to Microsoft. Service data that features need to work is still sent.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Office\\Common\\ClientTelemetry",
+        "name": "SendTelemetry",
+        "valueKind": "dWord",
+        "value": 3,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.office-optional-connected-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off optional online features in Microsoft 365 apps",
+    "description": "Turns off the extra online features in Office that Microsoft offers under its consumer terms, such as Bing-powered online pictures, 3D Maps in Excel and web grounding for Copilot. Core features keep working.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Office\\16.0\\Common\\Privacy",
+        "name": "ControllerConnectedServicesEnabled",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.office-content-analysis-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Stop Microsoft 365 apps sending your content for analysis",
+    "description": "Turns off Office features that send your document content to Microsoft to suggest designs, edits and insights, such as PowerPoint Designer, Editor and Translator.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Office\\16.0\\Common\\Privacy",
+        "name": "UserContentDisabled",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.office-online-content-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Stop Microsoft 365 apps downloading online content",
+    "description": "Office stops searching for and downloading online templates, pictures, icons, 3D models and videos. Only content stored on this PC is offered.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Office\\16.0\\Common\\Privacy",
+        "name": "DownloadContentDisabled",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "privacy.office-connected-off",
+    "module": "protection",
+    "group": "Privacy",
+    "name": "Turn off connected experiences in Microsoft 365 apps",
+    "description": "Turns off almost all of Office's online features, including co-authoring, saving to OneDrive from inside the apps, online content, content analysis and Copilot. Signing in, licensing and Outlook mail sync keep working.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Policies\\Microsoft\\Office\\16.0\\Common\\Privacy",
+        "name": "DisconnectedState",
+        "valueKind": "dWord",
+        "value": 2,
+        "offDelete": true
+      }
+    ]
   }
 ]

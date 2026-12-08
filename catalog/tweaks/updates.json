@@ -240,5 +240,63 @@
         ]
       }
     ]
+  },
+  {
+    "id": "updates.notifications-off",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Hide Windows Update notifications",
+    "description": "Windows Update stops showing notifications, except the warnings before a restart. Check Settings > Windows Update now and then. Pro, Enterprise and Education only.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "os": {
+      "minBuild": 17763
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "name": "SetUpdateNotificationLevel",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "name": "UpdateNotificationLevel",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "updates.metered-downloads",
+    "module": "tweaks",
+    "group": "Windows Update",
+    "name": "Download updates over metered connections",
+    "description": "Windows downloads updates even on connections you have set as metered, such as a phone hotspot. Data charges may apply.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "name": "AllowAutoWindowsUpdateDownloadOverMeteredNetwork",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
   }
 ]

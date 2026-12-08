@@ -22,7 +22,7 @@ item shows up in the app.
 | `performance.json`, `power.json`, `services.json`, `gaming.json`, `network.json`, `maintenance.json` | Performance |
 | `storage.json` | Cleanup · Storage |
 | `apps.json`, `apps-builtin.json`, `features.json` | Applications |
-| `taskbar.json`, `start.json`, `explorer.json`, `context-menu.json`, `system.json`, `notifications.json`, `sound.json`, `updates.json` | Tweaks |
+| `taskbar.json`, `start.json`, `explorer.json`, `context-menu.json`, `system.json`, `notifications.json`, `sound.json`, `updates.json`, `theme.json`, `region.json` | Tweaks |
 
 ## JSON conventions
 

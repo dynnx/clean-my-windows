@@ -28,8 +28,8 @@
     "id": "gaming.game-bar-off",
     "module": "performance",
     "group": "Gaming",
-    "name": "Turn off Xbox Game Bar",
-    "description": "Win+G and the controller's Xbox button no longer open Game Bar.",
+    "name": "Stop the controller's Xbox button opening Game Bar",
+    "description": "Pressing the Xbox button on a game controller no longer opens Game Bar. Win+G still opens it.",
     "risk": "safe",
     "kind": "toggle",
     "needsAdmin": false,
@@ -131,6 +131,236 @@
         "valueKind": "dWord",
         "value": 2,
         "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "gaming.mmcss-games-priority",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Raise the priority of the Games task",
+    "description": "Threads that games register with the Multimedia Class Scheduler as \"Games\" get task priority 6 instead of 2. Only affects games that use that scheduler; most don't.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+        "name": "Priority",
+        "valueKind": "dWord",
+        "value": 6
+      }
+    ]
+  },
+  {
+    "id": "gaming.mmcss-games-high-category",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Put the Games task in the high scheduling category",
+    "description": "Game threads registered with the Multimedia Class Scheduler run just below system-critical work instead of at normal foreground level. Only affects games that use that scheduler; others on the PC can get less time while such a game runs.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+        "name": "Scheduling Category",
+        "valueKind": "string",
+        "value": "High"
+      }
+    ]
+  },
+  {
+    "id": "gaming.windowed-optimizations",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Turn on optimizations for windowed games",
+    "description": "DirectX 10 and 11 games in a window or borderless window use the newer flip presentation model, which lowers latency. Restart a running game for it to apply.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22621
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences';$v='DirectXUserGlobalSettings';$b='HKCU:\\Software\\Spruce\\SavedDirectX';$n='SwapEffectUpgradeEnable';$s='';if(Test-Path $k){$s=[string](Get-ItemProperty $k).$v}else{$null=New-Item -Path $k -Force};$t=[ordered]@{};foreach($p in $s -split ';'){if($p -match '^([^=]+)=(.*)$'){$t[$Matches[1]]=$Matches[2]}};if(!(Test-Path $b)){$null=New-Item -Path $b -Force};$o='';if($t.Contains($n)){$o=$t[$n]};Set-ItemProperty $b -Name $n -Value $o -Type String;$t[$n]='1';Set-ItemProperty $k -Name $v -Value ((($t.Keys|%{\"$_=$($t[$_])\"}) -join ';')+';') -Type String"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences';$v='DirectXUserGlobalSettings';$b='HKCU:\\Software\\Spruce\\SavedDirectX';$n='SwapEffectUpgradeEnable';if(!(Test-Path $k)){exit 0};$s=[string](Get-ItemProperty $k).$v;$t=[ordered]@{};foreach($p in $s -split ';'){if($p -match '^([^=]+)=(.*)$'){$t[$Matches[1]]=$Matches[2]}};$o='';if(Test-Path $b){$o=[string](Get-ItemProperty $b).$n};if($o){$t[$n]=$o}else{$t.Remove($n)};if($t.Count){Set-ItemProperty $k -Name $v -Value ((($t.Keys|%{\"$_=$($t[$_])\"}) -join ';')+';') -Type String}else{Remove-ItemProperty $k -Name $v -ErrorAction Ignore};if(Test-Path $b){Remove-ItemProperty $b -Name $n -ErrorAction Ignore}"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences';if(!(Test-Path $k)){exit 1};try{$s=[string](Get-ItemProperty $k -ErrorAction Stop).DirectXUserGlobalSettings}catch{exit 2};if(\";$s\" -match ';SwapEffectUpgradeEnable=1(;|$)'){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gaming.variable-refresh-rate",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Turn on variable refresh rate for games",
+    "description": "Lets DirectX 11 games that don't support variable refresh rate themselves use it on G-SYNC or FreeSync displays. Does nothing without such a display and driver.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 18362
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences';$v='DirectXUserGlobalSettings';$b='HKCU:\\Software\\Spruce\\SavedDirectX';$n='VRROptimizeEnable';$s='';if(Test-Path $k){$s=[string](Get-ItemProperty $k).$v}else{$null=New-Item -Path $k -Force};$t=[ordered]@{};foreach($p in $s -split ';'){if($p -match '^([^=]+)=(.*)$'){$t[$Matches[1]]=$Matches[2]}};if(!(Test-Path $b)){$null=New-Item -Path $b -Force};$o='';if($t.Contains($n)){$o=$t[$n]};Set-ItemProperty $b -Name $n -Value $o -Type String;$t[$n]='1';Set-ItemProperty $k -Name $v -Value ((($t.Keys|%{\"$_=$($t[$_])\"}) -join ';')+';') -Type String"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences';$v='DirectXUserGlobalSettings';$b='HKCU:\\Software\\Spruce\\SavedDirectX';$n='VRROptimizeEnable';if(!(Test-Path $k)){exit 0};$s=[string](Get-ItemProperty $k).$v;$t=[ordered]@{};foreach($p in $s -split ';'){if($p -match '^([^=]+)=(.*)$'){$t[$Matches[1]]=$Matches[2]}};$o='';if(Test-Path $b){$o=[string](Get-ItemProperty $b).$n};if($o){$t[$n]=$o}else{$t.Remove($n)};if($t.Count){Set-ItemProperty $k -Name $v -Value ((($t.Keys|%{\"$_=$($t[$_])\"}) -join ';')+';') -Type String}else{Remove-ItemProperty $k -Name $v -ErrorAction Ignore};if(Test-Path $b){Remove-ItemProperty $b -Name $n -ErrorAction Ignore}"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences';if(!(Test-Path $k)){exit 1};try{$s=[string](Get-ItemProperty $k -ErrorAction Stop).DirectXUserGlobalSettings}catch{exit 2};if(\";$s\" -match ';VRROptimizeEnable=1(;|$)'){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gaming.auto-hdr",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Turn on Auto HDR",
+    "description": "Supported DirectX 11 and 12 games that only make standard colour are shown in HDR. Needs an HDR display with HDR turned on. For games in a window, also turn on optimizations for windowed games.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "os": {
+      "minBuild": 22000
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences';$v='DirectXUserGlobalSettings';$b='HKCU:\\Software\\Spruce\\SavedDirectX';$n='AutoHDREnable';$s='';if(Test-Path $k){$s=[string](Get-ItemProperty $k).$v}else{$null=New-Item -Path $k -Force};$t=[ordered]@{};foreach($p in $s -split ';'){if($p -match '^([^=]+)=(.*)$'){$t[$Matches[1]]=$Matches[2]}};if(!(Test-Path $b)){$null=New-Item -Path $b -Force};$o='';if($t.Contains($n)){$o=$t[$n]};Set-ItemProperty $b -Name $n -Value $o -Type String;$t[$n]='1';Set-ItemProperty $k -Name $v -Value ((($t.Keys|%{\"$_=$($t[$_])\"}) -join ';')+';') -Type String"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$ErrorActionPreference='Stop';$k='HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences';$v='DirectXUserGlobalSettings';$b='HKCU:\\Software\\Spruce\\SavedDirectX';$n='AutoHDREnable';if(!(Test-Path $k)){exit 0};$s=[string](Get-ItemProperty $k).$v;$t=[ordered]@{};foreach($p in $s -split ';'){if($p -match '^([^=]+)=(.*)$'){$t[$Matches[1]]=$Matches[2]}};$o='';if(Test-Path $b){$o=[string](Get-ItemProperty $b).$n};if($o){$t[$n]=$o}else{$t.Remove($n)};if($t.Count){Set-ItemProperty $k -Name $v -Value ((($t.Keys|%{\"$_=$($t[$_])\"}) -join ';')+';') -Type String}else{Remove-ItemProperty $k -Name $v -ErrorAction Ignore};if(Test-Path $b){Remove-ItemProperty $b -Name $n -ErrorAction Ignore}"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$k='HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences';if(!(Test-Path $k)){exit 1};try{$s=[string](Get-ItemProperty $k -ErrorAction Stop).DirectXUserGlobalSettings}catch{exit 2};if(\";$s\" -match ';AutoHDREnable=1(;|$)'){exit 0};exit 1"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gaming.game-recording-policy-off",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Turn off game recording and broadcasting for all accounts",
+    "description": "Game Bar can't record or broadcast games for anyone on this PC, and the setting is locked. Saves the small cost of background recording.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+        "name": "AllowGameDVR",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "gaming.game-bar-tips-off",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Turn off Game Bar startup tips",
+    "description": "Game Bar no longer shows its tips panel when it opens.",
+    "risk": "safe",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\GameBar",
+        "name": "ShowStartupPanel",
+        "valueKind": "dWord",
+        "value": 0
       }
     ]
   }

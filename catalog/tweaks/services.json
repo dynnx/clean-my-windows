@@ -4,7 +4,7 @@
     "module": "performance",
     "group": "Services",
     "name": "Start rarely used services only when needed",
-    "description": "Sets services such as Fax, Xbox, Hyper-V guest, Maps and Retail Demo to start on demand, and turns off the geolocation service.",
+    "description": "Sets services such as Fax, Xbox, Hyper-V guest, Maps and Retail Demo to start only when something needs them.",
     "risk": "moderate",
     "kind": "toggle",
     "source": {
@@ -542,6 +542,343 @@
         "type": "service",
         "name": "XboxGipSvc",
         "startup": "manual"
+      }
+    ]
+  },
+  {
+    "id": "services.print-spooler-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off printing (Print Spooler)",
+    "description": "Saves a little memory on a PC that never prints. You can't print, use Microsoft Print to PDF or add printers until you turn this off, and it takes effect after a restart.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "Spooler",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.connected-devices-manual",
+    "module": "performance",
+    "group": "Services",
+    "name": "Start the Connected Devices Platform only when needed",
+    "description": "The service behind Phone Link, Nearby sharing and picking up tasks on other devices no longer starts with Windows. Those features may stop working until you turn this off.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "CDPSvc",
+        "startup": "manual"
+      }
+    ]
+  },
+  {
+    "id": "services.wallet-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the Wallet service",
+    "description": "Only the retired Microsoft Wallet app used this service.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "WalletService",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.smart-card-enumeration-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off smart card device detection",
+    "description": "Store apps can no longer find smart card readers. Smart cards used to sign in or in desktop programs keep working through the Smart Card service.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "ScDeviceEnum",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.mobile-hotspot-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the Mobile hotspot service",
+    "description": "This PC can no longer share its internet connection as a Wi-Fi hotspot.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "icssvc",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.sms-router-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the SMS router service",
+    "description": "Text messages stop being passed to apps on PCs with a built-in mobile broadband modem. Has no effect on PCs without one.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "SmsRouter",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.mixed-reality-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the Windows Mixed Reality OpenXR service",
+    "description": "VR headsets that use Windows Mixed Reality stop working with OpenXR games. Other VR headsets use their own software and are not affected.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "MixedRealityOpenXRSvc",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.remote-access-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the Remote Access Connection Manager",
+    "description": "Windows' built-in VPN and dial-up connections stop working. VPN apps that bring their own network driver are not affected.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "RasMan",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.remote-access-auto-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off automatic remote access connections",
+    "description": "Windows no longer dials a VPN or dial-up connection on its own when a program asks for a network name it can only reach that way.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "RasAuto",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.remote-desktop-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off Remote Desktop Services",
+    "description": "Nobody can connect to this PC with Remote Desktop. Connecting from this PC to other computers still works.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "TermService",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.remote-desktop-config-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off Remote Desktop Configuration",
+    "description": "Remote Desktop sessions into this PC can't be set up. Connecting from this PC to other computers still works.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "SessionEnv",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.remote-desktop-redirector-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the Remote Desktop port redirector",
+    "description": "Printers, drives and other devices can't be passed through to Remote Desktop sessions on this PC.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "UmRdpService",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.biometrics-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the Windows Biometric Service",
+    "description": "Windows Hello face and fingerprint sign-in stop working. You sign in with your PIN or password instead.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "WbioSrvc",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.sensor-monitoring-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the Sensor Monitoring Service",
+    "description": "Stops the service that adjusts the PC to its sensors, such as brightness from a light sensor. Offered on desktop PCs only.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "os": {
+      "desktopOnly": true
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "SensrSvc",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.sensor-data-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the Sensor Data Service",
+    "description": "Apps can no longer read data from sensors such as light or motion sensors. Offered on desktop PCs only.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "os": {
+      "desktopOnly": true
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "SensorDataService",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.sensor-service-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the Sensor Service",
+    "description": "Stops sensor management, which also handles screen rotation. Offered on desktop PCs only.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "os": {
+      "desktopOnly": true
+    },
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "SensorService",
+        "startup": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "services.activex-installer-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the ActiveX Installer service",
+    "description": "ActiveX controls can no longer be installed from the internet. Only Internet Explorer mode and a few old business sites use them.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "AxInstSV",
+        "startup": "disabled"
       }
     ]
   }

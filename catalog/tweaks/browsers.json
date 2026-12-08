@@ -355,5 +355,230 @@
         "offDelete": true
       }
     ]
+  },
+  {
+    "id": "browsers.edge-copilot-page-access-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Stop Copilot in Edge reading the pages you visit",
+    "description": "Copilot in the Edge side pane can no longer read the open page, your browsing history or video transcripts, so it can't summarise pages or answer questions about them. Edge ignores it in profiles signed in with a personal Microsoft account.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "CopilotPageContext",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "EdgeEntraCopilotPageContext",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.edge-copilot-history-sharing-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Don't share Edge history with Microsoft 365 Copilot Search",
+    "description": "Edge stops sharing work-related browsing history with Microsoft 365 Copilot Search. Only applies to work accounts with a Microsoft 365 Copilot licence.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "ShareBrowsingHistoryWithCopilotSearchAllowed",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.edge-m365-copilot-button-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Hide the Microsoft 365 Copilot button in Edge",
+    "description": "Removes the Microsoft 365 Copilot Chat button from the Edge toolbar in work and school profiles.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "Microsoft365CopilotChatIconEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.edge-copilot-new-tab-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Keep Copilot out of the Edge new tab page and address bar",
+    "description": "Edge stops showing the Copilot new tab page and Copilot chat suggestions in the address bar. Edge ignores it in profiles signed in with a personal Microsoft account.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "CopilotNewTabPageEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "CopilotAddressBarSuggestionsEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.edge-ai-history-search-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Turn off AI search in Edge history",
+    "description": "Searching your Edge history finds only exact matches instead of using AI to match similar words and phrases. Edge ignores it in profiles signed in with a personal Microsoft account.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "EdgeHistoryAISearchEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.edge-copilot-writing-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Turn off Copilot writing help in Edge",
+    "description": "Edge stops offering Copilot to draft, rewrite or dictate text in text boxes on websites. Edge ignores it in profiles signed in with a personal Microsoft account.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "ComposeInlineEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.edge-local-ai-model-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Stop Edge downloading its on-device AI model",
+    "description": "Edge no longer downloads the AI model it runs on this PC, and deletes the copy it already has, which frees disk space. Edge features and websites that rely on it stop working.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "GenAILocalFoundationalModelSettings",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.edge-site-ai-apis-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Block websites from using Edge's built-in AI",
+    "description": "Websites can no longer use the AI features built into Edge, such as its summarise, write and rewrite functions; those requests return an error. Edge ignores it in profiles signed in with a personal Microsoft account.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "BuiltInAIAPIsEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "browsers.edge-ai-themes-off",
+    "module": "protection",
+    "group": "Browsers",
+    "name": "Turn off AI-generated themes in Edge",
+    "description": "Removes the option to create Edge themes with an AI image generator. Existing themes are kept. Edge ignores it in profiles signed in with a personal Microsoft account.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "AIGenThemesEnabled",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
   }
 ]

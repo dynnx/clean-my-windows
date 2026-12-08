@@ -154,5 +154,156 @@
         "offDelete": true
       }
     ]
+  },
+  {
+    "id": "security.uac-no-dim",
+    "module": "protection",
+    "group": "Security",
+    "name": "Show administrator prompts without dimming the screen",
+    "description": "User Account Control still asks before a program gets administrator rights, but the prompt appears on the normal desktop instead of the dimmed secure desktop.",
+    "risk": "expert",
+    "warning": "Other programs running as you can see and interact with the prompt, so malware has an easier way to click Yes for you.",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+        "name": "PromptOnSecureDesktop",
+        "valueKind": "dWord",
+        "value": 0,
+        "offValue": 1
+      }
+    ]
+  },
+  {
+    "id": "security.developer-mode",
+    "module": "protection",
+    "group": "Security",
+    "name": "Turn on Developer Mode",
+    "description": "Lets you install unsigned app packages from a folder or from Visual Studio, as Settings > For developers does. Only useful if you build Windows apps; remote deployment (Device Portal, SSH) is not switched on.",
+    "risk": "expert",
+    "warning": "Apps can be installed without a Microsoft Store or trusted signature, which removes a check that keeps unwanted software off this PC.",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock",
+        "name": "AllowDevelopmentWithoutDevLicense",
+        "valueKind": "dWord",
+        "value": 1,
+        "offValue": 0
+      }
+    ]
+  },
+  {
+    "id": "security.powershell-scripts",
+    "module": "protection",
+    "group": "Security",
+    "name": "Let PowerShell run scripts for your account",
+    "description": "Sets your account's PowerShell execution policy to RemoteSigned: scripts you write on this PC run, scripts downloaded from the internet must be signed. Policies set by your organisation still win.",
+    "risk": "expert",
+    "warning": "Unsigned scripts that reach this PC without an internet download mark (copied from a USB stick or network share) can run.",
+    "kind": "toggle",
+    "needsAdmin": false,
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hkcu",
+        "path": "Software\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell",
+        "name": "ExecutionPolicy",
+        "valueKind": "string",
+        "value": "RemoteSigned",
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "security.workplace-join-prompt-off",
+    "module": "protection",
+    "group": "Security",
+    "name": "Stop work accounts registering this PC with the organisation",
+    "description": "When you sign in to an app with a work or school account, Windows no longer offers “Allow my organisation to manage my device”, and the PC is not registered with that organisation. That account then signs in to each app on its own instead of once for all apps.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WorkplaceJoin",
+        "name": "BlockAADWorkplaceJoin",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "security.wifi-sense-off",
+    "module": "protection",
+    "group": "Security",
+    "name": "Don't connect to suggested open Wi-Fi hotspots",
+    "description": "Windows no longer connects on its own to open hotspots suggested by Microsoft, to networks shared by your contacts, or to hotspots offering paid services. Networks you join yourself are not affected.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Microsoft\\WcmSvc\\wifinetworkmanager\\config",
+        "name": "AutoConnectAllowedOEM",
+        "valueKind": "dWord",
+        "value": 0,
+        "offDelete": true
+      }
+    ]
+  },
+  {
+    "id": "security.app-recommendations-off",
+    "module": "protection",
+    "group": "Security",
+    "name": "Turn off Store app recommendations when installing apps",
+    "description": "Windows stops checking programs you install against the Microsoft Store to suggest a Store version, and the “Choose where to get apps” setting is fixed to Anywhere, so a stricter choice such as Microsoft Store only is lifted. SmartScreen still checks downloaded programs.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\SmartScreen",
+        "name": "ConfigureAppInstallControlEnabled",
+        "valueKind": "dWord",
+        "value": 1,
+        "offDelete": true
+      },
+      {
+        "type": "registry",
+        "hive": "hklm",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\SmartScreen",
+        "name": "ConfigureAppInstallControl",
+        "valueKind": "string",
+        "value": "Anywhere",
+        "offDelete": true
+      }
+    ]
   }
 ]
