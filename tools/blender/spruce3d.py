@@ -150,15 +150,19 @@ def aim(o, target):
     o.rotation_euler = v.to_track_quat('-Z', 'Y').to_euler()
 
 
-def studio(key=1.0, rim='#9fb6ff', rim_power=900.0, fill='#ffd9f2', target=(0, 0, 0.8), scale=1.0):
+def studio(key=1.0, rim='#9fb6ff', rim_power=900.0, fill='#ffd9f2', target=(0, 0, 0.8), scale=1.0, fill_power=140.0,
+           top_power=260.0):
     """Key top-left (large and soft), fill front-right, cool rim from behind, soft top box."""
     s = scale
     area('key', (-3.6 * s, -3.2 * s, 4.6 * s), target, size=4.2 * s, power=900 * key * s * s, color='#fff6ee')
-    area('fill', (4.4 * s, -3.6 * s, 1.6 * s), target, size=5.0 * s, power=140 * s * s, color=fill, shadow=False)
+    area('fill', (4.4 * s, -3.6 * s, 1.6 * s), target, size=5.0 * s, power=fill_power * s * s, color=fill, shadow=False)
     area('rim', (2.6 * s, 4.2 * s, 2.8 * s), target, size=3.0 * s, power=rim_power * s * s, color=rim, shadow=False)
     area('rim2', (-3.4 * s, 3.4 * s, 2.0 * s), target, size=2.5 * s, power=rim_power * 0.55 * s * s, color='#d7b8ff',
          shadow=False)
-    area('top', (0.4 * s, -0.6 * s, 6.0 * s), target, size=6.0 * s, power=260 * s * s, color='#ffffff')
+    area('top', (0.4 * s, -0.6 * s, 6.0 * s), target, size=6.0 * s, power=top_power * s * s, color='#ffffff')
+    # a narrow strip high behind the subject: the bright edge light along top edges that makes forms read on violet
+    area('edge', (-0.6 * s, 4.6 * s, 4.4 * s), target, size=5.0 * s, size_y=0.8 * s, shape='RECTANGLE',
+         power=rim_power * 0.22 * s * s, color='#fff0fb', shadow=False)
 
 
 def shadow_catcher(z=0.0, size=40):
@@ -525,6 +529,141 @@ def group(name, objs, loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
     e.rotation_euler = tuple(math.radians(a) for a in rot)
     e.scale = (scale, scale, scale)
     return e
+
+
+def _catmull(pts, sub=4):
+    """Smooth an open 2D polyline with Catmull-Rom (keeps the end points)."""
+    if len(pts) < 3 or sub <= 1:
+        return list(pts)
+    out = []
+    P = [pts[0]] + list(pts) + [pts[-1]]
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for k in range(sub):
+            t = k / sub
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2
+                                    + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3) for j in range(2)))
+    out.append(tuple(pts[-1]))
+    return out
+
+
+def lathe(name, profile, loc=(0, 0, 0), rot=(0, 0, 0), mat=None, steps=96, smooth=4, subj=True, scale=(1, 1, 1)):
+    """Surface of revolution around local Z. profile = [(radius, z), ...] from bottom to top; radius 0 at the ends
+    closes the shape. Catmull-Rom smoothing (smooth > 1) rounds every corner of the profile."""
+    prof = _catmull(profile, smooth)
+    bm = bmesh.new()
+    rings = []
+    for k in range(steps):
+        a = 2 * math.pi * k / steps
+        ca, sa = math.cos(a), math.sin(a)
+        rings.append([bm.verts.new((r * ca, r * sa, z)) for r, z in prof])
+    n = len(prof)
+    for k in range(steps):
+        A, B = rings[k], rings[(k + 1) % steps]
+        for i in range(n - 1):
+            bm.faces.new((A[i], B[i], B[i + 1], A[i + 1]))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    o.scale = scale
+    _place(o, loc, rot)
+    return _finish(o, mat, subject=subj)
+
+
+def star4(name, r, loc, rot=(90, 0, 0), mat=None, depth=None, pinch=0.28, subj=True):
+    """A soft four-point twinkle (small accent only)."""
+    pts = []
+    for i in range(32):
+        a = 2 * math.pi * i / 32
+        k = abs(math.cos(2 * a)) ** 3
+        rr = r * (pinch + (1 - pinch) * k)
+        pts.append((rr * math.cos(a), rr * math.sin(a)))
+    return extrude(name, pts, depth or r * 0.3, loc, rot, bevel=(depth or r * 0.3) * 0.45, mat=mat, subj=subj,
+                   smooth_curve=True)
+
+
+def screw(name, r, loc, rot=(0, 0, 0), mat=None, slot_mat=None, subj=True):
+    """A domed screw head with a cross slot (local +Z = face)."""
+    head = lathe(name, [(0, 0), (r, 0), (r, r * 0.25), (r * 0.8, r * 0.5), (0, r * 0.58)], (0, 0, 0), mat=mat,
+                 steps=32, smooth=3, subj=subj)
+    parts = [head]
+    sm = slot_mat or mat
+    for i, a in enumerate((45, 135)):
+        parts.append(rbox(f'{name}_sl{i}', (r * 1.3, r * 0.22, r * 0.2), (0, 0, r * 0.52), rot=(0, 0, a), r=r * 0.08,
+                          mat=sm, seg=3, subj=subj))
+    return group(name + '_g', parts, loc, rot)
+
+
+def outline_offset(pts, d):
+    """Offset a closed polygon (counter-clockwise or clockwise) by d along the averaged vertex normals."""
+    n = len(pts)
+    area = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
+    sgn = 1 if area > 0 else -1
+    out = []
+    for i in range(n):
+        p0, p1, p2 = pts[i - 1], pts[i], pts[(i + 1) % n]
+        e1 = Vector((p1[0] - p0[0], p1[1] - p0[1]))
+        e2 = Vector((p2[0] - p1[0], p2[1] - p1[1]))
+        n1 = Vector((e1.y, -e1.x)) * sgn
+        n2 = Vector((e2.y, -e2.x)) * sgn
+        if n1.length:
+            n1.normalize()
+        if n2.length:
+            n2.normalize()
+        nv = (n1 + n2)
+        if nv.length < 1e-6:
+            nv = n1
+        nv.normalize()
+        out.append((p1[0] + nv.x * d, p1[1] + nv.y * d))
+    return out
+
+
+def seam(name, pts2d, z, r, mat, dash=0.07, gap=0.05, subj=True):
+    """Stitches: short rounded dashes along a closed 2D outline at height z (in the outline's own plane)."""
+    L = [0.0]
+    P = list(pts2d) + [pts2d[0]]
+    for i in range(1, len(P)):
+        L.append(L[-1] + math.dist(P[i], P[i - 1]))
+    total = L[-1]
+    bm = bmesh.new()
+    d = 0.0
+    j = 0
+
+    def at(dd):
+        nonlocal j
+        j = 0
+        while j < len(L) - 2 and L[j + 1] < dd:
+            j += 1
+        t = (dd - L[j]) / max(L[j + 1] - L[j], 1e-6)
+        return (P[j][0] + (P[j + 1][0] - P[j][0]) * t, P[j][1] + (P[j + 1][1] - P[j][1]) * t)
+
+    while d + dash < total:
+        a, b = Vector(at(d)), Vector(at(d + dash))
+        mid = (a + b) / 2
+        v = b - a
+        res = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=1.0)
+        m = (Matrix.Translation((mid.x, mid.y, z)) @ Matrix.Rotation(math.atan2(v.y, v.x), 4, 'Z')
+             @ Matrix.Diagonal((max(v.length / 2, r), r, r * 0.6, 1)))
+        bmesh.ops.transform(bm, matrix=m, verts=res['verts'])
+        d += dash + gap
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return _finish(o, mat, subject=subj)
+
+
+def subsurf(o, levels=2):
+    m = o.modifiers.new('subd', 'SUBSURF')
+    m.levels = levels
+    m.render_levels = levels
+    return o
 
 
 # --------------------------------------------------------------------------------------------------------------------
