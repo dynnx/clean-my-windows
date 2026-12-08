@@ -13,12 +13,12 @@ using Windows.UI;
 namespace Spruce.App.Tour;
 
 /// <summary>
-/// The screenshot tour (<c>Spruce.exe --tour &lt;outDir&gt; [--holiday on|off]</c>, docs/APP.md). Runs on demo data
+/// The screenshot tour (<c>CleanMyWindows.exe --tour &lt;outDir&gt; [--holiday on|off]</c>, docs/APP.md). Runs on demo data
 /// with in-memory settings (App.SettingsStoreFor), drives the real view-models through every module in sidebar order
 /// and saves <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c> for each state in <see cref="TourPlan"/>, then the
 /// shell shots (Recommendations), each Settings section, each onboarding page and the tray flyout. Waits are on view-model state (with timeouts); short
 /// fixed pauses only let slide-ins and art loads finish before a capture. Exits with 0 when every required shot was
-/// saved, 1 when a step failed (details in %LocalAppData%\Spruce\logs\app.log and &lt;outDir&gt;\tour.txt), 3 when
+/// saved, 1 when a step failed (details in %LocalAppData%\Clean My Windows\logs\app.log and &lt;outDir&gt;\tour.txt), 3 when
 /// the whole tour overran.
 /// </summary>
 internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHost? tray, string outDir)

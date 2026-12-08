@@ -76,6 +76,12 @@ prefilled GitHub issue after consent; no crash service), the helper's rolling lo
 catalog hash in the hello, and updates in Settings › About plus a daily check. Localisation and the rename are not
 part of that work.
 
+Localisation (2026-12-07): built and unit-tested on the Mac. `ILocalizer` in Presentation, with CLDR plurals and an
+embedded English copy of the App's Strings.resw. Every view-model string is now a key, and numbers and dates use the
+user's culture. Settings › General › Language sets PrimaryLanguageOverride. The catalogue overlay loader is built
+(`catalog/i18n/<lang>.json`) but not wired in. Spruce.Client and demo text are still English. See docs/APP.md
+§Localisation.
+
 ## Phase 4: shipping
 
 *Built 2026-12-07 on the free path (owner: no paid signing): see docs/RELEASE.md. Self-signed certificate with the

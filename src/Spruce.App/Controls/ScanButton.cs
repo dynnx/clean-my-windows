@@ -46,6 +46,7 @@ public sealed partial class ScanButton : UserControl
     private readonly TextBlock _sub = new() { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(0.78), HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed };
     private readonly Grid _capHost = new() { Width = Core, Height = Core, IsHitTestVisible = false };
     private Brush _rimBrush = Ui.White(0.8);
+    private ModulePalette? _palette;
     private bool _busy;
     private bool _landing;
     private double _progress;
@@ -80,7 +81,7 @@ public sealed partial class ScanButton : UserControl
         _button.BorderThickness = new Thickness(0);
         Ui.Style(_button, Ui.Transparent, Ui.Transparent, Ui.Transparent, Ui.White(1), Ui.Transparent);
         _button.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Motion.Squash(_face, Core / 2, Core / 2)), true);
-        _button.PointerEntered += (_, _) => _body.Stroke = Ui.White(1);
+        _button.PointerEntered += (_, _) => _body.Stroke = HighContrast.IsOn ? HighContrast.Highlight : Ui.White(1);
         _button.PointerExited += (_, _) => _body.Stroke = _rimBrush;
         root.Children.Add(_button);
 
@@ -89,7 +90,10 @@ public sealed partial class ScanButton : UserControl
         Loaded += (_, _) => UpdateRing();
         SetPalette(ModuleCatalog.Get(Spruce.Presentation.Models.ModuleId.Smart).Normal);
         SetProgress(0);
-        Label = "Scan";
+        Label = Loc.T("Scan");
+        EventHandler onContrast = (_, _) => { if (_palette is { } p) SetPalette(p); };
+        Loaded += (_, _) => { HighContrast.Changed -= onContrast; HighContrast.Changed += onContrast; };
+        Unloaded += (_, _) => HighContrast.Changed -= onContrast;
     }
 
     /// <summary>The element the holiday snow cap sits on (top edge of the circle).</summary>
@@ -149,6 +153,24 @@ public sealed partial class ScanButton : UserControl
     /// Button2 0–20%, the mix 50%, Button1 84%), a 1.5 px rim of Tile1 lifted 30% toward white, and the light around it.</summary>
     public void SetPalette(ModulePalette palette)
     {
+        _palette = palette;
+        if (HighContrast.IsOn)
+        {
+            // Solid system colours, no gradients and no light around it: a button face with a text-coloured rim.
+            _body.Fill = HighContrast.ButtonFace;
+            _rimBrush = HighContrast.ButtonText;
+            _body.Stroke = _rimBrush;
+            _label.Foreground = HighContrast.ButtonText;
+            _sub.Foreground = HighContrast.ButtonText;
+            _arc.Stroke = HighContrast.Highlight;
+            _track.Stroke = HighContrast.ButtonText;
+            _light.Children.Clear();
+            return;
+        }
+        _label.Foreground = Ui.White(1);
+        _sub.Foreground = Ui.White(0.78);
+        _arc.Stroke = Ui.White(0.98);
+        _track.Stroke = Ui.White(0.14);
         Color b1 = Ui.Hex(palette.Button1), b2 = Ui.Hex(palette.Button2);
         _body.Fill = new RadialGradientBrush
         {

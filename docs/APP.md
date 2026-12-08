@@ -55,7 +55,7 @@ Tray/                  TrayHost (notification-area icon + menu), TrayFlyout (liv
 Diagnostics/           CrashHandler + CrashWindow (the three exception sources, the "hit a problem" window),
                        DiagnosticsExporter (Settings › About › Export diagnostics), AppInfo (version, Windows build)
 Tour/                  TourRunner (the --tour screenshot walk), TourCapture (RenderTargetBitmap + Win2D layers → PNG)
-Strings/en-US/         Strings.resw (every visible string); check-strings.py
+Strings/en-US/         Strings.resw (every visible string, the App's and the view-models'); check-strings.py
 Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, holiday); tools/render-art.sh --brand rebuilds them
 ```
 
@@ -205,6 +205,45 @@ start with a desktop screenshot (`shots/demo-start.png`), then the screenshot to
 `shots/normal`, `--holiday on` into `shots/holiday`, 4 minutes each; the job fails on a non-zero exit or fewer
 than 46 PNGs). `shots/` is uploaded as `Spruce-screenshots`, the publish folder as `Spruce-win-x64`.
 
+## Localisation
+
+One string file for everything: `src/Spruce.App/Strings/en-US/Strings.resw`.
+
+- **App code** reads it with `Loc.T("Key")` / `Loc.F("Key", args)` (MRT Core, falling back to the copy next to the exe).
+- **View-models** (`Spruce.Presentation`) read it through `ILocalizer`, usually as `L.T("Key")`, `L.T("Key", args)` and
+  `L.Plural("Key", count, args)` (`Infrastructure/Localization.cs`).
+  - The App sets `L.Current = new AppLocalizer()` at start-up (the same MRT Core lookup as `Loc`).
+  - Tests and anything else get `ResourceLocalizer.English`: the same .resw, embedded into Spruce.Presentation at
+    build time, so the two can't drift apart.
+- **Plurals** use CLDR categories:
+  - `L.Plural("Items", n)` reads `Items_one` / `Items_other` (and `Items_zero`, `_two`, `_few`, `_many` where a language
+    has them; a missing form falls back to `_other`);
+  - `{0}` is the count, formatted for the culture;
+  - `PluralRules` holds the rules (English, French, Slavic, Arabic, East Asian; others use the English rule).
+- **Numbers, sizes, dates and times** (`Format.Num`, `Bytes`, `Percent`, `Ago`, `Day`, `LongDay`, `Hour`) follow
+  `CultureInfo.CurrentCulture` (the user's regional format); words come from the localizer. `Format.Plural(n, "word")` is
+  English-only and kept for the text Spruce.Client and the demo services build. The test projects pin en-US.
+- **Language** (Settings › General): System default or English, saved as `AppSettings.Language`. At the next start
+  `AppLanguage.Apply` sets the Windows App SDK `PrimaryLanguageOverride` and the UI culture before any string is read.
+
+### Adding a language
+
+1. Copy `Strings/en-US/Strings.resw` to `Strings/<lang>/Strings.resw` and translate the values. Keep the keys and the
+   `{n}` placeholders, add the plural forms the language needs (`_few`, `_many`…), and add its rule to `PluralRules`
+   if it counts differently from English.
+2. Include the new file in `Spruce.App.csproj` as PRIResource and Content (like en-US). Also make `Loc`'s fallback read
+   `Strings\<lang>\` when the UI language matches.
+3. Add the tag to `SettingsViewModel.Languages` and give it a label in `LanguageLabel`.
+4. Catalogue text (`catalog/**/*.json` names and descriptions) stays English in the catalogue. A translation adds
+   `catalog/i18n/<lang>.json`, keyed by entry id: `{ "<id>": { "name": "…", "description": "…" } }`.
+   - Missing entries and fields keep the English text.
+   - `CatalogOverlay.Load(catalogDir, culture)` (Spruce.Presentation) reads it, trying `pt-BR.json` and then `pt.json`.
+   - Not wired in yet: the catalogue mapping in Spruce.Client asks `overlay.Name(id, english)` /
+     `overlay.Description(id, english)` when it builds the view-model records.
+
+Still English: text that Spruce.Client and `Presentation/Demo` build (scan result titles and cards, done stats, history
+titles, service error sentences), the catalogue, and the helper's reasons.
+
 ## Check on the Mac
 
 The C# compiles on macOS; only the Windows tools (`mt.exe` for the manifest merge, `makepri.exe` for the PRI)
@@ -212,7 +251,7 @@ cannot run. Turn those two steps off:
 
 ```sh
 dotnet build src/Spruce.App -p:Platform=x64 -r win-x64 -p:WindowsAppSDKSelfContained=false -p:AppxGeneratePriEnabled=false
-python3 src/Spruce.App/Strings/check-strings.py      # every Loc key has a string
+python3 src/Spruce.App/Strings/check-strings.py      # every Loc / L key (and plural form) has a string
 dotnet build src/Spruce.slnx                          # the Mac solution still builds
 ```
 

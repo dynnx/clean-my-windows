@@ -115,12 +115,16 @@ public sealed partial class App : Application, IXamlMetadataProvider
     private async Task StartAsync()
     {
         var options = new ClientOptions();
+        var launch = Options;
+        // Language first (Settings › General › Language), then the view-models' strings: before any text is read.
+        var settingsStore = SettingsStoreFor(launch, options);
+        AppLanguage.Apply(settingsStore.Load().Language);
+        L.Current = new AppLocalizer();
         // View-model failures are shown as plain sentences; the exception itself goes to the log (POLISH_PLAN 1.9).
         UserMessages.Log = CrashLog.Write;
         CrashLog.Info("start", $"Clean My Windows {AppInfo.Version} on Windows {AppInfo.WindowsVersion} ({AppInfo.Architecture}), args: {string.Join(' ', _args)}");
         var media = new MediaSoundService(Path.Combine(AppContext.BaseDirectory, "assets", "sounds"));
         // Quiet during Windows' first-run quiet time, presentation mode or a full-screen app or game (not Focus: see QuietCheck).
-        var launch = Options;
         media.IsQuiet = launch.IsTour ? () => true : () => Quiet.IsQuiet;
         Media = media;
         Sound = media;
@@ -152,7 +156,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
         var sc = new ServiceCollection();
         sc.AddSingleton<ISoundService>(media);
-        sc.AddSingleton(SettingsStoreFor(launch, options));
+        sc.AddSingleton(settingsStore);
         sc.AddSingleton<IClock, SystemClock>();
         // Updates whatever the mode (example data included): Settings › About and the daily check.
         sc.TryAddSingleton<IUpdateService>(_ => GitHubUpdateService.Create(options));

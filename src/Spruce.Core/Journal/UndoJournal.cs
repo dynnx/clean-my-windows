@@ -9,7 +9,7 @@ namespace Spruce.Core.Journal;
 
 /// <summary>
 /// Append-only journal of tweak runs. One JSON-lines file per run ("run-&lt;id&gt;.jsonl") in the journal folder
-/// (%ProgramData%\Spruce\journal on Windows). Lines are only ever added: each record is appended to the end of its run
+/// (%ProgramData%\Clean My Windows\journal on Windows). Lines are only ever added: each record is appended to the end of its run
 /// file and written through to the disk (FileOptions.WriteThrough, then Flush(true)) before the call returns, so a step's
 /// prior state is on the disk before the step is applied. A crash part-way through a write can leave a torn last line;
 /// reading skips it, and the next record written to that file starts on a new line so it is never glued to the torn one.
@@ -218,8 +218,8 @@ public sealed class UndoJournal
     }
 
     /// <summary>
-    /// The prior state Spruce recorded the last time it turned this step ON, skipping records whose prior was
-    /// already the ON state (re-applying). Null when Spruce never changed it.
+    /// The prior state Clean My Windows recorded the last time it turned this step ON, skipping records whose prior was
+    /// already the ON state (re-applying). Null when Clean My Windows never changed it.
     /// A failed step still counts when it is not a command: a service step can change the startup type and then fail
     /// to stop the service, and its prior is the only record of what the startup type was.
     /// Per-user (HKCU) priors only count for the same account (<paramref name="ownerSid"/>): one user's settings are
@@ -256,7 +256,7 @@ public sealed class UndoJournal
     }
 
     /// <summary>
-    /// Whether another tweak Spruce turned ON (and that is still on: its newest record for this target is an ON that
+    /// Whether another tweak Clean My Windows turned ON (and that is still on: its newest record for this target is an ON that
     /// wasn't undone) changed the same thing <paramref name="target"/> describes (the same registry value or key,
     /// service, task or Store app). Turning this tweak off then leaves it alone: privacy.copilot and privacy.windows-ai
     /// both set TurnOffWindowsCopilot, and turning one off must not switch Copilot back on under the other.
@@ -278,8 +278,8 @@ public sealed class UndoJournal
         return null;
     }
 
-    /// <summary>Whether a Spruce run (any tweak, not undone) really changed the target <paramref name="target"/> describes:
-    /// an ON whose after-state differs from its prior. A value that was already there when Spruce "applied" it (set by
+    /// <summary>Whether a Clean My Windows run (any tweak, not undone) really changed the target <paramref name="target"/> describes:
+    /// an ON whose after-state differs from its prior. A value that was already there when Clean My Windows "applied" it (set by
     /// Group Policy or Intune) doesn't count, so turning a policy off never deletes what the organisation set.</summary>
     public bool SpruceChanged(StepState target, string? ownerSid = null)
     {

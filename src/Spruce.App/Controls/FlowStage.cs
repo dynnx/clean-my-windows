@@ -57,18 +57,29 @@ public sealed partial class FlowStage : Grid
         PointerExited += (_, _) => Tilt.Rest();
         PointerCanceled += (_, _) => Tilt.Rest();
         PointerPressed += OnPointerPressed;
+        EventHandler onContrast = (_, _) => SetGlow(_glowColor);
+        Loaded += (_, _) => { HighContrast.Changed -= onContrast; HighContrast.Changed += onContrast; };
+        Unloaded += (_, _) => HighContrast.Changed -= onContrast;
     }
 
-    /// <summary>The soft light behind the art in the module's glow colour (mockup .glow: 42% → 14% at 55% → 0).</summary>
-    public void SetGlow(global::Windows.UI.Color color) => Glow.Fill = new RadialGradientBrush
+    /// <summary>The soft light behind the art in the module's glow colour (mockup .glow: 42% → 14% at 55% → 0). In high
+    /// contrast it is the solid system window colour instead (no gradient: it disappears into the backdrop), and it
+    /// follows high contrast being turned on or off.</summary>
+    public void SetGlow(global::Windows.UI.Color color)
     {
-        GradientStops =
+        _glowColor = color;
+        Glow.Fill = HighContrast.IsOn ? HighContrast.Window : new RadialGradientBrush
         {
-            new GradientStop { Color = Ui.WithAlpha(color, 0.42), Offset = 0 },
-            new GradientStop { Color = Ui.WithAlpha(color, 0.14), Offset = 0.55 },
-            new GradientStop { Color = Ui.WithAlpha(color, 0), Offset = 1 },
-        },
-    };
+            GradientStops =
+            {
+                new GradientStop { Color = Ui.WithAlpha(color, 0.42), Offset = 0 },
+                new GradientStop { Color = Ui.WithAlpha(color, 0.14), Offset = 0.55 },
+                new GradientStop { Color = Ui.WithAlpha(color, 0), Offset = 1 },
+            },
+        };
+    }
+
+    private global::Windows.UI.Color _glowColor = Microsoft.UI.Colors.White;
 
     public FlowLayout Layout { get; } = new();
     public Ellipse Glow { get; } = new() { Width = 620, Height = 520, IsHitTestVisible = false };

@@ -242,6 +242,12 @@ public sealed partial class SettingsSheet : UserControl
         var setStartup = Ui.TwoWay(startup, v => _vm.StartWithWindows = v);
         _binder.On(_vm, nameof(SettingsViewModel.StartWithWindows), () => setStartup(_vm.StartWithWindows));
 
+        // Language: System default or one with strings; MRT Core and the view-models pick it up at the next start.
+        var language = new Segmented();
+        language.SetItems(_vm.Languages.Select(code => (code.Length == 0 ? "system" : code, SettingsViewModel.LanguageLabel(code))));
+        language.SelectionChanged += (_, key) => _vm.Language = key == "system" ? "" : key;
+        _binder.On(_vm, nameof(SettingsViewModel.Language), () => language.Select(_vm.Language.Length == 0 ? "system" : _vm.Language));
+
         var welcome = Ui.Pill(Loc.T("ShowWelcome"), PillKind.Secondary);
         welcome.Click += (_, _) =>
         {
@@ -253,6 +259,7 @@ public sealed partial class SettingsSheet : UserControl
             SettingRow(Loc.T("ExpertMode"), Loc.T("ExpertModeDetail"), expert),
             SettingRow(Loc.T("StartWithWindows"), Loc.T("StartWithWindowsDetail"), startup),
             SettingRow(Loc.T("CloseWindowTitle"), Loc.T("CloseWindowDetail"), close, stacked: true),
+            SettingRow(Loc.T("LanguageTitle"), Loc.T("LanguageDetail"), language, stacked: true),
             SettingRow(Loc.T("WelcomeTitle"), Loc.T("WelcomeDetail"), welcome)));
 
         if (_shell.HelperNotice.IsExampleData)
