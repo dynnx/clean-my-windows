@@ -111,9 +111,14 @@ public sealed class Phase5LensAndDuplicatesTests
 
         var started = 0;
         var cancelled = 0;
+        // Item 0 waits until item 1 is running, so stopping after the first result always has work in flight to cancel
+        // (on a slow runner item 1 could otherwise not have started yet).
+        using var secondRunning = new ManualResetEventSlim();
         var first = OrderedParallel.Map(Enumerable.Range(0, 50).ToList(), (i, ct) =>
         {
             Interlocked.Increment(ref started);
+            if (i == 0) secondRunning.Wait(TimeSpan.FromSeconds(5));
+            if (i == 1) secondRunning.Set();
             if (i > 0)
                 try { Task.Delay(5000, ct).Wait(); }
                 catch (AggregateException) { Interlocked.Increment(ref cancelled); }

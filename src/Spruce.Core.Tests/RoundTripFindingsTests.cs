@@ -84,4 +84,23 @@ public sealed class RoundTripFindingsTests : IDisposable
         Assert.False(_sys.Registry.KeyExists(RegHive.HKLM, ra));
         Assert.True(_sys.Registry.KeyExists(RegHive.HKLM, @"SYSTEM\CurrentControlSet\Control"));
     }
+
+    [Fact]
+    public async Task Turning_off_a_feature_Windows_enabled_is_set_outside_even_when_some_parts_are_missing()
+    {
+        // features.hyper-v on a runner: one part enabled by Windows, one not on this edition.
+        var t = Feature("features.hyper-v", "Microsoft-Hyper-V", "Microsoft-Hyper-V-Management-Clients");
+        _sys.Processes.Handler = (_, a) => (a[0], a[1]) switch
+        {
+            ("detect", "Microsoft-Hyper-V") => new ProcessResult(0, "", ""),
+            ("detect", _) => new ProcessResult(3, "", ""),
+            _ => new ProcessResult(0, "", ""),
+        };
+
+        Assert.Equal(TweakState.On, await _engine.DetectAsync(t));
+        var r = await _engine.ApplyAsync([new(t, false)]);
+
+        Assert.Equal(ChangeStatus.SetOutside, r.Changes[0].Status);
+        Assert.DoesNotContain(_sys.Processes.Calls, c => c.Args[0] == "disable");
+    }
 }

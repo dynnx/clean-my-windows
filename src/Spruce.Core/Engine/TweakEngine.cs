@@ -380,7 +380,9 @@ public sealed class TweakEngine
 
         if (stopped) failures.Add(new StepFailure(-1, "", "Stopped"));
         var status = failures.Count == 0 ? ChangeStatus.Applied
-            : succeeded == 0 && !changedSomething && failures.All(f => f.SetOutside) ? ChangeStatus.SetOutside
+            // Nothing changed and every refusal is "set outside": the steps that "succeeded" only found nothing to do
+            // (a part this PC doesn't have, a value already as asked), so the change as a whole was set outside.
+            : !changedSomething && !stopped && failures.All(f => f.SetOutside) ? ChangeStatus.SetOutside
             : succeeded == 0 && !changedSomething ? ChangeStatus.Failed
             : ChangeStatus.PartiallyApplied;
         // A change stopped after some steps ran still needs its restart (a telemetry change cut short after the policy
