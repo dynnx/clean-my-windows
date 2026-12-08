@@ -994,4 +994,11 @@
   <data name="DemoLeftoversRemoved_one" xml:space="preserve"><value>{0} leftover removed</value></data>
   <data name="DemoLeftoversRemoved_other" xml:space="preserve"><value>{0} leftovers removed</value></data>
   <data name="ScanUnitTasks" xml:space="preserve"><value>tasks</value></data>
+  <data name="LensDriveWindows" xml:space="preserve"><value>Windows</value></data>
+  <data name="LensDriveLocalDisk" xml:space="preserve"><value>Local Disk</value></data>
+  <data name="LensDriveName" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="LensNotMappable" xml:space="preserve"><value>That isn't a folder Clean My Windows can map.</value></data>
+  <data name="LensReadingFileTable" xml:space="preserve"><value>Reading the drive's file table</value></data>
+  <data name="LensGroupReason" xml:space="preserve"><value>It is a group of items, not one.</value></data>
+  <data name="LensNothingToRemove" xml:space="preserve"><value>Nothing to remove.</value></data>
 </root>

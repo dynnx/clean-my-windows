@@ -221,8 +221,9 @@ One string file for everything: `src/Spruce.App/Strings/en-US/Strings.resw`.
   - `{0}` is the count, formatted for the culture;
   - `PluralRules` holds the rules (English, French, Slavic, Arabic, East Asian; others use the English rule).
 - **Numbers, sizes, dates and times** (`Format.Num`, `Bytes`, `Percent`, `Ago`, `Day`, `LongDay`, `Hour`) follow
-  `CultureInfo.CurrentCulture` (the user's regional format); words come from the localizer. `Format.Plural(n, "word")` is
-  English-only and kept for the text Spruce.Client and the demo services build. The test projects pin en-US.
+  `CultureInfo.CurrentCulture` (the user's regional format); words come from the localizer. The test projects pin en-US.
+- **Spruce.Client** and the demo services use the same `L` and keys (scan results, run summaries, history titles,
+  errors). History titles are worded when the change is made and stored that way, so older entries keep their language.
 - **Language** (Settings › General): System default or English, saved as `AppSettings.Language`. At the next start
   `AppLanguage.Apply` sets the Windows App SDK `PrimaryLanguageOverride` and the UI culture before any string is read.
 

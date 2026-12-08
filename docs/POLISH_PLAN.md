@@ -79,8 +79,16 @@ part of that work.
 Localisation (2026-12-07): built and unit-tested on the Mac. `ILocalizer` in Presentation, with CLDR plurals and an
 embedded English copy of the App's Strings.resw. Every view-model string is now a key, and numbers and dates use the
 user's culture. Settings › General › Language sets PrimaryLanguageOverride. The catalogue overlay loader is built
-(`catalog/i18n/<lang>.json`) but not wired in. Spruce.Client and demo text are still English. See docs/APP.md
-§Localisation.
+(`catalog/i18n/<lang>.json`) but not wired in. See docs/APP.md §Localisation.
+Spruce.Client and the demo text (2026-12-07): every user-facing sentence in Spruce.Client is now a key read through
+`L` (389 keys): scan results and cards, review categories, progress tickers, run summaries and done-screen stats,
+history titles and details, error and status sentences, maintenance tasks and presets, startup locations, leftover
+kinds, file kinds, the Install catalogue's categories and descriptions, update-check and verification messages, and
+the demo-mode notices. Counts use plural keys (the English-only `Format.Plural` is gone). The demo services' UI chrome
+uses the same keys; demo sample data stays English. LocalizationTests checks the keys of both projects. Still English,
+on purpose: log lines and exceptions never shown to users, ids, file names and registry paths, the helper's own
+messages (it runs as SYSTEM and words them itself), sentences from Spruce.Core (guard refusals such as "a protected
+folder") and the English verb-stripping of catalogue names (`Mapping.StripVerb`).
 
 ## Phase 4: shipping
 

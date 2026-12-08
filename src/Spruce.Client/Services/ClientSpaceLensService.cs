@@ -27,13 +27,13 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
     {
         var root = WinPath.Normalize(d.Name.EndsWith(':') ? d.Name + @"\" : d.Name) ?? d.Name;
         var letter = root.TrimEnd('\\');
-        var label = string.IsNullOrWhiteSpace(d.Label) ? (d.IsSystem ? "Windows" : "Local Disk") : d.Label;
-        return new M.DriveSummary(root, $"{label} ({letter})", d.TotalBytes, d.FreeBytes);
+        var label = string.IsNullOrWhiteSpace(d.Label) ? (d.IsSystem ? L.T("LensDriveWindows") : L.T("LensDriveLocalDisk")) : d.Label;
+        return new M.DriveSummary(root, L.T("LensDriveName", label, letter), d.TotalBytes, d.FreeBytes);
     }
 
     public async Task<M.SpaceNode> ScanAsync(string root, IProgress<M.ScanProgress>? progress, CancellationToken ct)
     {
-        var norm = WinPath.Normalize(rt.System.Core.Files.ExpandEnvironment(root)) ?? throw new InvalidOperationException("That isn't a folder Clean My Windows can map.");
+        var norm = WinPath.Normalize(rt.System.Core.Files.ExpandEnvironment(root)) ?? throw new InvalidOperationException(L.T("LensNotMappable"));
         if (await FromFileTableAsync(norm, progress, ct).ConfigureAwait(false) is { } fast)
         {
             progress?.Report(new M.ScanProgress(1, ""));
@@ -54,7 +54,7 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
             var hello = await rt.Helper.HelloAsync(ct).ConfigureAwait(false);
             if (!hello.Capabilities.Contains("lensVolume")) return null;
             var ticker = progress is null ? null : new Spruce.Core.SmartCare.SyncProgress<ProgressMessage>(p =>
-                progress.Report(new M.ScanProgress(Math.Clamp(p.Fraction ?? 0, 0, 0.99), "Reading the drive's file table")));
+                progress.Report(new M.ScanProgress(Math.Clamp(p.Fraction ?? 0, 0, 0.99), L.T("LensReadingFileTable"))));
             var result = await rt.Helper.CallAsync((c, t) => c.LensVolumeAsync(norm[..1], ticker, t), ct).ConfigureAwait(false);
             return LensTreeCodec.Decode(result.Tree, norm);
         }
@@ -99,7 +99,7 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
             n.Children.OrderByDescending(c => c.SizeBytes).Select(c => ToSpaceNode(c, listed, guard)).ToList(), why);
     }
 
-    private const string GroupReason = "It is a group of items, not one.";
+    private static string GroupReason => L.T("LensGroupReason");
 
     public Task<long> RemoveAsync(IReadOnlyCollection<string> paths, CancellationToken ct) => Task.Run(() =>
     {
@@ -109,12 +109,12 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
         foreach (var p in paths)
         {
             var n = WinPath.Normalize(p);
-            var why = p.Contains('*') || p.Contains('?') ? GroupReason : n is null ? "It isn't a plain path." : guard.Refusal(n);
+            var why = p.Contains('*') || p.Contains('?') ? GroupReason : n is null ? L.T("RefusalNotPlainPath") : guard.Refusal(n);
             if (why is not null) { refused.Add(why); continue; }
             ids.Add(ListedPaths.Prefix + n);
         }
         if (ids.Count == 0)
-            throw new InvalidOperationException(refused.Count > 0 ? $"Clean My Windows won't remove that. {refused[0]}" : "Nothing to remove.");
+            throw new InvalidOperationException(refused.Count > 0 ? L.T("RefusalWontRemove", refused[0]) : L.T("LensNothingToRemove"));
         return ClientClutterService.Recycle(rt, rt.LensListed, ids, ct).Bytes;
     }, ct);
 
