@@ -11,7 +11,7 @@ using Spruce.Presentation.ViewModels;
 namespace Spruce.App.Pages;
 
 /// <summary>Applications: the flow, plus Uninstaller, Updater, Built-in apps, Install and Windows features (mockup 22–28).</summary>
-public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsViewModel vm, SheetHost sheets) : ModulePage(shell, vm, sheets)
+public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
     /// <summary>Result cards open the matching tool (card key = tab key).</summary>
     protected override FlowOptions FlowOptions() => new() { ArtKey = vm.Descriptor.ArtKey, OnReview = key => vm.OpenToolCommand.Execute(key) };
@@ -64,7 +64,7 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
                 SetLines((StackPanel)g.Children[1], app.Name, $"{app.Publisher} · {app.Version}");
                 ((TextBlock)g.Children[2]).Text = Format.Bytes(app.SizeBytes);
                 AutomationProperties.SetName(b, app.Name);
-                RoutedEventHandler click = (_, _) => { u.SelectedApp = app; App.PlaySelect(); };
+                RoutedEventHandler click = (_, _) => { u.SelectedApp = app; ShellUi.PlaySound(SoundEvent.Select); };
                 binder.Hook(() => b.Click += click, () => b.Click -= click);
                 binder.On(u, nameof(UninstallerViewModel.SelectedApp), () =>
                 {
@@ -83,7 +83,7 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
             {
                 var g = RowSurface(Ui.Auto, Ui.Star(), Ui.Auto);
                 g.MinHeight = 44;
-                g.Children.Add(new RoundCheck().At(0, 0));
+                g.Children.Add(new RoundCheck(ShellUi).At(0, 0));
                 g.Children.Add(TwoLines().At(0, 1));
                 g.Children.Add(Ui.Text("", 12.5, 0.8).At(0, 2));
                 return g;
@@ -153,7 +153,7 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
             () =>
             {
                 var g = RowSurface(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
-                g.Children.Add(new RoundCheck().At(0, 0));
+                g.Children.Add(new RoundCheck(ShellUi).At(0, 0));
                 g.Children.Add(new Border().At(0, 1));
                 g.Children.Add(TwoLines().At(0, 2));
                 var right = new StackPanel { Spacing = 4, Width = 140, VerticalAlignment = VerticalAlignment.Center };
@@ -200,7 +200,7 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
             () =>
             {
                 var g = RowSurface(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto, Ui.Auto);
-                g.Children.Add(new RoundCheck().At(0, 0));
+                g.Children.Add(new RoundCheck(ShellUi).At(0, 0));
                 g.Children.Add(new Border().At(0, 1));
                 g.Children.Add(TwoLines().At(0, 2));
                 g.Children.Add(Ui.Badge(Loc.T("Suggested"), "safe").At(0, 3));
@@ -291,7 +291,7 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
         var g = Ui.Columns(Ui.Auto, Ui.Auto, Ui.Star());
         g.ColumnSpacing = 10;
         g.Padding = new Thickness(0, 4, 10, 4);
-        var check = new RoundCheck();
+        var check = new RoundCheck(ShellUi);
         BindCheck(check, Binder, a, nameof(Selectable<CatalogApp>.IsSelected), () => a.IsSelected, v => { if (!a.Model.Installed) a.IsSelected = v; }, a.Model.Name);
         g.Children.Add(check.At(0, 0));
         g.Children.Add(Ui.Tile(null, a.Model.Name, 30, a.Model.WingetId).At(0, 1));

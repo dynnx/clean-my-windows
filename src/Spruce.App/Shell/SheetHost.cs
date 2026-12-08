@@ -37,8 +37,12 @@ public sealed partial class SheetHost : Grid
 
     private sealed record Entry(FrameworkElement Panel, bool Dismissable, Action? OnDismiss, WeakReference<Control>? ReturnFocus);
 
-    public SheetHost()
+    private readonly Func<ModulePalette?> _palette;
+
+    /// <param name="palette">The current module's colours, which tint every panel (<see cref="Panel"/>).</param>
+    public SheetHost(Func<ModulePalette?> palette)
     {
+        _palette = palette;
         Visibility = Visibility.Collapsed;
         Children.Add(_dim);
         _dim.Tapped += (_, _) => DismissTop();
@@ -198,7 +202,7 @@ public sealed partial class SheetHost : Grid
     /// same list, which scrolls inside a fixed maximum height (POLISH_PLAN 0.11). Sizes are read from a trailing
     /// "(4.2 GB)" on each line. Focus starts on Cancel when <paramref name="danger"/>, else on the confirm button.
     /// </summary>
-    public static Border Confirm(string title, string body, IEnumerable<string>? lines, string confirmLabel, Action confirm, Action cancel, bool danger = false, string icon = "warn")
+    public Border Confirm(string title, string body, IEnumerable<string>? lines, string confirmLabel, Action confirm, Action cancel, bool danger = false, string icon = "warn")
     {
         var stack = new StackPanel { Spacing = 12, Width = 440 };
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
@@ -298,7 +302,7 @@ public sealed partial class SheetHost : Grid
     /// The sheet surface: the app's glass over the current module's colours (the field's left tone into its deep
     /// tone, darkened so text reads), a 1 px white rim, radius 18. Used by every sheet.
     /// </summary>
-    public static Border Panel(UIElement child, double padding = 24)
+    public Border Panel(UIElement child, double padding = 24)
     {
         var b = new Border
         {
@@ -308,7 +312,7 @@ public sealed partial class SheetHost : Grid
             CornerRadius = new CornerRadius(18),
             Padding = new Thickness(padding),
         };
-        Tint(b, App.Shell?.CurrentPalette);
+        Tint(b, _palette());
         return b;
     }
 

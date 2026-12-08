@@ -23,6 +23,7 @@ public sealed partial class TrayHost : IDisposable
 {
     private readonly ShellViewModel _shell;
     private readonly MainWindow _window;
+    private readonly AppNotifier? _notifier;
     private readonly Binder _binder = new();
     private TaskbarIcon? _icon;
     private TrayFlyout? _flyout;
@@ -31,10 +32,12 @@ public sealed partial class TrayHost : IDisposable
     private readonly UISettings _ui = new();
     private readonly Microsoft.UI.Dispatching.DispatcherQueue? _queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
 
-    public TrayHost(ShellViewModel shell, MainWindow window)
+    /// <param name="notifier">Windows App SDK notifications (null where they aren't registered: the balloon is used).</param>
+    public TrayHost(ShellViewModel shell, MainWindow window, AppNotifier? notifier)
     {
         _shell = shell;
         _window = window;
+        _notifier = notifier;
     }
 
     /// <summary>Creates the icon. Calling it again does nothing, so there is never a second icon.</summary>
@@ -45,7 +48,7 @@ public sealed partial class TrayHost : IDisposable
         menu.Items.Add(Item(Loc.T("OpenSpruce"), _window.ShowFromTray));
         menu.Items.Add(Item(Loc.T("SmartCare"), () => { _window.ShowFromTray(); _ = _shell.StartSmartCareAsync(); }));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(Item(Loc.T("QuitSpruce"), App.Quit));
+        menu.Items.Add(Item(Loc.T("QuitSpruce"), _window.Quit));
 
         _icon = new TaskbarIcon
         {
@@ -100,7 +103,7 @@ public sealed partial class TrayHost : IDisposable
         if (_flyout.IsShown) _flyout.HideFlyout();
         else if (DateTimeOffset.UtcNow - _flyout.LastHidden > TimeSpan.FromMilliseconds(350))
         {
-            App.Sound?.Play(Spruce.Presentation.Models.SoundEvent.Open);
+            _window.PlaySound(Spruce.Presentation.Models.SoundEvent.Open);
             _flyout.ShowNearCursor();
         }
     }
@@ -144,7 +147,7 @@ public sealed partial class TrayHost : IDisposable
     /// Windows App SDK notifications aren't available.</summary>
     public void Notify(string title, string message, NotificationKind kind = NotificationKind.Info)
     {
-        if (App.Notifier?.Show(title, message, kind) == true) return;
+        if (_notifier?.Show(title, message, kind) == true) return;
         try { _icon?.ShowNotification(title, message, NotificationIcon.None); }
         catch (Exception e) { CrashLog.Write("tray-balloon", e); }
     }

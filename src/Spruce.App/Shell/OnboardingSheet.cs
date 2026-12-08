@@ -12,7 +12,7 @@ namespace Spruce.App.Shell;
 /// </summary>
 public static class OnboardingSheet
 {
-    public static FrameworkElement Create(OnboardingViewModel vm)
+    public static FrameworkElement Create(OnboardingViewModel vm, ShellViewModel shell, SheetHost sheets)
     {
         var binder = new Binder();
         var art = new ArtView(220) { HorizontalAlignment = HorizontalAlignment.Center };
@@ -45,13 +45,13 @@ public static class OnboardingSheet
         stack.Children.Add(dots);
         stack.Children.Add(new Border { Height = 6 });
         stack.Children.Add(buttons);
-        var panel = SheetHost.Panel(stack, 28);
+        var panel = sheets.Panel(stack, 28);
 
         int last = -1;
         binder.On(vm, nameof(OnboardingViewModel.Index), () =>
         {
             var page = vm.Current;
-            art.SetArt(page.ArtKey, null, App.Shell?.IsHoliday ?? false);
+            art.SetArt(page.ArtKey, null, shell.IsHoliday);
             title.Text = page.Title;
             body.Text = page.Body;
             Ui.SetPillLabel(next, page.NextLabel);
@@ -76,7 +76,7 @@ public static class OnboardingSheet
     }
 
     /// <summary>"Happy holidays from Clean My Windows" (first open of the season, Automatic mode).</summary>
-    public static FrameworkElement Greeting(ShellViewModel shell)
+    public static FrameworkElement Greeting(ShellViewModel shell, SheetHost sheets)
     {
         var art = new ArtView(200) { HorizontalAlignment = HorizontalAlignment.Center };
         art.SetArt("smart", null, holiday: true);
@@ -96,6 +96,6 @@ public static class OnboardingSheet
         buttons.Children.Add(turnOff);
         buttons.Children.Add(Ui.Pill(Loc.T("HolidayGreetingOk"), PillKind.White, shell.DismissHolidayGreetingCommand, height: 40));
         stack.Children.Add(buttons);
-        return SheetHost.Panel(stack, 28);
+        return sheets.Panel(stack, 28);
     }
 }

@@ -75,7 +75,6 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
     public static ShellViewModel? Shell { get; private set; }
     public static MainWindow? Window { get; private set; }
-    public static ISoundService? Sound { get; private set; }
     public static MediaSoundService? Media { get; private set; }
     public static TrayHost? Tray { get; private set; }
     public static bool IsDemo { get; private set; }
@@ -83,9 +82,6 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
     /// <summary>Process exit code (Program.Main returns it): the tour sets it non-zero when a step failed.</summary>
     public static int ExitCode { get; set; }
-
-    /// <summary>Check box click sound (the view-models don't play one for check boxes).</summary>
-    public static void PlaySelect() => Sound?.Play(SoundEvent.Select);
 
     public IXamlType GetXamlType(Type type) => _provider.GetXamlType(type);
     public IXamlType GetXamlType(string fullName) => _provider.GetXamlType(fullName);
@@ -127,7 +123,6 @@ public sealed partial class App : Application, IXamlMetadataProvider
         // Quiet during Windows' first-run quiet time, presentation mode or a full-screen app or game (not Focus: see QuietCheck).
         media.IsQuiet = launch.IsTour ? () => true : () => Quiet.IsQuiet;
         Media = media;
-        Sound = media;
 
         // Notifications first: a launch that came from a notification click is read right after registering.
         string? notificationAction = null;
@@ -211,7 +206,10 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
         media.Preload();
 
-        var window = new MainWindow(shell, fixedLayout: launch.IsTour);
+        // What the window hands down to pages, controls and the tray as IShellUi (no static locator below the window).
+        var shellServices = new ShellServices(media, ExportDiagnosticsAsync, Quit,
+            (title, message) => Tray?.Notify(title, message));
+        var window = new MainWindow(shell, shellServices, fixedLayout: launch.IsTour);
         Window = window;
         // --tray (sign-in) and --scheduled-care start in the notification area only, as does a notification's "Later";
         // the first run always shows the window (the welcome).
@@ -220,7 +218,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
         if (!trayOnly) window.Activate();
 
         // One tray icon per process (and Program allows one process).
-        Tray ??= new TrayHost(shell, window);
+        Tray ??= new TrayHost(shell, window, Notifier);
         Tray.Create();
 
         await shell.InitializeAsync();

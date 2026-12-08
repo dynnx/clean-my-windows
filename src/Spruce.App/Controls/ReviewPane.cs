@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Spruce.App.Infrastructure;
+using Spruce.App.Shell;
 using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.ViewModels;
 
@@ -23,13 +24,15 @@ public sealed partial class ReviewPane : UserControl
 {
     private readonly ReviewViewModel _vm;
     private readonly Binder _binder = new();
+    private readonly IShellUi _ui;
     private ItemsRepeater? _categoryList, _itemList;
     private TextBox? _search;
 
     /// <param name="tabStrip">The module's tab switch, top right of the page over this pane's header row (null when the
     /// module has no tabs). When Back + title would run into it, the header steps down under the strip.</param>
-    public ReviewPane(ReviewViewModel vm, string? title = null, FrameworkElement? tabStrip = null)
+    public ReviewPane(IShellUi ui, ReviewViewModel vm, string? title = null, FrameworkElement? tabStrip = null)
     {
+        _ui = ui;
         _vm = vm;
         var root = Ui.Rows(Ui.Auto, Ui.Star(), Ui.Auto);
         root.RowSpacing = 12;
@@ -127,7 +130,7 @@ public sealed partial class ReviewPane : UserControl
 
     private Grid BuildCategories()
     {
-        var factory = RowFactory.For<CategoryRow, ReviewCategoryViewModel>(() => new CategoryRow(_vm), (row, cat, b) => row.Bind(cat, b));
+        var factory = RowFactory.For<CategoryRow, ReviewCategoryViewModel>(() => new CategoryRow(_vm, _ui), (row, cat, b) => row.Bind(cat, b));
         factory.SelectAll = SelectAllInCategory;
         var (scroller, categories) = RowFactory.List(factory, _vm.Categories, 2, new Thickness(8, 8, 8, 16));
         _categoryList = categories;
@@ -203,7 +206,7 @@ public sealed partial class ReviewPane : UserControl
         head.SizeChanged += (_, _) => Arrange();
 
         // "Select all" for the shown category + column titles
-        var all = new RoundCheck(Loc.T("SelectAll"));
+        var all = new RoundCheck(_ui, Loc.T("SelectAll"));
         all.Click += (_, _) => _vm.SelectedCategory?.ToggleCommand.Execute(null);
         var allRow = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Px(ItemRow.SizeWidth), Ui.Px(ItemRow.DateWidth));
         allRow.ColumnSpacing = 10;
@@ -223,7 +226,7 @@ public sealed partial class ReviewPane : UserControl
         allRow.Children.Add(dateHead.At(0, 3));
         g.Children.Add(allRow.At(1));
 
-        var factory = RowFactory.For<ItemRow, ReviewItemViewModel>(() => new ItemRow(), (row, item, b) => row.Bind(item, b));
+        var factory = RowFactory.For<ItemRow, ReviewItemViewModel>(() => new ItemRow(_ui), (row, item, b) => row.Bind(item, b));
         factory.SelectAll = SelectAllInCategory;
         factory.SearchBox = search;
         var (scroller, items) = RowFactory.List(factory, _vm.VisibleItems, 0, new Thickness(8, 0, 8, 10));
@@ -347,7 +350,7 @@ public sealed partial class ReviewPane : UserControl
     private sealed partial class CategoryRow : UserControl, IListRow
     {
         private readonly ReviewViewModel _owner;
-        private readonly RoundCheck _check = new();
+        private readonly RoundCheck _check;
         private readonly Grid _tileHost = new() { Width = 30, Height = 30 };
         private readonly TextBlock _name = Ui.Text("", 13.5, 1, semibold: true);
         private readonly TextBlock _note = Ui.Text("", 11.5, 0.62);
@@ -355,9 +358,10 @@ public sealed partial class ReviewPane : UserControl
         private readonly Button _button;
         private ReviewCategoryViewModel? _cat;
 
-        public CategoryRow(ReviewViewModel owner)
+        public CategoryRow(ReviewViewModel owner, IShellUi ui)
         {
             _owner = owner;
+            _check = new RoundCheck(ui);
             // Category names wrap onto a second line rather than lose their end ("Windows Update leftov…").
             _name.TextWrapping = TextWrapping.WrapWholeWords;
             _name.MaxLines = 2;
@@ -435,7 +439,7 @@ public sealed partial class ReviewPane : UserControl
     private sealed partial class ItemRow : UserControl, IListRow
     {
         internal const double SizeWidth = 84, DateWidth = 104;
-        private readonly RoundCheck _check = new();
+        private readonly RoundCheck _check;
         private readonly Grid _tileHost = new() { Width = 30, Height = 30 };
         private readonly MiddleTrimText _name = new(13.5, 1, semibold: true);
         private readonly MiddleTrimText _detail = new(12, 0.62);
@@ -446,8 +450,9 @@ public sealed partial class ReviewPane : UserControl
         private readonly Button _button;
         private ReviewItemViewModel? _item;
 
-        public ItemRow()
+        public ItemRow(IShellUi ui)
         {
+            _check = new RoundCheck(ui);
             var texts = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
             texts.Children.Add(_name);
             texts.Children.Add(_detail);

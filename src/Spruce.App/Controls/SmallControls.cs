@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using Spruce.App.Infrastructure;
+using Spruce.App.Shell;
 using Windows.Foundation;
 
 namespace Spruce.App.Controls;
@@ -54,7 +55,8 @@ public sealed partial class RoundCheck : UserControl
     private readonly Path _mark = new() { StrokeThickness = 2.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 22, Height = 22 };
     private bool? _state = false;
 
-    public RoundCheck(string? name = null)
+    /// <param name="ui">Plays the check box click (the view-models don't play one for check boxes).</param>
+    public RoundCheck(IShellUi ui, string? name = null)
     {
         var g = new Grid { Width = 22, Height = 22 };
         g.Children.Add(_ring);
@@ -71,7 +73,7 @@ public sealed partial class RoundCheck : UserControl
         Ui.StyleToggle(_button, Ui.Transparent, Ui.White(0.08), Ui.White(0.04), Ui.White(1), Ui.Transparent);
         _button.ToggleRequested += (_, _) =>
         {
-            App.PlaySelect();
+            ui.PlaySound(Spruce.Presentation.Models.SoundEvent.Select);
             Click?.Invoke(this, EventArgs.Empty);
         };
         if (name is not null) AutomationProperties.SetName(_button, name);

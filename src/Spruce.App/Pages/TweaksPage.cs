@@ -13,7 +13,7 @@ namespace Spruce.App.Pages;
 /// Review) → <see cref="TweakReviewPane"/> (groups on the left, switches on the right, Apply n) → apply → done.
 /// Turning Expert mode on, and applying Expert changes, each ask first.
 /// </summary>
-public sealed partial class TweaksPage(ShellViewModel shell, TweaksViewModel vm, SheetHost sheets) : ModulePage(shell, vm, sheets)
+public sealed partial class TweaksPage(ShellViewModel shell, TweaksViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
     protected override FlowOptions FlowOptions() => new()
     {
@@ -51,11 +51,11 @@ public sealed partial class TweaksPage(ShellViewModel shell, TweaksViewModel vm,
 
         MessageText(vm, nameof(TweaksViewModel.Message), () => vm.Message);
         BindConfirm(vm, nameof(TweaksViewModel.IsExpertConfirmOpen), () => vm.IsExpertConfirmOpen,
-            () => SheetHost.Confirm(Loc.T("ExpertModeConfirmTitle"), Loc.T("ExpertModeConfirmBody"), null, Loc.T("TurnOnExpert"),
+            () => Sheets.Confirm(Loc.T("ExpertModeConfirmTitle"), Loc.T("ExpertModeConfirmBody"), null, Loc.T("TurnOnExpert"),
                 () => vm.ConfirmExpertModeCommand.Execute(null), () => vm.CancelExpertModeCommand.Execute(null), danger: true),
             () => vm.CancelExpertModeCommand.Execute(null));
         BindConfirm(vm, nameof(TweaksViewModel.IsApplyConfirmOpen), () => vm.IsApplyConfirmOpen,
-            () => SheetHost.Confirm(Loc.T("ExpertConfirmTitle"), Loc.T("TweaksExpertBody"),
+            () => Sheets.Confirm(Loc.T("ExpertConfirmTitle"), Loc.T("TweaksExpertBody"),
                 vm.PendingChanges.Where(p => p.IsExpert).Select(p => p.Name), Loc.T("ApplyAnyway"),
                 () => vm.ConfirmApplyCommand.Execute(null), () => vm.CancelApplyCommand.Execute(null), danger: true),
             () => vm.CancelApplyCommand.Execute(null));

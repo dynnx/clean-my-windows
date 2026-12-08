@@ -18,12 +18,15 @@ public sealed partial class BrandMark : UserControl
     private static readonly string Dir = Path.Combine(AppContext.BaseDirectory, "assets", "art", "brand");
     private readonly Image _image = new() { Stretch = Stretch.Uniform };
     private readonly double _size;
+    private readonly ShellViewModel? _shell;
     private Binder? _binder;
     private bool? _holiday;
 
-    public BrandMark(double size)
+    /// <param name="shell">Puts the Santa hat on in the holiday season (none: the plain mark).</param>
+    public BrandMark(double size, ShellViewModel? shell)
     {
         _size = size;
+        _shell = shell;
         Width = size;
         Height = size;
         IsTabStop = false;
@@ -33,7 +36,7 @@ public sealed partial class BrandMark : UserControl
         {
             _binder?.Dispose();
             _binder = new Binder();
-            if (App.Shell is { } shell) _binder.On(shell, nameof(ShellViewModel.ShowSantaHat), () => Show(shell.ShowSantaHat));
+            if (_shell is { } shell) _binder.On(shell, nameof(ShellViewModel.ShowSantaHat), () => Show(shell.ShowSantaHat));
             else Show(false);
         };
         Unloaded += (_, _) =>

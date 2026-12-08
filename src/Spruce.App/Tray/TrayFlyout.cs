@@ -183,7 +183,7 @@ public sealed partial class TrayFlyout : Window
         var header = new Grid { Padding = new Thickness(16, 14, 10, 12) };
         var row = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
         row.ColumnSpacing = 12;
-        var mark = new BrandMark(38) { VerticalAlignment = VerticalAlignment.Center };
+        var mark = new BrandMark(38, _shell) { VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(mark.At(0, 0));
 
         var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 3 };
@@ -223,7 +223,7 @@ public sealed partial class TrayFlyout : Window
         open.HorizontalAlignment = HorizontalAlignment.Left;
         open.Click += (_, _) => { HideFlyout(); _main.ShowFromTray(); _vm.OpenAppCommand.Execute(null); };
         var quit = Ui.IconButton("power", Loc.T("QuitSpruce"), size: 30, iconSize: 15);
-        quit.Click += (_, _) => { HideFlyout(); App.Quit(); };
+        quit.Click += (_, _) => { HideFlyout(); _main.Quit(); };
         var row = Ui.Columns(Ui.Star(), Ui.Auto);
         row.Children.Add(open.At(0, 0));
         row.Children.Add(quit.At(0, 1));

@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Spruce.App.Infrastructure;
+using Spruce.App.Shell;
 using Windows.Foundation;
 using Windows.UI;
 
@@ -406,11 +407,14 @@ public sealed partial class LightsStrip : UserControl
 public sealed partial class SnowCap : UserControl
 {
     private readonly Path _cap = new() { Fill = Ui.Gradient(Colors.White, Ui.Hex("#DCE8F7"), diagonal: false), Stretch = Stretch.Fill };
+    private readonly IShellUi? _ui;
     private bool _active;
     private bool _gone;
 
-    public SnowCap(double width, double height = 14)
+    /// <param name="ui">Plays the puff's Poof sound.</param>
+    public SnowCap(double width, IShellUi? ui, double height = 14)
     {
+        _ui = ui;
         _cap.Data = Icons.Parse("M0 14 C2 6 8 4 14 6 C18 1 28 0 34 5 C40 1 50 1 56 6 C62 2 72 3 76 8 C82 5 92 6 96 10 C99 11 100 13 100 14 Z");
         _cap.Width = width;
         _cap.Height = height;
@@ -462,7 +466,7 @@ public sealed partial class SnowCap : UserControl
     {
         if (!_active || _gone) return;
         _gone = true;
-        App.Sound?.Play(Spruce.Presentation.Models.SoundEvent.Poof);
+        _ui?.PlaySound(Spruce.Presentation.Models.SoundEvent.Poof);
         var v = ElementCompositionPreview.GetElementVisual(_cap);
         var c = v.Compositor;
         var slide = c.CreateVector3KeyFrameAnimation();
@@ -484,9 +488,9 @@ public sealed partial class SnowCap : UserControl
     }
 
     /// <summary>Puts a cap on top of <paramref name="host"/> (a Grid) and wires the hover puff.</summary>
-    public static SnowCap Attach(Grid host, double width, double topMargin = -7, UIElement? hoverSource = null)
+    public static SnowCap Attach(Grid host, IShellUi ui, double width, double topMargin = -7, UIElement? hoverSource = null)
     {
-        var cap = new SnowCap(width) { Margin = new Thickness(0, topMargin, 0, 0) };
+        var cap = new SnowCap(width, ui) { Margin = new Thickness(0, topMargin, 0, 0) };
         host.Children.Add(cap);
         (hoverSource ?? host).PointerEntered += (_, _) => cap.Puff();
         return cap;

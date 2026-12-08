@@ -11,7 +11,7 @@ using Spruce.Presentation.ViewModels;
 namespace Spruce.App.Pages;
 
 /// <summary>Performance: the flow, plus Optimization (startup apps, heavy consumers), Maintenance and Presets (mockup 17–21).</summary>
-public sealed partial class PerformancePage(ShellViewModel shell, PerformanceViewModel vm, SheetHost sheets) : ModulePage(shell, vm, sheets)
+public sealed partial class PerformancePage(ShellViewModel shell, PerformanceViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
     protected override FrameworkElement? CreateTab(string key) => key switch
     {
@@ -101,7 +101,7 @@ public sealed partial class PerformancePage(ShellViewModel shell, PerformanceVie
             () =>
             {
                 var g = RowSurface(Ui.Auto, Ui.Star(), Ui.Auto);
-                g.Children.Add(new RoundCheck().At(0, 0));
+                g.Children.Add(new RoundCheck(ShellUi).At(0, 0));
                 g.Children.Add(TwoLines().At(0, 1));
                 var right = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Width = 150 };
                 right.Children.Add(Ui.Text("", 12.5, 0.75));
@@ -212,7 +212,7 @@ public sealed partial class PerformancePage(ShellViewModel shell, PerformanceVie
         MessageText(p, nameof(PresetsViewModel.Message), () => p.Message);
 
         BindConfirm(p, nameof(PresetsViewModel.IsConfirming), () => p.IsConfirming,
-            () => SheetHost.Confirm(
+            () => Sheets.Confirm(
                 Loc.F("ApplyPresetTitle", p.SelectedPreset?.Name ?? ""),
                 Loc.T("ApplyPresetBody") + (p.SelectedPreset?.RestartAfter == true ? " " + Loc.T("NeedsRestart") : ""),
                 null, Loc.T("ApplyPreset"), () => p.ApplyCommand.Execute(null), () => p.CancelConfirmCommand.Execute(null), icon: "rocket"),

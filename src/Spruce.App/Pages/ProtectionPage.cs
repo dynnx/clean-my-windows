@@ -9,7 +9,7 @@ using Spruce.Presentation.ViewModels;
 namespace Spruce.App.Pages;
 
 /// <summary>Protection: the flow, plus Malware (Microsoft Defender) and Privacy tabs (mockup 11–16).</summary>
-public sealed partial class ProtectionPage(ShellViewModel shell, ProtectionViewModel vm, SheetHost sheets) : ModulePage(shell, vm, sheets)
+public sealed partial class ProtectionPage(ShellViewModel shell, ProtectionViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
     protected override FrameworkElement? CreateTab(string key) => key switch
     {
@@ -83,7 +83,7 @@ public sealed partial class ProtectionPage(ShellViewModel shell, ProtectionViewM
             () =>
             {
                 var g = RowSurface(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
-                g.Children.Add(new RoundCheck().At(0, 0));
+                g.Children.Add(new RoundCheck(ShellUi).At(0, 0));
                 g.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(9), Background = Ui.Brush("#E5484D", 0.5), Child = Icons.Create("warn", 18, Ui.White(1)) }.At(0, 1));
                 g.Children.Add(TwoLines().At(0, 2));
                 g.Children.Add(Ui.Badge("", "expert").At(0, 3));
@@ -143,7 +143,7 @@ public sealed partial class ProtectionPage(ShellViewModel shell, ProtectionViewM
         MessageText(p, nameof(PrivacyViewModel.Message), () => p.Message);
 
         BindConfirm(p, nameof(PrivacyViewModel.NeedsExpertConfirm), () => p.NeedsExpertConfirm,
-            () => SheetHost.Confirm(Loc.T("ExpertConfirmTitle"), Loc.T("PrivacyExpertBody"),
+            () => Sheets.Confirm(Loc.T("ExpertConfirmTitle"), Loc.T("PrivacyExpertBody"),
                 p.Groups.SelectMany(g => g.Items).Where(i => i.IsExpert && i.IsSelected && !i.IsProtected).Select(i => i.Name),
                 Loc.T("ApplyAnyway"), () => p.ApplyCommand.Execute(null), () => p.CancelExpertConfirmCommand.Execute(null), danger: true),
             () => p.CancelExpertConfirmCommand.Execute(null));
@@ -160,7 +160,7 @@ public sealed partial class ProtectionPage(ShellViewModel shell, ProtectionViewM
             var g = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
             g.ColumnSpacing = 12;
             g.Padding = new Thickness(0, 6, 0, 6);
-            var check = new RoundCheck();
+            var check = new RoundCheck(ShellUi);
             BindCheck(check, Binder, item, nameof(PrivacyItemViewModel.IsSelected), () => item.IsSelected, v => { if (!item.IsProtected) item.IsSelected = v; }, item.Name);
             g.Children.Add(check.At(0, 0));
             var texts = TwoLines(item.Name, item.Description);

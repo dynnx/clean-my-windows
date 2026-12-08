@@ -19,6 +19,8 @@ public abstract partial class ModulePage : UserControl
     protected readonly ShellViewModel Shell;
     protected readonly ModuleViewModelBase Module;
     protected readonly SheetHost Sheets;
+    /// <summary>The shell's services for this page and the controls it builds (sounds, messages, Settings, confetti).</summary>
+    protected readonly IShellUi ShellUi;
     protected readonly Binder Binder = new();
     private readonly Grid _body = new();
     private readonly Dictionary<string, FrameworkElement> _tabs = [];
@@ -27,11 +29,12 @@ public abstract partial class ModulePage : UserControl
     private FrameworkElement? _flowView;
     private FrameworkElement? _visible;
 
-    protected ModulePage(ShellViewModel shell, ModuleViewModelBase module, SheetHost sheets)
+    protected ModulePage(ShellViewModel shell, ModuleViewModelBase module, IShellUi shellUi)
     {
         Shell = shell;
         Module = module;
-        Sheets = sheets;
+        ShellUi = shellUi;
+        Sheets = shellUi.Sheets;
 
         // The tab switch sits in a 44 px strip at the top right. The standard flow runs under it over the whole
         // content area (its landing geometry is measured against the full height, as in the mockup); tool tabs and
@@ -60,16 +63,16 @@ public abstract partial class ModulePage : UserControl
     /// <summary>The module this page shows (the screenshot tour checks it is on screen).</summary>
     internal ModuleViewModelBase ViewModel => Module;
 
-    public static ModulePage Create(ShellViewModel shell, ModuleViewModelBase vm, SheetHost sheets) => vm switch
+    public static ModulePage Create(ShellViewModel shell, ModuleViewModelBase vm, IShellUi shellUi) => vm switch
     {
-        SmartCareViewModel s => new SmartCarePage(shell, s, sheets),
-        CleanupViewModel c => new CleanupPage(shell, c, sheets),
-        ProtectionViewModel p => new ProtectionPage(shell, p, sheets),
-        PerformanceViewModel p => new PerformancePage(shell, p, sheets),
-        ApplicationsViewModel a => new ApplicationsPage(shell, a, sheets),
-        ClutterViewModel c => new ClutterPage(shell, c, sheets),
-        SpaceLensViewModel l => new SpaceLensPage(shell, l, sheets),
-        TweaksViewModel t => new TweaksPage(shell, t, sheets),
+        SmartCareViewModel s => new SmartCarePage(shell, s, shellUi),
+        CleanupViewModel c => new CleanupPage(shell, c, shellUi),
+        ProtectionViewModel p => new ProtectionPage(shell, p, shellUi),
+        PerformanceViewModel p => new PerformancePage(shell, p, shellUi),
+        ApplicationsViewModel a => new ApplicationsPage(shell, a, shellUi),
+        ClutterViewModel c => new ClutterPage(shell, c, shellUi),
+        SpaceLensViewModel l => new SpaceLensPage(shell, l, shellUi),
+        TweaksViewModel t => new TweaksPage(shell, t, shellUi),
         _ => throw new ArgumentOutOfRangeException(nameof(vm)),
     };
 
@@ -78,7 +81,7 @@ public abstract partial class ModulePage : UserControl
     {
         var options = FlowOptions();
         options.TabStrip = _segmented;
-        _flow = new ModuleFlowControl(Module.Flow!, Shell, options);
+        _flow = new ModuleFlowControl(Module.Flow!, Shell, ShellUi, options);
         _flowView = WrapFlow(_flow);
         return _flowView;
     }
@@ -209,7 +212,7 @@ public abstract partial class ModulePage : UserControl
         Binder.On(vm, property, () =>
         {
             var m = get();
-            if (!string.IsNullOrEmpty(m) && m != t.Text) App.Window?.ShowToast(m);
+            if (!string.IsNullOrEmpty(m) && m != t.Text) ShellUi.ShowToast(m);
             t.Text = m ?? "";
         });
         t.Visibility = Visibility.Collapsed;

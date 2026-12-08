@@ -4,51 +4,67 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Spruce.App.Infrastructure;
+using Spruce.Presentation.Models;
 using Windows.Foundation;
 
 namespace Spruce.App.Controls;
 
 /// <summary>
-/// A module screen's stage: the <see cref="FlowLayout"/> (landing two columns ↔ scan/results column), the soft light
+/// A module screen's stage, shared by the standard module flow (<see cref="ModuleFlowControl"/>) and Space Lens: the
+/// landing (CleanMyMac 2024 layout: tilting art on the left, big title, sentence and three feature rows on the right,
+/// the round button half out of the bottom edge) and the one-column arrangement used while scanning and after.
+/// It builds the shared parts — the art, the <see cref="LandingBlock"/>, the column title and sentence, the round
+/// <see cref="ScanButton"/> and the path ticker — and lays them out with <see cref="FlowLayout"/>, the soft light
 /// behind the art, the art inside a Viewbox (so it scales with the room) and a 3D tilt card (<see cref="ArtTilt"/>),
-/// and the pointer handling for the tilt over the whole content area. Moving between the two arrangements is a
+/// with the pointer handling for the tilt over the whole content area. Moving between the two arrangements is a
 /// FLIP: art and button are measured before and after, then spring from their old place and size to the new one.
+/// The owner fills in texts, commands and visibilities.
 /// </summary>
-public sealed partial class FlowStage : Grid
+public sealed partial class LandingStage : Grid
 {
-    private readonly ArtView _art;
+    /// <summary>The art's size on the landing (and while scanning).</summary>
+    public const double ArtLarge = 312;
+
     private readonly Grid _card = new();
 
-    public FlowStage(ArtView art, FrameworkElement? overArt, FrameworkElement? columnTexts, FrameworkElement? middle,
-        FrameworkElement button, FrameworkElement? ticker, FrameworkElement landingTexts)
+    /// <param name="module">Picks the landing's three feature rows.</param>
+    /// <param name="overArt">Drawn over the art (the done check).</param>
+    /// <param name="middle">Between the column texts and the button (result cards, done stats).</param>
+    public LandingStage(ModuleId module, FrameworkElement? overArt = null, FrameworkElement? middle = null)
     {
-        _art = art;
+        Art.HorizontalAlignment = HorizontalAlignment.Center;
+        Art.Margin = new Thickness(0, -20, 0, -28);
+        ColumnTexts.Children.Add(ColumnTitle);
+        ColumnTexts.Children.Add(ColumnSub);
+        Landing = new LandingBlock(module);
+        ButtonHost.Children.Add(Button);
+
         Background = Ui.Transparent; // the tilt follows the pointer anywhere on the content area
         SetGlow(Microsoft.UI.Colors.White);
 
-        _card.Children.Add(art);
+        _card.Children.Add(Art);
         ArtArea.Children.Add(_card);
         if (overArt is not null) ArtArea.Children.Add(overArt);
         ArtBox.Child = ArtArea;
 
         Layout.Glow = Glow;
         Layout.Art = ArtBox;
-        Layout.ColumnTexts = columnTexts;
+        Layout.ColumnTexts = ColumnTexts;
         Layout.Middle = middle;
-        Layout.Button = button;
-        Layout.Ticker = ticker;
-        Layout.LandingTexts = landingTexts;
+        Layout.Button = ButtonHost;
+        Layout.Ticker = Ticker;
+        Layout.LandingTexts = Landing.Root;
         Layout.Children.Add(Glow);
         Layout.Children.Add(ArtBox);
-        if (columnTexts is not null) Layout.Children.Add(columnTexts);
+        Layout.Children.Add(ColumnTexts);
         if (middle is not null) Layout.Children.Add(middle);
-        Layout.Children.Add(button);
-        if (ticker is not null) Layout.Children.Add(ticker);
-        Layout.Children.Add(landingTexts);
+        Layout.Children.Add(ButtonHost);
+        Layout.Children.Add(Ticker);
+        Layout.Children.Add(Landing.Root);
         Children.Add(Layout);
 
         Tilt = new ArtTilt(_card);
-        art.AttachSheen(Tilt.Properties);
+        Art.AttachSheen(Tilt.Properties);
         Tilt.Parallax(Glow, -14);
 
         // The round button sits partly below the bottom edge on the landing: clip to the content area.
@@ -60,7 +76,30 @@ public sealed partial class FlowStage : Grid
         EventHandler onContrast = (_, _) => SetGlow(_glowColor);
         Loaded += (_, _) => { HighContrast.Changed -= onContrast; HighContrast.Changed += onContrast; };
         Unloaded += (_, _) => HighContrast.Changed -= onContrast;
+        // Type steps down on small windows.
+        SizeChanged += (_, e) => Landing.Fit(e.NewSize.Width, e.NewSize.Height);
     }
+
+    /// <summary>The illustration (in the tilt card).</summary>
+    public ArtView Art { get; } = new(ArtLarge);
+
+    /// <summary>The landing's right-hand column: title, sentence, feature rows, extras.</summary>
+    public LandingBlock Landing { get; }
+
+    /// <summary>The one-column arrangement's title and sentence (scanning, results, done).</summary>
+    public TextBlock ColumnTitle { get; } = Ui.Title("");
+    public TextBlock ColumnSub { get; } = Ui.Sentence("");
+    public StackPanel ColumnTexts { get; } = new() { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 0, 24, 0) };
+
+    /// <summary>The round Scan / Stop / Clean button and its host (the host's visibility is the owner's).</summary>
+    public ScanButton Button { get; } = new();
+    public Grid ButtonHost { get; } = new() { HorizontalAlignment = HorizontalAlignment.Center };
+
+    /// <summary>The path being scanned, under the button.</summary>
+    public TextBlock Ticker { get; } = new() { FontSize = 12.5, Foreground = Ui.White(0.72), HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 560, Height = 18, Margin = new Thickness(0, 2, 0, 0), FontFamily = new FontFamily("Cascadia Mono, Consolas") };
+
+    /// <summary>The module became visible: pop the art in (scale 0.92 → 1, spring).</summary>
+    public void PopInArt() => Motion.SpringFrom(Art, 0.92f, 0, Art.ArtSize / 2, Art.ArtSize / 2, 0.8f, 60);
 
     /// <summary>The soft light behind the art in the module's glow colour (mockup .glow: 42% → 14% at 55% → 0). In high
     /// contrast it is the solid system window colour instead (no gradient: it disappears into the backdrop), and it
@@ -139,6 +178,4 @@ public sealed partial class FlowStage : Grid
         var p = e.GetCurrentPoint(this).Position;
         if (a.Contains(p)) Tilt.Press();
     }
-
-    public ArtView Art => _art;
 }

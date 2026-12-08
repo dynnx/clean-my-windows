@@ -31,12 +31,14 @@ public sealed partial class Sidebar : UserControl
     private static readonly string SideArtDir = System.IO.Path.Combine(AppContext.BaseDirectory, "assets", "art", "sidebar");
 
     private readonly ShellViewModel _shell;
+    private readonly IShellUi _ui;
     private readonly Binder _binder = new();
     private readonly List<SelectItemButton> _rows = [];
 
-    public Sidebar(ShellViewModel shell)
+    public Sidebar(ShellViewModel shell, IShellUi ui)
     {
         _shell = shell;
+        _ui = ui;
         var root = Ui.Rows(Ui.Auto, Ui.Star(), Ui.Auto);
         root.Padding = new Thickness(10, 51, 9, 12);
 
@@ -238,7 +240,7 @@ public sealed partial class Sidebar : UserControl
                 };
                 flyoutList.Children.Add(item);
             }
-            App.Sound?.Play(SoundEvent.Open);
+            _ui.PlaySound(SoundEvent.Open);
             flyout.ShowAt(b);
         };
         _binder.On(_shell, nameof(ShellViewModel.RecommendationsCount), () =>

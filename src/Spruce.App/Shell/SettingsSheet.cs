@@ -20,6 +20,7 @@ namespace Spruce.App.Shell;
 public sealed partial class SettingsSheet : UserControl
 {
     private readonly ShellViewModel _shell;
+    private readonly IShellUi _ui;
     private readonly SettingsViewModel _vm;
     private readonly Binder _binder = new();
     private readonly Grid _content = new();
@@ -29,9 +30,10 @@ public sealed partial class SettingsSheet : UserControl
     private const double MaxSheetWidth = 760, MaxSheetHeight = 520, MinSheetWidth = 560, MinSheetHeight = 300;
     private readonly Grid _layout;
 
-    public SettingsSheet(ShellViewModel shell, MainWindow window)
+    public SettingsSheet(ShellViewModel shell, IShellUi ui)
     {
         _shell = shell;
+        _ui = ui;
         _vm = shell.Settings;
 
         var nav = new StackPanel { Spacing = 4, Width = 176 };
@@ -56,12 +58,12 @@ public sealed partial class SettingsSheet : UserControl
         g.Children.Add(_content.At(0, 1));
         g.Children.Add(close.At(0, 1));
         _layout = g;
-        var panel = SheetHost.Panel(g, 22);
+        var panel = ui.Sheets.Panel(g, 22);
         Content = panel;
         // The glass follows the module colours (and the holiday palettes) while the sheet is open.
         _binder.On(shell, nameof(ShellViewModel.CurrentPalette), () => SheetHost.Tint(panel, shell.CurrentPalette));
         // Never taller or wider than the window: 1366 × 768 at 125 % leaves about 1090 × 570 DIPs.
-        var host = window.Sheets;
+        var host = ui.Sheets;
         host.SizeChanged += (_, e) => Fit(e.NewSize.Width, e.NewSize.Height);
         Loaded += (_, _) => Fit(host.ActualWidth, host.ActualHeight);
         ShowSection("general");
@@ -493,7 +495,7 @@ public sealed partial class SettingsSheet : UserControl
     {
         var s = Section(Loc.T("SettingsAbout"));
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-        head.Children.Add(new Spruce.App.Tray.BrandMark(48));
+        head.Children.Add(new Spruce.App.Tray.BrandMark(48, _shell));
         var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         name.Children.Add(Ui.Text(Loc.T("AppName"), 18, 1, semibold: true));
         // The build's own version (release builds take it from the tag: tools/release/stage.ps1 -p:Version).
@@ -524,14 +526,14 @@ public sealed partial class SettingsSheet : UserControl
             Ui.SetPillLabel(diagnostics, Loc.T("ExportingDiagnostics"));
             try
             {
-                var path = await App.ExportDiagnosticsAsync(CancellationToken.None);
+                var path = await _ui.ExportDiagnosticsAsync(CancellationToken.None);
                 diagnosticsNote.Text = Loc.F("DiagnosticsSaved", Path.GetFileName(path));
                 Spruce.App.Diagnostics.DiagnosticsExporter.Reveal(path);
             }
             catch (Exception e)
             {
                 CrashLog.Write("export-diagnostics", e);
-                App.Window?.ShowError(Loc.T("DiagnosticsFailed"));
+                _ui.ShowError(Loc.T("DiagnosticsFailed"));
             }
             finally
             {
@@ -599,7 +601,7 @@ public sealed partial class SettingsSheet : UserControl
     }
 
     /// <summary>Opens %LocalAppData%\Clean My Windows\logs in Explorer (created first, so it always opens).</summary>
-    private static void OpenLogsFolder()
+    private void OpenLogsFolder()
     {
         try
         {
@@ -610,7 +612,7 @@ public sealed partial class SettingsSheet : UserControl
         catch (Exception e)
         {
             CrashLog.Write("open-logs", e);
-            App.Window?.ShowError(Loc.T("OpenLogsFailed"));
+            _ui.ShowError(Loc.T("OpenLogsFailed"));
         }
     }
 

@@ -78,7 +78,7 @@ public sealed partial class HelperStrip : UserControl
 /// </summary>
 public static class HelperSheet
 {
-    public static Border Create(HelperNoticeViewModel vm)
+    public static Border Create(HelperNoticeViewModel vm, SheetHost sheets)
     {
         var binder = new Binder();
         var stack = new StackPanel { Spacing = 12, Width = 460 };
@@ -130,7 +130,7 @@ public static class HelperSheet
             tile.Child = icon;
         });
 
-        var panel = SheetHost.Panel(stack);
+        var panel = sheets.Panel(stack);
         SheetHost.SetInitialFocus(panel, vm.CanRepair ? repair : close);
         return panel;
     }

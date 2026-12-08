@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Spruce.App.Infrastructure;
+using Spruce.App.Shell;
 using Spruce.Presentation.ViewModels;
 
 namespace Spruce.App.Controls;
@@ -26,7 +27,7 @@ public sealed partial class ResultCardView : UserControl
     /// the height leaves room for a two-line detail.</summary>
     public const double MaxCardWidth = 212, CardHeight = 156;
 
-    public ResultCardView(ResultCardViewModel card, Action<string>? onReview, bool holiday)
+    public ResultCardView(ResultCardViewModel card, Action<string>? onReview, bool holiday, IShellUi ui)
     {
         _card = card;
         // Rows: label, big number (+ dial beside it), one line of detail, the link pinned to the bottom.
@@ -99,7 +100,7 @@ public sealed partial class ResultCardView : UserControl
         var cardBorder = Ui.Card(g, padding: new Thickness(16, 14, 14, 10));
         var host = new Grid { MaxWidth = MaxCardWidth, Height = CardHeight };
         host.Children.Add(cardBorder);
-        Cap = SnowCap.Attach(host, 180, -8);
+        Cap = SnowCap.Attach(host, ui, 180, -8);
         host.SizeChanged += (_, e) => Cap.SetWidth(Math.Max(60, e.NewSize.Width - 12));
         Cap.SetActive(holiday);
         Content = host;

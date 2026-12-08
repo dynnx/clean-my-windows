@@ -45,7 +45,7 @@ public sealed partial class FlowLayout : Panel
 
     public bool IsLanding { get; private set; }
 
-    /// <summary>Switches the arrangement (the owner animates the move, see FlowStage).</summary>
+    /// <summary>Switches the arrangement (the owner animates the move, see LandingStage).</summary>
     public void SetLanding(bool landing)
     {
         IsLanding = landing;

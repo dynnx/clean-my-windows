@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Spruce.App.Infrastructure;
+using Spruce.App.Shell;
 using Spruce.Presentation.ViewModels;
 
 namespace Spruce.App.Controls;
@@ -36,30 +37,31 @@ public sealed class FlowOptions
 /// </summary>
 public sealed partial class ModuleFlowControl : UserControl
 {
-    private const double ArtLarge = 312, ArtSmall = 168;
+    private const double ArtLarge = LandingStage.ArtLarge, ArtSmall = 168;
 
     private readonly ModuleFlowViewModel _flow;
     private readonly ShellViewModel _shell;
+    private readonly IShellUi _ui;
     private readonly FlowOptions _options;
     private readonly Binder _binder = new();
 
-    private readonly FlowStage _stage;
+    private readonly LandingStage _stage;
     private readonly Grid _reviewLayer = new() { Visibility = Visibility.Collapsed };
-    private readonly ArtView _art = new(ArtLarge);
+    private readonly ArtView _art;
     private readonly CheckDraw _check = new() { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 8, 0, 8) };
     private readonly LandingBlock _landing;
-    private readonly TextBlock _title = Ui.Title("");
-    private readonly TextBlock _sub = Ui.Sentence("");
-    private readonly StackPanel _texts = new() { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 0, 24, 0) };
+    private readonly TextBlock _title;
+    private readonly TextBlock _sub;
+    private readonly StackPanel _texts;
     private readonly StackPanel _middle = new() { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly Grid _cardsRow = new() { ColumnSpacing = 14, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 1100, Margin = new Thickness(28, 14, 28, 0) };
     private readonly StackPanel _doneBlock = new() { Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 14, 0, 0) };
     private readonly StackPanel _stats = new() { Orientation = Orientation.Horizontal, Spacing = 0, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _donePills = new() { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly TextBlock _error = Ui.Sentence("", 15, 0.9);
-    private readonly Grid _buttonHost = new() { HorizontalAlignment = HorizontalAlignment.Center };
-    private readonly ScanButton _button = new();
-    private readonly TextBlock _ticker = new() { FontSize = 12.5, Foreground = Ui.White(0.72), HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 560, Height = 18, Margin = new Thickness(0, 2, 0, 0), FontFamily = new FontFamily("Cascadia Mono, Consolas") };
+    private readonly Grid _buttonHost;
+    private readonly ScanButton _button;
+    private readonly TextBlock _ticker;
     private readonly Button _back;
     private readonly List<ResultCardView> _cardViews = [];
     private ReviewPane? _review;
@@ -68,22 +70,12 @@ public sealed partial class ModuleFlowControl : UserControl
     private readonly Button _done;
     private int _milestone; // last progress quarter announced (1..3) in this scan or run
 
-    public ModuleFlowControl(ModuleFlowViewModel flow, ShellViewModel shell, FlowOptions options)
+    public ModuleFlowControl(ModuleFlowViewModel flow, ShellViewModel shell, IShellUi ui, FlowOptions options)
     {
         _flow = flow;
         _shell = shell;
+        _ui = ui;
         _options = options;
-
-        _art.HorizontalAlignment = HorizontalAlignment.Center;
-        _art.Margin = new Thickness(0, -20, 0, -28);
-
-        _title.FontWeight = FontWeights.Normal; // mockup .fl-title: regular weight, like the landing title
-        _title.CharacterSpacing = -12;
-        _texts.Children.Add(_title);
-        _texts.Children.Add(_sub);
-
-        _landing = new LandingBlock(flow.Module.Id);
-        _landing.SetExtra(options.LandingExtra);
 
         _middle.Children.Add(_cardsRow);
         if (options.ResultsExtra is { } re) { re.Margin = new Thickness(28, 0, 28, 0); _middle.Children.Add(re); }
@@ -93,11 +85,20 @@ public sealed partial class ModuleFlowControl : UserControl
         _error.Margin = new Thickness(0, 12, 0, 0);
         _middle.Children.Add(_error);
 
-        _buttonHost.Children.Add(_button);
-        _button.Command = options.Primary ?? flow.PrimaryCommand;
+        _stage = new LandingStage(flow.Module.Id, _check, _middle);
+        _art = _stage.Art;
+        _landing = _stage.Landing;
+        _title = _stage.ColumnTitle;
+        _sub = _stage.ColumnSub;
+        _texts = _stage.ColumnTexts;
+        _buttonHost = _stage.ButtonHost;
+        _button = _stage.Button;
+        _ticker = _stage.Ticker;
 
-        _stage = new FlowStage(_art, _check, _texts, _middle, _buttonHost, _ticker, _landing.Root);
-        _stage.SizeChanged += (_, e) => _landing.Fit(e.NewSize.Width, e.NewSize.Height);
+        _title.FontWeight = FontWeights.Normal; // mockup .fl-title: regular weight, like the landing title
+        _title.CharacterSpacing = -12;
+        _landing.SetExtra(options.LandingExtra);
+        _button.Command = options.Primary ?? flow.PrimaryCommand;
 
         _back = Ui.Pill(Loc.T("StartOver"), PillKind.Ghost, flow.BackCommand, "chevL", height: 32);
         _back.HorizontalAlignment = HorizontalAlignment.Left;
@@ -105,7 +106,7 @@ public sealed partial class ModuleFlowControl : UserControl
         _back.Margin = new Thickness(24, 4, 0, 0);
 
         var undo = Ui.Pill(Loc.T("UndoHistory"), PillKind.Ghost, null, "undo", height: 40);
-        undo.Click += (_, _) => App.Window?.OpenSettings("undo");
+        undo.Click += (_, _) => _ui.OpenSettings("undo");
         var done = Ui.Pill(Loc.T("Done"), PillKind.White, flow.DoneCommand, height: 40);
         done.Padding = new Thickness(36, 0, 36, 0);
         _done = done;
@@ -175,7 +176,7 @@ public sealed partial class ModuleFlowControl : UserControl
     public void OnShown()
     {
         if (_flow.State != FlowState.Idle) return;
-        Motion.SpringFrom(_art, 0.92f, 0, _art.ArtSize / 2, _art.ArtSize / 2, 0.8f, 60);
+        _stage.PopInArt();
         Motion.SlideIn(_landing.Root, 10, 320, 60);
     }
 
@@ -292,7 +293,7 @@ public sealed partial class ModuleFlowControl : UserControl
         {
             if (_review?.ViewModel != review)
             {
-                _review = new ReviewPane(review, tabStrip: _options.TabStrip);
+                _review = new ReviewPane(_ui, review, tabStrip: _options.TabStrip);
                 _reviewLayer.Children.Clear();
                 _reviewLayer.Children.Add(_review);
             }
@@ -326,7 +327,7 @@ public sealed partial class ModuleFlowControl : UserControl
             {
                 // Burst from the check mark: lay out first so its place on screen is known.
                 UpdateLayout();
-                App.Window?.Celebrate(_check);
+                _ui.Celebrate(_check);
             }
         }
         if (landing && previous is FlowState.Done or FlowState.Results or FlowState.Error)
@@ -434,7 +435,7 @@ public sealed partial class ModuleFlowControl : UserControl
         foreach (var card in _flow.Cards)
         {
             _cardsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = Ui.Star(), MaxWidth = ResultCardView.MaxCardWidth });
-            var view = new ResultCardView(card, onReview, _shell.IsHoliday);
+            var view = new ResultCardView(card, onReview, _shell.IsHoliday, _ui);
             Grid.SetColumn(view, i++);
             _cardsRow.Children.Add(view);
             _cardViews.Add(view);

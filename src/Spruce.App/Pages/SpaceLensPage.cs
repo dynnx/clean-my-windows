@@ -23,9 +23,10 @@ namespace Spruce.App.Pages;
 /// hover names a segment, click a folder to zoom in, click the centre to zoom out — with a breadcrumb, a side list
 /// of the folder's children with check boxes, and "Review and remove" (moves to the Recycle Bin after a confirmation).
 /// </summary>
-public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewModel vm, SheetHost sheets) : ModulePage(shell, vm, sheets)
+public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
     private ArtView? _art;
+    private LandingStage? _stage;
     private Binder _rowBinder = new();
 
     protected override FrameworkElement CreateOverview()
@@ -44,7 +45,7 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
             _art?.SetArt(vm.Descriptor.ArtKey, vm.State == LensState.Scanning ? "scanning" : null, Shell.IsHoliday);
         });
         BindConfirm(vm, nameof(SpaceLensViewModel.IsConfirmingRemove), () => vm.IsConfirmingRemove,
-            () => SheetHost.Confirm(Loc.T("LensRemoveTitle"), Loc.F("LensRemoveBody", vm.SelectedText),
+            () => Sheets.Confirm(Loc.T("LensRemoveTitle"), Loc.F("LensRemoveBody", vm.SelectedText),
                 vm.EffectiveSelection().Select(n => $"{n.Path}  ({n.SizeText})"), Loc.T("MoveToRecycleBin"),
                 () => vm.RemoveSelectedCommand.Execute(null), () => vm.CancelRemoveCommand.Execute(null), danger: true, icon: "trash"),
             () => vm.CancelRemoveCommand.Execute(null));
@@ -54,7 +55,7 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
 
     public override void OnShown()
     {
-        if (_art is not null && vm.State == LensState.Idle) Motion.SpringFrom(_art, 0.92f, 0, _art.ArtSize / 2, _art.ArtSize / 2, 0.8f, 60);
+        if (_stage is not null && vm.State == LensState.Idle) _stage.PopInArt();
     }
 
     // ---------------- landing / scanning ----------------
@@ -63,19 +64,19 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
     /// Landing in the CleanMyMac 2024 layout (tilting art left; title, sentence, feature rows and the drive chips
     /// right; the round button half out of the bottom edge), then one column while scanning, like the other modules.
     /// </summary>
-    private FlowStage Landing()
+    private LandingStage Landing()
     {
-        _art = new ArtView(312) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -20, 0, -28) };
+        var stage = new LandingStage(vm.Descriptor.Id);
+        _stage = stage;
+        _art = stage.Art;
         _art.SetArt(vm.Descriptor.ArtKey, null, Shell.IsHoliday);
 
-        var landing = new LandingBlock(vm.Descriptor.Id);
+        var landing = stage.Landing;
         landing.Title.Text = vm.Descriptor.Title;
         landing.Sub.Text = vm.Descriptor.Sub;
-        var title = Ui.Title(vm.Descriptor.Title);
-        var sub = Ui.Sentence(vm.Descriptor.Sub);
-        var texts = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 0, 24, 0) };
-        texts.Children.Add(title);
-        texts.Children.Add(sub);
+        var texts = stage.ColumnTexts;
+        stage.ColumnTitle.Text = vm.Descriptor.Title;
+        stage.ColumnSub.Text = vm.Descriptor.Sub;
 
         var drives = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
         Binder.OnCollection(vm.Drives, () =>
@@ -98,18 +99,9 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
         extra.Children.Add(usage);
         landing.SetExtra(extra);
 
-        var button = new ScanButton();
-        var buttonHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
-        buttonHost.Children.Add(button);
-        var ticker = Ui.Text("", 12.5, 0.72);
-        ticker.HorizontalAlignment = HorizontalAlignment.Center;
-        ticker.FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas");
-        ticker.MaxWidth = 560;
-        ticker.Height = 18;
-        ticker.Margin = new Thickness(0, 2, 0, 0);
+        var button = stage.Button;
+        var ticker = stage.Ticker;
 
-        var stage = new FlowStage(_art, null, texts, null, buttonHost, ticker, landing.Root);
-        stage.SizeChanged += (_, e) => landing.Fit(e.NewSize.Width, e.NewSize.Height);
         Binder.On(Shell, nameof(ShellViewModel.IsHoliday), () =>
         {
             var palette = Module.Descriptor.PaletteFor(Shell.IsHoliday);
@@ -258,7 +250,7 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
         g.ColumnSpacing = 10;
         g.Padding = new Thickness(4, 4, 8, 4);
         g.Background = Ui.Transparent;
-        var check = new RoundCheck();
+        var check = new RoundCheck(ShellUi);
         BindCheck(check, _rowBinder, n, nameof(SpaceNodeViewModel.IsSelected), () => n.IsSelected, v => n.IsSelected = v, n.Name);
         g.Children.Add(check.At(0, 0));
         var swatch = new Border { Width = 4, Height = 18, CornerRadius = new CornerRadius(2), Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(tone), VerticalAlignment = VerticalAlignment.Center };

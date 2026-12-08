@@ -9,6 +9,7 @@ using Spruce.App.Infrastructure;
 using Spruce.App.Pages;
 using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
+using Spruce.Presentation.Services;
 using Spruce.Presentation.ViewModels;
 using Windows.Graphics;
 using Windows.System;
@@ -19,12 +20,13 @@ namespace Spruce.App.Shell;
 /// The one main window (DESIGN.md §1, §2): custom 48 px title bar over the gradient (drag area, then the demo note and
 /// the small round tools left of the caption buttons), the 232 px sidebar, the module page, and the overlays —
 /// string of lights, snow, confetti, toasts and sheets.
-/// Closing hides to the tray (or quits, Settings › General); the tray's Quit really closes (App.Quit → CloseForReal).
+/// Closing hides to the tray (or quits, Settings › General); the tray's Quit really closes (Quit → App.Quit → CloseForReal).
+/// It is the <see cref="IShellUi"/> that pages, controls and the tray are given.
 /// While the app runs on example data a strip across the top of the content says so (HelperStrip, POLISH_PLAN 0.13);
 /// failures show in a persistent error bar under it (POLISH_PLAN 1.9). Size, position and maximised state are saved
 /// and restored inside the work area, and the minimum size follows the DPI (POLISH_PLAN 1.11).
 /// </summary>
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : Window, IShellUi
 {
     private const int DesignWidth = 1100, DesignHeight = 720, MinWidth = 960, MinHeight = 640;
     private const double SidebarWidth = 232;
@@ -32,6 +34,7 @@ public sealed partial class MainWindow : Window
     private const double CaptionFallback = 146;
 
     private readonly ShellViewModel _shell;
+    private readonly ShellServices _services;
     private readonly Binder _binder = new();
     private readonly Grid _root = new() { RequestedTheme = ElementTheme.Dark };
     private readonly Backdrop _backdrop = new();
@@ -44,7 +47,7 @@ public sealed partial class MainWindow : Window
     private readonly Confetti _confetti = new() { IsHitTestVisible = false };
     private readonly ToastHost _toast = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(232, 0, 0, 28) };
     private readonly ErrorBar _errorBar = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(24, 6, 24, 0) };
-    private readonly SheetHost _sheets = new();
+    private readonly SheetHost _sheets;
     private readonly Grid _titleBar = Ui.Columns(Ui.Star(), Ui.Auto, Ui.Px(CaptionFallback));
     private TitleBarTools? _tools;
     private ModulePage? _current;
@@ -58,9 +61,11 @@ public sealed partial class MainWindow : Window
 
     /// <param name="fixedLayout">Screenshot tour: the content is laid out at exactly 1100 × 720 whatever the screen
     /// (a CI desktop is 1024 × 768, and Windows will not make a window wider than the screen).</param>
-    public MainWindow(ShellViewModel shell, bool fixedLayout = false)
+    public MainWindow(ShellViewModel shell, ShellServices services, bool fixedLayout = false)
     {
         _shell = shell;
+        _services = services;
+        _sheets = new SheetHost(() => shell.CurrentPalette);
         _fixedLayout = fixedLayout;
         Title = Loc.T("AppName");
         Motion.Reduced = shell.EffectiveReduceMotion;
@@ -70,7 +75,7 @@ public sealed partial class MainWindow : Window
         _root.Children.Add(_backdrop);
 
         var main = Ui.Columns(Ui.Px(SidebarWidth), Ui.Star());
-        main.Children.Add(new Sidebar(shell).At(0, 0));
+        main.Children.Add(new Sidebar(shell, this).At(0, 0));
         // Content: the example-data strip (its own row, so pages move down rather than being covered), then the page,
         // with the error bar floating at the page's top.
         var content = Ui.Rows(Ui.Auto, Ui.Star());
@@ -138,7 +143,7 @@ public sealed partial class MainWindow : Window
             if (!_shell.CloseToTray && !_fixedLayout)
             {
                 // Settings › General › "When I close the window: Quit". Not from inside Closing itself.
-                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, App.Quit);
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, () => _services.Quit());
                 return;
             }
             AppWindow.Hide();
@@ -146,7 +151,7 @@ public sealed partial class MainWindow : Window
             if (!_shell.Preferences.TrayNoticeSeen)
             {
                 _shell.Preferences.TrayNoticeSeen = true;
-                App.Tray?.Notify(Loc.T("StillRunningTitle"), Loc.T("StillRunningBody"));
+                _services.Notify(Loc.T("StillRunningTitle"), Loc.T("StillRunningBody"));
             }
         };
         Closed += (_, _) => _binder.Dispose();
@@ -371,14 +376,14 @@ public sealed partial class MainWindow : Window
 
         var notice = _shell.HelperNotice;
         _sheets.BindSheet(_binder, notice, nameof(HelperNoticeViewModel.IsExplainOpen), () => notice.IsExplainOpen,
-            () => HelperSheet.Create(notice), () => notice.CloseExplainCommand.Execute(null));
+            () => HelperSheet.Create(notice, _sheets), () => notice.CloseExplainCommand.Execute(null));
 
         FrameworkElement? onboarding = null;
         _binder.On(_shell, nameof(ShellViewModel.ShowOnboarding), () =>
         {
             if (_shell.ShowOnboarding)
             {
-                onboarding ??= OnboardingSheet.Create(_shell.Onboarding);
+                onboarding ??= OnboardingSheet.Create(_shell.Onboarding, _shell, _sheets);
                 _sheets.Open(onboarding, dismissable: false);
             }
             else if (onboarding is not null) _sheets.Close(onboarding);
@@ -389,7 +394,7 @@ public sealed partial class MainWindow : Window
         {
             if (_shell.ShowHolidayGreeting)
             {
-                greeting ??= OnboardingSheet.Greeting(_shell);
+                greeting ??= OnboardingSheet.Greeting(_shell, _sheets);
                 Motion.After(600, () =>
                 {
                     if (!_shell.ShowHolidayGreeting || _shell.ShowOnboarding) return;
@@ -407,7 +412,7 @@ public sealed partial class MainWindow : Window
     {
         if (!_pages.TryGetValue(id, out var page))
         {
-            page = ModulePage.Create(_shell, _shell.GetModule(id), _sheets);
+            page = ModulePage.Create(_shell, _shell.GetModule(id), this);
             _pages[id] = page;
             _pageHost.Children.Add(page);
         }
@@ -422,6 +427,12 @@ public sealed partial class MainWindow : Window
     // ---------------- API for the rest of the app ----------------
 
     public SheetHost Sheets => _sheets;
+
+    public void PlaySound(SoundEvent sound) => _services.Sound?.Play(sound);
+
+    public Task<string> ExportDiagnosticsAsync(CancellationToken ct) => _services.ExportDiagnostics(ct);
+
+    public void Quit() => _services.Quit();
 
     /// <summary>The element the screenshot tour renders (everything inside the window).</summary>
     internal FrameworkElement CaptureRoot => _root;

@@ -11,7 +11,7 @@ using Spruce.Presentation.ViewModels;
 namespace Spruce.App.Pages;
 
 /// <summary>Smart Care: the standard flow, with up to five recommendation tiles under the result cards.</summary>
-public sealed partial class SmartCarePage(ShellViewModel shell, SmartCareViewModel vm, SheetHost sheets) : ModulePage(shell, vm, sheets)
+public sealed partial class SmartCarePage(ShellViewModel shell, SmartCareViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
     protected override FlowOptions FlowOptions() => new() { ArtKey = vm.Descriptor.ArtKey, ResultsExtra = Tips() };
 
@@ -94,7 +94,7 @@ public sealed partial class SmartCarePage(ShellViewModel shell, SmartCareViewMod
 }
 
 /// <summary>Cleanup: the standard flow, plus "Undo cleanup" on the landing while a recent run is still held.</summary>
-public sealed partial class CleanupPage(ShellViewModel shell, CleanupViewModel vm, SheetHost sheets) : ModulePage(shell, vm, sheets)
+public sealed partial class CleanupPage(ShellViewModel shell, CleanupViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
     protected override FlowOptions FlowOptions() => new() { ArtKey = vm.Descriptor.ArtKey, LandingExtra = Undo() };
 
@@ -118,7 +118,7 @@ public sealed partial class CleanupPage(ShellViewModel shell, CleanupViewModel v
 }
 
 /// <summary>My Clutter: the flow, then one review pane per tab (loaded the first time the tab is opened).</summary>
-public sealed partial class ClutterPage(ShellViewModel shell, ClutterViewModel vm, SheetHost sheets) : ModulePage(shell, vm, sheets)
+public sealed partial class ClutterPage(ShellViewModel shell, ClutterViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
     private Grid? _host;
     private ReviewPane? _pane;
@@ -161,7 +161,7 @@ public sealed partial class ClutterPage(ShellViewModel shell, ClutterViewModel v
         }
         if (vm.TabReview is { } review && _pane is null)
         {
-            _pane = new ReviewPane(review);
+            _pane = new ReviewPane(ShellUi, review);
             _host.Children.Add(_pane);
             Motion.SlideIn(_pane, 10, 300);
         }
