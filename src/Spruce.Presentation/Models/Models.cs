@@ -79,7 +79,9 @@ public sealed record HeldCleanup(string Id, DateTimeOffset CleanedAt, long Bytes
 // ---------- Tweaks ----------
 
 /// <summary>One Tweaks switch. <paramref name="IsOn"/> is the state Windows is in now; <paramref name="Recommended"/> is the
-/// state we suggest (null = no suggestion), which a Tweaks scan stages as a pending change when they differ.</summary>
+/// state we suggest (null = no suggestion), which a Tweaks scan stages as a pending change when they differ.
+/// <paramref name="Known"/> false: its state couldn't be read on this PC (for example a machine-wide setting without the
+/// helper), so IsOn means nothing. It is shown with a note, can't be switched, and is never suggested or saved.</summary>
 public sealed record TweakInfo(
     string Id,
     string Name,
@@ -90,7 +92,8 @@ public sealed record TweakInfo(
     bool RequiresRestart = false,
     string? Warning = null,
     string? Source = null,
-    bool? Recommended = null);
+    bool? Recommended = null,
+    bool Known = true);
 
 public sealed record TweakChange(string Id, bool TurnOn);
 
@@ -124,7 +127,9 @@ public sealed record CatalogApp(string Id, string Name, string Category, string 
 
 public sealed record CatalogPreset(string Id, string Name, string Description, IReadOnlyList<string> AppIds);
 
-public sealed record OptionalFeature(string Id, string Name, string Description, bool Enabled, bool RequiresRestart);
+/// <summary><paramref name="Known"/> false: whether it is on couldn't be read on this PC, so Enabled means nothing; the
+/// switch is shown with a note and can't be changed.</summary>
+public sealed record OptionalFeature(string Id, string Name, string Description, bool Enabled, bool RequiresRestart, bool Known = true);
 
 public sealed record OperationResult(int Succeeded, int Failed, bool RestartNeeded = false, string? HistoryEntryId = null, string? Message = null);
 
@@ -155,7 +160,10 @@ public sealed record Threat(string Id, string Name, string Path, string Severity
 
 public sealed record DefenderScanResult(int ItemsScanned, IReadOnlyList<Threat> Threats);
 
-public sealed record PrivacyItem(string Id, string Name, string Description, Risk Risk, bool AlreadyProtected, bool SelectedByDefault, string Group);
+/// <summary><paramref name="Known"/> false: its state couldn't be read on this PC, so AlreadyProtected means nothing; it
+/// is shown with a note, never ticked and can't be picked.</summary>
+public sealed record PrivacyItem(string Id, string Name, string Description, Risk Risk, bool AlreadyProtected, bool SelectedByDefault, string Group,
+    bool Known = true);
 
 // ---------- Performance ----------
 

@@ -179,7 +179,12 @@ public sealed partial class PrivacyItemViewModel(PrivacyItem model) : Observable
     public bool IsExpert => Model.Risk == Risk.Expert;
     /// <summary>Already in the protected state: shown with a check, not selectable.</summary>
     [ObservableProperty] public partial bool IsProtected { get; set; } = model.AlreadyProtected;
-    [ObservableProperty] public partial bool IsSelected { get; set; } = model.SelectedByDefault && !model.AlreadyProtected;
+    [ObservableProperty] public partial bool IsSelected { get; set; } = model.Known && model.SelectedByDefault && !model.AlreadyProtected;
+    /// <summary>False when its state couldn't be read on this PC: shown with a note and can't be picked.</summary>
+    public bool CanChange => Model.Known;
+    public string? UnreadNote => Model.Known ? null : L.T("SettingUnread");
+
+    partial void OnIsSelectedChanged(bool value) { if (value && !Model.Known) IsSelected = false; }
 }
 
 public sealed record PrivacyGroup(string Name, IReadOnlyList<PrivacyItemViewModel> Items);

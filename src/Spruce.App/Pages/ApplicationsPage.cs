@@ -322,10 +322,13 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
             (g, feat, b) =>
             {
                 var lines = (StackPanel)g.Children[0];
-                SetLines(lines, feat.Name, feat.Description + (feat.Model.RequiresRestart ? " " + Loc.T("NeedsRestart") : ""));
+                SetLines(lines, feat.Name, feat.Description + (feat.Model.RequiresRestart ? " " + Loc.T("NeedsRestart") : "")
+                    + (feat.UnreadNote is { } unread ? " " + unread : ""));
                 ((TextBlock)lines.Children[1]).TextWrapping = TextWrapping.WrapWholeWords;
                 var sw = (ToggleSwitch)g.Children[2];
                 AutomationProperties.SetName(sw, feat.Name);
+                sw.IsEnabled = feat.CanChange; // a feature that couldn't be read can't be switched
+                RowState.Block(g, null, feat.UnreadNote);
                 BindSwitch(sw, b, feat, nameof(FeatureViewModel.IsEnabled), () => feat.IsEnabled, v => feat.IsEnabled = v);
                 b.On(feat, nameof(FeatureViewModel.IsPending), () => g.Children[1].Visibility = Ui.Show(feat.IsPending));
             });

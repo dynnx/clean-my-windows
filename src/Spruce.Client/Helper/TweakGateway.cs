@@ -175,6 +175,11 @@ internal sealed class TweakGateway(ClientRuntime rt)
 
     public static bool IsOn(TweakStatus s) => s == TweakStatus.On;
 
+    /// <summary>Whether <paramref name="id"/>'s state was read for certain: On, Off or Partial. Unknown (the fallback
+    /// without the helper couldn't read it) and ids nobody answered for are not; callers must not show those as off.</summary>
+    public static bool IsKnown(IReadOnlyDictionary<string, TweakStatus> states, string id) =>
+        states.TryGetValue(id, out var s) && s is TweakStatus.On or TweakStatus.Off or TweakStatus.Partial;
+
     public TweakDefinition? Definition(string id) => rt.Catalog.Tweak(id);
 }
 

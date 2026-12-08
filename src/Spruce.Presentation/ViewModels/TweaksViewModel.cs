@@ -34,9 +34,14 @@ public sealed partial class TweakItemViewModel : ObservableObject
     /// <summary>One-line red warning for Expert items.</summary>
     public string? Warning => Model.Warning;
     public bool RequiresRestart => Model.RequiresRestart;
-    /// <summary>The state a scan suggests (null = no suggestion).</summary>
-    public bool? Recommended => Model.Recommended;
-    public bool HasRecommendation => Model.Recommended is not null;
+    /// <summary>The state a scan suggests (null = no suggestion; never for a setting that couldn't be read).</summary>
+    public bool? Recommended => IsKnown ? Model.Recommended : null;
+    public bool HasRecommendation => Recommended is not null;
+    /// <summary>False when this setting's state couldn't be read on this PC: the switch shows nothing real, so it can't
+    /// be changed, suggested or saved.</summary>
+    public bool IsKnown => Model.Known;
+    /// <summary>The short note shown under a setting that couldn't be read; null when it was read.</summary>
+    public string? UnreadNote => IsKnown ? null : L.T("SettingUnread");
     /// <summary>The group's line icon (TweakGroups).</summary>
     public string IconKey => TweakGroups.StyleFor(Model.Group).IconKey;
 
@@ -47,8 +52,8 @@ public sealed partial class TweakItemViewModel : ObservableObject
 
     public bool IsPending => IsOn != Model.IsOn;
 
-    /// <summary>Expert items can be changed only in Expert mode.</summary>
-    public bool CanChange => !IsExpert || _owner.ExpertMode;
+    /// <summary>Expert items can be changed only in Expert mode; a setting that couldn't be read never can.</summary>
+    public bool CanChange => IsKnown && (!IsExpert || _owner.ExpertMode);
 
     partial void OnIsOnChanged(bool value)
     {
@@ -379,20 +384,28 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
 
     // ---------- settings file (save on one PC, load on another) ----------
 
-    /// <summary>Every setting as the switches show it now (staged changes included), for Tweaks › Settings file › Save.</summary>
+    /// <summary>Every setting as the switches show it now (staged changes included), for Tweaks › Settings file › Save.
+    /// Settings that couldn't be read on this PC are left out: the file would otherwise say "off" for them, and loading it
+    /// elsewhere would turn them off.</summary>
     public string SaveProfile(string? appVersion = null) =>
-        TweakProfile.Write(_all.Select(t => (t.Id, t.IsOn)), Context.Clock.Now, appVersion);
+        TweakProfile.Write(_all.Where(t => t.IsKnown).Select(t => (t.Id, t.IsOn)), Context.Clock.Now, appVersion);
 
-    /// <summary>A saved file was written: says so (the page wrote it to <paramref name="fileName"/>).</summary>
+    /// <summary>A saved file was written: says so (the page wrote it to <paramref name="fileName"/>), and how many settings
+    /// were left out because they couldn't be read.</summary>
     public void ProfileSaved(string fileName)
     {
-        Message = UserMessages.Success(L.T("TweaksProfileSaved", _all.Count, fileName));
+        int unread = _all.Count(t => !t.IsKnown);
+        var text = L.T("TweaksProfileSaved", _all.Count - unread, fileName);
+        if (unread > 0) text += L.Plural("TweaksProfileUnread", unread);
+        Message = UserMessages.Success(text);
         Sound.Play(SoundEvent.Done);
     }
 
-    /// <summary>Stages the file's settings that differ from the switches as pending changes and shows them (filter
-    /// Changed). Nothing is applied. Expert settings stay out while Expert mode is off; ids this version doesn't know are
-    /// counted and skipped. Returns how many changes were staged.</summary>
+    /// <summary>Makes the switches match the file where it differs from Windows, as pending changes, and shows them
+    /// (filter Changed). Nothing is applied. A staged change the file has at Windows' state is undone (and counted).
+    /// Expert settings stay out while Expert mode is off; settings that couldn't be read on this PC are never staged;
+    /// ids not in the list (not in this version, or not for this PC) are counted and skipped. Returns how many settings
+    /// are pending because of the file.</summary>
     public int LoadProfile(string json)
     {
         IReadOnlyDictionary<string, bool> wanted;
@@ -403,21 +416,32 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
             Sound.Play(SoundEvent.Error);
             return 0;
         }
-        var known = _all.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-        int unknown = wanted.Keys.Count(k => !known.Contains(k));
-        int staged = 0, expertLeft = 0;
+        var listed = _all.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        int notHere = wanted.Keys.Count(k => !listed.Contains(k));
+        int staged = 0, reverted = 0, expertLeft = 0, unread = 0;
         foreach (var t in _all)
         {
-            if (!wanted.TryGetValue(t.Id, out var on) || on == t.IsOn) continue;
+            if (!wanted.TryGetValue(t.Id, out var on)) continue;
+            if (!t.IsKnown) { unread++; continue; }
+            if (on == t.Model.IsOn)
+            {
+                // Windows already matches the file: a change staged here would undo that, so it goes.
+                if (!t.IsPending) continue;
+                t.Discard();
+                PendingChanges.Remove(t);
+                reverted++;
+                continue;
+            }
             if (!t.CanChange) { expertLeft++; continue; }
-            t.Set(on);
-            if (t.IsPending) { if (!PendingChanges.Contains(t)) PendingChanges.Add(t); }
-            else PendingChanges.Remove(t);
+            t.Set(on); // differs from Windows, so it is pending now
+            if (!PendingChanges.Contains(t)) PendingChanges.Add(t);
             staged++;
         }
         var text = staged == 0 ? L.T("TweaksProfileNothing") : L.Plural("TweaksProfileStaged", staged);
+        if (reverted > 0) text += L.Plural("TweaksProfileReverted", reverted);
         if (expertLeft > 0) text += L.Plural("TweaksProfileExpertLeft", expertLeft);
-        if (unknown > 0) text += L.Plural("TweaksProfileUnknown", unknown);
+        if (unread > 0) text += L.Plural("TweaksProfileUnread", unread);
+        if (notHere > 0) text += L.Plural("TweaksProfileUnknown", notHere);
         Message = staged > 0 ? UserMessages.Success(text) : text;
         if (staged > 0)
         {
@@ -425,6 +449,8 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
             SelectedGroup = null;
             Filter = TweakFilter.Changed;
         }
+        // The filter setter does nothing when it is already Changed, and the category column must still follow.
+        RebuildCategories();
         Rebuild();
         NotifyPending();
         Sound.Play(staged > 0 ? SoundEvent.Done : SoundEvent.Tock);
