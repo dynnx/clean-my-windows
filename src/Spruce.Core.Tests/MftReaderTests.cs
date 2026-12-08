@@ -229,13 +229,18 @@ public sealed class MftReaderTests
     }
 
     [Fact]
-    public void Compressed_streams_count_their_compressed_total_sparse_ones_their_length_and_later_pieces_carry_no_size()
+    public void Compressed_streams_count_their_compressed_total_wof_files_their_data_stream_and_later_pieces_carry_no_size()
     {
         var info = Parse(new Rec { Number = 41 }.Std().Name(24, "c.log").NonResidentData(1_000_000, 1_048_576, [0x11, 0x10, 0x20], compressedTotal: 65_536));
         Assert.Equal(65_536, info.DataAllocated);
         Assert.Equal(1_000_000, info.DataSize);
-        var sparse = Parse(new Rec { Number = 41 }.Std().Name(24, "wof.dll").NonResidentData(1_000_000, 1_048_576, [0x01, 0x10], compressedTotal: 0, sparse: true));
-        Assert.Equal(1_048_576, sparse.DataAllocated);                   // only sparse: the allocated length, as the listing says
+        // A WOF-compressed system file: the unnamed stream is sparse with nothing allocated; the data is in WofCompressedData.
+        var wof = Parse(new Rec { Number = 41 }.Std(0x20 | 0x400).Name(24, "wof.dll").Reparse()
+            .NonResidentData(1_000_000, 1_048_576, [0x02, 0x00, 0x01], compressedTotal: 0, sparse: true)
+            .Data(new byte[500], streamName: "WofCompressedData"));
+        Assert.Equal(0, wof.DataAllocated);
+        Assert.Equal(504, wof.WofAllocated);
+        Assert.Equal(1_000_000, wof.DataSize);
 
         var ext = Parse(new Rec { Number = 42, Base = 41 }.NonResidentData(0, 0, [0x11, 0x10, 0x40], startVcn: 16, lastVcn: 31));
         Assert.False(ext.HasData);

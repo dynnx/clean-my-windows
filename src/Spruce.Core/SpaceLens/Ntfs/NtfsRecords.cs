@@ -143,9 +143,11 @@ public sealed class NtfsRecordInfo
     public bool DataResident { get; internal set; }
     /// <summary>The stream's size in bytes.</summary>
     public long DataSize { get; internal set; }
-    /// <summary>Space on the disk as the directory listing reports it: the allocated length of the stream (the compressed
-    /// total for a compressed stream); for data kept inside the record, its size rounded up to 8 bytes.</summary>
+    /// <summary>Space on the disk: clusters allocated (the total really in use for compressed or sparse streams); for data
+    /// kept inside the record, its size rounded up to 8 bytes, as Windows reports it.</summary>
     public long DataAllocated { get; internal set; }
+    /// <summary>Clusters of the WofCompressedData stream (where a WOF-compressed file's data really is), in bytes.</summary>
+    public long WofAllocated { get; internal set; }
     public long DataStartVcn { get; internal set; }
     public long DataLastVcn { get; internal set; }
     /// <summary>Where the stream's run list sits in the record (non-resident only).</summary>
@@ -159,7 +161,7 @@ public sealed class NtfsRecordInfo
         BaseRecord = 0;
         FileAttributes = null;
         Names.Clear();
-        DataSize = DataAllocated = DataStartVcn = DataLastVcn = 0;
+        DataSize = DataAllocated = DataStartVcn = DataLastVcn = WofAllocated = 0;
         DataRunsOffset = DataRunsLength = 0;
     }
 }
@@ -178,6 +180,9 @@ public static class NtfsRecord
     /// <summary>The UTF-16 name of <paramref name="name"/> in <paramref name="record"/> (NTFS stores it little-endian).</summary>
     public static ReadOnlySpan<char> NameOf(ReadOnlySpan<byte> record, in NtfsName name) =>
         System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(record.Slice(name.Offset, name.Chars * 2));
+
+    private static bool IsWofStream(ReadOnlySpan<byte> utf16Name) =>
+        System.Runtime.InteropServices.MemoryMarshal.Cast<byte, char>(utf16Name).SequenceEqual("WofCompressedData");
 
     /// <summary>48-bit record number of a file reference.</summary>
     public static long RecordOf(ulong reference) => (long)(reference & 0xFFFF_FFFF_FFFFUL);
@@ -274,7 +279,18 @@ public static class NtfsRecord
                 into.Names.Add(new NtfsName(RecordOf(parent), SequenceOf(parent), ns, valueAt + 66, chars));
                 break;
             case AttrData:
-                if (nameChars != 0) break; // alternate data streams are not counted (as the directory walk doesn't)
+                if (nameChars != 0)
+                {
+                    // Alternate streams are not counted, except the one holding a WOF-compressed file's real data
+                    // (Windows' system-file compression, CompactOS): its unnamed stream is sparse and takes no clusters.
+                    if (IsWofStream(attr.Slice(nameOffset, nameChars * 2)))
+                    {
+                        if (!nonResident) into.WofAllocated += (value.Length + 7) & ~7;
+                        else if (BinaryPrimitives.ReadInt64LittleEndian(attr[16..]) == 0)
+                            into.WofAllocated += Math.Max(0, BinaryPrimitives.ReadInt64LittleEndian(attr[((attrFlags & (AttrFlagCompressed | AttrFlagSparse)) != 0 && attr.Length >= 72 ? 64 : 40)..]));
+                    }
+                    break;
+                }
                 if (!nonResident)
                 {
                     if (into.HasData) throw new MftFormatException($"Record {number} has two unnamed $DATA streams.");
@@ -295,13 +311,10 @@ public static class NtfsRecord
                 var size = BinaryPrimitives.ReadInt64LittleEndian(attr[48..]);
                 if (allocated < 0 || size < 0 || runsOffset < 64 || runsOffset > attr.Length)
                     throw new MftFormatException($"Record {number} has a malformed non-resident $DATA.");
-                // Compressed and sparse streams also carry a "total allocated" (the clusters really in use). The directory
-                // listing (and so the folder walk) reports it for compressed streams and the allocated length for streams
-                // that are only sparse (a WOF-compressed system file keeps its data in a named stream): the same here.
-                if ((attrFlags & (AttrFlagCompressed | AttrFlagSparse)) != 0 && (attr.Length < 72 || runsOffset < 72))
-                    throw new MftFormatException($"Record {number} has a compressed $DATA without its total.");
-                if ((attrFlags & AttrFlagCompressed) != 0)
+                // Compressed and sparse streams also carry a "total allocated": the clusters really in use.
+                if ((attrFlags & (AttrFlagCompressed | AttrFlagSparse)) != 0)
                 {
+                    if (attr.Length < 72 || runsOffset < 72) throw new MftFormatException($"Record {number} has a compressed $DATA without its total.");
                     allocated = BinaryPrimitives.ReadInt64LittleEndian(attr[64..]);
                     if (allocated < 0) throw new MftFormatException($"Record {number} has a negative compressed size.");
                 }

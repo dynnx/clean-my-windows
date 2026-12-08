@@ -83,25 +83,29 @@ public sealed partial class MftReaderTests(ITestOutputHelper output)
     {
         var sys32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
         var w = Stopwatch.StartNew();
-        var walkTree = new DirectoryTreeBuilder(new WinFileSystem()).Build(sys32);
+        var walked = WinDirectoryReader.Walk(sys32, default).ToList();
+        var walkTree = new DirectoryTreeBuilder(new WinFileSystem(), new ListSource(walked)).Build(sys32);
         var walkMs = w.ElapsedMilliseconds;
         w.Restart();
-        var tableTree = new DirectoryTreeBuilder(new WinFileSystem(), new WinMftLensSource()).Build(sys32);
+        var table = WinMftReader.Walk(sys32, null, default).ToList();
+        var tableTree = new DirectoryTreeBuilder(new WinFileSystem(), new ListSource(table)).Build(sys32);
         var tableMs = w.ElapsedMilliseconds;
-        output.WriteLine($"System32 walk: {walkTree.FileCount} files, {walkTree.SizeBytes:N0} bytes, {walkMs} ms");
-        output.WriteLine($"System32 MFT:  {tableTree.FileCount} files, {tableTree.SizeBytes:N0} bytes, {tableMs} ms (whole table read)");
-        // Where they differ most, file by file (for the log).
-        var walkFiles = WinDirectoryReader.Walk(sys32, default).GroupBy(f => f.Path.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First());
-        var diffs = WinMftReader.Walk(sys32, null, default)
-            .Select(f => (f, walkFiles.TryGetValue(f.Path.ToUpperInvariant(), out var g) ? g : (LensFile?)null))
-            .Select(p => (p.f, p.Item2, Delta: (p.Item2?.DiskBytes ?? 0) - p.f.DiskBytes))
-            .OrderByDescending(p => Math.Abs(p.Delta)).Take(15);
-        foreach (var (f, g, delta) in diffs)
-            output.WriteLine($"diff {delta:N0}: {f.Path} table {f.SizeBytes}/{f.AllocatedBytes} walk {g?.SizeBytes}/{g?.AllocatedBytes}");
+        static long Logical(List<LensFile> files) => files.DistinctBy(f => f.FileId).Sum(f => f.SizeBytes);
+        output.WriteLine($"System32 walk: {walkTree.FileCount} files, {Logical(walked):N0} bytes, {walkTree.SizeBytes:N0} on disk, {walkMs} ms");
+        output.WriteLine($"System32 MFT:  {tableTree.FileCount} files, {Logical(table):N0} bytes, {tableTree.SizeBytes:N0} on disk, {tableMs} ms (whole table read)");
         Assert.True(walkTree.FileCount > 1000);
-        // The walk can't open a few folders (SYSTEM-only); the table sees them. Within 3% either way.
+        // The walk can't open a few folders (SYSTEM-only, e.g. LogFiles\WMI\RtBackup); the table sees them. Within 3%.
         Assert.InRange(tableTree.FileCount, walkTree.FileCount * 0.97, walkTree.FileCount * 1.03);
-        Assert.InRange(tableTree.SizeBytes, walkTree.SizeBytes * 0.97, walkTree.SizeBytes * 1.03);
+        Assert.InRange(Logical(table), Logical(walked) * 0.97, Logical(walked) * 1.03);
+        // Space on disk is not compared here: for WOF-compressed system files the directory listing reports 0 under one
+        // hard link and the full length under another (stale duplicated entries), while the table counts the clusters
+        // of the WofCompressedData stream, where the data really is. The temp-tree test above compares it exactly.
+        Assert.True(tableTree.SizeBytes > 0);
+    }
+
+    private sealed class ListSource(List<LensFile> files) : ISpaceLensSource
+    {
+        public IEnumerable<LensFile> Walk(string root, CancellationToken ct) => files;
     }
 
     [WindowsAdminFact]

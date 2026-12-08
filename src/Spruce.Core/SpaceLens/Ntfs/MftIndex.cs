@@ -7,7 +7,8 @@ namespace Spruce.Core.SpaceLens.Ntfs;
 /// names and their first $DATA piece count for it, so files with attribute lists come out whole without the list
 /// itself being read. Records below 24 are NTFS's own metafiles ($MFT, $Bitmap, $Extend...) and never listed, nor
 /// is anything inside them. Names in the DOS namespace alone (8.3 short names) are left out; a file with several hard
-/// links is listed once per link, with one file id, so the tree builder counts it once.
+/// links is listed once per link, with one file id, so the tree builder counts it once. Space on disk is the unnamed
+/// stream's clusters plus, for a WOF-compressed system file, those of its WofCompressedData stream.
 /// </summary>
 public sealed class MftIndex
 {
@@ -72,8 +73,9 @@ public sealed class MftIndex
             if ((_flags[target] & HasData) != 0) throw new MftFormatException($"Record {target} has its unnamed $DATA twice.");
             _flags[target] |= HasData;
             _size[target] = info.DataSize;
-            _allocated[target] = info.DataAllocated;
+            _allocated[target] += info.DataAllocated;
         }
+        _allocated[target] += info.WofAllocated;
         foreach (var n in info.Names)
         {
             if (n.IsDosOnly) continue;
