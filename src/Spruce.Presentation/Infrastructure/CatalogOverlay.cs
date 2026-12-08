@@ -8,9 +8,8 @@ namespace Spruce.Presentation.Infrastructure;
 /// <c>catalog/i18n/&lt;lang&gt;.json</c>, keyed by entry id:
 /// <code>{ "shortcut.control-panel": { "name": "Systemsteuerung", "description": "Öffnet die klassische Systemsteuerung." } }</code>
 /// Entries or fields it leaves out keep the English text, so a partial translation is fine. Ids are the catalogue's
-/// own (stable, unique across files), never the English names. Not wired in yet: the place that turns catalogue entries
-/// into view-model records (Spruce.Client's catalogue mapping) asks <see cref="Name"/> / <see cref="Description"/>
-/// with the entry's id and English text.
+/// own (stable, unique across files), never the English names. Applied to tweaks and junk rules when Spruce.Client
+/// loads the catalogue (ClientCatalog.Translate), in the UI culture.
 /// </summary>
 public sealed class CatalogOverlay
 {

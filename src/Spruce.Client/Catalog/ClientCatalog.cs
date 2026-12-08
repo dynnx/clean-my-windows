@@ -1,15 +1,20 @@
+using System.Globalization;
 using Spruce.Core.Catalog;
+using Spruce.Presentation.Infrastructure;
 
 namespace Spruce.Client.Catalog;
 
 /// <summary>The tweak and junk catalog, read once from <see cref="ClientOptions.CatalogDirectory"/>. The helper reads the
-/// same files from the same folder, so ids sent over the pipe always match.</summary>
+/// same files from the same folder, so ids sent over the pipe always match. Names and descriptions come in the app's
+/// language when <c>catalog/i18n/&lt;lang&gt;.json</c> has them (<see cref="CatalogOverlay"/>); ids never change.</summary>
 public sealed class ClientCatalog
 {
     private readonly Lazy<CatalogBundle> _bundle;
     private readonly Lazy<Dictionary<string, TweakDefinition>> _byId;
 
-    public ClientCatalog(string directory) : this(() => CatalogLoader.LoadDirectory(directory)) { }
+    /// <summary>Read lazily, so the overlay follows the UI culture the app sets at start-up (Settings › Language).</summary>
+    public ClientCatalog(string directory, CultureInfo? culture = null)
+        : this(() => Translate(CatalogLoader.LoadDirectory(directory), CatalogOverlay.Load(directory, culture ?? CultureInfo.CurrentUICulture))) { }
 
     public ClientCatalog(CatalogBundle bundle) : this(() => bundle) { }
 
@@ -18,6 +23,11 @@ public sealed class ClientCatalog
         _bundle = new Lazy<CatalogBundle>(load, LazyThreadSafetyMode.ExecutionAndPublication);
         _byId = new Lazy<Dictionary<string, TweakDefinition>>(() => Tweaks.ToDictionary(t => t.Id, StringComparer.Ordinal));
     }
+
+    /// <summary>The bundle with each entry's name and description from <paramref name="overlay"/> where it has one.</summary>
+    public static CatalogBundle Translate(CatalogBundle bundle, CatalogOverlay overlay) => overlay.Count == 0 ? bundle : new(
+        bundle.Tweaks.Select(t => t with { Name = overlay.Name(t.Id, t.Name), Description = overlay.Description(t.Id, t.Description) }).ToList(),
+        bundle.Junk.Select(j => j with { Name = overlay.Name(j.Id, j.Name), Description = overlay.Description(j.Id, j.Description) }).ToList());
 
     public IReadOnlyList<TweakDefinition> Tweaks => _bundle.Value.Tweaks;
     public IReadOnlyList<JunkRule> Junk => _bundle.Value.Junk;
