@@ -116,6 +116,7 @@ upgraded, uninstalled on a runner). The nightly round trip of every Safe and Mod
   - show allocation size, not logical size;
   - walk the top-level folders in parallel;
   - add an MFT reader through the helper.
+  - Status: MFT reader done (2026-12-08): the helper's `lensVolume` op reads a local NTFS drive's `$MFT` read-only for an elevated app and sends the built tree back (any failure, non-NTFS drive or unelevated app walks the folders as before); on the CI runner it read 1.37 M records of C: in about 7 s and matches the walk exactly on a test tree (System32: same files apart from SYSTEM-only folders the walk can't open).
 - **Duplicates:** compare bytes before offering removal, and collapse hard links.
 - **Code structure:**
   - one `LandingStage` control shared by Space Lens and the module flow;
