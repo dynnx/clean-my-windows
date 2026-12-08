@@ -264,14 +264,23 @@ public sealed partial class SettingsSheet : UserControl
             SettingRow(Loc.T("LanguageTitle"), Loc.T("LanguageDetail"), language, stacked: true),
             SettingRow(Loc.T("WelcomeTitle"), Loc.T("WelcomeDetail"), welcome)));
 
-        if (_shell.HelperNotice.IsLimited)
+        // "Example data" (demo services) or "helper limited" (real data, no helper): built always and shown while the
+        // notice says so, so the row goes away when the helper starts with Settings open (and comes back if it stops).
+        var notice = _shell.HelperNotice;
+        var exampleFix = Ui.Pill(notice.ActionLabel, PillKind.White, notice.ExplainCommand, height: 32);
+        var limitedFix = Ui.Pill(notice.ActionLabel, PillKind.White, notice.ExplainCommand, height: 32);
+        var example = Group(SettingRow(Loc.T("ExampleDataTitle"), Loc.T("ExampleDataDetail"), exampleFix));
+        var limited = Group(SettingRow(Loc.T("HelperLimitedTitle"), Loc.T("HelperLimitedDetail"), limitedFix));
+        s.Children.Add(example);
+        s.Children.Add(limited);
+        _binder.On(notice, [nameof(HelperNoticeViewModel.IsLimited), nameof(HelperNoticeViewModel.IsExampleData),
+            nameof(HelperNoticeViewModel.ActionLabel)], () =>
         {
-            var notice = _shell.HelperNotice;
-            var fix = Ui.Pill(notice.ActionLabel, PillKind.White, notice.ExplainCommand, height: 32);
-            s.Children.Add(Group(notice.IsExampleData
-                ? SettingRow(Loc.T("ExampleDataTitle"), Loc.T("ExampleDataDetail"), fix)
-                : SettingRow(Loc.T("HelperLimitedTitle"), Loc.T("HelperLimitedDetail"), fix)));
-        }
+            example.Visibility = Ui.Show(notice.IsExampleData);
+            limited.Visibility = Ui.Show(notice.IsLimited && !notice.IsExampleData);
+            Ui.SetPillLabel(exampleFix, notice.ActionLabel);
+            Ui.SetPillLabel(limitedFix, notice.ActionLabel);
+        });
         return Ui.Scroll(s);
     }
 

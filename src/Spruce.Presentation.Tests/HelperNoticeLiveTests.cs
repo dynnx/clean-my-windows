@@ -144,6 +144,38 @@ public class HelperNoticeLiveTests
         Assert.Equal(HelperIssue.NotInstalled, tour.Issue);
     }
 
+    /// <summary>Settings > General shows its "helper limited" row (or "example data" with the demo services) from
+    /// IsLimited / IsExampleData and labels its button with ActionLabel, re-reading them on PropertyChanged: each change
+    /// of the helper's state has to raise them.</summary>
+    [Fact]
+    public void Settings_row_follows_the_helper_through_its_states()
+    {
+        var vm = new HelperNoticeViewModel(HelperIssue.Stopped, realData: true);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Assert.True(vm.IsLimited);
+        Assert.False(vm.IsExampleData);
+        Assert.Equal("Start helper", vm.ActionLabel);
+
+        Assert.True(vm.Recheck(HelperIssue.Starting, restartNeeded: false));
+        Assert.Contains(nameof(HelperNoticeViewModel.ActionLabel), changed);
+        Assert.Equal("Check again", vm.ActionLabel);
+        Assert.True(vm.IsLimited);
+
+        changed.Clear();
+        Assert.False(vm.Recheck(HelperIssue.None, restartNeeded: false));
+        Assert.Contains(nameof(HelperNoticeViewModel.IsLimited), changed);
+        Assert.Contains(nameof(HelperNoticeViewModel.IsExampleData), changed);
+        Assert.False(vm.IsLimited);
+
+        // The demo services keep the "example data" row: a re-check never clears it.
+        var demo = new HelperNoticeViewModel(HelperIssue.DemoRequested);
+        Assert.True(demo.IsExampleData);
+        Assert.False(demo.Recheck(HelperIssue.None, restartNeeded: false));
+        Assert.True(demo.IsExampleData);
+        Assert.True(demo.IsLimited);
+    }
+
     // ---------------- messages ----------------
 
     [Fact]
