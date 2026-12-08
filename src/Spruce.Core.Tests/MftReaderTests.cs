@@ -44,7 +44,7 @@ public sealed class MftReaderTests
 
         public Rec AttrList() => Resident(0x20, new byte[32]);
 
-        public Rec NonResidentData(long size, long allocated, byte[] runs, long startVcn = 0, long lastVcn = -2, long? compressedTotal = null)
+        public Rec NonResidentData(long size, long allocated, byte[] runs, long startVcn = 0, long lastVcn = -2, long? compressedTotal = null, bool sparse = false)
         {
             var header = compressedTotal is null ? 64 : 72;
             var len = Align8(header + runs.Length + 1);
@@ -52,7 +52,7 @@ public sealed class MftReaderTests
             BinaryPrimitives.WriteUInt32LittleEndian(a, 0x80);
             BinaryPrimitives.WriteUInt32LittleEndian(a.AsSpan(4), (uint)len);
             a[8] = 1;
-            BinaryPrimitives.WriteUInt16LittleEndian(a.AsSpan(12), (ushort)(compressedTotal is null ? 0 : 1));
+            BinaryPrimitives.WriteUInt16LittleEndian(a.AsSpan(12), (ushort)(compressedTotal is null ? 0 : sparse ? 0x8000 : 1));
             BinaryPrimitives.WriteInt64LittleEndian(a.AsSpan(16), startVcn);
             BinaryPrimitives.WriteInt64LittleEndian(a.AsSpan(24), lastVcn == -2 ? Math.Max(0, (allocated + 4095) / 4096 - 1) : lastVcn);
             BinaryPrimitives.WriteUInt16LittleEndian(a.AsSpan(32), (ushort)header);
@@ -229,11 +229,13 @@ public sealed class MftReaderTests
     }
 
     [Fact]
-    public void Compressed_streams_count_their_allocated_length_as_the_listing_does_and_later_pieces_carry_no_size()
+    public void Compressed_streams_count_their_compressed_total_sparse_ones_their_length_and_later_pieces_carry_no_size()
     {
         var info = Parse(new Rec { Number = 41 }.Std().Name(24, "c.log").NonResidentData(1_000_000, 1_048_576, [0x11, 0x10, 0x20], compressedTotal: 65_536));
-        Assert.Equal(1_048_576, info.DataAllocated);                      // not the compressed total: the listing reports this
+        Assert.Equal(65_536, info.DataAllocated);
         Assert.Equal(1_000_000, info.DataSize);
+        var sparse = Parse(new Rec { Number = 41 }.Std().Name(24, "wof.dll").NonResidentData(1_000_000, 1_048_576, [0x01, 0x10], compressedTotal: 0, sparse: true));
+        Assert.Equal(1_048_576, sparse.DataAllocated);                   // only sparse: the allocated length, as the listing says
 
         var ext = Parse(new Rec { Number = 42, Base = 41 }.NonResidentData(0, 0, [0x11, 0x10, 0x40], startVcn: 16, lastVcn: 31));
         Assert.False(ext.HasData);

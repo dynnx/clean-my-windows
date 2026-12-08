@@ -143,8 +143,8 @@ public sealed class NtfsRecordInfo
     public bool DataResident { get; internal set; }
     /// <summary>The stream's size in bytes.</summary>
     public long DataSize { get; internal set; }
-    /// <summary>Space on the disk as the directory listing reports it: the allocated length of the stream (for compressed
-    /// and sparse streams too); for data kept inside the record, its size rounded up to 8 bytes.</summary>
+    /// <summary>Space on the disk as the directory listing reports it: the allocated length of the stream (the compressed
+    /// total for a compressed stream); for data kept inside the record, its size rounded up to 8 bytes.</summary>
     public long DataAllocated { get; internal set; }
     public long DataStartVcn { get; internal set; }
     public long DataLastVcn { get; internal set; }
@@ -295,11 +295,16 @@ public static class NtfsRecord
                 var size = BinaryPrimitives.ReadInt64LittleEndian(attr[48..]);
                 if (allocated < 0 || size < 0 || runsOffset < 64 || runsOffset > attr.Length)
                     throw new MftFormatException($"Record {number} has a malformed non-resident $DATA.");
-                // Compressed and sparse streams also carry a "total allocated" (the clusters really in use). Not used:
-                // the directory listing (and so the folder walk and Explorer's listing) reports the allocated length, and
-                // a WOF-compressed system file keeps its data in a named stream, so its unnamed one would count as 0.
+                // Compressed and sparse streams also carry a "total allocated" (the clusters really in use). The directory
+                // listing (and so the folder walk) reports it for compressed streams and the allocated length for streams
+                // that are only sparse (a WOF-compressed system file keeps its data in a named stream): the same here.
                 if ((attrFlags & (AttrFlagCompressed | AttrFlagSparse)) != 0 && (attr.Length < 72 || runsOffset < 72))
                     throw new MftFormatException($"Record {number} has a compressed $DATA without its total.");
+                if ((attrFlags & AttrFlagCompressed) != 0)
+                {
+                    allocated = BinaryPrimitives.ReadInt64LittleEndian(attr[64..]);
+                    if (allocated < 0) throw new MftFormatException($"Record {number} has a negative compressed size.");
+                }
                 into.HasData = true;
                 into.DataResident = false;
                 into.DataSize = size;
