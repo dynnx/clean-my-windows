@@ -96,7 +96,18 @@ public sealed partial class MftReaderTests(ITestOutputHelper output)
         Assert.True(walkTree.FileCount > 1000);
         // The walk can't open a few folders (SYSTEM-only, e.g. LogFiles\WMI\RtBackup); the table sees them. Within 3%.
         Assert.InRange(tableTree.FileCount, walkTree.FileCount * 0.97, walkTree.FileCount * 1.03);
-        Assert.InRange(Logical(table), Logical(walked) * 0.97, Logical(walked) * 1.03);
+        // Files only one side lists: the table's extras sit in the folders the walk can't open; both lists are tiny.
+        var walkPaths = walked.Select(f => f.Path.ToUpperInvariant()).ToHashSet();
+        var tablePaths = table.Select(f => f.Path.ToUpperInvariant()).ToHashSet();
+        var tableOnly = table.Where(f => !walkPaths.Contains(f.Path.ToUpperInvariant())).ToList();
+        var walkOnly = walked.Where(f => !tablePaths.Contains(f.Path.ToUpperInvariant())).ToList();
+        foreach (var g in tableOnly.GroupBy(f => Path.GetDirectoryName(f.Path)).Take(10))
+            output.WriteLine($"table only: {g.Count()} files, {g.Sum(f => f.SizeBytes):N0} bytes in {g.Key}");
+        foreach (var f in walkOnly.Take(10)) output.WriteLine($"walk only: {f.Path}");
+        Assert.True(tableOnly.Count <= walked.Count / 100, $"{tableOnly.Count} files only in the table");
+        Assert.True(walkOnly.Count <= walked.Count / 100, $"{walkOnly.Count} files only in the walk");
+        var shared = table.Where(f => walkPaths.Contains(f.Path.ToUpperInvariant())).ToList();
+        Assert.InRange(Logical(shared), Logical(walked) * 0.97, Logical(walked) * 1.03);
         // Space on disk is not compared here: for WOF-compressed system files the directory listing reports 0 under one
         // hard link and the full length under another (stale duplicated entries), while the table counts the clusters
         // of the WofCompressedData stream, where the data really is. The temp-tree test above compares it exactly.
