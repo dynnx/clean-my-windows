@@ -10,6 +10,12 @@ name: windows-integration
 
 on:
   push:
+    # Docs, the HTML prototype and notes don't change what this builds: skip them (Windows minutes count double on a
+    # private repo).
+    paths-ignore:
+      - "docs/**"
+      - "mockup/**"
+      - "**/*.md"
   workflow_dispatch:
 
 permissions:

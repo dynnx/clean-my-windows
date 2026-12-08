@@ -1,13 +1,14 @@
-# Nightly: every Safe and Moderate toggle in the catalogue applied and undone, one at a time, on a throwaway
+# Weekly (Sunday): every Safe and Moderate toggle in the catalogue applied and undone, one at a time, on a throwaway
 # windows-latest runner (an elevated administrator), with the registry values, keys, service start types and scheduled
 # tasks each one touches compared before and after (src/Spruce.Windows.IntegrationTests/TweakRoundTripTests.cs).
 # It changes the runner machine-wide, which is why it runs only here and never in the push jobs.
-# Split into eight shards so one slow script can't push the whole set past the time limit.
+# Two shards, weekly: the whole set takes a few minutes, and Windows runner minutes count double on a private repo
+# (eight shards nightly would use up the free monthly allowance on its own). Run it by hand after catalogue changes.
 name: tweak-roundtrip
 
 on:
   schedule:
-    - cron: "0 7 * * *"
+    - cron: "0 7 * * 0"
   workflow_dispatch:
     inputs:
       skip:
@@ -25,17 +26,17 @@ concurrency:
 jobs:
   roundtrip:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2]
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_NOLOGO: 1
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
       SPRUCE_TWEAK_ROUNDTRIP: "1"
-      SPRUCE_ROUNDTRIP_SHARD: ${{ matrix.shard }}/8
+      SPRUCE_ROUNDTRIP_SHARD: ${{ matrix.shard }}/2
       SPRUCE_ROUNDTRIP_SKIP: ${{ inputs.skip }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -44,9 +45,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Round trip (shard ${{ matrix.shard }} of 8)
+      - name: Round trip (shard ${{ matrix.shard }} of 2)
         # Below the job limit, so a shard that runs long still uploads its progress log.
-        timeout-minutes: 75
+        timeout-minutes: 35
         shell: pwsh
         run: |
           $env:SPRUCE_ROUNDTRIP_REPORT = Join-Path $PWD "TestResults/roundtrip-${{ matrix.shard }}.md"

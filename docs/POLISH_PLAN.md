@@ -95,7 +95,7 @@ folder") and the English verb-stripping of catalogue names (`Mapping.StripVerb`)
 *Built 2026-12-07 on the free path (owner: no paid signing): see docs/RELEASE.md. Self-signed certificate with the
 helper pinning its key instead of Azure Trusted Signing; Inno Setup instead of MSIX/WiX; GitHub Releases + an
 ECDSA-signed update check instead of Velopack. v0.2.0 went through the whole pipeline on 2026-12-08 (signed, installed,
-upgraded, uninstalled on a runner). The nightly round trip of every Safe and Moderate toggle is
+upgraded, uninstalled on a runner). The weekly round trip of every Safe and Moderate toggle is
 `.github/workflows/tweak-roundtrip.yml`.*
 
 - **Release workflow** triggered by a tag:
