@@ -161,9 +161,9 @@ public sealed partial class ProtectionPage(ShellViewModel shell, ProtectionViewM
             g.ColumnSpacing = 12;
             g.Padding = new Thickness(0, 6, 0, 6);
             var check = new RoundCheck(ShellUi);
-            BindCheck(check, Binder, item, nameof(PrivacyItemViewModel.IsSelected), () => item.IsSelected, v => { if (!item.IsProtected) item.IsSelected = v; }, item.Name);
+            BindCheck(check, Binder, item, nameof(PrivacyItemViewModel.IsSelected), () => item.IsSelected, v => { if (!item.IsProtected && item.CanChange) item.IsSelected = v; }, item.Name);
             g.Children.Add(check.At(0, 0));
-            var texts = TwoLines(item.Name, item.Description);
+            var texts = TwoLines(item.Name, item.UnreadNote is { } unread ? item.Description + " " + unread : item.Description);
             ((TextBlock)texts.Children[1]).TextWrapping = TextWrapping.WrapWholeWords;
             g.Children.Add(texts.At(0, 1));
             var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
@@ -175,7 +175,7 @@ public sealed partial class ProtectionPage(ShellViewModel shell, ProtectionViewM
             Binder.On(item, nameof(PrivacyItemViewModel.IsProtected), () =>
             {
                 done.Visibility = Ui.Show(item.IsProtected);
-                check.SetEnabled(!item.IsProtected);
+                check.SetEnabled(!item.IsProtected && item.CanChange);
                 if (item.IsProtected) check.State = true;
             });
             s.Children.Add(g);

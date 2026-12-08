@@ -418,6 +418,8 @@ public sealed partial class TweakReviewPane : UserControl
         private readonly TextBlock _name = Ui.Text("", 13.5, 1, semibold: true);
         private readonly TextBlock _desc = Ui.Text("", 12, 0.66);
         private readonly TextBlock _warn = Ui.Text("", 12, 1);
+        /// <summary>"Couldn't read this setting on this PC": its switch is off and can't be changed.</summary>
+        private readonly TextBlock _note = Ui.Text("", 12, 0.66);
         private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         private readonly ToggleSwitch _switch = Ui.Switch();
         private readonly Grid _root = new();
@@ -433,10 +435,12 @@ public sealed partial class TweakReviewPane : UserControl
             _warn.Foreground = Ui.Danger;
             _warn.TextWrapping = TextWrapping.WrapWholeWords;
             _warn.TextTrimming = TextTrimming.None;
+            _note.TextWrapping = TextWrapping.WrapWholeWords;
             var texts = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
             texts.Children.Add(_name);
             texts.Children.Add(_desc);
             texts.Children.Add(_warn);
+            texts.Children.Add(_note);
             _switch.Margin = new Thickness(4, 0, -6, 0);
             _row = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto, Ui.Auto);
             _row.ColumnSpacing = 12;
@@ -460,7 +464,8 @@ public sealed partial class TweakReviewPane : UserControl
 
         public ToggleState? CheckState => _item is null ? null : _switch.IsOn ? ToggleState.On : ToggleState.Off;
 
-        public string? BlockedReason => null;
+        /// <summary>A setting that couldn't be read: its switch can't be changed, and Narrator says why.</summary>
+        public string? BlockedReason => _item?.UnreadNote;
 
         public bool? IsCurrent => null;
 
@@ -499,6 +504,8 @@ public sealed partial class TweakReviewPane : UserControl
             ToolTipService.SetToolTip(_desc, t.Description);
             _warn.Text = t.Warning ?? "";
             _warn.Visibility = Ui.Show(t.IsExpert && !string.IsNullOrEmpty(t.Warning));
+            _note.Text = t.UnreadNote ?? "";
+            _note.Visibility = Ui.Show(t.UnreadNote is not null);
             _tileHost.Children.Clear();
             _tileHost.Children.Add(Ui.IconTile(t.IconKey, 30, 16, 0.12, 8));
             _chips.Children.Clear();

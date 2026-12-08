@@ -76,10 +76,10 @@ public class TweakProfileTests
         Assert.StartsWith("3 changes from the file are ready to review.", vm.Message);
         Assert.Equal(MessageKind.Success, UserMessages.KindOf(vm.Message));
 
-        // Loading the same file again changes nothing more.
-        Assert.Equal(0, vm.LoadProfile(file));
+        // Loading the same file again changes nothing more: the same 3 are still what the file would change in Windows.
+        Assert.Equal(3, vm.LoadProfile(file));
         Assert.Equal(3, vm.PendingCount);
-        Assert.Equal("This PC already matches the settings in that file.", vm.Message);
+        Assert.StartsWith("3 changes from the file are ready to review.", vm.Message);
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public class TweakProfileTests
         Assert.Equal(0, vm.LoadProfile(file));
         Assert.False(expert.IsPending);
         Assert.Contains("1 Expert setting was left out", vm.Message);
-        Assert.Contains("1 setting in the file isn't in this version", vm.Message);
+        Assert.Contains("1 setting in the file doesn't apply to this PC or isn't in this version", vm.Message);
 
         var withExpert = await Load(expert: true);
         Assert.Equal(1, withExpert.LoadProfile(file));

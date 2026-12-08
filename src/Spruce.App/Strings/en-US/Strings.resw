@@ -618,10 +618,16 @@
   <data name="TweaksProfileStaged_other" xml:space="preserve"><value>{0} changes from the file are ready to review. Nothing changes until you apply them.</value></data>
   <data name="TweaksProfileExpertLeft_one" xml:space="preserve"><value> {0} Expert setting was left out: turn on Expert mode, then load the file again.</value></data>
   <data name="TweaksProfileExpertLeft_other" xml:space="preserve"><value> {0} Expert settings were left out: turn on Expert mode, then load the file again.</value></data>
-  <data name="TweaksProfileUnknown_one" xml:space="preserve"><value> {0} setting in the file isn't in this version of Clean My Windows.</value></data>
-  <data name="TweaksProfileUnknown_other" xml:space="preserve"><value> {0} settings in the file aren't in this version of Clean My Windows.</value></data>
+  <data name="TweaksProfileUnknown_one" xml:space="preserve"><value> {0} setting in the file doesn't apply to this PC or isn't in this version of Clean My Windows.</value></data>
+  <data name="TweaksProfileUnknown_other" xml:space="preserve"><value> {0} settings in the file don't apply to this PC or aren't in this version of Clean My Windows.</value></data>
   <data name="TweaksProfileReadFailed" xml:space="preserve"><value>Clean My Windows couldn't read that file.</value></data>
   <data name="TweaksProfileWriteFailed" xml:space="preserve"><value>Clean My Windows couldn't save the file there. Choose another folder.</value></data>
+  <data name="SettingUnread" xml:space="preserve"><value>Couldn't read this setting on this PC.</value></data>
+  <data name="TweaksProfileUnread_one" xml:space="preserve"><value> {0} setting couldn't be read on this PC and was left out.</value></data>
+  <data name="TweaksProfileUnread_other" xml:space="preserve"><value> {0} settings couldn't be read on this PC and were left out.</value></data>
+  <data name="TweaksProfileReverted_one" xml:space="preserve"><value> {0} change you had made was undone, because Windows already matches the file there.</value></data>
+  <data name="TweaksProfileReverted_other" xml:space="preserve"><value> {0} changes you had made were undone, because Windows already matches the file there.</value></data>
+  <data name="TweaksProfileNoneStaged" xml:space="preserve"><value>No changes from the file were staged.</value></data>
   <data name="HelperRestartDeclined" xml:space="preserve"><value>Clean My Windows didn't restart as administrator, so nothing was changed. Try again, and choose Yes when Windows asks.</value></data>
   <data name="HolidayModeAuto" xml:space="preserve"><value>Automatic</value></data>
   <data name="HolidayModeOn" xml:space="preserve"><value>Always</value></data>

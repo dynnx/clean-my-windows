@@ -19,7 +19,8 @@ public sealed class ClientTweakService(ClientRuntime rt) : ITweakService
     }
 
     /// <summary>Catalog toggles → rows. Not applicable on this PC (wrong build, desktop-only) = left out.
-    /// "Partial" shows as off, so switching it on finishes the job.</summary>
+    /// "Partial" shows as off, so switching it on finishes the job. Unknown or unanswered = Known false (shown with a
+    /// note, not as off).</summary>
     public static IReadOnlyList<M.TweakInfo> ToInfos(IReadOnlyList<TweakDefinition> defs, IReadOnlyDictionary<string, TweakStatus> states) =>
         defs.Where(d => !states.TryGetValue(d.Id, out var s) || s != TweakStatus.NotApplicable)
             .Select(d => new M.TweakInfo(
@@ -28,7 +29,8 @@ public sealed class ClientTweakService(ClientRuntime rt) : ITweakService
                 d.Restart != RestartNeed.None,
                 d.Warning,
                 d.Source?.Repo,
-                Recommended(d)))
+                Recommended(d),
+                TweakGateway.IsKnown(states, d.Id)))
             .ToList();
 
     /// <summary>What a Tweaks scan suggests: the tweaks in the Gentle or Balanced speed presets, applied. Thorough-only

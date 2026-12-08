@@ -285,11 +285,18 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
     {
         var defs = rt.Catalog.Features();
         var states = await rt.Tweaks.DetectAsync(defs.Select(d => d.Id).ToList(), ct).ConfigureAwait(false);
-        return defs.Where(d => !states.TryGetValue(d.Id, out var s) || s != TweakStatus.NotApplicable)
-            .Select(d => new M.OptionalFeature(d.Id, Mapping.StripVerb(d.Name), d.Description,
-                states.TryGetValue(d.Id, out var s) && TweakGateway.IsOn(s), d.Restart != Core.Catalog.RestartNeed.None))
-            .ToList();
+        return ToFeatures(defs, states);
     }
+
+    /// <summary>Catalog features → rows. Not applicable on this PC = left out. A feature whose state couldn't be read
+    /// (Unknown or unanswered: without the helper, Get-WindowsOptionalFeature needs administrator rights) is Known
+    /// false, so it isn't shown as off.</summary>
+    public static IReadOnlyList<M.OptionalFeature> ToFeatures(IReadOnlyList<Core.Catalog.TweakDefinition> defs, IReadOnlyDictionary<string, TweakStatus> states) =>
+        defs.Where(d => !states.TryGetValue(d.Id, out var s) || s != TweakStatus.NotApplicable)
+            .Select(d => new M.OptionalFeature(d.Id, Mapping.StripVerb(d.Name), d.Description,
+                states.TryGetValue(d.Id, out var s) && TweakGateway.IsOn(s), d.Restart != Core.Catalog.RestartNeed.None,
+                TweakGateway.IsKnown(states, d.Id)))
+            .ToList();
 
     public async Task<M.OperationResult> SetFeaturesAsync(IReadOnlyDictionary<string, bool> changes, IProgress<double>? progress, CancellationToken ct)
     {

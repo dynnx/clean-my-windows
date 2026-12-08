@@ -90,13 +90,15 @@ public sealed class ClientProtectionService(ClientRuntime rt) : IProtectionServi
         return ToPrivacyItems(defs, states);
     }
 
-    /// <summary>Safe items not yet in place are ticked by default; Moderate and Expert ones never are.</summary>
+    /// <summary>Safe items not yet in place are ticked by default; Moderate and Expert ones never are, nor are items whose
+    /// state couldn't be read (Known false: shown with a note, not as "not protected").</summary>
     public static IReadOnlyList<M.PrivacyItem> ToPrivacyItems(IReadOnlyList<TweakDefinition> defs, IReadOnlyDictionary<string, TweakStatus> states) =>
         defs.Where(d => !states.TryGetValue(d.Id, out var s) || s != TweakStatus.NotApplicable)
             .Select(d =>
             {
                 var on = states.TryGetValue(d.Id, out var s) && TweakGateway.IsOn(s);
-                return new M.PrivacyItem(d.Id, d.Name, d.Description, Mapping.Risk(d.Risk), on, !on && d.Risk == Risk.Safe, d.Group);
+                var known = TweakGateway.IsKnown(states, d.Id);
+                return new M.PrivacyItem(d.Id, d.Name, d.Description, Mapping.Risk(d.Risk), on, known && !on && d.Risk == Risk.Safe, d.Group, known);
             })
             .ToList();
 

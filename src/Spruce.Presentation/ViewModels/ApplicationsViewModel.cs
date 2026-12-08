@@ -16,7 +16,7 @@ public sealed partial class ApplicationsViewModel : ModuleViewModelBase
         Updater = new UpdaterViewModel(apps, context.Sound);
         BuiltIn = new BuiltInAppsViewModel(apps, context.Sound);
         Install = new InstallViewModel(apps, context.Sound);
-        Features = new FeaturesViewModel(apps, context.Sound);
+        Features = new FeaturesViewModel(apps, context.Sound, context.Helper);
     }
 
     public override IReadOnlyList<TabItem> Tabs { get; } =
@@ -410,6 +410,10 @@ public sealed partial class FeatureViewModel : ObservableObject
     public OptionalFeature Model { get; private set; }
     public string Name => Model.Name;
     public string Description => Model.Description;
+    /// <summary>False when whether it is on couldn't be read on this PC: the switch can't be changed.</summary>
+    public bool CanChange => Model.Known;
+    /// <summary>The short note shown for a feature that couldn't be read; null when it was read.</summary>
+    public string? UnreadNote => Model.Known ? null : L.T("SettingUnread");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPending))]
@@ -417,13 +421,17 @@ public sealed partial class FeatureViewModel : ObservableObject
 
     public bool IsPending => IsEnabled != Model.Enabled;
 
-    partial void OnIsEnabledChanged(bool value) => _owner.OnChanged();
+    partial void OnIsEnabledChanged(bool value)
+    {
+        if (!CanChange && value != Model.Enabled) { IsEnabled = Model.Enabled; return; } // gate: revert silently
+        _owner.OnChanged();
+    }
 
     internal void Commit() { Model = Model with { Enabled = IsEnabled }; OnPropertyChanged(nameof(IsPending)); }
     internal void Discard() => IsEnabled = Model.Enabled;
 }
 
-public sealed partial class FeaturesViewModel(IAppsService service, ISoundService sound) : ObservableObject
+public sealed partial class FeaturesViewModel(IAppsService service, ISoundService sound, HelperNoticeViewModel? helper = null) : ObservableObject
 {
     public ObservableCollection<FeatureViewModel> Features { get; } = [];
 
@@ -473,7 +481,7 @@ public sealed partial class FeaturesViewModel(IAppsService service, ISoundServic
             Message = UserMessages.Success(L.Plural("AppsFeaturesChanged", r.Succeeded) + (RestartNeeded ? L.T("RestartToFinish") : ""));
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = HelperNoticeViewModel.Fail(helper, e, ModuleId.Applications); sound.Play(SoundEvent.Error); }
         finally { IsBusy = false; Progress = 0; OnChanged(); }
     }
 
