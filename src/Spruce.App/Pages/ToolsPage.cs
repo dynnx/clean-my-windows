@@ -162,7 +162,16 @@ public sealed partial class ToolsPage(ShellViewModel shell, ToolsViewModel vm, I
 
         var top = Ui.Columns(Ui.Star(), Ui.Auto);
         var mark = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
-        if (c.IsNew) mark.Children.Add(GridPageStyle.NewPill(Loc.T("ToolsNew")));
+        // Cards without the pill keep its space, so titles in a row line up.
+        var pill = GridPageStyle.NewPill(Loc.T("ToolsNew"));
+        if (!c.IsNew)
+        {
+            pill.Opacity = 0;
+            pill.IsHitTestVisible = false;
+            AutomationProperties.SetAccessibilityView(pill, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            if (pill.Child is UIElement word) AutomationProperties.SetAccessibilityView(word, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        }
+        mark.Children.Add(pill);
         mark.Children.Add(Badge(c.IconKey, c.Hue, GridPageStyle.BadgeSize, ShieldTools.Contains(c.Id)));
         top.Children.Add(mark.At(0, 0));
         var lockMark = Icons.Create("lock", 16, Ui.White(0.8));

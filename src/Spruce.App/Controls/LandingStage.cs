@@ -67,8 +67,11 @@ public sealed partial class LandingStage : Grid
         Art.AttachSheen(Tilt.Properties);
         Tilt.Parallax(Glow, -14);
 
-        // The button's halo may fade past the bottom edge: clip to the content area.
-        SizeChanged += (_, e) => Clip = new RectangleGeometry { Rect = new Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
+        // The button's halo may fade past the bottom edge: clip to the content area. At the top the clip reaches up
+        // through the title bar when the stage starts right under it, so the light behind the art doesn't stop in a
+        // hard line 48 px down (with the example-data strip above the stage, it stops at the stage as before).
+        SizeChanged += (_, _) => UpdateClip();
+        Loaded += (_, _) => UpdateClip();
         PointerMoved += OnPointerMoved;
         PointerExited += (_, _) => Tilt.Rest();
         PointerCanceled += (_, _) => Tilt.Rest();
@@ -104,6 +107,26 @@ public sealed partial class LandingStage : Grid
     /// <summary>The soft light behind the art in the module's glow colour (mockup .glow: 42% → 14% at 55% → 0). In high
     /// contrast it is the solid system window colour instead (no gradient: it disappears into the backdrop), and it
     /// follows high contrast being turned on or off.</summary>
+    /// <summary>The title bar's height (MainWindow keeps the content this far down).</summary>
+    private const double TitleBarHeight = 48;
+
+    private void UpdateClip()
+    {
+        double w = ActualWidth, h = ActualHeight;
+        if (w <= 0 || h <= 0) return;
+        double up = 0;
+        if (XamlRoot?.Content is UIElement root)
+        {
+            try
+            {
+                double top = TransformToVisual(root).TransformPoint(new Point(0, 0)).Y;
+                if (top > 0 && top <= TitleBarHeight + 0.5) up = top;
+            }
+            catch (ArgumentException) { } // not in the same tree yet
+        }
+        Clip = new RectangleGeometry { Rect = new Rect(0, -up, w, h + up) };
+    }
+
     public void SetGlow(global::Windows.UI.Color color)
     {
         _glowColor = color;
