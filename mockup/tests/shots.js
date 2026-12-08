@@ -96,7 +96,7 @@ async function runToDone(p) { await orb(p); await until(p, 'done'); await wait(p
   for (const t of ['dups', 'photos', 'dl']) { await click(p, `#win .clu-tab[data-id="${t}"]`); await wait(p, 900); await shot(p, 'clutter-' + ({ dups: 'duplicates', photos: 'similar-photos', dl: 'downloads' })[t]); }
   await back(p); await runToDone(p); await shot(p, 'clutter-done');
 
-  // Space Lens
+  // Space Lens (My Clutter's second tab; #lens opens it)
   await open(p, 'lens'); await shot(p, 'lens-landing');
   await orb(p); await until(p, 'results'); await wait(p, 1800); await shot(p, 'lens-map');
   await click(p, '#screen .fl-custom .go'); await wait(p, 1200);
@@ -106,8 +106,39 @@ async function runToDone(p) { await orb(p); await until(p, 'done'); await wait(p
   await click(p, '#screen .fl-custom .btn.primary'); await wait(p, 900); await shot(p, 'lens-review');
   await click(p, '#reviewLayer .rv-run'); await until(p, 'done'); await wait(p, 1800); await shot(p, 'lens-done');
 
-  // Tweaks
-  await open(p, 'tweaks'); await shot(p, 'tweaks-landing');
+  // My Tools: the grid, search, panels (CPU Parker, System Repair live console, an Expert tool with its second
+  // confirmation), a third-party tool installing
+  const tools = (fn, ...a) => p.evaluate(fn, ...a);
+  await open(p, 'tools'); await shot(p, 'tools-grid');
+  await p.fill('#screen .gp-search input', 'net'); await wait(p, 400); await shot(p, 'tools-search'); await p.fill('#screen .gp-search input', ''); await wait(p, 300);
+  await tools(() => S.screenDef('tools')._open('cpu')); await wait(p, 1500); await shot(p, 'tools-cpu-parker');
+  await tools(() => S.screenDef('tools')._open('repair')); await wait(p, 400);
+  await tools(() => S.screenDef('tools')._panel().runJob('sfc')); await wait(p, 4200); await shot(p, 'tools-system-repair-running');
+  await wait(p, 6500); await shot(p, 'tools-system-repair-done');
+  await tools(() => S.screenDef('tools')._open('dns')); await wait(p, 800); await shot(p, 'tools-dns');
+  await tools(() => S.store.set('prefs', Object.assign({}, S.store.get('prefs', {}), { expert: true })));
+  await tools(() => S.screenDef('tools')._open('registry')); await wait(p, 400);
+  await click(p, '#screen .tp-body .btn.primary'); await wait(p, 2400); await shot(p, 'tools-registry-expert');
+  await click(p, '#screen .tp-body .btn.danger'); await wait(p, 800); await shot(p, 'tools-registry-confirm'); await p.keyboard.press('Escape'); await wait(p, 400);
+  await tools(() => S.screenDef('tools')._open('shadow')); await wait(p, 800); await shot(p, 'tools-shadow-copies');
+  await tools(() => S.screenDef('tools')._open('cpu')); await wait(p, 800);
+  await tools(() => document.querySelector('#screen .tp-body .tp-card:last-child').scrollIntoView()); await wait(p, 300); await shot(p, 'tools-cpu-timer-expert');
+  await tools(() => S.store.set('prefs', Object.assign({}, S.store.get('prefs', {}), { expert: false })));
+  await click(p, '#screen .tp-back'); await wait(p, 600);
+  await click(p, '#screen .gc[data-id="revo"] .gc-btn'); await wait(p, 1400); await shot(p, 'tools-third-party-installing');
+
+  // App Installer: categories, selection, one-by-one install with per-app progress
+  await open(p, 'installer'); await shot(p, 'installer-grid');
+  await click(p, '#screen .gp-chip[data-id="browsers"]'); await wait(p, 500); await shot(p, 'installer-browsers');
+  await click(p, '#screen .gp-chip[data-id="all"]'); await wait(p, 400);
+  for (const id of ['Guru3D.Afterburner', 'REALiX.HWiNFO', 'TechPowerUp.GPU-Z', 'Discord.Discord']) await click(p, `#screen .gc[data-id="${id}"]`);
+  await wait(p, 500); await shot(p, 'installer-selected');
+  await click(p, '#screen .gp-bar-go'); await wait(p, 2600); await shot(p, 'installer-installing');
+  { const t = Date.now(); while (Date.now() - t < 40000 && await p.evaluate(() => !!document.querySelector('#screen .gc.busy'))) await wait(p, 400); }
+  await wait(p, 1200); await shot(p, 'installer-done');
+
+  // Tweaks (opened from the Windows settings card in My Tools; "‹ My Tools" goes back)
+  await open(p, 'tools'); await click(p, '#screen .gc[data-id="tweaks"] .gc-btn'); await wait(p, 900); await shot(p, 'tweaks-landing');
   await click(p, '#screen .orb'); await wait(p, 1200); await shot(p, 'tweaks-scanning');
   await until(p, 'results'); await wait(p, 1200); await shot(p, 'tweaks-results');
   await click(p, '#screen .tw-all'); await wait(p, 900); await shot(p, 'tweaks-review');
@@ -142,6 +173,8 @@ async function runToDone(p) { await orb(p); await until(p, 'done'); await wait(p
   await open(p, 'clutter', 'holiday=on'); await shot(p, 'holiday-clutter-landing', true);
   await open(p, 'lens', 'holiday=on'); await shot(p, 'holiday-lens-landing', true);
   await open(p, 'tweaks', 'holiday=on'); await shot(p, 'holiday-tweaks', true);
+  await open(p, 'tools', 'holiday=on'); await shot(p, 'holiday-tools', true);
+  await open(p, 'installer', 'holiday=on'); await shot(p, 'holiday-installer', true);
   await open(p, 'cleanup', 'holiday=on'); await scanToResults(p); await shot(p, 'holiday-cleanup-results', true);
   await open(p, 'smart', 'holiday=on'); await p.evaluate(() => S.maybeGreet(true)); await wait(p, 1200); await shot(p, 'holiday-greeting');
   await open(p, 'smart', 'holiday=on'); await click(p, '#trayBtn'); await wait(p, 1500); await shot(p, 'holiday-tray-menu');
@@ -152,6 +185,11 @@ async function runToDone(p) { await orb(p); await until(p, 'done'); await wait(p
     await open(p, 'smart', 'holiday=on&rm=1'); await scanToResults(p); await shot(p, 'reduced-motion-holiday-results'); await ctx.close(); }
   { const { ctx, p } = await mk({ width: 1000, height: 700 });
     await open(p, 'cleanup'); await scanToResults(p); await shot(p, 'window-1000x700-cleanup-results'); await ctx.close(); }
+  { const { ctx, p } = await mk({ width: 1000, height: 700 });
+    await open(p, 'tools', 'holiday=off&win=960x640'); await shot(p, 'window-960x640-tools');
+    await open(p, 'installer', 'holiday=off&win=960x640'); await shot(p, 'window-960x640-installer');
+    await open(p, 'tools', 'holiday=off&win=960x640'); await p.evaluate(() => S.screenDef('tools')._open('cpu')); await wait(p, 1200); await shot(p, 'window-960x640-cpu-parker');
+    await ctx.close(); }
 
   await b.close();
   console.log(JSON.stringify({ shots: n, errors: errs, external }, null, 1));

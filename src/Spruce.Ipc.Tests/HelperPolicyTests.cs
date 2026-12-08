@@ -66,6 +66,21 @@ public sealed class HelperPolicyTests
         Assert.Single(store.Take(alices.Token, Alice, ["i0"]));
     }
 
+    [Fact]
+    public void Peeking_at_a_scan_checks_it_without_using_it_up()
+    {
+        var store = new JunkScanStore(TimeProvider.System);
+        var scan = store.Add(Alice, new Dictionary<string, object> { ["r0"] = "finding" });
+
+        Assert.Equal(IpcErrorCode.NotFound, Assert.Throws<HelperException>(() => store.Peek(scan.Token, Bob, ["r0"])).Code);
+        Assert.Equal(IpcErrorCode.NotFound, Assert.Throws<HelperException>(() => store.Peek(scan.Token, Alice, ["r9"])).Code);
+        Assert.Single(store.Peek(scan.Token, Alice, ["r0"]));
+        // A failed restore point comes between Peek and Take: the scan is still there for the retry.
+        Assert.Single(store.Peek(scan.Token, Alice, ["r0"]));
+        Assert.Single(store.Take(scan.Token, Alice, ["r0"]));
+        Assert.Throws<HelperException>(() => store.Take(scan.Token, Alice, ["r0"]));
+    }
+
     // ---- safety review 3 (2026-12-07) ----
 
     private static JunkRule Rule(string id, JunkHandler handler = JunkHandler.Files, bool admin = true) => new()

@@ -12,9 +12,62 @@ public class ShellAndDemoTests
     {
         var (shell, _, _, _) = TestEnv.Shell(FakeClock.On(2026, 11, 1));
         Assert.Equal(
-            [ModuleId.Smart, ModuleId.Cleanup, ModuleId.Protection, ModuleId.Performance, ModuleId.Applications, ModuleId.Clutter, ModuleId.Lens, ModuleId.Tweaks],
+            [ModuleId.Smart, ModuleId.Cleanup, ModuleId.Protection, ModuleId.Performance, ModuleId.Applications, ModuleId.Clutter, ModuleId.Tools, ModuleId.Installer],
             shell.Modules.Select(m => m.Id));
         Assert.True(shell.Modules[0].IsSelected);
+    }
+
+    [Fact]
+    public void Every_sidebar_module_has_its_own_colour()
+    {
+        var tops = ModuleCatalog.Sidebar.Select(id => ModuleCatalog.Get(id).Normal.Top).ToList();
+        Assert.Equal(tops.Count, tops.Distinct().Count());
+        // Hosted pages wear their host's colours.
+        Assert.Equal(ModuleCatalog.Get(ModuleId.Clutter).Normal, ModuleCatalog.Get(ModuleId.Lens).Normal);
+        Assert.Equal(ModuleCatalog.Get(ModuleId.Tools).Normal, ModuleCatalog.Get(ModuleId.Tweaks).Normal);
+    }
+
+    [Fact]
+    public void Space_lens_opens_as_the_clutter_tab()
+    {
+        var (shell, _, _, _) = TestEnv.Shell(FakeClock.On(2026, 11, 1));
+        shell.GoTo(ModuleId.Lens);
+        Assert.Equal(ModuleId.Clutter, shell.SelectedModuleId);
+        var clutter = Assert.IsType<ClutterViewModel>(shell.CurrentModule);
+        Assert.Equal(ClutterViewModel.LensTab, clutter.SelectedTab);
+        Assert.True(clutter.IsLensTab);
+        Assert.Same(clutter.Lens, shell.GetModule(ModuleId.Lens));
+        Assert.True(shell.Modules.Single(m => m.Id == ModuleId.Clutter).IsSelected);
+        Assert.Contains(clutter.Tabs, t => t.Key == ClutterViewModel.LensTab);
+
+        // The sidebar command, a recommendation or a tray tile pointing at Space Lens lands in the same place.
+        shell.GoTo(ModuleId.Smart);
+        shell.SelectModuleCommand.Execute(ModuleId.Lens);
+        Assert.Equal(ModuleId.Clutter, shell.SelectedModuleId);
+        Assert.Equal(ClutterViewModel.LensTab, clutter.SelectedTab);
+        shell.GoTo(ModuleId.Smart);
+        shell.OpenRecommendationCommand.Execute(new Recommendation("x", "t", "d", ModuleId.Lens, null));
+        Assert.Equal(ModuleId.Clutter, shell.SelectedModuleId);
+        Assert.Equal(ClutterViewModel.LensTab, clutter.SelectedTab);
+    }
+
+    [Fact]
+    public void Tweaks_opens_from_my_tools_and_goes_back()
+    {
+        var (shell, _, _, _) = TestEnv.Shell(FakeClock.On(2026, 11, 1));
+        shell.GoTo(ModuleId.Tools);
+        shell.GoTo(ModuleId.Tweaks);
+        Assert.Equal(ModuleId.Tweaks, shell.SelectedModuleId);
+        Assert.IsType<TweaksViewModel>(shell.CurrentModule);
+        Assert.True(shell.IsTweaksOpen);
+        Assert.Equal(ModuleId.Tools, shell.SidebarModuleId);
+        Assert.Equal(ModuleId.Tools, shell.Modules.Single(m => m.IsSelected).Id);
+        Assert.Equal(ModuleCatalog.Get(ModuleId.Tools).Normal.Top, shell.GradientFrom);
+
+        shell.BackToToolsCommand.Execute(null);
+        Assert.Equal(ModuleId.Tools, shell.SelectedModuleId);
+        Assert.False(shell.IsTweaksOpen);
+        Assert.Equal(ModuleId.Tools, shell.Modules.Single(m => m.IsSelected).Id);
     }
 
     [Fact]
@@ -140,7 +193,7 @@ public class ShellAndDemoTests
     {
         var (shell, _, _, _) = TestEnv.Shell(FakeClock.On(2026, 11, 1));
         shell.GoTo(ModuleId.Lens);
-        var lens = (SpaceLensViewModel)shell.CurrentModule;
+        var lens = (SpaceLensViewModel)shell.GetModule(ModuleId.Lens);
         await lens.ActivateAsync();
         Assert.Equal(2, lens.Drives.Count);
         await lens.ScanCommand.ExecuteAsync(null);
@@ -212,10 +265,8 @@ public class ShellAndDemoTests
         await apps.Features.ApplyCommand.ExecuteAsync(null);
         Assert.Equal(0, apps.Features.PendingCount);
         Assert.True(apps.Features.RestartNeeded);
-
-        await apps.Install.LoadAsync();
-        apps.Install.ApplyPresetCommand.Execute(apps.Install.Presets.Single(p => p.Id == "dev"));
-        Assert.True(apps.Install.SelectedCount >= 3);
+        // Installing new apps moved to the App Installer page (InstallerViewModelTests).
+        Assert.DoesNotContain(apps.Tabs, t => t.Key == "install");
     }
 
     [Fact]

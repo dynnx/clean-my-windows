@@ -83,6 +83,8 @@ public sealed partial class CatalogSafetyTests
         @"reg|hklm|software\policies\microsoft\windows\windowscopilot|turnoffwindowscopilot",
         @"reg|hklm|system\currentcontrolset\services\tcpip6\parameters|disabledcomponents",
         "svc|diagtrack",
+        // services.manual sets Fax to start on demand, services.fax-off disables it (2026-12-08).
+        "svc|fax",
         "svc|mapsbroker",
         "svc|sharedaccess",
     };
@@ -179,6 +181,8 @@ public sealed partial class CatalogSafetyTests
         // And no description promises the Store for a package that isn't there.
         Assert.All(Tweaks.Where(t => t.Steps.OfType<AppxStep>().Any(a => !StoreAppIds.Known.ContainsKey(a.Package))), t =>
             Assert.DoesNotContain("from the Microsoft Store", t.Description, StringComparison.OrdinalIgnoreCase));
+        // Maps was retired and pulled from the Store in July 2025 (review 2026-12-08): no Store id to reinstall from.
+        Assert.False(StoreAppIds.Known.ContainsKey("Microsoft.WindowsMaps"));
     }
 
     /// <summary>Undo review 2026-12-07, catalogue side: risk levels, undo that does what the description says, and checks
@@ -310,5 +314,53 @@ public sealed partial class CatalogSafetyTests
         // Caches rebuild themselves.
         foreach (var id in new[] { "junk.edge-cache", "junk.chrome-cache", "junk.thumbnail-cache", "junk.npm-cache" })
             Assert.False(Spruce.Core.Cleanup.JunkHolding.ShouldHold(junk[id]), id);
+    }
+
+    /// <summary>Gaming/latency suite (2026-12-08): the safer versions the owner chose, and no placebo values.</summary>
+    [Fact]
+    public void Gaming_suite_keeps_its_safety_decisions()
+    {
+        TweakDefinition T(string id) => Tweaks.Single(t => t.Id == id);
+        CommandStep Cmd(string id) => T(id).Steps.OfType<CommandStep>().Single();
+
+        // Timer: only REMOVES a forced platform clock, Expert, the previous value saved and put back by undo.
+        var clock = T("gaming.platform-clock-default");
+        Assert.Equal(Risk.Expert, clock.Risk);
+        Assert.Equal(RestartNeed.Reboot, clock.Restart);
+        Assert.Contains("/deletevalue '{current}' useplatformclock", Cmd(clock.Id).Args[^1]);
+        Assert.DoesNotContain("/set ", Cmd(clock.Id).Args[^1]);
+        Assert.Contains(@"Spruce\SavedBoot", Cmd(clock.Id).Args[^1]);
+        Assert.Contains("/set '{current}' useplatformclock", Cmd(clock.Id).UndoArgs![^1]);
+
+        // Nagle: saves each adapter's own values before writing, undo puts them back.
+        Assert.Contains(@"Spruce\SavedNagle", Cmd("gaming.nagle-off").Args[^1]);
+        Assert.Contains(@"Spruce\SavedNagle", Cmd("gaming.nagle-off").UndoArgs![^1]);
+        Assert.Contains("TCP only", T("gaming.nagle-off").Description);
+        // Only TcpAckFrequency (receive-side ACKs) is real; TCPNoDelay isn't honoured, so it isn't written or claimed
+        // (review 2026-12-08: the item promised sender-side Nagle changes it couldn't make).
+        Assert.DoesNotContain("TCPNoDelay -Value 1", Cmd("gaming.nagle-off").Args[^1]);
+        Assert.DoesNotContain("TCPNoDelay", Cmd("gaming.nagle-off").DetectArgs![^1]);
+        Assert.DoesNotContain("Turn off Nagle", T("gaming.nagle-off").Name);
+
+        // Bitsum: never installs a plan, refuses (exit 3) when it is absent, undo returns to the saved plan.
+        var bitsum = Cmd("power.bitsum-highest-performance");
+        Assert.DoesNotContain("duplicatescheme", bitsum.Args[^1]);
+        Assert.Contains("exit 3", bitsum.Args[^1]);
+        Assert.Contains("BitsumPrevious", bitsum.UndoArgs![^1]);
+        // Already on Bitsum: the do step still saves a marker (Bitsum itself), so undo doesn't fall to Balanced; and
+        // undo with nothing saved changes nothing (review 2026-12-08).
+        Assert.DoesNotContain("$a -and $a -ne $g", bitsum.Args[^1]);
+        Assert.Contains("$a -ne $g -or !$s", bitsum.Args[^1]);
+        Assert.Contains("if(!$o){exit 0}", bitsum.UndoArgs![^1]);
+
+        // SysMain's prefetched pages are standby cache: turning it off frees no memory for apps (review 2026-12-08).
+        Assert.DoesNotContain("frees", T("services.sysmain-off").Description, StringComparison.OrdinalIgnoreCase);
+
+        // MMCSS: Windows clamps SystemResponsiveness below 10 back to 20, so no tweak writes less than 10.
+        Assert.All(Tweaks.SelectMany(t => t.Steps.OfType<RegistryStep>()).Where(r => r.Name == "SystemResponsiveness"),
+            r => Assert.True(r.Value.GetUInt32() >= 10, "SystemResponsiveness below 10 is a placebo"));
+
+        // Prefetch is never cleared, by a junk rule or a command.
+        Assert.All(Commands(), x => Assert.DoesNotContain("prefetch", string.Join(' ', x.Step.Args), StringComparison.OrdinalIgnoreCase));
     }
 }

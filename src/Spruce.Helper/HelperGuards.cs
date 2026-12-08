@@ -19,6 +19,13 @@ internal sealed class System32OnlyRunner(IProcessRunner inner, string? system32 
         return inner.RunAsync(fileName, args, timeout, ct);
     }
 
+    public Task<ProcessResult> RunStreamingAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, Action<string, bool> line, CancellationToken ct)
+    {
+        if (!IsAllowed(fileName))
+            throw new InvalidOperationException($"The Clean My Windows helper only runs Windows' own programs from System32, not {Path.GetFileName(fileName)}.");
+        return inner.RunStreamingAsync(fileName, args, timeout, line, ct);
+    }
+
     internal bool IsAllowed(string fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName) || !Path.IsPathFullyQualified(fileName)) return false;

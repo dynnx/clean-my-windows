@@ -15,20 +15,18 @@ public sealed partial class ApplicationsViewModel : ModuleViewModelBase
         Uninstaller = new UninstallerViewModel(apps, context.Sound, context.Clock);
         Updater = new UpdaterViewModel(apps, context.Sound);
         BuiltIn = new BuiltInAppsViewModel(apps, context.Sound);
-        Install = new InstallViewModel(apps, context.Sound);
         Features = new FeaturesViewModel(apps, context.Sound, context.Helper);
     }
 
     public override IReadOnlyList<TabItem> Tabs { get; } =
     [
         new("", L.T("TabOverview")), new("uninstaller", L.T("AppsTabUninstaller")), new("updater", L.T("AppsTabUpdater")),
-        new("builtin", L.T("AppsTabBuiltIn")), new("install", L.T("AppsTabInstall")), new("features", L.T("AppsTabFeatures")),
+        new("builtin", L.T("AppsTabBuiltIn")), new("features", L.T("AppsTabFeatures")),
     ];
 
     public UninstallerViewModel Uninstaller { get; }
     public UpdaterViewModel Updater { get; }
     public BuiltInAppsViewModel BuiltIn { get; }
-    public InstallViewModel Install { get; }
     public FeaturesViewModel Features { get; }
 
     protected override Task OnTabSelectedAsync(string tab) => tab switch
@@ -36,7 +34,6 @@ public sealed partial class ApplicationsViewModel : ModuleViewModelBase
         "uninstaller" => Uninstaller.LoadAsync(),
         "updater" => Updater.LoadAsync(),
         "builtin" => BuiltIn.LoadAsync(),
-        "install" => Install.LoadAsync(),
         "features" => Features.LoadAsync(),
         _ => Task.CompletedTask,
     };
@@ -305,94 +302,6 @@ public sealed partial class BuiltInAppsViewModel(IAppsService service, ISoundSer
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { row.Status = null; Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
-    }
-}
-
-public sealed record CatalogCategory(string Name, IReadOnlyList<Selectable<CatalogApp>> Apps);
-
-public sealed partial class InstallViewModel(IAppsService service, ISoundService sound) : ObservableObject
-{
-    private List<Selectable<CatalogApp>> _all = [];
-
-    public ObservableCollection<CatalogCategory> Categories { get; } = [];
-    public ObservableCollection<CatalogPreset> Presets { get; } = [];
-
-    [ObservableProperty] public partial string SearchText { get; set; } = "";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(InstallSelectedCommand))]
-    public partial bool IsBusy { get; set; }
-
-    [ObservableProperty] public partial string? Message { get; set; }
-
-    public int SelectedCount => _all.Count(a => a.IsSelected);
-
-    partial void OnSearchTextChanged(string value) => Rebuild();
-
-    public async Task LoadAsync()
-    {
-        if (_all.Count > 0) return;
-        try
-        {
-            _all = (await service.GetCatalogAsync(CancellationToken.None)).Select(a => new Selectable<CatalogApp>(a)).ToList();
-            foreach (var row in _all)
-                row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(row.IsSelected)) { OnPropertyChanged(nameof(SelectedCount)); InstallSelectedCommand.NotifyCanExecuteChanged(); } };
-            Presets.Clear();
-            foreach (var p in await service.GetCatalogPresetsAsync(CancellationToken.None)) Presets.Add(p);
-            Rebuild();
-        }
-        catch (Exception e) { Message = UserMessages.Error(e); }
-    }
-
-    private void Rebuild()
-    {
-        var s = SearchText.Trim();
-        Categories.Clear();
-        foreach (var g in _all.Where(a => s.Length == 0 || a.Model.Name.Contains(s, StringComparison.OrdinalIgnoreCase) || a.Model.Description.Contains(s, StringComparison.OrdinalIgnoreCase))
-                              .GroupBy(a => a.Model.Category))
-            Categories.Add(new CatalogCategory(g.Key, g.OrderBy(a => a.Model.Name, StringComparer.OrdinalIgnoreCase).ToList()));
-    }
-
-    /// <summary>Ticks every not-yet-installed app of a preset (Lite / Developer / Gaming).</summary>
-    [RelayCommand]
-    private void ApplyPreset(CatalogPreset? preset)
-    {
-        if (preset is null) return;
-        var ids = preset.AppIds.ToHashSet();
-        foreach (var a in _all) if (ids.Contains(a.Model.Id) && !a.Model.Installed) a.IsSelected = true;
-        sound.Play(SoundEvent.Select);
-    }
-
-    [RelayCommand]
-    private void ClearSelection()
-    {
-        foreach (var a in _all) a.IsSelected = false;
-    }
-
-    private bool CanInstall() => !IsBusy && SelectedCount > 0;
-
-    [RelayCommand(CanExecute = nameof(CanInstall))]
-    private async Task InstallSelectedAsync()
-    {
-        var picked = _all.Where(a => a.IsSelected).ToList();
-        IsBusy = true;
-        sound.Play(SoundEvent.Sweep);
-        foreach (var p in picked) p.Status = L.T("StatusWaiting");
-        try
-        {
-            var r = await service.InstallAsync(picked.Select(a => a.Model.Id).ToList(), new UiProgress<RunProgress>(p =>
-            {
-                var row = picked.FirstOrDefault(a => a.Model.Id == p.CardKey);
-                if (row is null) return;
-                row.Progress = p.Fraction;
-                row.Status = p.Fraction >= 1 ? L.T("StatusInstalled") : L.T("StatusInstalling");
-            }), CancellationToken.None);
-            foreach (var a in picked) { a.Model = a.Model with { Installed = true }; a.IsSelected = false; a.Status = L.T("StatusInstalled"); }
-            Message = UserMessages.Success(L.Plural("AppsInstalled", r.Succeeded));
-            sound.Play(SoundEvent.Done);
-        }
-        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
-        finally { IsBusy = false; OnPropertyChanged(nameof(SelectedCount)); }
     }
 }
 

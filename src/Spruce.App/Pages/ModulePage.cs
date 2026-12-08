@@ -73,6 +73,8 @@ public abstract partial class ModulePage : UserControl
         ClutterViewModel c => new ClutterPage(shell, c, shellUi),
         SpaceLensViewModel l => new SpaceLensPage(shell, l, shellUi),
         TweaksViewModel t => new TweaksPage(shell, t, shellUi),
+        ToolsViewModel t => new ToolsPage(shell, t, shellUi),
+        InstallerViewModel i => new InstallerPage(shell, i, shellUi),
         _ => throw new ArgumentOutOfRangeException(nameof(vm)),
     };
 
@@ -103,6 +105,13 @@ public abstract partial class ModulePage : UserControl
     /// <summary>Tabs that share one view return the same key here (My Clutter's four review tabs).</summary>
     protected virtual string ViewKeyFor(string tab) => tab;
 
+    /// <summary>A tab whose body runs under the tab switch over the whole content area, like the flow (My Clutter's
+    /// Space Lens: its landing has the flow's geometry). Other tabs start below the 44 px strip.</summary>
+    protected virtual bool UsesFullHeight(string key) => false;
+
+    /// <summary>A tool tab became the visible one (after its slide-in started).</summary>
+    protected virtual void OnTabShown(string key) { }
+
     private void ShowTab(string key)
     {
         _segmented?.Select(key);
@@ -110,7 +119,7 @@ public abstract partial class ModulePage : UserControl
         if (!_tabs.TryGetValue(viewKey, out var view))
         {
             view = key.Length == 0 ? CreateOverview() : CreateTab(key) ?? CreateOverview();
-            if (view != _flowView && _segmented is not null) view.Margin = new Thickness(view.Margin.Left, view.Margin.Top + 44, view.Margin.Right, view.Margin.Bottom);
+            if (view != _flowView && _segmented is not null && !UsesFullHeight(key)) view.Margin = new Thickness(view.Margin.Left, view.Margin.Top + 44, view.Margin.Right, view.Margin.Bottom);
             _tabs[viewKey] = view;
             _body.Children.Add(view);
         }
@@ -121,6 +130,7 @@ public abstract partial class ModulePage : UserControl
         _visible = view;
         if (!first) Motion.SlideIn(view, 8, 280);
         if (view == _flowView) _flow?.OnShown();
+        else OnTabShown(key);
     }
 
     // ---------------- shared helpers for tool tabs ----------------

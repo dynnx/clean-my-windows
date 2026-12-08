@@ -10,7 +10,7 @@ using Spruce.Presentation.ViewModels;
 
 namespace Spruce.App.Pages;
 
-/// <summary>Applications: the flow, plus Uninstaller, Updater, Built-in apps, Install and Windows features (mockup 22–28).</summary>
+/// <summary>Applications: the flow, plus Uninstaller, Updater, Built-in apps and Windows features (mockup 22–28). Installing new apps is the App Installer page.</summary>
 public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
     /// <summary>Result cards open the matching tool (card key = tab key).</summary>
@@ -21,7 +21,6 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
         "uninstaller" => Uninstaller(vm.Uninstaller),
         "updater" => Updater(vm.Updater),
         "builtin" => BuiltIn(vm.BuiltIn),
-        "install" => Install(vm.Install),
         "features" => Features(vm.Features),
         _ => null,
     };
@@ -237,73 +236,6 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
         });
         MessageText(bi, nameof(BuiltInAppsViewModel.Message), () => bi.Message);
         return ToolFrame(Loc.T("BuiltInTitle"), Loc.T("BuiltInSentence"), list, footer: bar);
-    }
-
-    // ---------------- Install ----------------
-
-    private Grid Install(InstallViewModel inst)
-    {
-        var search = Ui.SearchBox(Loc.T("SearchCatalog"), 240);
-        var setSearch = Ui.TwoWay(search, t => inst.SearchText = t);
-        Binder.On(inst, nameof(InstallViewModel.SearchText), () => setSearch(inst.SearchText));
-
-        var presets = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
-        Binder.OnCollection(inst.Presets, () =>
-        {
-            presets.Children.Clear();
-            foreach (var p in inst.Presets)
-            {
-                var b = Ui.Pill(p.Name, PillKind.Secondary, inst.ApplyPresetCommand, null, p, 30);
-                ToolTipService.SetToolTip(b, p.Description);
-                presets.Children.Add(b);
-            }
-            if (inst.Presets.Count > 0) presets.Children.Add(Ui.Pill(Loc.T("ClearSelection"), PillKind.Ghost, inst.ClearSelectionCommand, height: 30));
-        });
-
-        var categories = new StackPanel { Spacing = 14 };
-        Binder.OnCollection(inst.Categories, () =>
-        {
-            categories.Children.Clear();
-            foreach (var cat in inst.Categories)
-            {
-                var s = new StackPanel { Spacing = 4 };
-                s.Children.Add(Ui.Text(cat.Name, 15, 1, semibold: true));
-                var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 300, ItemHeight = 60 };
-                foreach (var a in cat.Apps) grid.Children.Add(CatalogTile(a));
-                s.Children.Add(grid);
-                categories.Children.Add(Ui.Card(s, 16, 0.08, new Thickness(14, 10, 14, 10)));
-            }
-        });
-
-        var body = Ui.Rows(Ui.Auto, Ui.Star());
-        body.Children.Add(presets.At(0));
-        body.Children.Add(Ui.Scroll(categories).At(1));
-        var (bar, summary, _, buttons) = FooterBar();
-        buttons.Children.Add(Ui.Pill(Loc.T("InstallSelected"), PillKind.White, inst.InstallSelectedCommand, "download", height: 34));
-        Binder.On(inst, [nameof(InstallViewModel.SelectedCount), nameof(InstallViewModel.IsBusy)], () =>
-            summary.Text = inst.IsBusy ? Loc.T("Installing") : inst.SelectedCount == 0 ? Loc.T("TickAppsOrPreset") : Loc.F("AppsSelected", inst.SelectedCount));
-        MessageText(inst, nameof(InstallViewModel.Message), () => inst.Message);
-        return ToolFrame(Loc.T("InstallTitle"), Loc.T("InstallSentence"), body, search, bar);
-    }
-
-    private Grid CatalogTile(Selectable<CatalogApp> a)
-    {
-        var g = Ui.Columns(Ui.Auto, Ui.Auto, Ui.Star());
-        g.ColumnSpacing = 10;
-        g.Padding = new Thickness(0, 4, 10, 4);
-        var check = new RoundCheck(ShellUi);
-        BindCheck(check, Binder, a, nameof(Selectable<CatalogApp>.IsSelected), () => a.IsSelected, v => { if (!a.Model.Installed) a.IsSelected = v; }, a.Model.Name);
-        g.Children.Add(check.At(0, 0));
-        g.Children.Add(Ui.Tile(null, a.Model.Name, 30, a.Model.WingetId).At(0, 1));
-        var lines = TwoLines();
-        g.Children.Add(lines.At(0, 2));
-        Binder.On(a, [nameof(Selectable<CatalogApp>.Model), nameof(Selectable<CatalogApp>.Status)], () =>
-        {
-            SetLines(lines, a.Model.Name, a.Status ?? (a.Model.Installed ? Loc.T("Installed") : a.Model.Description));
-            check.SetEnabled(!a.Model.Installed);
-            if (a.Model.Installed) check.State = true;
-        });
-        return g;
     }
 
     // ---------------- Windows features ----------------

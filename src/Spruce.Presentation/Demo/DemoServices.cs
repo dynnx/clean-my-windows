@@ -28,11 +28,12 @@ public static class DemoServices
         clock ??= new SystemClock();
         var history = new DemoHistoryService(clock);
         var clean = new DemoCleanService(timing, clock, history);
+        var tools = new DemoToolsService(timing, history);
         return new SpruceServices(
             Scan: new DemoScanService(timing, history, seed, clock),
             Tweaks: new DemoTweakService(timing, history),
             Clean: clean,
-            Apps: new DemoAppsService(timing, history),
+            Apps: new DemoAppsService(timing, history, tools.MarkInstalled),
             Clutter: new DemoClutterService(timing, seed),
             SpaceLens: new DemoSpaceLensService(timing, seed),
             Protection: new DemoProtectionService(timing, clock, history, seed),
@@ -41,7 +42,8 @@ public static class DemoServices
             History: history,
             Sound: sound ?? new SilentSoundService(),
             Settings: settings ?? new InMemorySettingsStore(),
-            Clock: clock);
+            Clock: clock,
+            Tools: tools);
     }
 }
 
@@ -411,7 +413,8 @@ public sealed class DemoCleanService(DemoTiming t, IClock clock, IHistoryService
     }
 }
 
-public sealed class DemoAppsService(DemoTiming t, IHistoryService history) : IAppsService
+/// <param name="onInstalled">Told each catalog id the demo installs (My Tools turns its card to Launch).</param>
+public sealed class DemoAppsService(DemoTiming t, IHistoryService history, Action<string>? onInstalled = null) : IAppsService
 {
     private readonly List<InstalledApp> _apps = DemoData.InstalledApps.ToList();
     private readonly List<AppUpdate> _updates = DemoData.Updates.ToList();
@@ -478,15 +481,49 @@ public sealed class DemoAppsService(DemoTiming t, IHistoryService history) : IAp
 
     public Task<IReadOnlyList<CatalogPreset>> GetCatalogPresetsAsync(CancellationToken ct) => Task.FromResult(DemoData.CatalogPresets);
 
+    /// <summary>Demo installs: each app is queued, "downloads" with a rising percentage, installs, and is marked
+    /// installed; an app that is already installed is skipped. Cancel stops a download at once and the queue after an
+    /// app that is installing, like the real service.</summary>
     public async Task<OperationResult> InstallAsync(IReadOnlyCollection<string> catalogIds, IProgress<RunProgress>? progress, CancellationToken ct)
     {
+        foreach (var id in catalogIds) progress?.Report(InstallProgress.Report(id, InstallPhase.Queued));
+        int ok = 0, present = 0, failed = 0;
+        var names = new List<string>();
         foreach (var id in catalogIds)
         {
-            await DemoSteps.Fill(t, 1600, p => progress?.Report(new RunProgress(id, p)), ct);
-            if (_catalog.TryGetValue(id, out var c)) _catalog[id] = c with { Installed = true };
+            if (ct.IsCancellationRequested) { progress?.Report(InstallProgress.Report(id, InstallPhase.Cancelled)); continue; }
+            if (!_catalog.TryGetValue(id, out var c))
+            {
+                failed++;
+                progress?.Report(InstallProgress.Report(id, InstallPhase.Failed, reason: L.T("InstallFailNotFound")));
+                continue;
+            }
+            if (c.Installed) { present++; progress?.Report(InstallProgress.Report(id, InstallPhase.AlreadyInstalled)); continue; }
+            try
+            {
+                for (int pct = 0; pct <= 100; pct += 10)
+                {
+                    await t.Delay(110, ct);
+                    progress?.Report(InstallProgress.Report(id, InstallPhase.Downloading, pct));
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                progress?.Report(InstallProgress.Report(id, InstallPhase.Cancelled));
+                continue;
+            }
+            progress?.Report(InstallProgress.Report(id, InstallPhase.Installing));
+            await t.Delay(500, CancellationToken.None); // an install that started finishes
+            _catalog[id] = c with { Installed = true };
+            onInstalled?.Invoke(id);
+            progress?.Report(InstallProgress.Report(id, InstallPhase.Installed));
+            ok++;
+            names.Add(c.Name);
         }
-        var e = await history.RecordAsync(ModuleId.Applications, L.Plural("HistoryInstalledApps", catalogIds.Count), string.Join(L.T("ListSeparator"), catalogIds.Select(x => _catalog.GetValueOrDefault(x)?.Name ?? x)), false, ct);
-        return new OperationResult(catalogIds.Count, 0, false, e.Id);
+        string? hid = null;
+        if (ok > 0)
+            hid = (await history.RecordAsync(ModuleId.Applications, L.Plural("HistoryInstalledApps", ok), string.Join(L.T("ListSeparator"), names), false, CancellationToken.None)).Id;
+        return new OperationResult(ok + present, failed, false, hid, failed > 0 ? L.Plural("AppsNotInstalled", failed) : null);
     }
 
     public async Task<IReadOnlyList<OptionalFeature>> GetOptionalFeaturesAsync(CancellationToken ct) { await t.Delay(600, ct); return _features.Values.ToList(); }
@@ -603,8 +640,17 @@ public sealed class DemoProtectionService(DemoTiming t, IClock clock, IHistorySe
 
 public sealed class DemoPerformanceService(DemoTiming t, IHistoryService history) : IPerformanceService
 {
-    private readonly Dictionary<string, StartupItem> _startup = DemoData.StartupItems.ToDictionary(s => s.Id);
+    private readonly Dictionary<string, StartupItem> _startup = DemoData.StartupItems.Concat(MoreStartup()).ToDictionary(s => s.Id);
     private readonly List<HeavyConsumer> _heavy = DemoData.HeavyConsumers.ToList();
+
+    /// <summary>The other kinds the real startup list shows: a run-once entry (remove only), a task of this account and
+    /// a system task (needs administrator rights). Ids follow Spruce.Windows' scheme (StartupIds).</summary>
+    private static IEnumerable<StartupItem> MoreStartup() =>
+    [
+        new(@"runonce:hkcu:NvidiaSetupCleanup", "NvidiaSetupCleanup", "NVIDIA Corporation", L.T("StartupSourceRunOnceUser"), StartupImpact.None, true),
+        new(@"task:user:\Contoso Notes Updater", "Contoso Notes Updater", "Contoso", L.T("StartupSourceTaskUser"), StartupImpact.Low, true),
+        new(@"task:machine:\Fabrikam\Fabrikam Peripheral Service", "Fabrikam Peripheral Service", "Fabrikam", L.T("StartupSourceTaskMachine"), StartupImpact.Low, true),
+    ];
 
     public async Task<IReadOnlyList<StartupItem>> GetStartupItemsAsync(CancellationToken ct) { await t.Delay(400, ct); return _startup.Values.ToList(); }
 
@@ -613,7 +659,10 @@ public sealed class DemoPerformanceService(DemoTiming t, IHistoryService history
         await t.Delay(150, ct);
         if (!_startup.TryGetValue(id, out var s)) throw new InvalidOperationException(L.T("StartupGone"));
         _startup[id] = s with { Enabled = enabled };
-        await history.RecordAsync(ModuleId.Performance, enabled ? L.T("HistoryStartupOn", s.Name) : L.T("HistoryStartupOff", s.Name), s.Location, true, ct);
+        var title = Spruce.Presentation.ViewModels.StartupIds.IsRunOnce(id)
+            ? (enabled ? L.T("HistoryRunOncePutBack", s.Name) : L.T("HistoryRunOnceRemoved", s.Name))
+            : enabled ? L.T("HistoryStartupOn", s.Name) : L.T("HistoryStartupOff", s.Name);
+        await history.RecordAsync(ModuleId.Performance, title, s.Location, true, ct);
     }
 
     public async Task<IReadOnlyList<HeavyConsumer>> GetHeavyConsumersAsync(CancellationToken ct) { await t.Delay(200, ct); return _heavy.ToList(); }

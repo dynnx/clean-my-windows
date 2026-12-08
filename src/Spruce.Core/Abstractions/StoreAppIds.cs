@@ -36,7 +36,6 @@ public static class StoreAppIds
         ["Clipchamp.Clipchamp"] = "9P1J8S7CCWWT",
         ["Microsoft.MicrosoftOfficeHub"] = "9WZDNCRD29V9",
         ["Microsoft.WindowsFeedbackHub"] = "9NBLGGH4R32N",
-        ["Microsoft.WindowsMaps"] = "9WZDNCRDTBVB",
         ["MicrosoftCorporationII.QuickAssist"] = "9P7BP5VNWKX5",
         ["Microsoft.Copilot"] = "9NHT9RB2F4HD",
         ["Microsoft.OutlookForWindows"] = "9NRX63209R7B",

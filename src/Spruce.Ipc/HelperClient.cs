@@ -80,8 +80,11 @@ public sealed class HelperClient : IAsyncDisposable
     public Task<CleanResult> CleanJunkAsync(string scanToken, IReadOnlyList<string> itemIds, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
         SendAsync<CleanResult>(new CleanJunkRequest(scanToken, itemIds), progress, ct);
 
-    public Task<MaintenanceResult> RunMaintenanceAsync(string actionId, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
-        SendAsync<MaintenanceResult>(new RunMaintenanceRequest(actionId), progress, ct);
+    /// <summary><paramref name="streamOutput"/>: the job's console output arrives as progress with stage
+    /// <see cref="ProgressStages.Output"/> (helpers that list "maintenanceOutput").</summary>
+    public Task<MaintenanceResult> RunMaintenanceAsync(string actionId, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default,
+        bool streamOutput = false) =>
+        SendAsync<MaintenanceResult>(new RunMaintenanceRequest(actionId, streamOutput), progress, ct);
 
     public Task<RestorePointResult> CreateRestorePointAsync(IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
         SendAsync<RestorePointResult>(new CreateRestorePointRequest(), progress, ct);
@@ -120,6 +123,30 @@ public sealed class HelperClient : IAsyncDisposable
     /// <summary>Elevated administrators only: the Space Lens tree of a whole drive ("C"), from its NTFS file table.</summary>
     public Task<LensTreeResult> LensVolumeAsync(string drive, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
         SendAsync<LensTreeResult>(new LensVolumeRequest(drive), progress, ct);
+
+    // ---- My Tools ----
+
+    public Task<ToolRunResult> SetDnsAsync(DnsChoice provider, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
+        SendAsync<ToolRunResult>(new SetDnsRequest(provider), progress, ct);
+
+    public Task<ToolRunResult> SetCoreParkingAsync(int minCoresPercent, CancellationToken ct = default) =>
+        SendAsync<ToolRunResult>(new SetCoreParkingRequest(minCoresPercent), null, ct);
+
+    public Task<ToolRunResult> WriteHostsAsync(IReadOnlyList<HostsEntryData> entries, CancellationToken ct = default) =>
+        SendAsync<ToolRunResult>(new WriteHostsRequest(entries), null, ct);
+
+    public Task<RegistryScanResult> ScanRegistryAsync(IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
+        SendAsync<RegistryScanResult>(new ScanRegistryRequest(), progress, ct);
+
+    public Task<RegistryFixResultData> FixRegistryAsync(string scanToken, IReadOnlyList<string> itemIds, bool expertMode,
+        IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
+        SendAsync<RegistryFixResultData>(new FixRegistryRequest(scanToken, itemIds, expertMode), progress, ct);
+
+    public Task<ShadowCopyListResult> ListShadowCopiesAsync(CancellationToken ct = default) =>
+        SendAsync<ShadowCopyListResult>(new ListShadowCopiesRequest(), null, ct);
+
+    public Task<ShadowCopyDeleteResult> DeleteOldShadowCopiesAsync(bool expertMode, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
+        SendAsync<ShadowCopyDeleteResult>(new DeleteOldShadowCopiesRequest(expertMode), progress, ct);
 
     // ---- Core ----
 

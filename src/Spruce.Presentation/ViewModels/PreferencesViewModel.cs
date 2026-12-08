@@ -18,7 +18,8 @@ public sealed record SpruceServices(
     IHistoryService History,
     ISoundService Sound,
     ISettingsStore Settings,
-    IClock Clock);
+    IClock Clock,
+    ISystemToolsService Tools);
 
 /// <summary>The persisted user preferences. Every change is saved straight away.</summary>
 public sealed class PreferencesViewModel : ObservableObject

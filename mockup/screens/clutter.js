@@ -730,53 +730,79 @@ function review(key) {
   });
 }
 
+/* Space Lens is a tab of My Clutter (owner 2026-12-08): a pill toolbar at the top right switches between the clutter
+   scan and the lens screen (screens/lens.js, mounted into its own host). S.go('lens') and #lens open the lens tab. */
+let tab = 'clutter', tabHost = null, lensDef = null;
+function mountTab() {
+  if (lensDef && lensDef.unmount) { try { lensDef.unmount(); } catch (e) { console.error(e); } }
+  lensDef = null;
+  if (browser) browser.close(true); browser = null; flow = null;
+  tabHost.innerHTML = '';
+  if (tab === 'lens') {
+    lensDef = S.screenDef ? S.screenDef('lens') : null;
+    if (lensDef && lensDef.mount) lensDef.mount(tabHost); else tabHost.appendChild(S.ui.empty('lens', 'Space Lens', 'Not loaded.'));
+  } else mountClutter(tabHost);
+}
 S.register('clutter', {
-  mount(root) {
-    style();
-    data = null; lastRun = null;
-    const ticks = tickerSource();
-    const cardsDef = [
-      ['large', 'Large & old', 'archive'], ['dups', 'Duplicates', 'M8 7.5h10.5v13H8z M5.5 16.5V4.5H15'], ['photos', 'Similar photos', 'photo'], ['dl', 'Downloads', 'download']
-    ];
-    flow = S.flow(root, {
-      art: 'clutter',
-      title: 'My Clutter',
-      chips: () => [['download', `Downloads <b>${S.fmt.bytes(S.data.machine.downloads)}</b>`], ['disk', `C: <b>${S.machine.freeText('C:')}</b>`], ['clock', `Last scan <b>${S.data.machine.lastClutter ? S.fmt.ago(S.data.machine.lastClutter) : 'never'}</b>`]],
-      sub: 'Find large and old files, duplicates, similar photos and forgotten downloads, then decide what stays.',
-      scanningTitle: 'Looking through your files…',
-      scan: { ms: 5200, steps: ['Large and old files', 'Duplicates', 'Similar photos', 'Downloads'], ticker: () => ticks[Math.floor(Math.random() * ticks.length)] },
-      results: () => {
-        data = build();
-        const cards = cardsDef.map(([key, label, icon]) => {
-          const f = cardFor(key);
-          return { key, label, icon, value: f.value, unit: f.unit, sub: f.sub, skip: f.skip, review: () => review(key) };
-        });
-        const all = [].concat(data.large, ...data.dups.map(g => g.items), ...data.photos.map(g => g.items), data.dl);
-        const t = totals();
-        const res = { title: `${S.fmt.bytes(sumSize(all))} of clutter found`, sub: `<b>${S.fmt.bytes(t.bytes)}</b> is selected to go. Review each list and pick what stays.`, cards, total: S.fmt.bytes(t.bytes) };
-        flow._results = res;
-        return res;
-      },
-      onResults: () => { flow.setOrb('Remove', S.fmt.bytes(totals().bytes)); S.setNavMeta('clutter', S.fmt.bytes(totals().bytes)); },
-      runLabel: 'Remove',
-      runningTitle: 'Moving to the Recycle Bin…',
-      run: { perCardMs: 950, ticker: () => { const sel = data ? [].concat(data.large, ...data.dups.map(g => g.items), ...data.photos.map(g => g.items), data.dl).filter(i => i.sel) : []; return sel.length ? sel[Math.floor(Math.random() * sel.length)].path : ''; } },
-      done: () => {
-        const sel = data ? [].concat(data.large, ...data.dups.map(g => g.items), ...data.photos.map(g => g.items), data.dl).filter(i => i.sel) : [];
-        const bytes = sumSize(sel), groups = data ? data.dups.filter(g => g.items.some(i => i.sel)).length : 0;
-        sel.forEach(i => removed.add(i.id));
-        S.setNavMeta('clutter', '');
-        S.data.machine.lastClutter = Date.now();
-        return {
-          sub: `${S.fmt.bytes(bytes)} is in the Recycle Bin. Restore anything from there, or empty it in Cleanup when you are sure.`,
-          stats: [{ value: S.fmt.bytes(bytes), label: 'Moved to Recycle Bin' }, { value: S.fmt.num(sel.length), label: 'Files' }, { value: String(groups), label: 'Duplicate groups resolved' }],
-          historyTitle: 'My Clutter',
-          changes: [['Moved to Recycle Bin', `${S.fmt.num(sel.length)} files, ${S.fmt.bytes(bytes)}`], ['Duplicate groups', `${groups} resolved, newest copy kept`]]
-        };
-      }
-    });
-    flow.el.classList.add('clu-flow');
+  mount(root, sub) {
+    if (sub === 'lens' || sub === 'clutter') tab = sub;
+    tabHost = S.h('<div class="clu-host" style="position:absolute;inset:0"></div>');
+    root.appendChild(tabHost);
+    S.toolbar(root, [{ id: 'clutter', label: 'My Clutter', icon: 'clutter' }, { id: 'lens', label: 'Space Lens', icon: 'lens' }].map(x => Object.assign(x, {
+      active: tab === x.id,
+      onClick: id => { if (id === tab) return; tab = id; mountTab(); }
+    })));
+    mountTab();
   },
-  unmount() { if (browser) browser.close(true); browser = null; flow = null; }
+  unmount() {
+    if (lensDef && lensDef.unmount) { try { lensDef.unmount(); } catch (e) { console.error(e); } }
+    lensDef = null; if (browser) browser.close(true); browser = null; flow = null; tabHost = null;
+  }
 });
+function mountClutter(root) {
+  style();
+  data = null; lastRun = null;
+  const ticks = tickerSource();
+  const cardsDef = [
+    ['large', 'Large & old', 'archive'], ['dups', 'Duplicates', 'M8 7.5h10.5v13H8z M5.5 16.5V4.5H15'], ['photos', 'Similar photos', 'photo'], ['dl', 'Downloads', 'download']
+  ];
+  flow = S.flow(root, {
+    art: 'clutter',
+    title: 'My Clutter',
+    chips: () => [['download', `Downloads <b>${S.fmt.bytes(S.data.machine.downloads)}</b>`], ['disk', `C: <b>${S.machine.freeText('C:')}</b>`], ['clock', `Last scan <b>${S.data.machine.lastClutter ? S.fmt.ago(S.data.machine.lastClutter) : 'never'}</b>`]],
+    sub: 'Find large and old files, duplicates, similar photos and forgotten downloads, then decide what stays.',
+    scanningTitle: 'Looking through your files…',
+    scan: { ms: 5200, steps: ['Large and old files', 'Duplicates', 'Similar photos', 'Downloads'], ticker: () => ticks[Math.floor(Math.random() * ticks.length)] },
+    results: () => {
+      data = build();
+      const cards = cardsDef.map(([key, label, icon]) => {
+        const f = cardFor(key);
+        return { key, label, icon, value: f.value, unit: f.unit, sub: f.sub, skip: f.skip, review: () => review(key) };
+      });
+      const all = [].concat(data.large, ...data.dups.map(g => g.items), ...data.photos.map(g => g.items), data.dl);
+      const t = totals();
+      const res = { title: `${S.fmt.bytes(sumSize(all))} of clutter found`, sub: `<b>${S.fmt.bytes(t.bytes)}</b> is selected to go. Review each list and pick what stays.`, cards, total: S.fmt.bytes(t.bytes) };
+      flow._results = res;
+      return res;
+    },
+    onResults: () => { flow.setOrb('Remove', S.fmt.bytes(totals().bytes)); S.setNavMeta('clutter', S.fmt.bytes(totals().bytes)); },
+    runLabel: 'Remove',
+    runningTitle: 'Moving to the Recycle Bin…',
+    run: { perCardMs: 950, ticker: () => { const sel = data ? [].concat(data.large, ...data.dups.map(g => g.items), ...data.photos.map(g => g.items), data.dl).filter(i => i.sel) : []; return sel.length ? sel[Math.floor(Math.random() * sel.length)].path : ''; } },
+    done: () => {
+      const sel = data ? [].concat(data.large, ...data.dups.map(g => g.items), ...data.photos.map(g => g.items), data.dl).filter(i => i.sel) : [];
+      const bytes = sumSize(sel), groups = data ? data.dups.filter(g => g.items.some(i => i.sel)).length : 0;
+      sel.forEach(i => removed.add(i.id));
+      S.setNavMeta('clutter', '');
+      S.data.machine.lastClutter = Date.now();
+      return {
+        sub: `${S.fmt.bytes(bytes)} is in the Recycle Bin. Restore anything from there, or empty it in Cleanup when you are sure.`,
+        stats: [{ value: S.fmt.bytes(bytes), label: 'Moved to Recycle Bin' }, { value: S.fmt.num(sel.length), label: 'Files' }, { value: String(groups), label: 'Duplicate groups resolved' }],
+        historyTitle: 'My Clutter',
+        changes: [['Moved to Recycle Bin', `${S.fmt.num(sel.length)} files, ${S.fmt.bytes(bytes)}`], ['Duplicate groups', `${groups} resolved, newest copy kept`]]
+      };
+    }
+  });
+  flow.el.classList.add('clu-flow');
+}
 })();

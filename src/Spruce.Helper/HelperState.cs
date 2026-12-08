@@ -31,6 +31,13 @@ internal sealed class HelperState
     /// <summary>One whole-drive Space Lens read at a time (it holds the drive's file table in memory while it builds).</summary>
     public SemaphoreSlim LensGate { get; } = new(1, 1);
     public JunkScanStore Scans { get; }
+    /// <summary>Registry cleaner scans (same rules as junk scans: token per account, 30 minutes, single use).</summary>
+    public JunkScanStore RegistryScans { get; }
+    /// <summary>One registry scan at a time across the helper (it reads three hives' Uninstall and App Paths keys).</summary>
+    public SemaphoreSlim RegistryScanGate { get; } = new(1, 1);
+    /// <summary>At most one registry scan start every 5 seconds across the helper: each one walks three hives and checks
+    /// every referenced file, so a client can't keep SYSTEM busy with back-to-back scans.</summary>
+    public RateGate RegistryScanRate { get; }
     public TimeProvider Time { get; }
 
     /// <summary>Never removed, whatever the catalog says (PLAN.md safety rule 4 and the shell's own packages).</summary>
@@ -55,6 +62,8 @@ internal sealed class HelperState
             .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
         Journal = journal;
         Scans = new JunkScanStore(Time);
+        RegistryScans = new JunkScanStore(Time);
+        RegistryScanRate = new RateGate(TimeSpan.FromSeconds(5), Time);
     }
 
     public static bool IsProtected(string package) =>

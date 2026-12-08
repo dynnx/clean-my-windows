@@ -15,7 +15,7 @@ namespace Spruce.App.Tour;
 /// <summary>
 /// The screenshot tour (<c>CleanMyWindows.exe --tour &lt;outDir&gt; [--holiday on|off]</c>, docs/APP.md). Runs on demo data
 /// with in-memory settings (App.SettingsStoreFor), drives the real view-models through every module in sidebar order
-/// and saves <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c> for each state in <see cref="TourPlan"/>, then the
+/// (<see cref="TourPlan.Modules"/>: Tweaks right after My Tools, Space Lens as My Clutter's "lens" shot) and saves <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c> for each state in <see cref="TourPlan"/>, then the
 /// shell shots (Recommendations), each Settings section, each onboarding page and the tray flyout. Waits are on view-model state (with timeouts); short
 /// fixed pauses only let slide-ins and art loads finish before a capture. Exits with 0 when every required shot was
 /// saved, 1 when a step failed (details in %LocalAppData%\Clean My Windows\logs\app.log and &lt;outDir&gt;\tour.txt), 3 when
@@ -53,8 +53,8 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
             await WaitFor("the window", () => root.IsLoaded && root.ActualWidth > 0 && window.CurrentPage is not null, Short);
             await Settle(1500);
 
-            foreach (var m in ModuleCatalog.All)
-                await StepAsync(TourPlan.Slug(m.Id), () => ModuleAsync(m.Id));
+            foreach (var m in TourPlan.Modules)
+                await StepAsync(TourPlan.Slug(m), () => ModuleAsync(m));
             shell.SelectModuleCommand.Execute(ModuleId.Smart);
             foreach (var (area, state) in TourPlan.ShellShots)
                 await StepAsync(area, () => ShellShotAsync(area, state));
@@ -110,8 +110,9 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
 
         switch (vm)
         {
-            case SpaceLensViewModel lens: await LensAsync(lens); break;
             case TweaksViewModel tweaks: await TweaksAsync(tweaks); break;
+            case ToolsViewModel tools: await ToolsAsync(tools); break;
+            case InstallerViewModel installer: await InstallerAsync(installer); break;
             default: await FlowAsync(vm); break;
         }
     }
@@ -155,6 +156,11 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
                         }
                         await Settle(800);
                         break;
+                    case "lens" when vm is ClutterViewModel withLens:
+                        // My Clutter's Space Lens tab: pick the drive, scan, the sunburst map.
+                        withLens.ShowSub(ClutterViewModel.LensTab);
+                        await LensMapAsync(withLens.Lens);
+                        break;
                     case "done":
                         if (vm.SelectedTab.Length > 0) vm.SelectedTab = "";
                         _ = flow.RunCommand.ExecuteAsync(null);
@@ -168,6 +174,8 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
         finally
         {
             if (vm.SelectedTab.Length > 0) vm.SelectedTab = "";
+            if (vm is ClutterViewModel c)
+                foreach (var n in c.Lens.SelectedItems.ToList()) n.IsSelected = false;
             await ResetFlowAsync(flow);
         }
     }
@@ -187,39 +195,86 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
         await WaitFor("the landing screen", () => flow.State == FlowState.Idle, Short, flow);
     }
 
-    /// <summary>Space Lens: drive picker → scanning → the sunburst → a selection with the remove confirmation.</summary>
-    private async Task LensAsync(SpaceLensViewModel lens)
+    /// <summary>Space Lens (My Clutter's tab): the drive list, a scan, then the sunburst with two folders ticked.</summary>
+    private static async Task LensMapAsync(SpaceLensViewModel lens)
     {
-        var slug = TourPlan.Slug(lens.Id);
-        foreach (var state in TourPlan.StatesFor(lens.Id))
+        await WaitFor("the drive list", () => lens.SelectedDrive is not null, Short, lens);
+        if (lens.State != LensState.Map)
         {
-            switch (state)
-            {
-                case "landing":
-                    await WaitFor("the drive list", () => lens.SelectedDrive is not null, Short, lens);
-                    await Settle(400);
-                    break;
-                case "scanning":
-                    _ = lens.ScanCommand.ExecuteAsync(null);
-                    await WaitFor("scan under way", () => lens.State == LensState.Scanning && lens.Progress >= 0.35, Short, lens);
-                    await Settle(250);
-                    break;
-                case "results":
-                    await WaitFor("the map", () => lens.State == LensState.Map && lens.Current is not null, Long, lens);
-                    await Settle(1000);
-                    break;
-                case "review":
-                    foreach (var n in lens.Current!.Children.Take(2)) n.IsSelected = true;
-                    lens.RemoveSelectedCommand.Execute(null); // the first press opens the confirmation
-                    await WaitFor("the remove confirmation", () => lens.IsConfirmingRemove, Short, lens);
-                    await Settle(700);
-                    break;
-            }
-            await ShotAsync(slug, state);
+            if (lens.State == LensState.Idle) _ = lens.ScanCommand.ExecuteAsync(null);
+            await WaitFor("the map", () => lens.State == LensState.Map && lens.Current is not null, Long, lens);
         }
-        if (lens.IsConfirmingRemove) lens.CancelRemoveCommand.Execute(null);
-        foreach (var n in lens.SelectedItems.ToList()) n.IsSelected = false;
+        foreach (var n in lens.Current!.Children.Take(2)) n.IsSelected = true;
+        await Settle(1000);
     }
+
+    /// <summary>My Tools: the grid, then one tool open (the CPU core parking tool), closed again afterwards.</summary>
+    private async Task ToolsAsync(ToolsViewModel tools)
+    {
+        var slug = TourPlan.Slug(tools.Id);
+        try
+        {
+            foreach (var state in TourPlan.StatesFor(tools.Id))
+            {
+                switch (state)
+                {
+                    case "landing":
+                        tools.CloseTool();
+                        await Settle(600);
+                        break;
+                    case "tool":
+                        tools.OpenTool("cpu-parker");
+                        await WaitFor("the tool panel", () => tools.IsToolOpen, Short, tools);
+                        await Settle(900);
+                        break;
+                }
+                await ShotAsync(slug, state);
+            }
+        }
+        finally
+        {
+            tools.CloseTool();
+        }
+    }
+
+    /// <summary>App Installer: the grid, then three apps ticked (nothing is installed); the ticks are cleared after.</summary>
+    private async Task InstallerAsync(InstallerViewModel installer)
+    {
+        var slug = TourPlan.Slug(installer.Id);
+        var ticked = new List<string>();
+        try
+        {
+            foreach (var state in TourPlan.StatesFor(installer.Id))
+            {
+                switch (state)
+                {
+                    case "landing":
+                        await WaitFor("the app catalogue", () => !installer.IsLoading && installer.IsBrowsing, Long, installer);
+                        await Settle(700);
+                        break;
+                    case "selected":
+                        foreach (var id in TourInstallerApps)
+                        {
+                            Tick(installer, id);
+                            ticked.Add(id);
+                        }
+                        await Settle(600);
+                        break;
+                }
+                await ShotAsync(slug, state);
+            }
+        }
+        finally
+        {
+            foreach (var id in ticked) Tick(installer, id);
+        }
+    }
+
+    /// <summary>Flips one app's tick (as a click on its card does).</summary>
+    private static void Tick(InstallerViewModel installer, string catalogId) => installer.Toggle(catalogId);
+
+    /// <summary>The three App Installer catalogue ids the tour ticks (not installed in the demo data).</summary>
+    private static readonly string[] TourInstallerApps = ["c-firefox", "c-audacity", "c-powertoys"];
 
     /// <summary>Tweaks: the standard landing → scanning → results, then its own review (the staged recommended
     /// changes in their group); the review is closed and the changes discarded afterwards (start over).</summary>

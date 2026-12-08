@@ -85,7 +85,8 @@ public sealed class LandingBlock
         foreach (var l in _labels) l.FontSize = small ? 15 : 16.5;
     }
 
-    /// <summary>Three things each module does, from FEATURES.md (icon key, label); same icons as mockup S.landingCopy.</summary>
+    /// <summary>Three things each module does, from FEATURES.md (icon key, label); same icons as mockup S.landingCopy.
+    /// My Tools and App Installer are grid pages with no landing: none.</summary>
     public static (string Icon, string Label)[] For(ModuleId module) => module switch
     {
         ModuleId.Smart => [("clock", Loc.T("FeatQuickScan")), ("gear", Loc.T("FeatTuneUp")), ("shield", Loc.T("FeatSecurity"))],
@@ -96,6 +97,8 @@ public sealed class LandingBlock
         ModuleId.Clutter => [("file", Loc.T("FeatLargeOld")), ("archive", Loc.T("FeatDuplicates")), ("photo", Loc.T("FeatSimilarPhotos"))],
         ModuleId.Lens => [("folder", Loc.T("FeatFolderMap")), ("sort", Loc.T("FeatBiggest")), ("check", Loc.T("FeatSafeRemoval"))],
         ModuleId.Tweaks => [("taskbar", Loc.T("FeatTaskbarStart")), ("folder", Loc.T("FeatExplorerMenus")), ("undo", Loc.T("FeatUndoAny"))],
+        // Grid pages (their own header and cards): no landing, so no feature rows.
+        ModuleId.Tools or ModuleId.Installer => [],
         _ => [],
     };
 }

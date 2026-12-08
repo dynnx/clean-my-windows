@@ -11,19 +11,20 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Spruce.App.Controls;
 using Spruce.App.Infrastructure;
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
 using Spruce.Presentation.ViewModels;
-using Windows.Foundation;
 
 namespace Spruce.App.Shell;
 
 /// <summary>
 /// The sidebar (DESIGN.md §1.8, §2; CleanMyMac 2024 Smart Care; mockup app.css .side): 232 px, no panel of its own
 /// (the window gradient runs through it, with a near-clear shade and a 1 px white 7% line on its right edge), no
-/// header. One 50 px row per module 10 px apart: a 26 px white icon (the rendered image in assets\art\sidebar when
-/// there is one, else the white line glyph) and a 15.5 px medium name. The selected row is a 12 px rounded pill, white
-/// 11% → 7.5% left to right with a 1 px white 15% rim. Tweaks and Recommendations (with its count) sit at the
-/// bottom. Settings, sound and snow live in the title bar (<see cref="TitleBarTools"/>).
+/// header. One 50 px row per module 10 px apart, in <see cref="ModuleCatalog.Sidebar"/> order (Smart Care … My Clutter,
+/// My Tools, App Installer; owner 2026-12-08): a 26 px white icon (the rendered image in assets\art\sidebar when
+/// there is one, else the white line glyph) and a 15.5 px medium name. The selected row is a 16 px rounded pill, white
+/// 12% with a 1 px white 18% rim, its icon at full white (the redesign brief). Recommendations (with its count) sits at
+/// the bottom. Settings, sound and snow live in the title bar (<see cref="TitleBarTools"/>).
 /// </summary>
 public sealed partial class Sidebar : UserControl
 {
@@ -49,7 +50,7 @@ public sealed partial class Sidebar : UserControl
         {
             var row = Row(m, ++index);
             _rows.Add(row);
-            (m.Id == ModuleId.Tweaks ? bottom : main).Children.Add(row);
+            main.Children.Add(row);
         }
         // The module rows are one list for Narrator ("Cleanup, list item, 2 of 8, selected") and one Tab stop: the
         // arrows move between them, Space or Enter opens the focused one.
@@ -83,7 +84,7 @@ public sealed partial class Sidebar : UserControl
         var file = System.IO.Path.Combine(SideArtDir, key + ".png");
         if (File.Exists(file))
             return new Image { Width = 26, Height = 26, Stretch = Stretch.Uniform, Source = new BitmapImage(new Uri(file)) { DecodePixelWidth = 64 } };
-        var glyph = Icons.Create(glyphKey, 26, Ui.White(0.9), 1.7);
+        var glyph = Icons.Create(glyphKey, 26, Ui.White(1), 1.7);
         glyph.HorizontalAlignment = HorizontalAlignment.Center;
         glyph.VerticalAlignment = VerticalAlignment.Center;
         return glyph;
@@ -131,17 +132,11 @@ public sealed partial class Sidebar : UserControl
         };
     }
 
-    /// <summary>The selected pill: white 11% → 7.5% left to right.</summary>
-    private static LinearGradientBrush PillFill() => new()
-    {
-        StartPoint = new Point(0, 0.5),
-        EndPoint = new Point(1, 0.5),
-        GradientStops =
-        {
-            new GradientStop { Color = Ui.WithAlpha(Colors.White, 0.11), Offset = 0 },
-            new GradientStop { Color = Ui.WithAlpha(Colors.White, 0.075), Offset = 1 },
-        },
-    };
+    /// <summary>The selected pill's fill: white 12% (rgba(255,255,255,0.12), the redesign brief).</summary>
+    private static SolidColorBrush PillFill() => new(Ui.WithAlpha(Colors.White, 0.12));
+
+    /// <summary>A row's icon at full white when selected, a touch dimmer otherwise.</summary>
+    private const double IdleIconOpacity = 0.86;
 
     private SelectItemButton Row(ModuleItemViewModel m, int number)
     {
@@ -149,12 +144,14 @@ public sealed partial class Sidebar : UserControl
         meta.FontWeight = FontWeights.Medium;
         meta.VerticalAlignment = VerticalAlignment.Center;
         var label = Label(m.Name);
+        var content = RowContent(m.IconKey, m.IconKey, label, meta);
+        var icon = (FrameworkElement)content.Children[0];
         // Ui.Plain's look on a selectable button (the same brushes, set by Ui.Style below).
         var b = new SelectItemButton(AutomationControlType.ListItem)
         {
-            Content = RowContent(m.IconKey, m.IconKey, label, meta),
+            Content = content,
             Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(16),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch,
@@ -185,8 +182,9 @@ public sealed partial class Sidebar : UserControl
                 label.Foreground = fg;
                 meta.Foreground = fg;
             }
-            else if (on) Ui.Style(b, PillFill(), PillFill(), PillFill(), Ui.White(1), Ui.White(0.15));
+            else if (on) Ui.Style(b, PillFill(), PillFill(), PillFill(), Ui.White(1), Ui.White(0.18));
             else Ui.Style(b, Ui.Transparent, Ui.White(0.05), Ui.White(0.04), Ui.White(1), Ui.Transparent);
+            icon.Opacity = on || HighContrast.IsOn ? 1 : IdleIconOpacity;
             meta.Text = m.Badge > 0 ? m.Badge.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
             b.IsSelected = on;
             if (b.FocusState == FocusState.Unfocused && !_rows.Exists(r => r.FocusState != FocusState.Unfocused)) Roving.Reset(_rows);
@@ -210,7 +208,7 @@ public sealed partial class Sidebar : UserControl
             Background = Ui.White(0.16),
             Child = count,
         };
-        var b = Ui.Plain(RowContent("recommendations", "bulb", RecoLabel(), badge, iconGap: 10), radius: 12);
+        var b = Ui.Plain(RowContent("recommendations", "bulb", RecoLabel(), badge, iconGap: 10), radius: 16);
         b.BorderThickness = new Thickness(1);
         Ui.Style(b, Ui.Transparent, Ui.White(0.05), Ui.White(0.04), Ui.White(1), Ui.Transparent);
         AutomationProperties.SetName(b, Loc.T("Recommendations"));

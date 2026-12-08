@@ -320,6 +320,10 @@ function mount(root) {
     if (flow.state === 'results' && !pending().length) { e.stopImmediatePropagation(); openReview(null); }
   }, true);
   S.setNavMeta('tweaks', '');
+  /* Tweaks opens from a card in My Tools (owner 2026-12-08); this pill goes back there. Uses the tool panels' style. */
+  const back = S.h(`<button type="button" class="tp-back tw-back">${S.icon('chevL')}<span>My Tools</span></button>`);
+  back.addEventListener('click', () => { S.sfx.tock(); S.go('tools'); });
+  root.appendChild(back);
 }
 
 /* ------------------------------------------------------------ review */

@@ -17,7 +17,8 @@ const OUT = process.argv[2] || __dirname + '/qa';
 const PHASES = (process.argv[3] || 'modules,chrome,holiday,rm,small,leak,file').split(',');
 const BASE = process.env.BASE || 'http://127.0.0.1:18431/index.html';
 fs.mkdirSync(OUT, { recursive: true });
-const MODS = ['smart', 'cleanup', 'protection', 'performance', 'applications', 'clutter', 'lens', 'tweaks'];
+// lens = My Clutter's Space Lens tab (#lens still opens it); tweaks opens from a My Tools card.
+const MODS = ['smart', 'cleanup', 'protection', 'performance', 'applications', 'clutter', 'lens', 'tweaks', 'tools', 'installer'];
 const errs = [], lint = [], external = [];
 let shotN = 0;
 
@@ -36,8 +37,13 @@ const LINT = () => {
   };
   const name = el => (el.className && el.className.baseVal == null ? '.' + String(el.className).trim().split(/\s+/).join('.') : el.tagName.toLowerCase()) + ' "' + el.textContent.trim().slice(0, 40) + '"';
   const leaves = [];
+  // a modal sheet covers the window: only its own text counts. Floating layers (toasts, popovers) sit over the page by
+  // design, so they are not compared with what is under them.
+  const modal = win.querySelector('#sheetHost .sheet');
+  const FLOAT = '.toasts,#popLayer,#sheetHost';
   win.querySelectorAll('*').forEach(el => {
     if (el.closest('svg') || el.closest('canvas')) return;
+    if (modal && !el.closest('#sheetHost')) return;
     const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
     if (!own) return;
     const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
@@ -46,7 +52,7 @@ const LINT = () => {
     leaves.push({ el, r, c });
     const cs = getComputedStyle(el);
     if (el.scrollWidth > el.clientWidth + 2 && cs.overflow !== 'visible' && cs.textOverflow !== 'ellipsis' && el.tagName !== 'INPUT') out.push('clipped-x ' + name(el));
-    if (r.right > W.right + 1 || r.left < W.left - 1 || r.bottom > W.bottom + 1) out.push('outside-window ' + name(el));
+    if ((r.right > W.right + 1 || r.left < W.left - 1 || r.bottom > W.bottom + 1) && !el.closest('.rv-list,.scroll,[data-scroll]')) out.push('outside-window ' + name(el));
     // partially clipped by an ancestor (cut text), ignoring scroll lists' edges where >60% hidden
     const vh = c.B - c.T, vw = c.R - c.L;
     if ((vh < r.height - 3 && vh > r.height * .3) && !el.closest('.rv-list,.scroll,[data-scroll]')) out.push('cut-y ' + name(el));
@@ -55,6 +61,7 @@ const LINT = () => {
   for (let i = 0; i < leaves.length; i++) for (let j = i + 1; j < leaves.length; j++) {
     const a = leaves[i], b = leaves[j];
     if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (!!a.el.closest(FLOAT) !== !!b.el.closest(FLOAT)) continue;
     const ix = Math.min(a.c.R, b.c.R) - Math.max(a.c.L, b.c.L), iy = Math.min(a.c.B, b.c.B) - Math.max(a.c.T, b.c.T);
     if (ix > 3 && iy > 3) {
       const area = ix * iy, sm = Math.min((a.c.R - a.c.L) * (a.c.B - a.c.T), (b.c.R - b.c.L) * (b.c.B - b.c.T));
@@ -161,13 +168,90 @@ async function walkTweaks(p, tag, q) {
   await wait(p, 8000); await snap(p, 'tweaks-applied');
 }
 
+async function walkTools(p) {
+  p._mod = 'tools';
+  await open(p, 'holiday=off', 'tools');
+  await p.evaluate(() => S.store.set('prefs', Object.assign({}, S.store.get('prefs', {}), { expert: false })));
+  await snap(p, 'tools-grid');
+  // the App's 14 cards (the timer lives in CPU Parker), New on CPU Parker, layout & debloat and DNS
+  { const g = await p.evaluate(() => ({ ids: [...document.querySelectorAll('#screen .gc')].map(c => c.dataset.id), news: [...document.querySelectorAll('#screen .gc')].filter(c => /New/.test(c.querySelector('.gc-top').textContent)).map(c => c.dataset.id),
+      cols: getComputedStyle(document.querySelector('#screen .gp-grid')).gridTemplateColumns.split(' ').length }));
+    if (g.ids.length !== 14 || g.ids.includes('timer')) errs.push('[tools] cards = ' + g.ids.join(','));
+    if (g.news.join(',') !== 'cpu,layout,dns') errs.push('[tools] New pills on ' + g.news.join(','));
+    if (g.cols < 1 || g.cols > 3) errs.push('[tools] grid columns = ' + g.cols); }
+  await p.evaluate(() => { const s = document.querySelector('#screen .gp-scroll'); s.scrollTop = s.scrollHeight; }); await wait(p, 300); await snap(p, 'tools-grid-end');
+  await p.fill('#screen .gp-search input', 'dns'); await wait(p, 300); await snap(p, 'tools-search');
+  await p.fill('#screen .gp-search input', 'zzz'); await wait(p, 300); await snap(p, 'tools-search-empty');
+  await p.fill('#screen .gp-search input', ''); await wait(p, 300);
+  // Windows settings card opens Tweaks; its back pill returns to the grid
+  await p.evaluate(() => document.querySelector('#screen .gc[data-id="tweaks"] .gc-btn').click()); await wait(p, 900);
+  if (await p.evaluate(() => S.current) !== 'tweaks') errs.push('[tools] Windows settings card did not open Tweaks');
+  await snap(p, 'tools-tweaks');
+  await p.evaluate(() => document.querySelector('#screen .tw-back').click()); await wait(p, 900);
+  if (await p.evaluate(() => S.current) !== 'tools') errs.push('[tools] Tweaks back pill did not return to My Tools');
+  // an expert panel with Expert mode off
+  await p.evaluate(() => S.screenDef('tools')._open('registry')); await wait(p, 500); await snap(p, 'tools-registry-expert-off');
+  await p.evaluate(() => S.store.set('prefs', Object.assign({}, S.store.get('prefs', {}), { expert: true })));
+  for (const id of ['cpu', 'layout', 'dns', 'restore', 'hosts', 'registry', 'shadow']) {
+    await p.evaluate(id => S.screenDef('tools')._open(id), id); await wait(p, 900); await snap(p, `tools-panel-${id}`);
+  }
+  await p.evaluate(() => S.screenDef('tools')._open('cpu')); await wait(p, 500);
+  // CPU Parker's Timer section: Remove (forced HPET) works in Expert mode only, behind a second confirmation
+  { const rem = await p.evaluate(() => { const b = [...document.querySelectorAll('#screen .tp-body .btn.danger')].find(x => /Remove/.test(x.textContent)); return b ? !b.disabled : null; });
+    if (rem !== true) errs.push('[tools] CPU Parker HPET Remove (Expert on) = ' + rem); }
+  await p.evaluate(() => [...document.querySelectorAll('#screen .tp-body .btn.danger')].find(x => /Remove/.test(x.textContent)).click()); await wait(p, 700); await snap(p, 'tools-cpu-hpet-confirm'); await closeTop(p);
+  await p.evaluate(() => document.querySelectorAll('#screen .seg button')[2].click()); await wait(p, 300);
+  await p.evaluate(() => [...document.querySelectorAll('#screen .btn.primary')].find(b => /Apply/.test(b.textContent)).click()); await wait(p, 1500); await snap(p, 'tools-cpu-applied');
+  await p.evaluate(() => S.screenDef('tools')._open('registry')); await wait(p, 400);
+  await p.evaluate(() => [...document.querySelectorAll('#screen .tp-body .btn.primary')][0].click()); await wait(p, 2400); await snap(p, 'tools-registry-found');
+  await p.evaluate(() => [...document.querySelectorAll('#screen .tp-body .btn.danger')][0].click()); await wait(p, 700); await snap(p, 'tools-registry-confirm');
+  await p.evaluate(() => document.querySelector('#sheetHost .sheet-f .btn.danger').click()); await wait(p, 700); await snap(p, 'tools-registry-done');
+  await p.evaluate(() => S.screenDef('tools')._open('repair')); await wait(p, 400);
+  await p.evaluate(() => S.screenDef('tools')._panel().runJob('sfc')); await wait(p, 4000); await snap(p, 'tools-repair-running');
+  await wait(p, 6500); await snap(p, 'tools-repair-done');
+  await p.evaluate(() => document.querySelector('#screen .rp-job[data-id="net"]').click()); await wait(p, 700); await snap(p, 'tools-repair-net-confirm'); await closeTop(p);
+  await p.evaluate(() => document.querySelector('#screen .tp-back').click()); await wait(p, 600);
+  await p.evaluate(() => document.querySelector('#screen .gc[data-id="revo"] .gc-btn').click()); await wait(p, 1500); await snap(p, 'tools-ext-installing');
+  await p.evaluate(() => S.store.set('prefs', Object.assign({}, S.store.get('prefs', {}), { expert: false })));
+}
+
+async function walkInstaller(p) {
+  p._mod = 'installer';
+  await open(p, 'holiday=off', 'installer');
+  await snap(p, 'installer-grid');
+  const chips = await p.evaluate(() => [...document.querySelectorAll('#screen .gp-chip')].map(b => b.dataset.id));
+  for (const c of chips.slice(1)) { await p.evaluate(c => document.querySelector(`#screen .gp-chip[data-id="${c}"]`).click(), c); await wait(p, 400); await snap(p, `installer-cat-${c}`); }
+  await p.evaluate(() => document.querySelector('#screen .gp-chip[data-id="all"]').click()); await wait(p, 300);
+  await p.fill('#screen .gp-search input', 'fire'); await wait(p, 300); await snap(p, 'installer-search');
+  await p.fill('#screen .gp-search input', ''); await wait(p, 300);
+  for (const id of ['Guru3D.Afterburner', 'REALiX.HWiNFO', 'CPUID.CPU-Z', 'Discord.Discord']) await p.evaluate(id => document.querySelector(`#screen .gc[data-id="${id}"]`).click(), id);
+  await wait(p, 500); await snap(p, 'installer-selected');
+  const label = await p.evaluate(() => document.querySelector('#screen .gp-bar-go').textContent);
+  if (label !== 'Install Selected (4)') errs.push('[installer] bar label = ' + label);
+  await p.evaluate(() => document.querySelector('#screen .gp-bar-go').click()); await wait(p, 2500); await snap(p, 'installer-installing');
+  const t0 = Date.now(); while (Date.now() - t0 < 40000 && await p.evaluate(() => !!document.querySelector('#screen .gc.busy'))) await wait(p, 400);
+  await wait(p, 1200); await snap(p, 'installer-done');
+  const done = await p.evaluate(() => document.querySelectorAll('#screen .gc.done').length);
+  if (done !== 4) errs.push('[installer] installed cards = ' + done);
+  // the bar stays: Done goes back to picking, with an empty selection
+  if (await p.evaluate(() => document.querySelector('#screen .gp-bar-go').textContent) !== 'Done') errs.push('[installer] finished bar has no Done');
+  await p.evaluate(() => document.querySelector('#screen .gp-bar-go').click()); await wait(p, 400);
+  { const b = await p.evaluate(() => { const g = document.querySelector('#screen .gp-bar-go'); const r = document.querySelector('#screen .gp-bar').getBoundingClientRect(); return { t: g.textContent, off: g.disabled, h: r.height }; });
+    if (b.t !== 'Install Selected (0)' || !b.off || b.h < 20) errs.push('[installer] idle bar = ' + JSON.stringify(b)); }
+  // a preset ticks its apps
+  await p.evaluate(() => [...document.querySelectorAll('#screen .gp-preset')].find(b => b.textContent === 'Essentials').click()); await wait(p, 400); await snap(p, 'installer-preset');
+  if (!/^Install Selected \([1-9]/.test(await p.evaluate(() => document.querySelector('#screen .gp-bar-go').textContent))) errs.push('[installer] preset selected nothing');
+}
+
 async function walkModule(p, id, tag, q) {
   if (id === 'tweaks') return walkTweaks(p, tag, q);
+  if (id === 'tools') return tag ? null : walkTools(p);
+  if (id === 'installer') return tag ? null : walkInstaller(p);
   p._mod = id;
   await open(p, q, id);
   await snap(p, `${id}-${tag}landing`);
   if (tag) { /* holiday subset */ }
-  await toolbarTools(p, id + '-' + tag);
+  if (id !== 'lens') await toolbarTools(p, id + '-' + tag); // lens is itself My Clutter's second tab
   await clickOrb(p); await wait(p, 1300);
   await snap(p, `${id}-${tag}scanning`);
   await waitState(p, 'results'); await wait(p, 1400);
@@ -279,7 +363,7 @@ async function module_specific(p, id) {
   if (PHASES.includes('holiday')) {
     const { ctx, p } = await mk(VP);
     for (const id of ['smart', 'cleanup', 'protection']) { try { await walkModule(p, id, 'hol-', 'holiday=on'); } catch (e) { errs.push(`[hol ${id}] threw ${e.message.split('\n')[0]}`); } }
-    for (const id of ['performance', 'applications', 'clutter', 'lens', 'tweaks']) { p._mod = id; await open(p, 'holiday=on', id); await p.evaluate(() => S.snowcaps && S.snowcaps.fill()); await wait(p, 600); await snap(p, `${id}-hol-landing`); }
+    for (const id of ['performance', 'applications', 'clutter', 'lens', 'tweaks', 'tools', 'installer']) { p._mod = id; await open(p, 'holiday=on', id); await p.evaluate(() => S.snowcaps && S.snowcaps.fill()); await wait(p, 600); await snap(p, `${id}-hol-landing`); }
     p._mod = 'chrome'; await p.evaluate(() => document.getElementById('trayBtn').click()); await wait(p, 900); await snap(p, 'hol-tray'); await closeTop(p);
     await ctx.close();
   }
@@ -322,6 +406,7 @@ async function module_specific(p, id) {
     // start scans and runs and leave mid-way, through every module twice
     for (let round = 0; round < 2; round++) for (const id of MODS) {
       await p.evaluate(id => S.go(id), id); await wait(p, 500);
+      if (id === 'tools') { await p.evaluate(() => S.screenDef('tools')._open('cpu')); await wait(p, 1500); continue; }
       await clickOrb(p).catch(() => {}); await wait(p, 700);
     }
     for (let i = 0; i < 3; i++) { await p.evaluate(() => document.getElementById('trayBtn').click()); await wait(p, 1200); await closeTop(p); await p.evaluate(() => S.openSettings('appearance')); await wait(p, 400); await closeTop(p); }

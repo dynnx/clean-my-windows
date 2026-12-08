@@ -18,13 +18,18 @@ Load order in index.html: `app.css`, `art.js`, `core.js`, `extras.js`, `screens/
 ## `window.S` (core.js)
 
 ```js
-S.modules            // [{id, name, group:'main'|'bottom', icon /*inline svg path string, 24x24, stroke=currentColor*/,
+S.modules            // [{id, name, group:'main'|'hidden', parent? /*'clutter'|'tools' for hidden ones*/,
+                     //   icon /*inline svg path string, 24x24, stroke=currentColor*/,
                      //   pal:{normal:{top,left,corner,deep,glow,btn1,btn2,tile1,tile2}, holiday:{...}},
                      //   colors:{normal:[deep,left,top], holiday:[...]} /*3-stop summary for older screens*/}]
-                     // ids: smart, cleanup, protection, performance, applications, clutter, lens, tweaks  (order = sidebar order;
-                     // 'bottom' (Tweaks) sits after the flexible gap, above Recommendations)
+                     // 'main' ids (sidebar order): smart, cleanup, protection, performance, applications, clutter, tools,
+                     // installer. 'hidden': lens (parent clutter) and tweaks (parent tools)
+S.sideModules()      // the eight sidebar modules; Ctrl+1..8 follow it
+S.sideIdOf(id)       // the sidebar row that stays selected for id (lens → clutter, tweaks → tools)
+S.screenDef(id)      // a registered screen definition (My Clutter uses it to host Space Lens)
 S.register(id, def)  // def described below
-S.go(id, sub?)       // navigate; URL hash = '#'+id (sub-views are in-page state, not hash)
+S.go(id, sub?)       // navigate; URL hash = '#'+id (sub-views are in-page state, not hash). S.go('lens') and #lens open
+                     // My Clutter on its Space Lens tab (S.go('clutter', 'lens')); S.go('tools', toolId) opens a tool panel
 S.current            // current module id
 S.state              // {holidayMode:'auto'|'on'|'off', holiday:boolean, snow:boolean, soundOn:boolean, reduceMotion:boolean}
 S.on(evt, fn)        // events: 'theme' (holiday/colours changed), 'route'
@@ -127,7 +132,7 @@ Everything above is implemented under the exact names. These extras are also ava
 - Landing: `landingGeo()` (core.js) computes the art box min(52% W, 68% H) at (max(25% W, A/2 + 4), 45% H) and the text column start (max(53% W, art edge + 4)) from `S.WIN` and writes them to `--la-*`, `--lg-*`, `--lt-x`; the module name in regular weight (46/52), one sentence (17.5/24, 72% white, max 350 px) and three feature rows (30 px lavender tile + 16.5 px semibold label). The round button is a 128 px solid sphere centred 14 px above the bottom edge, cut off by it, with a warm/cool light around it. The flow's `chips` are no longer shown anywhere; put anything a screen must show on the landing into `flow.extra`.
 - Landing copy lives in `S.landingCopy[artId] = {title, sub, hsub /*holiday sentence*/, feats:[[icon, label]]}` (core.js). A screen can override it with `S.flow(root, {landing:{...}})`. An empty `feats` hides the rows.
 - Landing extras (segmented controls, drive pickers) go into `flow.extra` (the `.fl-extra` slot at the bottom of the landing column). Protection and Space Lens use it.
-- Sidebar: no header, no group titles, no tiles: 50 px rows 10 apart, a 26 px icon and a 15.5 px medium name; the selected pill is white 11% → 7.5% with a 1 px white 15% rim. Tweaks and a Recommendations row (count badge, popover to the right) sit at the bottom. Settings, sound and the holiday menu are round 30 px buttons in the title bar (`#settingsBtn`, `#muteBtn`, `#holBtn`), next to a muted "Demo data" note.
+- Sidebar: no header, no group titles, no tiles: 50 px rows 10 apart, a 26 px icon and a 15.5 px medium name; monochrome line glyphs only (the selected icon glows); the selected pill has a 16 px radius, a white 12% fill and a 1 px white 18% rim. Only a Recommendations row (count badge, popover to the right) sits at the bottom. New screens: `screens/tools.js` (My Tools grid and tool panels; `S.screenDef('tools')._open(id)`) and `screens/installer.js` (App Installer grid, selection, one-by-one install bar); shared grid-page CSS is `.gp*`, `.gc*`, tool panels `.tp*` in app.css. Settings, sound and the holiday menu are round 30 px buttons in the title bar (`#settingsBtn`, `#muteBtn`, `#holBtn`), next to a muted "Demo data" note.
 - Rendered 3D art (Blender lane): `S.art3d = {land:[keys], side:[keys]}` lists the files present in `mockup/art3d` (`<key>.webp`, `<key>-holiday.webp`, `sidebar-<key>.webp`); `S.art3dSrc(key, holiday)` → path or null. Listed by hand because a page opened from disk cannot test for a file without logging an error. Keys not listed fall back to the SVG art and the line glyphs.
 - The illustration reacts to the pointer anywhere over the flow: 3D tilt (perspective 900 px, up to 12°, small translate), a specular sheen that follows the pointer, and depth parallax. Off under reduced motion (touch pointers are ignored).
 - Depth layers (art.js): every module picture is built from top-level `<g class="al-l" data-d="…">` groups: `far`, `bk`, `mid`, `fr`, `nr`. The flow moves each group into its own stacked `<svg class="fl-ly">` and shifts it by `--d × pointer`.

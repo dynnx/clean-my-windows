@@ -32,6 +32,24 @@ public sealed partial class PerformanceViewModel : ModuleViewModelBase
     };
 }
 
+/// <summary>
+/// The startup item id scheme Spruce.Windows' WinStartupItems writes (run:, folder:, runonce:, task:), read here so a
+/// row knows what it can offer: RunOnce entries have no "disabled" state in Windows, so they are removed (and can be
+/// put back) instead of switched; items of every account or of the system need administrator rights.
+/// Ids without a known prefix (demo data, future sources) are ordinary per-user switches.
+/// </summary>
+public static class StartupIds
+{
+    public static bool IsRunOnce(string id) => id.StartsWith("runonce:", StringComparison.Ordinal);
+
+    public static bool IsTask(string id) => id.StartsWith("task:", StringComparison.Ordinal);
+
+    /// <summary>Starts for every account or runs as the system: switching it needs administrator rights.</summary>
+    public static bool IsMachine(string id) =>
+        id.StartsWith("run:hklm", StringComparison.Ordinal) || id.StartsWith("runonce:hklm", StringComparison.Ordinal)
+        || id.StartsWith("folder:all:", StringComparison.Ordinal) || id.StartsWith("task:machine:", StringComparison.Ordinal);
+}
+
 public sealed partial class StartupItemViewModel : ObservableObject
 {
     private readonly OptimizationViewModel _owner;
@@ -53,8 +71,29 @@ public sealed partial class StartupItemViewModel : ObservableObject
     public StartupImpact Impact => Model.Impact;
     public string ImpactText => Model.Impact switch { StartupImpact.High => L.T("PerfImpactHigh"), StartupImpact.Medium => L.T("PerfImpactMedium"), StartupImpact.Low => L.T("PerfImpactLow"), _ => L.T("PerfImpactNone") };
 
-    [ObservableProperty] public partial bool IsEnabled { get; set; }
+    /// <summary>A RunOnce entry: a Remove / Put back button instead of a switch.</summary>
+    public bool IsRemoveOnly => StartupIds.IsRunOnce(Model.Id);
+
+    /// <summary>A machine item while the app runs without administrator rights: no control, a note instead.</summary>
+    public bool NeedsAdmin => StartupIds.IsMachine(Model.Id) && !_owner.IsElevated;
+
+    public bool ShowsSwitch => !NeedsAdmin && !IsRemoveOnly;
+    public bool ShowsRemove => !NeedsAdmin && IsRemoveOnly;
+    public string RemoveText => IsEnabled ? L.T("StartupRemove") : L.T("StartupPutBack");
+    public string NoteText => NeedsAdmin ? L.T("StartupAdminNote") : "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RemoveText))]
+    public partial bool IsEnabled { get; set; }
+
     [ObservableProperty] public partial bool IsBusy { get; set; }
+
+    /// <summary>Remove a RunOnce entry, or put a removed one back (undoable from History either way).</summary>
+    [RelayCommand]
+    private void ToggleRemoved()
+    {
+        if (!IsBusy) IsEnabled = !IsEnabled;
+    }
 
     partial void OnIsEnabledChanged(bool value)
     {
@@ -71,6 +110,9 @@ public sealed partial class StartupItemViewModel : ObservableObject
 
 public sealed partial class OptimizationViewModel(IPerformanceService service, ISoundService sound) : ObservableObject
 {
+    /// <summary>The app runs with administrator rights, so machine-wide startup items can be switched here.</summary>
+    public bool IsElevated { get; init; } = Environment.IsPrivilegedProcess;
+
     public ObservableCollection<StartupItemViewModel> StartupItems { get; } = [];
     public ObservableCollection<HeavyConsumer> HeavyConsumers { get; } = [];
 

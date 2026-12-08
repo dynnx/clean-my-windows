@@ -23,11 +23,21 @@ namespace Spruce.Windows;
 /// C:\Windows\Temp, is a folder every user can create files in. Null (the UI, as the signed-in user) keeps the
 /// environment as it is, except PowerShell's search paths, which are always pinned.</param>
 [SupportedOSPlatform("windows10.0.19041.0")]
-public sealed class WinProcessRunner(string? pinnedTemp = null) : IProcessRunner
+public sealed partial class WinProcessRunner(string? pinnedTemp = null) : IProcessRunner
 {
     public const int FailedExitCode = -1;
 
-    public async Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct)
+    public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct) =>
+        RunCoreAsync(fileName, args, timeout, consoleText: false, ct);
+
+    /// <summary>Like <see cref="RunAsync"/>, for a program that writes the console's encoding rather than UTF-8 (schtasks):
+    /// the output is read as raw bytes and decoded whole by <see cref="Spruce.Core.Tools.ConsoleOutputDecoder.DecodeText"/>
+    /// (UTF-16LE when the program writes that, a UTF-8 mark, otherwise the OEM code page), with no line changed or
+    /// dropped. Non-ASCII text (a task named "Mise à jour", an account named "José") comes through intact.</summary>
+    public Task<ProcessResult> RunConsoleAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct) =>
+        RunCoreAsync(fileName, args, timeout, consoleText: true, ct);
+
+    private async Task<ProcessResult> RunCoreAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, bool consoleText, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         ArgumentNullException.ThrowIfNull(args);
@@ -41,10 +51,13 @@ public sealed class WinProcessRunner(string? pinnedTemp = null) : IProcessRunner
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            StandardOutputEncoding = new UTF8Encoding(false),
-            StandardErrorEncoding = new UTF8Encoding(false),
             WorkingDirectory = Environment.SystemDirectory,
         };
+        if (!consoleText)
+        {
+            psi.StandardOutputEncoding = new UTF8Encoding(false);
+            psi.StandardErrorEncoding = new UTF8Encoding(false);
+        }
         foreach (var a in args) psi.ArgumentList.Add(a ?? string.Empty);
         if (pinnedTemp is not null) PinChildEnvironment(psi, pinnedTemp);
         if (IsWindowsPowerShell(psi.FileName)) PinPowerShellSearchPaths(psi);
@@ -61,8 +74,18 @@ public sealed class WinProcessRunner(string? pinnedTemp = null) : IProcessRunner
 
         try { p.StandardInput.Close(); } catch (IOException) { } // nothing reads our stdin; EOF stops prompts from hanging
 
-        var outTask = p.StandardOutput.ReadToEndAsync(CancellationToken.None);
-        var errTask = p.StandardError.ReadToEndAsync(CancellationToken.None);
+        Task<string> outTask, errTask;
+        if (consoleText)
+        {
+            var oem = OemEncoding();
+            outTask = ReadConsoleTextAsync(p.StandardOutput.BaseStream, oem);
+            errTask = ReadConsoleTextAsync(p.StandardError.BaseStream, oem);
+        }
+        else
+        {
+            outTask = p.StandardOutput.ReadToEndAsync(CancellationToken.None);
+            errTask = p.StandardError.ReadToEndAsync(CancellationToken.None);
+        }
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         if (timeout > TimeSpan.Zero && timeout != Timeout.InfiniteTimeSpan) cts.CancelAfter(timeout);
@@ -88,6 +111,117 @@ public sealed class WinProcessRunner(string? pinnedTemp = null) : IProcessRunner
         var stderr = errTask.IsCompletedSuccessfully ? errTask.Result : "";
         return new ProcessResult(p.ExitCode, stdout, stderr);
     }
+
+    /// <summary>Like <see cref="RunAsync"/>, with the output handed over line by line while the program runs. Output is read
+    /// as raw bytes and decoded by <see cref="Spruce.Core.Tools.ConsoleOutputDecoder"/>: UTF-16LE when the program writes
+    /// that (SFC does when redirected), otherwise the console's OEM code page (DISM, netsh), and lines redrawn in place
+    /// with a carriage return are collapsed. StdOut/StdErr in the result hold the lines that were handed over.</summary>
+    public async Task<ProcessResult> RunStreamingAsync(string fileName, IReadOnlyList<string> args, TimeSpan timeout, Action<string, bool> line,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(line);
+        ct.ThrowIfCancellationRequested();
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = Resolve(fileName),
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = Environment.SystemDirectory,
+        };
+        foreach (var a in args) psi.ArgumentList.Add(a ?? string.Empty);
+        if (pinnedTemp is not null) PinChildEnvironment(psi, pinnedTemp);
+        if (IsWindowsPowerShell(psi.FileName)) PinPowerShellSearchPaths(psi);
+
+        using var p = new Process { StartInfo = psi };
+        try
+        {
+            if (!p.Start()) return new ProcessResult(FailedExitCode, "", $"[spruce] could not start {fileName}");
+        }
+        catch (Win32Exception ex)
+        {
+            return new ProcessResult(FailedExitCode, "", $"[spruce] could not start {fileName}: {ex.Message}");
+        }
+        try { p.StandardInput.Close(); } catch (IOException) { }
+
+        var oem = OemEncoding();
+        var outText = new StringBuilder();
+        var errText = new StringBuilder();
+        var gate = new Lock();
+        void Deliver(string text, bool isError)
+        {
+            lock (gate)
+            {
+                (isError ? errText : outText).AppendLine(text);
+                try { line(text, isError); }
+                catch (Exception e) when (e is not OutOfMemoryException) { /* a faulty sink must not stop the program's output */ }
+            }
+        }
+        var outTask = PumpAsync(p.StandardOutput.BaseStream, oem, t => Deliver(t, false));
+        var errTask = PumpAsync(p.StandardError.BaseStream, oem, t => Deliver(t, true));
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        if (timeout > TimeSpan.Zero && timeout != Timeout.InfiniteTimeSpan) cts.CancelAfter(timeout);
+        try
+        {
+            await p.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            KillTree(p);
+            await Task.WhenAny(Task.WhenAll(outTask, errTask), Task.Delay(TimeSpan.FromSeconds(3), CancellationToken.None)).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            lock (gate)
+                return new ProcessResult(FailedExitCode, outText.ToString(), errText + $"[spruce] timed out after {timeout.TotalSeconds:0}s; process killed", TimedOut: true);
+        }
+        await Task.WhenAny(Task.WhenAll(outTask, errTask), Task.Delay(TimeSpan.FromSeconds(10), CancellationToken.None)).ConfigureAwait(false);
+        lock (gate) return new ProcessResult(p.ExitCode, outText.ToString(), errText.ToString());
+    }
+
+    /// <summary>The whole stream as raw bytes, then decoded at once (the encoding is decided from its first bytes).</summary>
+    private static async Task<string> ReadConsoleTextAsync(Stream stream, Encoding fallback)
+    {
+        using var buffer = new MemoryStream();
+        try { await stream.CopyToAsync(buffer, CancellationToken.None).ConfigureAwait(false); }
+        catch (IOException) { }
+        catch (ObjectDisposedException) { }
+        return Spruce.Core.Tools.ConsoleOutputDecoder.DecodeText(buffer.GetBuffer().AsSpan(0, (int)buffer.Length), fallback);
+    }
+
+    private static async Task PumpAsync(Stream stream, Encoding fallback, Action<string> line)
+    {
+        var decoder = new Spruce.Core.Tools.ConsoleOutputDecoder(fallback);
+        var buffer = new byte[4096];
+        try
+        {
+            int n;
+            while ((n = await stream.ReadAsync(buffer, CancellationToken.None).ConfigureAwait(false)) > 0)
+                foreach (var l in decoder.Feed(buffer.AsSpan(0, n))) line(l);
+        }
+        catch (IOException) { }
+        catch (ObjectDisposedException) { }
+        foreach (var l in decoder.Flush()) line(l);
+    }
+
+    /// <summary>The console's OEM code page (what DISM and netsh write when redirected); UTF-8 when it isn't available.</summary>
+    private static Encoding OemEncoding()
+    {
+        try
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            var cp = (int)GetOEMCP();
+            return cp is 0 or 65001 ? new UTF8Encoding(false) : Encoding.GetEncoding(cp);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException) { return new UTF8Encoding(false); }
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("kernel32.dll")]
+    private static partial uint GetOEMCP();
 
     private static bool IsWindowsPowerShell(string file) =>
         Path.IsPathFullyQualified(file) && string.Equals(file, Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), StringComparison.OrdinalIgnoreCase);

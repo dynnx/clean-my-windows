@@ -28,6 +28,13 @@ namespace Spruce.Ipc;
 [JsonDerivedType(typeof(RestoreHoldingRequest), "restoreHolding")]
 [JsonDerivedType(typeof(ExportDiagnosticsRequest), "exportDiagnostics")]
 [JsonDerivedType(typeof(LensVolumeRequest), "lensVolume")]
+[JsonDerivedType(typeof(SetDnsRequest), "setDns")]
+[JsonDerivedType(typeof(SetCoreParkingRequest), "setCoreParking")]
+[JsonDerivedType(typeof(WriteHostsRequest), "writeHosts")]
+[JsonDerivedType(typeof(ScanRegistryRequest), "scanRegistry")]
+[JsonDerivedType(typeof(FixRegistryRequest), "fixRegistry")]
+[JsonDerivedType(typeof(ListShadowCopiesRequest), "listShadowCopies")]
+[JsonDerivedType(typeof(DeleteOldShadowCopiesRequest), "deleteOldShadowCopies")]
 [JsonDerivedType(typeof(CancelRequest), "cancel")]
 [JsonDerivedType(typeof(ResultMessage), "result")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
@@ -76,8 +83,10 @@ public sealed record ScanJunkRequest(IReadOnlyList<string> RuleIds) : HelperRequ
 /// <summary>Cleans items picked from an earlier scan. Only ids from that scan are accepted; the token is single-use.</summary>
 public sealed record CleanJunkRequest(string ScanToken, IReadOnlyList<string> ItemIds) : HelperRequest;
 
-/// <summary>Runs one fixed maintenance job by id (e.g. "maint.flush-dns"). See docs/HELPER.md for the list.</summary>
-public sealed record RunMaintenanceRequest(string ActionId) : HelperRequest;
+/// <summary>Runs one fixed maintenance job by id (e.g. "maint.flush-dns"). See docs/HELPER.md for the list.
+/// <paramref name="StreamOutput"/>: also send the job's console output as progress events with stage
+/// <see cref="ProgressStages.Output"/> (helpers whose hello lists "maintenanceOutput"; older ones ignore the field).</summary>
+public sealed record RunMaintenanceRequest(string ActionId, bool StreamOutput = false) : HelperRequest;
 
 /// <summary>Creates a System Restore point with a fixed description. Reuses one made in the last 24 hours.</summary>
 public sealed record CreateRestorePointRequest : HelperRequest;
@@ -118,6 +127,40 @@ public sealed record ExportDiagnosticsRequest : HelperRequest;
 /// unelevated administrator can't ask for it: they couldn't list other accounts' folders themselves.</summary>
 public sealed record LensVolumeRequest(string Drive) : HelperRequest;
 
+// ---- My Tools ----
+
+/// <summary>A public DNS service. The helper holds the addresses; the client only names the choice.</summary>
+public enum DnsChoice { Automatic, Cloudflare, Google, Quad9 }
+
+/// <summary>Sets every active physical adapter's DNS (IPv4 and IPv6) to <paramref name="Provider"/>'s fixed servers, or
+/// back to DHCP. Journaled: undoRun puts each adapter's previous servers back.</summary>
+public sealed record SetDnsRequest(DnsChoice Provider) : HelperRequest;
+
+/// <summary>Sets CPMINCORES (plugged in) on the active power plan: the share of cores kept unparked, 0..100. Journaled.</summary>
+public sealed record SetCoreParkingRequest(int MinCoresPercent) : HelperRequest;
+
+/// <summary>One hosts file entry: an IP literal, an RFC 1123 host name, enabled or commented out, an optional one-line note.</summary>
+public sealed record HostsEntryData(string Address, string Host, bool Enabled, string? Comment = null);
+
+/// <summary>Rewrites the hosts file with these entries (at most 2,000). The file's own comment lines are kept; the old
+/// file is backed up and journaled, so undoRun puts it back.</summary>
+public sealed record WriteHostsRequest(IReadOnlyList<HostsEntryData> Entries) : HelperRequest;
+
+/// <summary>Elevated administrators only: finds orphaned uninstall entries and broken App Paths. Reply carries a scan token
+/// and item ids, like scanJunk.</summary>
+public sealed record ScanRegistryRequest : HelperRequest;
+
+/// <summary>Removes picked findings of a registry scan. Each key is exported to a .reg file first and journaled (undoRun
+/// puts it back). <paramref name="ExpertMode"/> must be true.</summary>
+public sealed record FixRegistryRequest(string ScanToken, IReadOnlyList<string> ItemIds, bool ExpertMode) : HelperRequest;
+
+/// <summary>Administrators only: the Volume Shadow Copies on this PC.</summary>
+public sealed record ListShadowCopiesRequest : HelperRequest;
+
+/// <summary>Elevated administrators only, Expert mode: deletes every shadow copy except the newest on each volume. Not
+/// undoable.</summary>
+public sealed record DeleteOldShadowCopiesRequest(bool ExpertMode) : HelperRequest;
+
 /// <summary>Cancels an in-flight request on the same connection. Always answered with an OkResult;
 /// the target then ends with error "cancelled" (or its normal result if it finished first).</summary>
 public sealed record CancelRequest(long TargetId) : HelperRequest;
@@ -153,6 +196,11 @@ public sealed record ProgressMessage(double? Fraction, string? Stage, string? De
 [JsonDerivedType(typeof(HoldingRestoreResult), "holdingRestore")]
 [JsonDerivedType(typeof(DiagnosticsResult), "diagnostics")]
 [JsonDerivedType(typeof(LensTreeResult), "lensTree")]
+[JsonDerivedType(typeof(ToolRunResult), "toolRun")]
+[JsonDerivedType(typeof(RegistryScanResult), "registryScan")]
+[JsonDerivedType(typeof(RegistryFixResultData), "registryFix")]
+[JsonDerivedType(typeof(ShadowCopyListResult), "shadowCopies")]
+[JsonDerivedType(typeof(ShadowCopyDeleteResult), "shadowCopyDelete")]
 [JsonDerivedType(typeof(OkResult), "ok")]
 public abstract record HelperResult;
 
@@ -252,5 +300,39 @@ public sealed record DiagnosticsResult(byte[] Zip) : HelperResult;
 /// 2.5 MB: the deepest levels are left out when a full tree would not fit one frame). Files: files counted;
 /// ElapsedMs: how long reading the table and building the tree took.</summary>
 public sealed record LensTreeResult(byte[] Tree, long Files, long ElapsedMs) : HelperResult;
+
+/// <summary>setDns, setCoreParking, writeHosts. RunId: the journal run (undoRun takes it back), empty when nothing was
+/// changed. Changed / Failed: adapters (DNS) or 1 / 0. Detail: a plain sentence about what failed, or null.</summary>
+public sealed record ToolRunResult(string RunId, int Changed, int Failed, string? Detail = null) : HelperResult;
+
+public enum RegistryIssueType { OrphanedUninstallEntry, BrokenAppPath }
+
+/// <summary>One registry finding. Title: the program's name; Detail: the path that no longer exists (display only).</summary>
+public sealed record RegistryIssueData(string ItemId, RegistryIssueType Kind, string Title, string Detail);
+
+public sealed record RegistryScanResult(string ScanToken, DateTimeOffset ExpiresUtc, IReadOnlyList<RegistryIssueData> Issues) : HelperResult;
+
+/// <summary>BackupFolder: where the helper wrote the .reg exports (in its own data folder). RunId: the journal run.</summary>
+public sealed record RegistryFixResultData(string RunId, int Fixed, int Failed, string? BackupFolder) : HelperResult;
+
+/// <summary>Volume: the drive letter ("C:") or, without one, the volume's device name.</summary>
+public sealed record ShadowCopyData(string Id, string Volume, DateTimeOffset CreatedUtc, bool IsNewest);
+public sealed record ShadowCopyListResult(IReadOnlyList<ShadowCopyData> Copies) : HelperResult;
+
+/// <summary>Kept: copies left because each is the newest on its volume.</summary>
+public sealed record ShadowCopyDeleteResult(int Deleted, int Failed, int Kept) : HelperResult;
+
+/// <summary>Fixed progress stages with a meaning of their own.</summary>
+public static class ProgressStages
+{
+    /// <summary>Detail carries one or more console lines (\n-separated) of a maintenance job's standard output. Never
+    /// throttled or merged by the session (only the reply queue bounds them); at most <see cref="MaxOutputDetail"/> characters.</summary>
+    public const string Output = "output";
+    /// <summary>As <see cref="Output"/>, for standard error.</summary>
+    public const string OutputError = "outputError";
+    public const int MaxOutputDetail = 4096;
+
+    public static bool IsOutput(string? stage) => stage is Output or OutputError;
+}
 
 public sealed record OkResult(bool Ok, string? Detail) : HelperResult;

@@ -8,6 +8,8 @@ using Spruce.Ipc;
 using Spruce.Presentation.Infrastructure;
 using M = Spruce.Presentation.Models;
 using Spruce.Presentation.Services;
+using Spruce.Presentation.ViewModels;
+using Spruce.Windows;
 
 namespace Spruce.Client.Services;
 
@@ -93,6 +95,7 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         progress?.Report(0.05);
         if (!await rt.System.InstalledApps.UninstallAsync(app, ct).ConfigureAwait(false))
             throw new InvalidOperationException(L.T("AppsUninstallerUnfinished", app.Name));
+        rt.WingetInventory.Invalidate(); // the app is gone: the next install or catalogue read must not see it as installed
         progress?.Report(0.7);
 
         // Leftovers the user ticked before (orphaned entries), then whatever turned up now the app is gone.
@@ -220,6 +223,7 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         var names = ids.Select(id => Mapping.StripVerb(rt.Catalog.Tweak(id)?.Name ?? id)).ToList();
         var r = await rt.Tweaks.ApplyAsync(ids.Select(id => (id, true)).ToList(), M.ModuleId.Applications,
             L.Plural("HistoryRemovedBuiltIn", ids.Count), string.Join(L.T("ListSeparator"), names), progress, ct).ConfigureAwait(false);
+        rt.WingetInventory.Invalidate(); // winget export lists Store apps too
         var notes = new List<string>();
         if (r.Failed > 0) notes.Add(L.Plural("AppsNotRemoved", r.Failed));
         if (r.Ok > 0) notes.Add(BuiltInScopeNote(rt.System.Core.Info.IsElevated));
@@ -239,6 +243,7 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         if (entry.Tweak is null) throw new InvalidOperationException(L.T("AppsUnknown"));
         if (!await rt.System.Core.Appx.ReinstallAsync(entry.Package, ct).ConfigureAwait(false))
             throw new InvalidOperationException(L.T("AppsReinstallFailed"));
+        rt.WingetInventory.Invalidate();
         return new M.OperationResult(1, 0);
     }
 
@@ -250,30 +255,115 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         IReadOnlyList<InstalledApp> apps = ids.Count > 0 ? [] : await Task.Run(() => rt.System.InstalledApps.List(), ct).ConfigureAwait(false);
         return InstallCatalog.Apps.Select(a => new M.CatalogApp(a.Id, a.Name, a.Category, a.Description,
             ids.Contains(a.WingetId) || apps.Any(x => string.Equals(x.WingetId, a.WingetId, StringComparison.OrdinalIgnoreCase)
-                || x.Name.StartsWith(a.Name, StringComparison.OrdinalIgnoreCase)), a.WingetId)).ToList();
+                || x.Name.Equals(a.Name, StringComparison.OrdinalIgnoreCase) || x.Name.StartsWith(a.Name + " ", StringComparison.OrdinalIgnoreCase)), a.WingetId)).ToList();
     }
 
     public Task<IReadOnlyList<M.CatalogPreset>> GetCatalogPresetsAsync(CancellationToken ct) => Task.FromResult(InstallCatalog.Presets);
 
+    /// <summary>
+    /// Installs catalog apps one after another with winget, as the signed-in user. Each app's status goes to
+    /// <paramref name="progress"/> in the <see cref="InstallProgress"/> format (CardKey = catalog id): queued,
+    /// downloading with winget's own percentage, installing, then installed / already installed / failed with the
+    /// reason / cancelled. An app winget already lists as installed (read fresh for every run) is skipped without running anything. The result's
+    /// Succeeded counts the apps that are on the PC afterwards (installed now or already there). Cancel stops a
+    /// download at once and the queue after an app that is installing. Only catalog ids are accepted; the winget id
+    /// comes from the catalog. Recorded in the history (not undoable: the Uninstaller removes apps).
+    /// </summary>
     public async Task<M.OperationResult> InstallAsync(IReadOnlyCollection<string> catalogIds, IProgress<M.RunProgress>? progress, CancellationToken ct)
     {
         if (!rt.System.Winget.IsAvailable) throw new InvalidOperationException(L.T("AppsWingetMissing"));
-        int ok = 0, bad = 0;
+        var ids = catalogIds.Distinct(StringComparer.Ordinal).ToList();
+        foreach (var id in ids) progress?.Report(InstallProgress.Report(id, InstallPhase.Queued));
+        // Read fresh, never from the cache: an app removed a minute ago (Uninstaller, Settings, its own uninstaller)
+        // must install, not be skipped as "already installed" by a stale list.
+        rt.WingetInventory.Invalidate();
+        IReadOnlySet<string> installed;
+        try { installed = await rt.WingetInventory.InstalledIdsAsync(ct).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { installed = new HashSet<string>(); }
+
+        int ok = 0, present = 0, bad = 0;
+        bool restart = false;
         var names = new List<string>();
-        foreach (var id in catalogIds)
+        foreach (var id in ids)
         {
-            ct.ThrowIfCancellationRequested();
+            if (ct.IsCancellationRequested) { progress?.Report(InstallProgress.Report(id, InstallPhase.Cancelled)); continue; }
             var entry = InstallCatalog.Find(id);
-            if (entry is null) { bad++; continue; }
-            var good = await rt.System.Winget.InstallAsync(entry.WingetId, new SyncProgress<double>(f => progress?.Report(new M.RunProgress(id, f, entry.Name))), ct)
-                .ConfigureAwait(false);
-            progress?.Report(new M.RunProgress(id, 1, entry.Name));
-            if (good) { ok++; names.Add(entry.Name); } else bad++;
+            if (entry is null)
+            {
+                bad++;
+                progress?.Report(InstallProgress.Report(id, InstallPhase.Failed, reason: L.T("InstallFailNotFound")));
+                continue;
+            }
+            if (installed.Contains(entry.WingetId)) { present++; progress?.Report(InstallProgress.Report(id, InstallPhase.AlreadyInstalled)); continue; }
+
+            var phase = await InstallOneAsync(id, entry.WingetId, progress, ct).ConfigureAwait(false);
+            if (InstallProgress.Succeeded(phase)) { ok++; names.Add(entry.Name); restart |= phase == InstallPhase.InstalledRestart; }
+            else if (phase == InstallPhase.AlreadyInstalled) present++;
+            else if (phase == InstallPhase.Failed) bad++;
         }
         rt.WingetInventory.Invalidate();
         string? hid = ok > 0 ? rt.Record(M.ModuleId.Applications, L.Plural("HistoryInstalledApps", ok), string.Join(L.T("ListSeparator"), names)).Id : null;
-        if (ok == 0 && bad > 0) throw new InvalidOperationException(L.T("AppsInstallFailed"));
-        return new M.OperationResult(ok, bad, false, hid, bad > 0 ? L.Plural("AppsNotInstalled", bad) : null);
+        // Succeeded = on the PC afterwards (installed now or already there); the history names only what was installed.
+        return new M.OperationResult(ok + present, bad, restart, hid, bad > 0 ? L.Plural("AppsNotInstalled", bad) : null);
+    }
+
+    /// <summary>One package: with live status when the winget implementation offers it, else the plain call.</summary>
+    private async Task<InstallPhase> InstallOneAsync(string catalogId, string wingetId, IProgress<M.RunProgress>? progress, CancellationToken ct)
+    {
+        InstallPhase final;
+        string? reason = null;
+        if (rt.System.Winget is IWingetInstaller live)
+        {
+            var result = await live.InstallPackageAsync(wingetId, new SyncProgress<WingetInstallUpdate>(u => progress?.Report(
+                InstallProgress.Report(catalogId, u.Stage == WingetInstallStage.Downloading ? InstallPhase.Downloading : InstallPhase.Installing, u.DownloadPercent))), ct)
+                .ConfigureAwait(false);
+            final = PhaseOf(result);
+            if (final == InstallPhase.Failed) reason = FailureReason(result);
+        }
+        else
+        {
+            progress?.Report(InstallProgress.Report(catalogId, InstallPhase.Installing));
+            try
+            {
+                final = await rt.System.Winget.InstallAsync(wingetId, null, ct).ConfigureAwait(false) ? InstallPhase.Installed : InstallPhase.Failed;
+                if (final == InstallPhase.Failed) reason = L.T("InstallerReasonUnknown");
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { final = InstallPhase.Cancelled; }
+        }
+        progress?.Report(InstallProgress.Report(catalogId, final, reason: reason));
+        return final;
+    }
+
+    public static InstallPhase PhaseOf(WingetInstallResult r) => r.Kind switch
+    {
+        WingetInstallResultKind.Installed => r.RestartNeeded ? InstallPhase.InstalledRestart : InstallPhase.Installed,
+        WingetInstallResultKind.AlreadyInstalled => InstallPhase.AlreadyInstalled,
+        WingetInstallResultKind.Cancelled => InstallPhase.Cancelled,
+        _ => InstallPhase.Failed,
+    };
+
+    /// <summary>Why an install failed, in a few words, from winget's result code.</summary>
+    public static string FailureReason(WingetInstallResult r)
+    {
+        if (r.TimedOut) return L.T("InstallFailTimeout");
+        return r.ExitCode switch
+        {
+            WingetCodes.DownloadFailed => L.T("InstallFailDownload"),
+            WingetCodes.InstallerHashMismatch => L.T("InstallFailHash"),
+            WingetCodes.NoApplicableInstaller => L.T("InstallFailNoInstaller"),
+            WingetCodes.NoApplicationsFound => L.T("InstallFailNotFound"),
+            WingetCodes.UacDeclined or WingetCodes.UacDeclinedWin32 or WingetCodes.InstallCancelledByUser => L.T("InstallFailDeclined"),
+            WingetCodes.InstallPackageInUse or WingetCodes.InstallFileInUse or WingetCodes.InstallPackageInUseByApplication => L.T("InstallFailInUse"),
+            WingetCodes.InstallInProgress => L.T("InstallFailBusy"),
+            WingetCodes.InstallDiskFull => L.T("InstallFailDiskFull"),
+            WingetCodes.InstallNoNetwork => L.T("InstallFailNoNetwork"),
+            WingetCodes.BlockedByPolicy or WingetCodes.InstallBlockedByPolicy => L.T("InstallFailPolicy"),
+            WingetCodes.InstallSystemNotSupported => L.T("InstallFailUnsupported"),
+            WingetCodes.SourcesInvalid or WingetCodes.NoSourcesDefined or WingetCodes.SourceOpenFailed => L.T("InstallFailSources"),
+            WingetCodes.InstallRebootRequiredForInstall => L.T("InstallFailRestart"),
+            WingetInstallResult.NotStarted => L.T("AppsWingetMissing"),
+            _ => L.T("InstallFailCode", "0x" + r.ExitCode.ToString("X8", System.Globalization.CultureInfo.InvariantCulture)),
+        };
     }
 
     // ---- Windows features ----

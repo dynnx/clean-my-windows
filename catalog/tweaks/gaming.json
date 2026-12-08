@@ -363,5 +363,92 @@
         "value": 0
       }
     ]
+  },
+  {
+    "id": "gaming.nagle-off",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Acknowledge TCP packets immediately (TcpAckFrequency)",
+    "description": "Sets TcpAckFrequency to 1 on every network adapter that has an address, so Windows acknowledges each TCP packet it receives at once instead of waiting to group acknowledgements. This adds a little network traffic. It doesn't change how your PC sends data: whether small outgoing packets are held back (Nagle's algorithm) is decided by each app. Affects TCP only: most online games use UDP and see no difference.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$r='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces';$b='HKLM:\\SOFTWARE\\Spruce\\SavedNagle';$i=@(gci $r|?{$p=gp $_.PSPath;@($p.DhcpIPAddress)+@($p.IPAddress)|?{$_ -and $_ -ne '0.0.0.0'}});if(!$i){exit 3};if(!(Test-Path $b)){New-Item $b -Force|Out-Null};foreach($k in $i){$p=gp $k.PSPath;$n=$k.PSChildName;if($null -eq (gp $b -Name $n -EA 0)){sp $b -Name $n -Value ('{0},{1}' -f $p.TcpAckFrequency,$p.TCPNoDelay)};sp $k.PSPath -Name TcpAckFrequency -Value 1 -Type DWord};exit 0"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$r='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces';$b='HKLM:\\SOFTWARE\\Spruce\\SavedNagle';if(!(Test-Path $b)){$i=@(gci $r|?{$p=gp $_.PSPath;@($p.DhcpIPAddress)+@($p.IPAddress)|?{$_ -and $_ -ne '0.0.0.0'}});foreach($k in $i){Remove-ItemProperty $k.PSPath -Name TcpAckFrequency -EA 0};exit 0};$s=gp $b;foreach($n in @($s.PSObject.Properties.Name|?{$_ -like '{*}'})){$k=\"$r\\$n\";if(Test-Path $k){$a,$d=\"$($s.$n)\" -split ',';foreach($x in ('TcpAckFrequency',$a),('TCPNoDelay',$d)){if(\"$($x[1])\" -ne ''){sp $k -Name $x[0] -Value ([int]$x[1]) -Type DWord}else{Remove-ItemProperty $k -Name $x[0] -EA 0}}};Remove-ItemProperty $b -Name $n};exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$r='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces';$i=@(gci $r -EA Stop|?{$p=gp $_.PSPath;@($p.DhcpIPAddress)+@($p.IPAddress)|?{$_ -and $_ -ne '0.0.0.0'}})}catch{exit 2};if(!$i){exit 3};foreach($k in $i){$p=gp $k.PSPath;if($p.TcpAckFrequency -ne 1){exit 1}};exit 0"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gaming.platform-clock-default",
+    "module": "performance",
+    "group": "Gaming",
+    "name": "Let Windows choose the system timer",
+    "description": "Removes a forced “use platform clock” boot setting (bcdedit useplatformclock, often added by old guides to force HPET), so Windows picks its timer itself as it does by default. Does nothing when the setting isn't there. Undo puts the setting back as it was.",
+    "risk": "expert",
+    "warning": "Changes a boot setting. If BitLocker is on, keep your recovery key at hand: a PC may ask for it after a boot setting changes.",
+    "kind": "toggle",
+    "restart": "reboot",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "command",
+        "file": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$c=Join-Path $env:SystemRoot 'System32\\bcdedit.exe';$k='HKLM:\\SOFTWARE\\Spruce\\SavedBoot';$o=& $c /enum '{current}';if($LASTEXITCODE){exit 1};$m=@($o|?{$_ -match '^useplatformclock\\s+\\S'});if(!$m){exit 0};$v=($m[0] -split '\\s+')[1];if(!(Test-Path $k)){New-Item $k -Force|Out-Null};if($null -eq (Get-ItemProperty $k -Name useplatformclock -EA 0)){Set-ItemProperty $k -Name useplatformclock -Value $v};& $c /deletevalue '{current}' useplatformclock;exit $LASTEXITCODE"
+        ],
+        "undoArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "$c=Join-Path $env:SystemRoot 'System32\\bcdedit.exe';$k='HKLM:\\SOFTWARE\\Spruce\\SavedBoot';$v=(Get-ItemProperty $k -Name useplatformclock -EA 0).useplatformclock;if($null -eq $v){exit 0};$t=if($v -match '^(no|false|off|0|nein|non|nee|nej|ei|nie|nao|hayir|ne|nem)$'){'false'}else{'true'};& $c /set '{current}' useplatformclock $t;if($LASTEXITCODE){exit 1};Remove-ItemProperty $k -Name useplatformclock -EA 0;exit 0"
+        ],
+        "detectArgs": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "try{$o=& (Join-Path $env:SystemRoot 'System32\\bcdedit.exe') /enum '{current}'}catch{exit 2};if($LASTEXITCODE){exit 2};if(@($o|?{$_ -match '^useplatformclock\\s'}).Count){exit 1};exit 0"
+        ]
+      }
+    ]
   }
 ]

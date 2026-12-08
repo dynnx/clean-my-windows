@@ -207,36 +207,91 @@ internal static class DemoData
         new("skype", "Skype", "Microsoft.SkypeApp", false, true, "Calls and chat"),
     ];
 
-    public static IReadOnlyList<CatalogApp> Catalog =>
-    [
-        new("c-firefox", "Firefox", "Browsers", "Fast, private browser from Mozilla", false, "Mozilla.Firefox"),
-        new("c-brave", "Brave", "Browsers", "Browser that blocks ads and trackers", false, "Brave.Brave"),
-        new("c-chrome", "Google Chrome", "Browsers", "Google's browser", true, "Google.Chrome"),
-        new("c-vlc", "VLC media player", "Media", "Plays almost any video or audio file", true, "VideoLAN.VLC"),
-        new("c-spotify", "Spotify", "Media", "Music and podcasts", true, "Spotify.Spotify"),
-        new("c-audacity", "Audacity", "Media", "Record and edit audio", false, "Audacity.Audacity"),
-        new("c-obs", "OBS Studio", "Media", "Screen recording and streaming", true, "OBSProject.OBSStudio"),
-        new("c-vscode", "Visual Studio Code", "Development", "Code editor", true, "Microsoft.VisualStudioCode"),
-        new("c-git", "Git", "Development", "Version control", true, "Git.Git"),
-        new("c-terminal", "Windows Terminal", "Development", "Tabs for PowerShell, Command Prompt and WSL", false, "Microsoft.WindowsTerminal"),
-        new("c-node", "Node.js LTS", "Development", "JavaScript runtime", false, "OpenJS.NodeJS.LTS"),
-        new("c-python", "Python 3.12", "Development", "Python runtime", true, "Python.Python.3.12"),
-        new("c-steam", "Steam", "Gaming", "PC games store and launcher", true, "Valve.Steam"),
-        new("c-epic", "Epic Games Launcher", "Gaming", "Epic Games store", true, "EpicGames.EpicGamesLauncher"),
-        new("c-discord", "Discord", "Gaming", "Voice and text chat", true, "Discord.Discord"),
-        new("c-7zip", "7-Zip", "Utilities", "Open and make archives", true, "7zip.7zip"),
-        new("c-everything", "Everything", "Utilities", "Instant file name search", false, "voidtools.Everything"),
-        new("c-powertoys", "PowerToys", "Utilities", "Extra tools for Windows from Microsoft", false, "Microsoft.PowerToys"),
-        new("c-sharex", "ShareX", "Utilities", "Screenshots and screen recording", false, "ShareX.ShareX"),
-        new("c-keepass", "KeePassXC", "Utilities", "Offline password manager", false, "KeePassXCTeam.KeePassXC"),
-    ];
+    /// <summary>The App Installer catalogue: the same ids, names, categories and winget ids as the real one
+    /// (Spruce.Client InstallCatalog; a Client test keeps them equal), with some apps marked installed. The tour ticks
+    /// c-firefox, c-audacity and c-powertoys, so those stay not installed.</summary>
+    public static IReadOnlyList<CatalogApp> Catalog
+    {
+        get
+        {
+            static string T(string key) => Spruce.Presentation.Infrastructure.L.T(key);
+            string tweaking = T("InstallCatTweaking"), gaming = T("InstallCatGaming"), browsers = T("InstallCatBrowsers"),
+                media = T("InstallCatMedia"), runtimes = T("InstallCatRuntimes"), dev = T("InstallCatDevelopment");
+            return
+            [
+                new("c-autoruns", "Autoruns", tweaking, T("InstallDescAutoruns"), true, "Microsoft.Sysinternals.Autoruns"),
+                new("c-revo", "Revo Uninstaller", tweaking, T("InstallDescRevo"), false, "RevoUninstaller.RevoUninstaller"),
+                new("c-nvidia-profile-inspector", "NVIDIA Profile Inspector", tweaking, T("InstallDescNvidiaInspector"), false, "Orbmu2k.nvidiaProfileInspector"),
+                new("c-afterburner", "MSI Afterburner", tweaking, T("InstallDescAfterburner"), true, "Guru3D.Afterburner"),
+                new("c-rtss", "RivaTuner Statistics Server", tweaking, T("InstallDescRtss"), true, "Guru3D.RTSS"),
+                new("c-cpuz", "CPU-Z", tweaking, T("InstallDescCpuz"), true, "CPUID.CPU-Z"),
+                new("c-gpuz", "GPU-Z", tweaking, T("InstallDescGpuz"), false, "TechPowerUp.GPU-Z"),
+                new("c-hwinfo", "HWiNFO64", tweaking, T("InstallDescHwinfo"), false, "REALiX.HWiNFO"),
+                new("c-crystaldiskinfo", "CrystalDiskInfo", tweaking, T("InstallDescCrystalDiskInfo"), false, "CrystalDewWorld.CrystalDiskInfo"),
+                new("c-ddu", "Display Driver Uninstaller", tweaking, T("InstallDescDdu"), false, "Wagnardsoft.DisplayDriverUninstaller"),
+                new("c-processlasso", "Process Lasso", tweaking, T("InstallDescProcessLasso"), false, "BitSum.ProcessLasso"),
+                new("c-parkcontrol", "ParkControl", tweaking, T("InstallDescParkControl"), false, "BitSum.ParkControl"),
+                new("c-winaero", "Winaero Tweaker", tweaking, T("InstallDescWinaero"), false, "winaero.tweaker"),
+                new("c-powertoys", "PowerToys", tweaking, T("InstallDescPowertoys"), false, "Microsoft.PowerToys"),
+                new("c-explorerpatcher", "ExplorerPatcher", tweaking, T("InstallDescExplorerPatcher"), false, "valinet.ExplorerPatcher"),
+                new("c-windhawk", "Windhawk", tweaking, T("InstallDescWindhawk"), false, "RamenSoftware.Windhawk"),
+                new("c-steam", "Steam", gaming, T("InstallDescSteam"), true, "Valve.Steam"),
+                new("c-epic", "Epic Games Launcher", gaming, T("InstallDescEpic"), true, "EpicGames.EpicGamesLauncher"),
+                new("c-battlenet", "Battle.net", gaming, T("InstallDescBattlenet"), false, "Blizzard.BattleNet"),
+                new("c-eaapp", "EA app", gaming, T("InstallDescEaApp"), false, "ElectronicArts.EADesktop"),
+                new("c-ubisoft", "Ubisoft Connect", gaming, T("InstallDescUbisoft"), false, "Ubisoft.Connect"),
+                new("c-gog", "GOG Galaxy", gaming, T("InstallDescGog"), false, "GOG.Galaxy"),
+                new("c-discord", "Discord", gaming, T("InstallDescDiscord"), true, "Discord.Discord"),
+                new("c-obs", "OBS Studio", gaming, T("InstallDescObs"), true, "OBSProject.OBSStudio"),
+                new("c-parsec", "Parsec", gaming, T("InstallDescParsec"), false, "Parsec.Parsec"),
+                new("c-brave", "Brave", browsers, T("InstallDescBrave"), false, "Brave.Brave"),
+                new("c-chrome", "Google Chrome", browsers, T("InstallDescChrome"), true, "Google.Chrome"),
+                new("c-firefox", "Firefox", browsers, T("InstallDescFirefox"), false, "Mozilla.Firefox"),
+                new("c-zen", "Zen Browser", browsers, T("InstallDescZen"), false, "Zen-Team.Zen-Browser"),
+                new("c-vivaldi", "Vivaldi", browsers, T("InstallDescVivaldi"), false, "Vivaldi.Vivaldi"),
+                new("c-vlc", "VLC media player", media, T("InstallDescVlc"), true, "VideoLAN.VLC"),
+                new("c-7zip", "7-Zip", media, T("InstallDescSevenZip"), true, "7zip.7zip"),
+                new("c-nanazip", "NanaZip", media, T("InstallDescNanazip"), false, "M2Team.NanaZip"),
+                new("c-everything", "Everything", media, T("InstallDescEverything"), false, "voidtools.Everything"),
+                new("c-sharex", "ShareX", media, T("InstallDescSharex"), false, "ShareX.ShareX"),
+                new("c-notepadpp", "Notepad++", media, T("InstallDescNotepadpp"), false, "Notepad++.Notepad++"),
+                new("c-qbittorrent", "qBittorrent", media, T("InstallDescQbittorrent"), false, "qBittorrent.qBittorrent"),
+                new("c-spotify", "Spotify", media, T("InstallDescSpotify"), true, "Spotify.Spotify"),
+                new("c-vcredist-x64", "Visual C++ 2015-2022 (x64)", runtimes, T("InstallDescVcredistX64"), true, "Microsoft.VCRedist.2015+.x64"),
+                new("c-vcredist-x86", "Visual C++ 2015-2022 (x86)", runtimes, T("InstallDescVcredistX86"), true, "Microsoft.VCRedist.2015+.x86"),
+                new("c-directx", "DirectX End-User Runtime", runtimes, T("InstallDescDirectx"), false, "Microsoft.DirectX"),
+                new("c-dotnet-desktop-8", ".NET Desktop Runtime 8", runtimes, T("InstallDescDotnet8"), true, "Microsoft.DotNet.DesktopRuntime.8"),
+                new("c-dotnet-desktop-9", ".NET Desktop Runtime 9", runtimes, T("InstallDescDotnet9"), false, "Microsoft.DotNet.DesktopRuntime.9"),
+                new("c-vscode", "Visual Studio Code", dev, T("InstallDescVscode"), true, "Microsoft.VisualStudioCode"),
+                new("c-git", "Git", dev, T("InstallDescGit"), true, "Git.Git"),
+                new("c-terminal", "Windows Terminal", dev, T("InstallDescTerminal"), false, "Microsoft.WindowsTerminal"),
+                new("c-pwsh", "PowerShell 7", dev, T("InstallDescPwsh"), false, "Microsoft.PowerShell"),
+                new("c-node", "Node.js LTS", dev, T("InstallDescNode"), false, "OpenJS.NodeJS.LTS"),
+                new("c-python", "Python 3.12", dev, T("InstallDescPython"), true, "Python.Python.3.12"),
+                new("c-keepass", "KeePassXC", dev, T("InstallDescKeepass"), false, "KeePassXCTeam.KeePassXC"),
+                new("c-sumatra", "SumatraPDF", dev, T("InstallDescSumatra"), false, "SumatraPDF.SumatraPDF"),
+                new("c-audacity", "Audacity", dev, T("InstallDescAudacity"), false, "Audacity.Audacity"),
+            ];
+        }
+    }
 
-    public static IReadOnlyList<CatalogPreset> CatalogPresets =>
-    [
-        new("lite", "Lite", "A browser, a media player and an archiver.", ["c-firefox", "c-vlc", "c-7zip"]),
-        new("dev", "Developer", "Editor, Git, terminal and runtimes.", ["c-vscode", "c-git", "c-terminal", "c-node", "c-python", "c-powertoys"]),
-        new("gaming", "Gaming", "Launchers, chat and recording.", ["c-steam", "c-epic", "c-discord", "c-obs"]),
-    ];
+    public static IReadOnlyList<CatalogPreset> CatalogPresets
+    {
+        get
+        {
+            static string T(string key) => Spruce.Presentation.Infrastructure.L.T(key);
+            return
+            [
+                new("essentials", T("InstallPresetEssentials"), T("InstallPresetEssentialsDesc"),
+                    ["c-firefox", "c-vlc", "c-7zip", "c-everything", "c-sharex", "c-notepadpp"]),
+                new("gaming", T("InstallPresetGaming"), T("InstallPresetGamingDesc"),
+                    ["c-steam", "c-discord", "c-vcredist-x64", "c-vcredist-x86", "c-directx", "c-afterburner", "c-rtss"]),
+                new("tweaking", T("InstallPresetTweaking"), T("InstallPresetTweakingDesc"),
+                    ["c-autoruns", "c-revo", "c-hwinfo", "c-cpuz", "c-gpuz", "c-crystaldiskinfo", "c-powertoys"]),
+                new("dev", T("InstallPresetDev"), T("InstallPresetDevDesc"), ["c-vscode", "c-git", "c-terminal", "c-pwsh", "c-node", "c-python", "c-powertoys"]),
+            ];
+        }
+    }
 
     public static IReadOnlyList<OptionalFeature> Features =>
     [
@@ -342,6 +397,31 @@ internal static class DemoData
         new("ex-uac", "User Account Control", "Ask before apps make admin changes.", "Security", Risk.Expert, true, RequiresRestart: true, Warning: "Turning this off lets any app, including malware, change your PC without asking.", Source: "DblDisableUAC"),
         new("ex-coreiso", "Core Isolation (memory integrity)", "Protects Windows' core from tampering.", "Security", Risk.Expert, true, RequiresRestart: true, Warning: "Turning this off weakens protection against kernel attacks.", Source: "DblCoreIsolation"),
         new("ex-reserved", "Reserved storage", "Space Windows keeps for updates (7–10 GB).", "Security", Risk.Expert, true, Warning: "Without it, large updates can fail on a full disk.", Source: "DblReservedStorage"),
+        // The real catalog ids My Tools uses (debloat presets, CPU Parker's power plans and timer fix).
+        new("context.classic-menu", "Use the classic right-click menu", "Right-clicking shows the full menu straight away, without “Show more options”.", "Right-click menu", Risk.Safe, false),
+        new("taskbar.align-left", "Align taskbar icons to the left", "Moves the Start button and app icons to the left, as in Windows 10.", "Taskbar", Risk.Safe, false),
+        new("taskbar.hide-widgets-button", "Hide the Widgets button", "Removes the Widgets button and weather from the taskbar.", "Taskbar", Risk.Safe, false),
+        new("taskbar.hide-chat", "Hide the Chat button", "Removes the Microsoft Teams Chat button from the Windows 11 21H2–22H2 taskbar.", "Taskbar", Risk.Safe, true),
+        new("taskbar.hide-task-view", "Hide the Task View button", "Removes the Task View button. Win+Tab still opens it.", "Taskbar", Risk.Safe, false),
+        new("taskbar.end-task", "Add End task to the taskbar right-click menu", "Right-clicking an app on the taskbar offers End task, which closes it even when it's not responding.", "Taskbar", Risk.Safe, true),
+        new("taskbar.search-highlights-off", "Turn off search highlights", "Search stops showing daily illustrations, trending searches and other web content.", "Taskbar", Risk.Safe, false),
+        new("start.bing-search-off", "Turn off Bing in Start search", "Start search shows only results from this PC, without Bing web results or cloud content from your accounts.", "Start", Risk.Safe, false),
+        new("start.web-suggestions-off", "Turn off web suggestions in the search box", "The Windows search box stops suggesting web searches as you type.", "Start", Risk.Safe, false),
+        new("start.more-pins", "Show more pins in Start", "Start shows an extra row of pinned apps and fewer recommendations.", "Start", Risk.Safe, true),
+        new("start.tips-recommendations-off", "Hide tips and new-app recommendations in Start", "Start's Recommended section stops suggesting tips, shortcuts and apps to try.", "Start", Risk.Safe, false),
+        new("start.account-notifications-off", "Hide account notifications in Start", "Start stops showing reminders about your Microsoft account, such as backup or sign-in prompts.", "Start", Risk.Safe, false),
+        new("start.personalized-sites-off", "Hide website recommendations in Start", "Start's Recommended section stops suggesting websites from your browsing history. Set by policy for your account.", "Start", Risk.Safe, true),
+        new("privacy.suggested-content", "Turn off suggestions and auto-installed apps", "Stops Windows from showing suggested apps in Start and Settings, tips, lock screen fun facts, and from quietly installing promoted apps for your account.", "Privacy", Risk.Safe, false),
+        new("privacy.consumer-features", "Stop automatic installs of promoted apps", "Windows stops installing games and third-party apps from the Store for new accounts and pinning their links to Start.", "Privacy", Risk.Safe, false),
+        new("privacy.advertising-id", "Turn off the advertising ID", "Stops apps from using a per-user advertising ID to show you personalised ads.", "Privacy", Risk.Safe, true),
+        new("privacy.setup-reminders", "Turn off “finish setting up your device” reminders", "Stops the full-screen page that asks you to set up Microsoft services after updates.", "Privacy", Risk.Safe, false),
+        new("privacy.settings-suggestions-off", "Turn off suggested content in Settings", "Settings stops showing suggested apps, features and Microsoft offers on its pages. This is the same switch as Privacy & security > General > Show me suggested content in the Settings app.", "Privacy", Risk.Safe, false),
+        new("privacy.settings-online-tips-off", "Turn off online tips in Settings", "Settings stops downloading tips and help content from Microsoft.", "Privacy", Risk.Safe, false),
+        new("privacy.lock-screen-tips-off", "Turn off tips and facts on the lock screen", "The lock screen keeps its picture but stops showing fun facts, tips and links on top of it.", "Privacy", Risk.Safe, false),
+        new("privacy.spotlight-off", "Turn off Windows Spotlight", "Turns off Spotlight pictures, facts and suggestions on the lock screen and desktop. Enterprise and Education only.", "Privacy", Risk.Safe, true),
+        new("power.ultimate-performance", "Add and use the Ultimate Performance power plan", "Adds Microsoft's Ultimate Performance plan (once: running it again reuses the same plan) and switches to it. Uses more power. Undo switches to Balanced.", "Power", Risk.Moderate, false),
+        new("power.bitsum-highest-performance", "Use the Bitsum Highest Performance power plan", "Switches to the “Bitsum Highest Performance” plan that Bitsum's ParkControl installs. Skipped on PCs without that plan; Clean My Windows doesn't add it. Uses more power. Undo switches back to the plan you used before (Balanced if that plan has since been deleted).", "Power", Risk.Moderate, false),
+        new("gaming.platform-clock-default", "Let Windows choose the system timer", "Removes a forced “use platform clock” boot setting (bcdedit useplatformclock, often added by old guides to force HPET), so Windows picks its timer itself as it does by default. Does nothing when the setting isn't there. Undo puts the setting back as it was.", "Gaming", Risk.Expert, false, Warning: "Changes a boot setting. If BitLocker is on, keep your recovery key at hand: a PC may ask for it after a boot setting changes."),
     ];
 
     // ---------- clutter ----------

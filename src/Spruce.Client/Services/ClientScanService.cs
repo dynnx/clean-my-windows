@@ -199,7 +199,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         var startup = await Task.Run(() => rt.System.Startup.List(), ct).ConfigureAwait(false);
         progress.Report(new M.ScanProgress(1, ""));
         var enabled = startup.Where(s => s.Enabled).ToList();
-        var switchable = enabled.Where(s => ClientPerformanceService.IsPerUser(s.Source)).ToList();
+        var switchable = enabled.Where(s => ClientPerformanceService.IsPerUser(s) && !Spruce.Presentation.ViewModels.StartupIds.IsRunOnce(s.Id)).ToList();
         var heavy = switchable.Where(s => ClientPerformanceService.Impact(s.Impact) == M.StartupImpact.High).Select(s => s.Id).ToHashSet();
         var cats = new List<M.ReviewCategory>
         {
@@ -208,7 +208,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         if (switchable.Count > 0)
             cats.Add(new M.ReviewCategory("startup", L.T("ScanCatStartup"), "startup",
                 switchable.Select(s => new M.ReviewItem("st:" + s.Id, s.Name,
-                    $"{(string.IsNullOrEmpty(s.Publisher) ? "" : s.Publisher + " · ")}{ClientPerformanceService.Location(s.Source)}", Selected: heavy.Contains(s.Id))).ToList(),
+                    $"{(string.IsNullOrEmpty(s.Publisher) ? "" : s.Publisher + " · ")}{ClientPerformanceService.Location(s)}", Selected: heavy.Contains(s.Id))).ToList(),
                 Note: L.T("ScanCatStartupNote")));
         return new M.ModuleScanResult(M.ModuleId.Performance, L.T("ScanPerfTitle"), L.T("ScanPerfSub"),
         [

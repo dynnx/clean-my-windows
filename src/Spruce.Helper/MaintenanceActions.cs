@@ -45,8 +45,11 @@ internal static class MaintenanceActions
     /// <summary>True when the job needs an elevated caller: every job that changes machine state (<see cref="HelperPolicy.MaintenanceNeedsElevation"/>).</summary>
     public static bool NeedsElevation(string id) => HelperPolicy.MaintenanceNeedsElevation(id);
 
+    /// <param name="streamOutput">Also report each console line the job writes (stage <see cref="ProgressStages.Output"/> /
+    /// <see cref="ProgressStages.OutputError"/>), decoded and with redrawn progress lines collapsed, and its percentage as
+    /// the progress fraction (System Repair's live console).</param>
     public static async Task<MaintenanceResult> RunAsync(string id, SystemAccess sys, IProgress<OperationProgress> progress, CancellationToken ct,
-        TimeProvider? time = null)
+        TimeProvider? time = null, bool streamOutput = false)
     {
         if (!Actions.TryGetValue(id, out var action))
             throw new HelperException(IpcErrorCode.NotFound, "No such maintenance action.");
@@ -82,7 +85,15 @@ internal static class MaintenanceActions
         {
             var c = commands[i];
             ct.ThrowIfCancellationRequested();
-            var r = await sys.Processes.RunAsync(c.Exe, c.Args, c.Timeout, c.Killable ? ct : CancellationToken.None).ConfigureAwait(false);
+            var step = i;
+            var r = streamOutput
+                ? await sys.Processes.RunStreamingAsync(c.Exe, c.Args, c.Timeout, (line, isError) =>
+                {
+                    progress.Report(new OperationProgress(null, isError ? ProgressStages.OutputError : ProgressStages.Output, line));
+                    if (Spruce.Core.Tools.ConsoleOutputDecoder.PercentOf(line) is { } pct)
+                        progress.Report(new OperationProgress((step + pct / 100) / commands.Length, "running", action.Label));
+                }, c.Killable ? ct : CancellationToken.None).ConfigureAwait(false)
+                : await sys.Processes.RunAsync(c.Exe, c.Args, c.Timeout, c.Killable ? ct : CancellationToken.None).ConfigureAwait(false);
             if (r.TimedOut)
                 return new MaintenanceResult(id, false, r.ExitCode, $"{Path.GetFileName(c.Exe)} ran past its time limit and was stopped part-way.", RestartKind.None);
             lastExit = r.ExitCode;

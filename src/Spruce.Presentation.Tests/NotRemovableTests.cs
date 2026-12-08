@@ -120,7 +120,7 @@ public sealed class NotRemovableTests
         var services = DemoServices.Create(new DemoTiming(0), clock, store, sound) with { SpaceLens = fake };
         var shell = new ShellViewModel(services, isDemo: true);
         shell.GoTo(ModuleId.Lens);
-        var lens = (SpaceLensViewModel)shell.CurrentModule;
+        var lens = (SpaceLensViewModel)shell.GetModule(ModuleId.Lens); // My Clutter's Space Lens tab
         await lens.ActivateAsync();
         await lens.ScanCommand.ExecuteAsync(null);
         Assert.Equal(LensState.Map, lens.State);

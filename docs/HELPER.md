@@ -59,7 +59,7 @@ the helper's.
 | `listRuns` | (none) | `runList`: `runs[]` of `{runId, startedUtc, kind, itemCount, undone, interrupted}`. `interrupted` (optional, default false): the run has no end record because the helper stopped mid-run; it can still be undone (§3.2) | no |
 | `scanJunk` | `ruleIds[]` | `junkScan`: `scanToken`, `expiresUtc`, `items[]` of `{itemId, ruleId, name, group, status, sizeBytes, fileCount, defaultSelected, samplePaths[], note}` | no |
 | `cleanJunk` | `scanToken`, `itemIds[]` | `clean`: `freedBytes` (bytes deleted now; held bytes are not counted), `heldBytes` (optional, default 0: bytes moved into the 7-day hold, freed when it expires), `holdExpiresUtc` (optional: when this clean's hold is purged, `null` when nothing was held), `filesRemoved`, `filesSkipped`, `failedItemIds[]`, `holdRunId` (the run id of the hold this clean moved files into, `null` when it held nothing; the client links its history entry to exactly this hold) | yes |
-| `runMaintenance` | `actionId` (see §2.3) | `maintenance`: `actionId`, `ok`, `exitCode`, `summary`, `restart` | yes |
+| `runMaintenance` | `actionId` (see §2.3), `streamOutput` (optional, default false: the program's console output arrives as `output` / `outputError` progress, below) | `maintenance`: `actionId`, `ok`, `exitCode`, `summary`, `restart` | yes |
 | `createRestorePoint` | (none) | `restorePoint`: `created`, `reusedRecent`, `lastCreatedUtc` | yes |
 | `defenderStatus` | (none) | `defenderStatus` | no |
 | `defenderScan` | `kind`: `quick` / `full` | `defenderThreats`: `threats[]`. For callers who are not administrators each threat's `resources[]` keeps only paths inside the caller's own profile or registry hive | yes (serialised) |
@@ -71,6 +71,13 @@ the helper's.
 | `restoreHolding` | `runId`, `itemIds[]` (optional; absent, `null` or empty = the whole hold) | `holdingRestore`: `runId`, `restored`, `occupied`, `failed`, `remaining`, `problems[]` of `{itemId, error}` | yes |
 | `exportDiagnostics` | (none) | `diagnostics`: `zip` (base64; at most about 2.5 MB): `manifest.txt` (helper version, protocol, catalog hash and counts, Windows, .NET), `helper/helper*.log` and `audit/audit*.log`, the newest part of each. Administrators only. The helper never writes the zip anywhere; the app saves it in the user's Downloads as the user | no |
 | `lensVolume` | `drive` (one letter, e.g. `C`; never a path) | `lensTree`: `tree` (base64; `LensTreeCodec` bytes: Brotli over the Space Lens tree, names only, at most about 2.5 MB, deepest levels dropped to fit), `files`, `elapsedMs`. The helper reads the drive's NTFS file table (`$MFT`) from the raw volume, read-only (`WinMftReader`). `unsupported` when the drive isn't a local fixed NTFS disk or the table can't be read; the app then walks the folders itself. Elevated administrators only (§2.2) | no |
+| `setDns` | `provider`: `automatic` / `cloudflare` / `google` / `quad9` (the server addresses are the helper's own, `DnsProviders.cs`; anything else is `malformedJson`) | `toolRun`: `runId` (`""` when every adapter already had it), `changed`, `failed`, `detail` | yes (journaled) |
+| `setCoreParking` | `minCoresPercent` (0-100): CPMINCORES while plugged in, on the active plan | `toolRun` | yes (journaled) |
+| `writeHosts` | `entries[]` of `{address, host, enabled, comment}` (at most 2,000; checks in §2.4) | `toolRun` | yes (journaled) |
+| `scanRegistry` | (none) | `registryScan`: `scanToken`, `expiresUtc`, `issues[]` of `{itemId, kind: orphanedUninstallEntry/brokenAppPath, title, detail}` | no |
+| `fixRegistry` | `scanToken`, `itemIds[]` (ids `r0`, `r1`... from that scan), `expertMode` | `registryFix`: `runId`, `fixed`, `failed`, `backupFolder` (the `.reg` exports) | yes (journaled) |
+| `listShadowCopies` | (none) | `shadowCopies`: `copies[]` of `{id, volume, createdUtc, isNewest}` | no |
+| `deleteOldShadowCopies` | `expertMode` | `shadowCopyDelete`: `deleted`, `failed`, `kept` | yes (**not undoable**, not journaled; audit lines only) |
 | `cancel` | `targetId` | `ok` (`ok:false` when no such request is in flight) | no |
 
 Example:
@@ -85,7 +92,7 @@ Example:
 |---|---|---|
 | `result` | `result` (object with a `kind` discriminator, table above) | Final success for request `id` |
 | `error` | `code`, `message` | Final failure for request `id`. `id: 0` = connection-level error; the helper hangs up after it |
-| `progress` | `fraction` (0..1 or null), `stage` (short fixed label), `detail` (display text) | Pushed while request `id` runs. Any number, interleaved with other requests' events. At most one every 50 ms per request, except stage changes and the final 100% |
+| `progress` | `fraction` (0..1 or null), `stage` (short fixed label), `detail` (display text) | Pushed while request `id` runs. Any number, interleaved with other requests' events. At most one every 50 ms per request, except stage changes and the final 100%. Stages `output` and `outputError` carry one or more console lines of a `runMaintenance` started with `streamOutput` (`detail` up to 4,096 characters, `fraction` null): they are never throttled or merged (a dropped one would lose lines), don't count as a stage change for the ordinary progress beside them, and still count toward the 512-reply queue limit |
 
 Error codes: `badRequest`, `unknownOp`, `malformedJson`, `frameTooLarge`, `malformedFrame`, `helloRequired`,
 `versionMismatch`, `unauthorized`, `rateLimited`, `busy`, `tooManyInFlight`, `notFound`, `expired`, `notAllowed`,
@@ -98,6 +105,11 @@ Error codes: `badRequest`, `unknownOp`, `malformedJson`, `frameTooLarge`, `malfo
 them with `unknownOp`. It also lists `heldBytes` (`clean.freedBytes` excludes held bytes and `heldBytes`/`holdExpiresUtc`
 are sent; older helpers counted held bytes in `freedBytes`), `runEnds` (`listRuns` sends `interrupted`) and `setOutside`
 (`outcomes[].code` is sent), `diagnostics` (`exportDiagnostics` is answered), and `lensVolume` (`lensVolume` is answered).
+My Tools: `maintenanceOutput` (`runMaintenance` honours `streamOutput`; an older helper ignores the field and the app
+shows the one-line summary), `hosts` (`writeHosts`), `registryCleaner` (`scanRegistry`, `fixRegistry`), and, only when
+this build can do them, `dns` (`setDns`), `coreParking` (`setCoreParking`) and `shadowCopies` (`listShadowCopies`,
+`deleteOldShadowCopies`). The app checks the capability before sending and tells the user to update the helper when
+it's missing.
 
 ### 2.2 Who may call what (`OpInfo.Access`)
 
@@ -105,8 +117,8 @@ are sent; older helpers counted held bytes in `freedBytes`), `runEnds` (`listRun
 |---|---|
 | Any verified caller | everything not listed below (per-item rules still apply: tweak risk and HKCU-only steps, scan tokens bound to the scanning account) |
 | Own or admin | `listRuns`, `undoRun`, `undoTweak`, `listHoldings`, `restoreHolding`: a caller reaches what their own account made; an administrator reaches everyone's. Someone else's run or hold answers `notFound`, exactly like a missing one |
-| Admin only | `runMaintenance` (most jobs also need an elevated client, §3); `exportDiagnostics` (the audit log names every account's requests and programs) |
-| Elevated admin only | `removeThreats`: removal acts on every account's files, so an unelevated administrator's Clean My Windows (drivable by any program at its integrity level) gets `notAllowed`; `lensVolume`: the tree names every account's files, read as SYSTEM, so only a caller who could read the raw volume itself may ask |
+| Admin only | `runMaintenance` (most jobs also need an elevated client, §3); `exportDiagnostics` (the audit log names every account's requests and programs); `listShadowCopies` (read-only, but the list is machine-wide) |
+| Elevated admin only | `removeThreats`: removal acts on every account's files, so an unelevated administrator's Clean My Windows (drivable by any program at its integrity level) gets `notAllowed`; `lensVolume`: the tree names every account's files, read as SYSTEM, so only a caller who could read the raw volume itself may ask; `setDns`, `setCoreParking`, `writeHosts`, `scanRegistry`, `fixRegistry`, `deleteOldShadowCopies`: machine-wide settings, files and keys (the scan reads every account's loaded hive and keeps findings a fix acts on), so a standard user gets `notAllowed` ("administrators only") and an unelevated administrator `notAllowed` asking to restart Clean My Windows as administrator |
 
 ### 2.3 Maintenance ids
 
@@ -132,7 +144,11 @@ does them without elevation.
    connection-level `helloRequired` and the pipe closes. A second `hello` is `badRequest`.
 2. Shape checks (`RequestValidator`): ids match `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$` with no `..`; scan tokens
    `^[A-Za-z0-9_-]{16,64}$`; package names letters, digits, dots and hyphens; lists at most 2,000 entries (200 package
-   names); no duplicate tweak ids in one apply. A path, wildcard, `%VAR%` or command line can't pass.
+   names); no duplicate tweak ids in one apply. A path, wildcard, `%VAR%` or command line can't pass. `writeHosts`
+   entries: `address` a dotted IPv4 or a plain IPv6 address (no zone, brackets or spaces), `host` an RFC 1123 name
+   (letters, digits, hyphens and dots, at most 253 characters, labels up to 63, no leading hyphen, not all digits),
+   `comment` at most 200 characters with no line breaks or control characters; nothing that could add a second line
+   or field to the file passes. `setCoreParking` takes 0-100; registry fix ids are `r0`, `r1`...
 3. Rate limit per connection: burst 30, then 10 requests a second (`rateLimited`). 50 rejections in a row closes the pipe.
 4. At most 8 requests in flight per connection (`tooManyInFlight`).
 5. **One changing operation at a time across the whole helper** (all connections). A second one gets `busy` at once;
@@ -154,6 +170,9 @@ does them without elevation.
 11. `detectTweaks` drops repeated ids and takes the program lock per tweak, not for the whole list. When another
     change holds it past 30 s, that tweak and the rest of the list come back `unknown` ("another change is running")
     instead of queueing. `trimStandbyMemory` runs at most once every 30 s for the whole helper.
+12. `scanRegistry`: one at a time across the helper (`busy`) and at most one start every 5 s (`rateLimited`). The My
+    Tools changes (`setDns`, `setCoreParking`, `writeHosts`, `fixRegistry`, `deleteOldShadowCopies`) are changing
+    operations (rule 5) and also take the program lock, so they never run beside a tweak, clean or undo.
 
 ## 3. What the helper checks per operation (`HelperOperations.cs`)
 
@@ -171,6 +190,11 @@ does them without elevation.
 | Defender | `defenderScan`: any verified caller; non-administrators see only threat resources inside their own profile or hive. `removeThreats`: elevated administrators only |
 | Restore point | Fixed description "Clean My Windows: before changes"; reuses one made in the last 24 h |
 | Holdings | Run id must name a hold folder whose manifest gives the caller's account as owner (administrators: any hold). Item ids must come from that hold. See §3.1 for how files go back |
+| DNS (`ToolOperations.cs`) | Elevated administrators only. Every connected physical adapter (`WinDnsSettings`: up, not loopback or tunnel, WMI `PhysicalAdapter`) gets the provider's fixed IPv4 and IPv6 servers, or DHCP for Automatic, through `netsh interface ipv4/ipv6 set dnsservers name=<interface index>` (System32 only). A best-effort restore point first. Each adapter's previous servers are journaled (`dns` state) before it changes; an adapter that already matches is skipped. The DNS cache is flushed after. Undo puts each adapter back unless its servers were changed since |
+| Core parking | Elevated administrators only. `powercfg /setacvalueindex SCHEME_CURRENT <processor> <CPMINCORES> <value>` and `/setactive` again, after journaling the old AC index (`powerSetting` state). Values are read with `powercfg /qh` by position, so a localized Windows parses. Unsupported when the plan has no CPMINCORES |
+| Hosts file | Elevated administrators only; entries checked again (§2.4). Comment-only and blank lines are kept as they are; the records are rewritten one per line. Refused when the file is read-only or a link (reparse point). The old file is copied to `%ProgramData%\Clean My Windows\backups\hosts\hosts-<UTC time>-<random>.bak` with its SHA-256 journaled (`file` state); the new text is written to a temp file beside it and swapped in with write-through. DNS cache flushed. Undo checks the copy's hash, puts it back the same way, unless the hosts file was changed since |
+| Registry cleaner | Elevated administrators only. The scan reads the Uninstall keys of `HKLM`, `HKLM\SOFTWARE\WOW6432Node` and the caller's own hive (`HKU\<sid>`) and the App Paths keys of `HKLM` and the caller's hive, and reports only (1) uninstall entries whose `UninstallString` program is gone, and so is their `InstallLocation` folder when one is named, and (2) App Paths whose program is gone. It skips system components, Windows Installer entries, updates (`ParentKeyName`, `ReleaseType`), `msiexec` commands, and any path it can't judge: per-user environment variables, network paths, drives that aren't present. A fix needs `expertMode` and a restore point (`restorePointFailed` otherwise), checks each finding is still broken, exports the key with `reg.exe export` to `%ProgramData%\Clean My Windows\backups\registry\<runId>\NNN.reg`, journals the key's whole tree with its permissions (`registryKey` state, the same as a tweak's key delete), then deletes it. Undo recreates the keys exactly |
+| Shadow copies | List: administrators. Delete: elevated administrators with `expertMode`. Every copy except the newest on each volume is deleted through WMI `Win32_ShadowCopy.Delete` by its validated GUID id. Can't be undone: not journaled, recorded in the audit log, and the app records it in Undo history as not undoable |
 
 ### 3.1 The 7-day hold (`HelperHoldings.cs`, `HoldingRules.cs`, `HeldFileMover.cs`)
 
@@ -367,7 +391,7 @@ Each connection gets its own `SystemAccess` built for the caller's account SID (
 
 ### Journals and data
 
-* `%ProgramData%\Clean My Windows` (and `journal`, `holding`, `helper`, `temp` under it) is created with a protected access list:
+* `%ProgramData%\Clean My Windows` (and `journal`, `holding`, `helper`, `temp`, `backups` under it) is created with a protected access list:
   owner SYSTEM, SYSTEM and Administrators full control, nothing for anyone else (the UI reads everything through the
   pipe; before 2026-12-07 this page said Users could read). A folder that already exists with another owner, or as a
   link, is moved aside and never trusted (stops a user pre-creating it). `journal`, `holding` and `helper` also have
@@ -378,6 +402,12 @@ Each connection gets its own `SystemAccess` built for the caller's account SID (
 * Every registry, service, task and Store-app change made by `applyTweaks` is journaled with its old value by
   `Spruce.Core`'s `UndoJournal` before it is made.
 * Held files and their `spruce-hold.json` manifests live under `holding` (§3.1), with the same access list.
+* `backups` (same access list) keeps the old hosts file of each `writeHosts` run (`backups\hosts`) and the `.reg`
+  exports of each `fixRegistry` run (`backups\registry\<runId>`).
+* My Tools changes are journaled like tweak runs with three more step states: `dns` (an adapter's IPv4/IPv6 servers or
+  DHCP), `powerSetting` (scheme, subgroup, setting, AC index) and `file` (path, backup copy, SHA-256). `undoRun`,
+  `listRuns` and `--undo-all` treat them like any other run; each undo first checks the target still holds what the
+  run left there.
 
 ## 5. Threat model: a local user without admin rights
 
@@ -504,7 +534,9 @@ request id kept); hello rules and version mismatch; hello timeout; many requests
 on one connection; cancellation reaching the handler and freeing the change gate; `busy` across connections; rate limit;
 `listHoldings`/`restoreHolding` shapes, wire format, `busy` for a restore while a change runs, and the hold rules
 compiled in from `Spruce.Helper/HoldingRules.cs` (owner check, admin-only original paths, manifest tampering, path
-checks, item selection, 200-item cap);
+checks, item selection, 200-item cap); the My Tools ops (`ToolsProtocolTests`: shapes, hosts entry checks, access and
+change-gate classification, console output never throttled while ordinary progress still is, bad bodies refused before
+the handler);
 in-flight cap; fault messages not leaking; progress throttling; the connection-level `unauthorized` path; and the real
 named-pipe transport (on macOS/Linux .NET maps it to a Unix socket, so the Windows access list and caller check need a
 Windows run: see the orchestrator report).

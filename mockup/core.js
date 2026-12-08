@@ -23,6 +23,9 @@ const ICONS = {
   applications: 'M5 3.5h4A1.5 1.5 0 0 1 10.5 5v4A1.5 1.5 0 0 1 9 10.5H5A1.5 1.5 0 0 1 3.5 9V5A1.5 1.5 0 0 1 5 3.5z M15 3.5h4A1.5 1.5 0 0 1 20.5 5v4a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 13.5 9V5A1.5 1.5 0 0 1 15 3.5z M5 13.5h4a1.5 1.5 0 0 1 1.5 1.5v4A1.5 1.5 0 0 1 9 20.5H5A1.5 1.5 0 0 1 3.5 19v-4A1.5 1.5 0 0 1 5 13.5z M13.5 17a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0',
   clutter: 'M3 8V18.5A1.5 1.5 0 0 0 4.5 20h15a1.5 1.5 0 0 0 1.5-1.5V10a1.5 1.5 0 0 0-1.5-1.5h-7.7L9.6 6H4.5A1.5 1.5 0 0 0 3 7.5z M6 3.5h5.5 M3 12h18',
   lens: 'M3.5 10.5a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M15.6 15.6L20.8 20.8 M7 10.5a3.5 3.5 0 0 1 3.5-3.5 M10.5 10.5h0',
+  /* tools (a toolbox) and installer (an arrow into a tray, with the tray's notch) are Icons.cs's paths */
+  tools: 'M3.5 9h17v10.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z M8.5 9V6a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 15.5 6v3 M3.5 13.5h7 M13.5 13.5h7 M10.5 12h3v3h-3z',
+  installer: 'M12 3.5v10 M8 9.5l4 4 4-4 M3.5 14v4.5a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V14 M3.5 14h5l1 2h5l1-2h5',
   tweaks: 'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M4 12h5 M13 12h7 M9 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   chevR: 'M9 5l7 7-7 7', chevL: 'M15 5l-7 7 7 7', chevD: 'M5 9l7 7 7-7', chevU: 'M5 15l7-7 7 7',
@@ -117,24 +120,21 @@ S.fmt = {
    (left), a darker top-left corner (corner), falling off fast to a very deep tone at the bottom right (deep).
    glow = the soft light behind the art; btn1/btn2 = the Scan button's rim / centre; tile1/tile2 = feature tiles.
    Smart Care uses the sampled violets; every other module is the same set turned to its own hue.
+   2026-12-08 redesign: each module turned to the brief's hue (Smart Care violet, Cleanup emerald, Protection
+   magenta-plum, Performance burnt amber, Applications royal indigo, My Clutter teal, My Tools slate-violet, App Installer
+   cobalt); Space Lens and Tweaks take their parent's colours. Values copied from the shell lane's palette.json.
    The App reads the same values from Spruce.Presentation ModuleCatalog. Keep the two in step. */
 const PAL = {
-  smart: { normal: { top: '#612091', left: '#4A1B8A', corner: '#260E58', deep: '#10033D', glow: '#8A3FC0', btn1: '#BE2EDA', btn2: '#5C1886', tile1: '#B98AF4', tile2: '#7440D2' },
-    holiday: { top: '#8E2335', left: '#871E3F', corner: '#0C2A20', deep: '#0A2A1F', glow: '#BD4256', btn1: '#D64232', btn2: '#831B28', tile1: '#F18DAB', tile2: '#CE4479' } },
-  cleanup: { normal: { top: '#186340', left: '#155E31', corner: '#105624', deep: '#043C0E', glow: '#42BD84', btn1: '#32D6B4', btn2: '#1B8357', tile1: '#8DF1B5', tile2: '#44CE6F' },
-    holiday: { top: '#287B51', left: '#23753F', corner: '#144A21', deep: '#08330E', glow: '#46A576', btn1: '#36BD9D', btn2: '#20714C', tile1: '#7BE4A2', tile2: '#40BC63' } },
-  protection: { normal: { top: '#91203A', left: '#8A1B46', corner: '#580E32', deep: '#3D0325', glow: '#C03F5C', btn1: '#DA332E', btn2: '#86182D', tile1: '#F48AB1', tile2: '#D24082' },
-    holiday: { top: '#801F2C', left: '#7A1B36', corner: '#4E0E27', deep: '#36041C', glow: '#AA3C4A', btn1: '#C63C28', btn2: '#761821', tile1: '#ED6B8D', tile2: '#C43366' } },
-  performance: { normal: { top: '#202091', left: '#1B2C8A', corner: '#0E2158', deep: '#03173D', glow: '#403FC0', btn1: '#5B2EDA', btn2: '#1D1886', tile1: '#8A98F4', tile2: '#4060D2' },
-    holiday: { top: '#1F3C80', left: '#1B467A', corner: '#0E314E', deep: '#042436', glow: '#3C5CAA', btn1: '#282EC6', btn2: '#183076', tile1: '#6BA3ED', tile2: '#337EC4' } },
-  applications: { normal: { top: '#205891', left: '#1B638A', corner: '#0E4658', deep: '#03343D', glow: '#3F7FC0', btn1: '#2E57DA', btn2: '#184A86', tile1: '#8ACDF4', tile2: '#40A9D2' },
-    holiday: { top: '#265D82', left: '#22657B', corner: '#13454E', deep: '#073436', glow: '#4583AD', btn1: '#3365C8', btn2: '#1F5077', tile1: '#82CDE9', tile2: '#40ACC4' } },
-  clutter: { normal: { top: '#186161', left: '#145C51', corner: '#105645', deep: '#043C28', glow: '#42BCBD', btn1: '#32ABD6', btn2: '#1B7F83', tile1: '#8DF1E4', tile2: '#44CEB0' },
-    holiday: { top: '#2A766C', left: '#25705A', corner: '#154734', deep: '#09301D', glow: '#479E93', btn1: '#39A5B5', btn2: '#226C66', tile1: '#78E0C4', tile2: '#42B58C' } },
-  lens: { normal: { top: '#81481D', left: '#7B3418', corner: '#5C1D0F', deep: '#400803', glow: '#C37E49', btn1: '#DCAA39', btn2: '#8D5019', tile1: '#F6B79B', tile2: '#D5694B' },
-    holiday: { top: '#845424', left: '#7E401F', corner: '#502111', deep: '#370D06', glow: '#B07A42', btn1: '#CCA72E', btn2: '#7A4F1C', tile1: '#ECA77F', tile2: '#C8643D' } },
-  tweaks: { normal: { top: '#91207A', left: '#8A1B85', corner: '#540E58', deep: '#35033D', glow: '#C03FA5', btn1: '#DA2E8B', btn2: '#86186B', tile1: '#F48AED', tile2: '#CF40D2' },
-    holiday: { top: '#91207A', left: '#8A1B85', corner: '#540E58', deep: '#35033D', glow: '#C03FA5', btn1: '#DA2E8B', btn2: '#86186B', tile1: '#F48AED', tile2: '#CF40D2' } },
+  smart: { normal: { top: '#612091', left: '#4A1B8A', corner: '#260E58', deep: '#10033D', glow: '#8A3FC0', btn1: '#BE2EDA', btn2: '#5C1886', tile1: '#B98AF4', tile2: '#7440D2' } },
+  cleanup: { normal: { top: '#186340', left: '#155E31', corner: '#105624', deep: '#043C0E', glow: '#42BD84', btn1: '#32D6B4', btn2: '#1B8357', tile1: '#8DF1B5', tile2: '#44CE6F' } },
+  protection: { normal: { top: '#912062', left: '#8A1B6D', corner: '#580E4C', deep: '#3D0339', glow: '#C03F89', btn1: '#DA2E65', btn2: '#861853', tile1: '#F48AD6', tile2: '#D240B5' } },
+  performance: { normal: { top: '#81401D', left: '#7B2C18', corner: '#5C170F', deep: '#400303', glow: '#C37449', btn1: '#DC9D39', btn2: '#8D4719', tile1: '#F6B09B', tile2: '#D55E4B' } },
+  applications: { normal: { top: '#202D91', left: '#1B398A', corner: '#0E2958', deep: '#031E3D', glow: '#3F4DC0', btn1: '#472EDA', btn2: '#182086', tile1: '#8AA4F4', tile2: '#4071D2' } },
+  clutter: { normal: { top: '#186161', left: '#145C51', corner: '#105645', deep: '#043C28', glow: '#42BCBD', btn1: '#32ABD6', btn2: '#1B7F83', tile1: '#8DF1E4', tile2: '#44CEB0' } },
+  lens: { normal: { top: '#186161', left: '#145C51', corner: '#105645', deep: '#043C28', glow: '#42BCBD', btn1: '#32ABD6', btn2: '#1B7F83', tile1: '#8DF1E4', tile2: '#44CEB0' } },
+  tweaks: { normal: { top: '#43357C', left: '#333075', corner: '#1C1E4A', deep: '#0E1332', glow: '#6858A7', btn1: '#804FB9', btn2: '#3D2D71', tile1: '#A39EE0', tile2: '#5C5DB6' } },
+  tools: { normal: { top: '#43357C', left: '#333075', corner: '#1C1E4A', deep: '#0E1332', glow: '#6858A7', btn1: '#804FB9', btn2: '#3D2D71', tile1: '#A39EE0', tile2: '#5C5DB6' } },
+  installer: { normal: { top: '#205591', left: '#1B608A', corner: '#0E4358', deep: '#03323D', glow: '#3F7AC0', btn1: '#2E51DA', btn2: '#184786', tile1: '#8AC9F4', tile2: '#40A4D2' } },
 };
 const P3 = p => [p.deep, p.left, p.top];
 S.modules = [
@@ -144,9 +144,14 @@ S.modules = [
   { id: 'performance', name: 'Performance', group: 'main', icon: ICONS.performance },
   { id: 'applications', name: 'Applications', group: 'main', icon: ICONS.applications },
   { id: 'clutter', name: 'My Clutter', group: 'main', icon: ICONS.clutter },
-  { id: 'lens', name: 'Space Lens', group: 'main', icon: ICONS.lens },
-  { id: 'tweaks', name: 'Tweaks', group: 'bottom', icon: ICONS.tweaks }
+  { id: 'tools', name: 'My Tools', group: 'main', icon: ICONS.tools },
+  { id: 'installer', name: 'App Installer', group: 'main', icon: ICONS.installer },
+  /* not in the sidebar (owner 2026-12-08): Space Lens is a tab of My Clutter, Tweaks opens from a My Tools card.
+     parent = the sidebar row that stays selected while they show. */
+  { id: 'lens', name: 'Space Lens', group: 'hidden', parent: 'clutter', icon: ICONS.lens },
+  { id: 'tweaks', name: 'Tweaks', group: 'hidden', parent: 'tools', icon: ICONS.tweaks }
 ];
+S.sideModules = () => S.modules.filter(m => m.group === 'main');
 S.modules.forEach(m => { m.pal = PAL[m.id]; m.colors = { normal: P3(m.pal.normal), holiday: P3(m.pal.normal) }; });
 const modById = id => S.modules.find(m => m.id === id);
 S.module = modById;
@@ -501,9 +506,9 @@ S.art3dSrc = (key, holiday) => {
   const k = holiday && S.art3d.land.includes(key + '-holiday') ? key + '-holiday' : key;
   return S.art3d.land.includes(k) ? `art3d/${k}.webp` : null;
 };
-const sideIcon = key => S.art3d.side.includes(key)
-  ? `<span class="side-ic"><img src="art3d/sidebar-${key}.webp" alt="" draggable="false"></span>`
-  : `<span class="side-ic glyph">${S.icon(key === 'recommendations' ? 'bulb' : (ICONS[key] || ICONS.smart))}</span>`;
+/* 2026-12-08 brief: monochrome line icons in the sidebar (the selected one glows); the rendered sidebar-<key>.webp
+   icons are no longer used there. */
+const sideIcon = key => `<span class="side-ic glyph">${S.icon(key === 'recommendations' ? 'bulb' : (ICONS[key] || ICONS.smart))}</span>`;
 
 function buildSide() {
   /* CleanMyMac 2024: one flush list, no header and no group titles. The main modules on top, a flexible gap, then
@@ -518,13 +523,13 @@ function buildSide() {
     });
     nav.appendChild(row);
   };
-  S.modules.forEach((m, i) => {
-    if (m.group === 'bottom' && !nav.querySelector('.side-gap')) nav.appendChild(S.h('<div class="side-gap" aria-hidden="true"></div>'));
+  S.sideModules().forEach((m, i) => {
     const row = S.h(`<button class="side-row" type="button" role="tab" data-id="${m.id}" aria-selected="false" title="${S.esc(m.name)}  (Ctrl+${i + 1})">${sideIcon(m.id)}<span class="side-lb">${S.esc(m.name)}</span><span class="meta"></span></button>`);
     row.addEventListener('click', () => { if (S.current !== m.id) S.sfx.tock(); S.go(m.id); });
     row.addEventListener('pointerenter', () => { if (row.classList.contains('on')) caps.puffEl($('sidePill')); });
     add(row, i);
   });
+  nav.appendChild(S.h('<div class="side-gap" aria-hidden="true"></div>'));
   const reco = S.h(`<button class="side-row side-reco" type="button" id="recoBtn" aria-haspopup="true" title="Recommendations">${sideIcon('recommendations')}<span class="side-lb">Recommendations</span><span class="side-badge num" id="recoCount"></span></button>`);
   reco.addEventListener('click', () => openRecos());
   add(reco);
@@ -542,8 +547,10 @@ function buildSide() {
     ], { side: 'bottom', align: 'end' });
   });
 }
+const sideIdOf = id => { const m = modById(id); return m && m.parent ? m.parent : id; };
+S.sideIdOf = sideIdOf;
 function movePill() {
-  const row = document.querySelector(`.side-row[data-id="${S.current}"]`), pill = $('sidePill'); if (!row) return;
+  const row = document.querySelector(`.side-row[data-id="${sideIdOf(S.current)}"]`), pill = $('sidePill'); if (!row) return;
   pill.style.transform = `translateY(${row.offsetTop}px)`;
   requestAnimationFrame(() => pill.classList.add('ready'));
 }
@@ -638,12 +645,16 @@ function renderSoon(root, id) {
     <h1>${S.esc(m.name)}</h1><p>${S.esc(s[0])}</p><span class="soon-chip"><i></i>Coming up in the next prototype drop</span>
     <ul>${s[1].map(x => `<li>${S.esc(x)}</li>`).join('')}</ul></div>`));
 }
+S.screenDef = id => registry[id];
 S.go = (id, sub) => {
   if (!modById(id)) return;
+  /* Space Lens lives in My Clutter now: old links (#lens, recommendations) open that tab. */
+  if (id === 'lens') { id = 'clutter'; sub = 'lens'; }
   closeAllTransient();
   const changed = S.current !== id;
   S.current = id;
-  document.querySelectorAll('.side-row').forEach(r => { const on = r.dataset.id === id; r.classList.toggle('on', on); r.setAttribute('aria-selected', on); r.tabIndex = on ? 0 : -1; });
+  const sid = sideIdOf(id);
+  document.querySelectorAll('.side-row').forEach(r => { const on = r.dataset.id === sid; r.classList.toggle('on', on); r.setAttribute('aria-selected', on); r.tabIndex = on ? 0 : -1; });
   movePill();
   applyTheme();
   try { history.replaceState(null, '', location.pathname + location.search + '#' + id); } catch (e) { /* file:// in some browsers */ }
@@ -1555,7 +1566,7 @@ function onKey(e) {
     return;
   }
   if ((e.ctrlKey || e.metaKey) && /^[1-8]$/.test(e.key)) {
-    e.preventDefault(); const m = S.modules[+e.key - 1];
+    e.preventDefault(); const m = S.sideModules()[+e.key - 1];
     if (stack.some(s => s.kind === 'sheet')) return;
     if (m && S.current !== m.id) { S.sfx.tock(); S.go(m.id); }
     return;

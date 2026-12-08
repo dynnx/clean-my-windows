@@ -117,9 +117,11 @@ public sealed partial class CleanupPage(ShellViewModel shell, CleanupViewModel v
     }
 }
 
-/// <summary>My Clutter: the flow, then one review pane per tab (loaded the first time the tab is opened).</summary>
+/// <summary>My Clutter: the flow, then one review pane per tab (loaded the first time the tab is opened), and the
+/// Space Lens tab, whose body is the whole <see cref="SpaceLensPage"/> (owner 2026-12-08).</summary>
 public sealed partial class ClutterPage(ShellViewModel shell, ClutterViewModel vm, IShellUi shellUi) : ModulePage(shell, vm, shellUi)
 {
+    private SpaceLensPage? _lens;
     private Grid? _host;
     private ReviewPane? _pane;
     private FrameworkElement? _loading;
@@ -132,11 +134,30 @@ public sealed partial class ClutterPage(ShellViewModel shell, ClutterViewModel v
         OnReview = key => vm.ShowSub(key),
     };
 
-    protected override string ViewKeyFor(string tab) => "review";
+    protected override string ViewKeyFor(string tab) => tab == ClutterViewModel.LensTab ? tab : "review";
 
-    /// <summary>All four tabs share one host that shows the current TabReview.</summary>
+    /// <summary>Space Lens's landing runs under the tab switch, like the flow's; its map keeps clear of the switch.</summary>
+    protected override bool UsesFullHeight(string key) => key == ClutterViewModel.LensTab;
+
+    public override void OnShown()
+    {
+        base.OnShown();
+        if (vm.IsLensTab) _lens?.OnShown();
+    }
+
+    protected override void OnTabShown(string key)
+    {
+        if (key == ClutterViewModel.LensTab) _lens?.OnShown();
+    }
+
+    /// <summary>The four review tabs share one host that shows the current TabReview; Space Lens is its own page.</summary>
     protected override FrameworkElement? CreateTab(string key)
     {
+        if (key == ClutterViewModel.LensTab)
+        {
+            _lens = new SpaceLensPage(Shell, vm.Lens, ShellUi) { MapTop = 44 };
+            return _lens;
+        }
         _host = new Grid { Padding = new Thickness(20, 0, 20, 16) };
         _loadMeter = Ui.Meter(220);
         var loading = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };

@@ -881,5 +881,45 @@
         "startup": "disabled"
       }
     ]
+  },
+  {
+    "id": "services.sysmain-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off SysMain (Superfetch)",
+    "description": "SysMain preloads the apps you use most into memory. That memory is cache Windows hands to any program that needs it, so turning SysMain off doesn't give apps more memory. What changes: less background disk reading while the PC is idle, and slower first launches of your apps, most noticeably on PCs with a hard disk instead of an SSD.",
+    "risk": "moderate",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "SysMain",
+        "startup": "disabled",
+        "stopNow": true
+      }
+    ]
+  },
+  {
+    "id": "services.fax-off",
+    "module": "performance",
+    "group": "Services",
+    "name": "Turn off the Fax service",
+    "description": "Only needed to send or receive faxes through a fax modem on this PC.",
+    "risk": "safe",
+    "kind": "toggle",
+    "source": {
+      "repo": "spruce"
+    },
+    "steps": [
+      {
+        "type": "service",
+        "name": "Fax",
+        "startup": "disabled",
+        "stopNow": true
+      }
+    ]
   }
 ]

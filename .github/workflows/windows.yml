@@ -106,13 +106,13 @@ jobs:
           Get-Content "$env:LOCALAPPDATA/Clean My Windows/logs/app.log" -ErrorAction SilentlyContinue
 
       # CleanMyWindows.exe --tour <dir> walks every module, Settings section, onboarding page and the tray flyout on demo
-      # data and saves <nn>-<module>-<state>.png (docs/APP.md). 46 shots are required per run (TourPlan, checked by
-      # Spruce.Presentation.Tests); the tray flyout is a 47th when the session can show it.
+      # data and saves <nn>-<module>-<state>.png (docs/APP.md). 47 shots are required per run (TourPlan, checked by
+      # Spruce.Presentation.Tests); the tray flyout is a 48th when the session can show it.
       - name: Screenshot tour (holiday off, holiday on)
         shell: pwsh
         timeout-minutes: 12
         run: |
-          $required = 46
+          $required = 47
           $exe = (Resolve-Path 'publish/win-x64/CleanMyWindows.exe').Path
           $log = "$env:LOCALAPPDATA/Clean My Windows/logs/app.log"
           $failed = @()

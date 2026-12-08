@@ -42,6 +42,16 @@ internal sealed class JunkScanStore(TimeProvider time)
     /// <summary>Checks token, owner, age and that every id belongs to the scan, then removes the scan (single use).</summary>
     public IReadOnlyList<object> Take(string token, string ownerSid, IReadOnlyList<string> itemIds)
     {
+        var picked = Peek(token, ownerSid, itemIds);
+        if (!_scans.TryRemove(token, out _))
+            throw new HelperException(IpcErrorCode.Expired, "This scan was already used. Scan again.");
+        return picked;
+    }
+
+    /// <summary>The same checks as <see cref="Take"/>, without using the scan up: for a request that must pass another
+    /// check (a restore point) before it may spend the token.</summary>
+    public IReadOnlyList<object> Peek(string token, string ownerSid, IReadOnlyList<string> itemIds)
+    {
         if (!_scans.TryGetValue(token, out var entry) || !string.Equals(entry.OwnerSid, ownerSid, StringComparison.OrdinalIgnoreCase))
             throw new HelperException(IpcErrorCode.NotFound, "Unknown scan. Scan again.");
         if (time.GetUtcNow() > entry.ExpiresUtc)
@@ -56,8 +66,6 @@ internal sealed class JunkScanStore(TimeProvider time)
                 throw new HelperException(IpcErrorCode.NotFound, "An item is not part of this scan.");
             picked.Add(item);
         }
-        if (!_scans.TryRemove(token, out _))
-            throw new HelperException(IpcErrorCode.Expired, "This scan was already used. Scan again.");
         return picked;
     }
 

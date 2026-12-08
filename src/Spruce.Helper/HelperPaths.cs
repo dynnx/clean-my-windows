@@ -21,6 +21,9 @@ internal static class HelperPaths
     public static string LogsDir => Path.Combine(DataRoot, "logs");
     /// <summary>TEMP and TMP for every program the helper starts (SYSTEM/Administrators-only, unlike C:\Windows\Temp).</summary>
     public static string TempDir => Path.Combine(DataRoot, "temp");
+    /// <summary>My Tools backups made before a change (SYSTEM/Administrators only): the hosts file before each rewrite
+    /// (backups\hosts) and a .reg export of every key the registry cleaner removes (backups\registry\&lt;run&gt;).</summary>
+    public static string BackupsDir => Path.Combine(DataRoot, "backups");
 
     /// <summary>When the last hold purge ran, so a wall clock that jumps forward can't expire every hold at once.</summary>
     public static Spruce.Core.Cleanup.PurgeClock PurgeClock { get; } = new(Path.Combine(DataRoot, "purge-clock.json"));
