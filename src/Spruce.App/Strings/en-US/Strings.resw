@@ -1375,4 +1375,6 @@
   <data name="ToolCpuMinMaxBattery" xml:space="preserve"><value>Plugged in: minimum cores kept awake {0}% · maximum {1}%. On battery: minimum {2}% (not changed here).</value></data>
   <data name="ToolRepairCantStop" xml:space="preserve"><value>{0} can't be stopped safely once it has started: stopping it part-way could leave Windows worse off. It finishes on its own.</value></data>
   <data name="InstallerSelectedWithNote" xml:space="preserve"><value>{0}. {1}</value></data>
+  <data name="ModuleActivity" xml:space="preserve"><value>My Activity</value></data>
+  <data name="ModuleActivitySub" xml:space="preserve"><value>Everything Clean My Windows changed, with undo, and what it suggests next.</value></data>
 </root>

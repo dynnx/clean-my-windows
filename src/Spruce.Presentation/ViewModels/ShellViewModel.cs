@@ -163,6 +163,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
             ModuleId.Tweaks => new TweaksViewModel(_context),
             ModuleId.Tools => new ToolsViewModel(_context),
             ModuleId.Installer => new InstallerViewModel(_context),
+            ModuleId.Activity => new ActivityViewModel(_context),
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         if (vm.Flow is { } flow) flow.RunCompleted += (_, _) => _ = LoadRecommendationsAsync();

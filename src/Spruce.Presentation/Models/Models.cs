@@ -1,9 +1,9 @@
 namespace Spruce.Presentation.Models;
 
 /// <summary>Sidebar modules, in sidebar order.</summary>
-/// <summary>Every module. Lens and Tweaks are no longer sidebar entries (Space Lens is a tab of My Clutter, Tweaks a card
-/// in My Tools) but keep their ids: history entries and settings refer to them. Append only (ModuleCatalog.All is indexed by it).</summary>
-public enum ModuleId { Smart, Cleanup, Protection, Performance, Applications, Clutter, Lens, Tweaks, Tools, Installer }
+/// <summary>Every module. Tweaks is not a sidebar entry (it opens from a My Tools card) but keeps its id: history entries
+/// and settings refer to it. Activity = My Activity (undo history + recommendations). Append only (ModuleCatalog.All is indexed by it).</summary>
+public enum ModuleId { Smart, Cleanup, Protection, Performance, Applications, Clutter, Lens, Tweaks, Tools, Installer, Activity }
 
 /// <summary>Every sound the UI asks for. Holiday layers are added by the sound service itself.</summary>
 public enum SoundEvent { Tock, Scan, Tick, Found, Sweep, Done, Error, Poof, Toggle, Open, Close, Select }

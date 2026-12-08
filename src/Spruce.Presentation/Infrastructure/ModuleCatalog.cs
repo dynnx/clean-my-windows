@@ -108,6 +108,10 @@ public static class ModuleCatalog
             L.T("ModuleInstaller"), L.T("ModuleInstallerSub"), L.T("Install"), L.T("Install"),
             new("#205591", "#1B608A", "#03323D", "#0E4358", "#3F7AC0", "#2E51DA", "#184786", "#8AC9F4", "#40A4D2"),
             new("#205591", "#1B608A", "#03323D", "#0E4358", "#3F7AC0", "#2E51DA", "#184786", "#8AC9F4", "#40A4D2")),
+        new(ModuleId.Activity, L.T("ModuleActivity"), "Tools", "activity", "activity",
+            L.T("ModuleActivity"), L.T("ModuleActivitySub"), L.T("Open"), L.T("Open"),
+            new("#3E2F5E", "#372A55", "#120C22", "#221839", "#6B58A0", "#8B6BD6", "#2E2350", "#BBA8EC", "#7C66C2"),
+            new("#3E2F5E", "#372A55", "#120C22", "#221839", "#6B58A0", "#8B6BD6", "#2E2350", "#BBA8EC", "#7C66C2")),
     ];
 
     public static ModuleDescriptor Get(ModuleId id) => All[(int)id];

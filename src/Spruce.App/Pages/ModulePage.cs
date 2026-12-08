@@ -75,6 +75,7 @@ public abstract partial class ModulePage : UserControl
         TweaksViewModel t => new TweaksPage(shell, t, shellUi),
         ToolsViewModel t => new ToolsPage(shell, t, shellUi),
         InstallerViewModel i => new InstallerPage(shell, i, shellUi),
+        ActivityViewModel a => new ActivityPage(shell, a, shellUi),
         _ => throw new ArgumentOutOfRangeException(nameof(vm)),
     };
 

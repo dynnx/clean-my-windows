@@ -60,6 +60,9 @@ public sealed record ShadowCopyInfo(string Id, string Volume, DateTimeOffset Cre
 public sealed record TimerStatus(double CurrentMs, double FinestMs, double CoarsestMs, bool? PlatformClockForced);
 
 /// <summary>A third-party tool My Tools can install (through winget, as an Install catalog id) and open.</summary>
+/// <summary>A local fixed drive the drive tools can work on. Letter is the drive letter only ('C'), never a path.</summary>
+public sealed record ToolDrive(char Letter, string Label, long TotalBytes, long FreeBytes, bool? IsSsd);
+
 public sealed record ExternalTool(string Id, string Name, string CatalogId, bool Installed, string? Note = null);
 
 /// <summary>Everything the My Tools page does to the PC.</summary>
@@ -96,6 +99,14 @@ public interface ISystemToolsService
 
     // Timer
     Task<TimerStatus> GetTimerStatusAsync(CancellationToken ct);
+
+    // Drive check & optimize (the card's drive picker). Default bodies only so the scaffold compiles: both services
+    // implement them for real (backend lane, brief 2).
+    Task<IReadOnlyList<ToolDrive>> GetDrivesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ToolDrive>>([]);
+    /// <summary>Optimises one drive (TRIM on SSDs, defragment on hard disks) with live output. Helper op, drive letter validated.</summary>
+    Task<OperationResult> OptimizeDriveAsync(char drive, IProgress<ConsoleLine> output, CancellationToken ct) => Task.FromResult(new OperationResult(0, 1));
+    /// <summary>Marks the drive so Windows checks it at the next restart (fsutil dirty set). Helper op.</summary>
+    Task<OperationResult> ScheduleCheckDiskAsync(char drive, CancellationToken ct) => Task.FromResult(new OperationResult(0, 1));
 
     // Catalog tweaks My Tools uses from other modules (CPU Parker's timer fix, the debloat presets' Protection items)
     /// <summary>The named catalog tweaks with their state on this PC, whatever module they belong to (ids the catalog
