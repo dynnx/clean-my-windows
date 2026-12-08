@@ -133,8 +133,8 @@ const PAL = {
     holiday: { top: '#2A766C', left: '#25705A', corner: '#154734', deep: '#09301D', glow: '#479E93', btn1: '#39A5B5', btn2: '#226C66', tile1: '#78E0C4', tile2: '#42B58C' } },
   lens: { normal: { top: '#985522', left: '#913D1C', corner: '#5C1D0F', deep: '#400803', glow: '#C37E49', btn1: '#DCAA39', btn2: '#8D5019', tile1: '#F6B79B', tile2: '#D5694B' },
     holiday: { top: '#845424', left: '#7E401F', corner: '#502111', deep: '#370D06', glow: '#B07A42', btn1: '#CCA72E', btn2: '#7A4F1C', tile1: '#ECA77F', tile2: '#C8643D' } },
-  tweaks: { normal: { top: '#535866', left: '#4D5560', corner: '#2F363C', deep: '#1D2326', glow: '#7C8190', btn1: '#7E7E98', btn2: '#4A4E5C', tile1: '#C1C7D0', tile2: '#858F9B' },
-    holiday: { top: '#515660', left: '#4B525A', corner: '#2E3438', deep: '#1C2124', glow: '#767C89', btn1: '#787A90', btn2: '#474C57', tile1: '#B8BEC6', tile2: '#7F8A93' } },
+  tweaks: { normal: { top: '#91207A', left: '#8A1B85', corner: '#540E58', deep: '#35033D', glow: '#C03FA5', btn1: '#DA2E8B', btn2: '#86186B', tile1: '#F48AED', tile2: '#CF40D2' },
+    holiday: { top: '#91207A', left: '#8A1B85', corner: '#540E58', deep: '#35033D', glow: '#C03FA5', btn1: '#DA2E8B', btn2: '#86186B', tile1: '#F48AED', tile2: '#CF40D2' } },
 };
 const P3 = p => [p.deep, p.left, p.top];
 S.modules = [

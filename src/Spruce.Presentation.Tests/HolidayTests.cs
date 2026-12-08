@@ -67,7 +67,7 @@ public class HolidayTests
         Assert.Equal(HolidayMode.On, store.Current.HolidayMode);
         shell.HolidayMode = HolidayMode.Off;
         Assert.False(shell.IsHoliday);
-        Assert.Equal("#535866", ModuleCatalog.Get(ModuleId.Tweaks).PaletteFor(false).From);
+        Assert.Equal("#91207A", ModuleCatalog.Get(ModuleId.Tweaks).PaletteFor(false).From);
     }
 
     [Fact]

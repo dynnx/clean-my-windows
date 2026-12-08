@@ -96,8 +96,8 @@ public static class ModuleCatalog
             new("#845424", "#7E401F", "#370D06", "#502111", "#B07A42", "#CCA72E", "#7A4F1C", "#ECA77F", "#C8643D")),
         new(ModuleId.Tweaks, "Tweaks", "Tools", "tweaks", "tweaks",
             "Tweaks", "Set up Windows the way you like it. Every change can be undone.", "Scan", "Apply",
-            new("#535866", "#4D5560", "#1D2326", "#2F363C", "#7C8190", "#7E7E98", "#4A4E5C", "#C1C7D0", "#858F9B"),
-            new("#515660", "#4B525A", "#1C2124", "#2E3438", "#767C89", "#787A90", "#474C57", "#B8BEC6", "#7F8A93")),
+            new("#91207A", "#8A1B85", "#35033D", "#540E58", "#C03FA5", "#DA2E8B", "#86186B", "#F48AED", "#CF40D2"),
+            new("#91207A", "#8A1B85", "#35033D", "#540E58", "#C03FA5", "#DA2E8B", "#86186B", "#F48AED", "#CF40D2")),
     ];
 
     public static ModuleDescriptor Get(ModuleId id) => All[(int)id];
