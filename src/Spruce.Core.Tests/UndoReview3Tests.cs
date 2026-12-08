@@ -111,8 +111,9 @@ public sealed class UndoReview3Tests : IDisposable
 
         var r = await _engine.ApplyAsync([new(telemetry, false), new(education, false)]);
 
-        Assert.All(r.Changes, c => Assert.Equal(ChangeStatus.Failed, c.Status));
+        Assert.All(r.Changes, c => Assert.Equal(ChangeStatus.SetOutside, c.Status));
         Assert.Contains("organisation", r.Changes[0].Failures.Single().Error);
+        Assert.True(r.Changes[0].Failures.Single().SetOutside);
         Assert.NotNull(_sys.Registry.GetValue(RegHive.HKLM, @"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry"));
         Assert.NotNull(_sys.Registry.GetValue(RegHive.HKLM, edu, "IsEducationEnvironment"));
     }
@@ -127,7 +128,7 @@ public sealed class UndoReview3Tests : IDisposable
 
         var off = await _engine.ApplyAsync([new(telemetry, false)]);
 
-        Assert.Equal(ChangeStatus.Failed, off.Changes[0].Status);
+        Assert.Equal(ChangeStatus.SetOutside, off.Changes[0].Status);
         Assert.NotNull(_sys.Registry.GetValue(RegHive.HKLM, dc, "AllowTelemetry"));
     }
 

@@ -38,7 +38,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'NetFx3' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'NetFx3' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       }
@@ -83,7 +83,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Hyper-V-All' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Hyper-V-All' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       },
@@ -112,7 +112,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'HypervisorPlatform' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'HypervisorPlatform' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       }
@@ -157,7 +157,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'LegacyComponents' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'LegacyComponents' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       },
@@ -186,7 +186,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'DirectPlay' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'DirectPlay' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       }
@@ -231,7 +231,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'VirtualMachinePlatform' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'VirtualMachinePlatform' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       },
@@ -260,7 +260,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Windows-Subsystem-Linux' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'Microsoft-Windows-Subsystem-Linux' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       }
@@ -305,7 +305,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'Containers-DisposableClientVM' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'Containers-DisposableClientVM' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       }
@@ -350,7 +350,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'ServicesForNFS-ClientOnly' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'ServicesForNFS-ClientOnly' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       },
@@ -379,7 +379,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'ClientForNFS-Infrastructure' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'ClientForNFS-Infrastructure' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       },
@@ -408,7 +408,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'NFS-Administration' -ErrorAction Stop } catch { exit 2 }; if (-not $f) { exit 2 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
+          "try { $f = Get-WindowsOptionalFeature -Online -FeatureName 'NFS-Administration' -ErrorAction Stop } catch { if ($_.Exception.HResult -eq -2146498548 -or \"$_\" -match '800f080c') { exit 3 }; exit 2 }; if (-not $f) { exit 3 }; $s = \"$($f.State)\"; if ($s -in 'Enabled','EnablePending') { exit 0 }; if ($s -in 'Disabled','DisablePending','DisabledWithPayloadRemoved') { exit 1 }; exit 2"
         ],
         "timeoutSeconds": 1800
       }

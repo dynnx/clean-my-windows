@@ -101,7 +101,8 @@ public sealed class TweakEngine
         catch (NotSupportedException) { return StepClass.Unknown; }
     }
 
-    /// <summary>Like Detect, but also runs each CommandStep's DetectArgs (exit 0 = ON, 1 = OFF, else can't tell).</summary>
+    /// <summary>Like Detect, but also runs each CommandStep's DetectArgs (exit 0 = ON, 1 = OFF, 3 = not on this PC, else
+    /// can't tell).</summary>
     public async Task<TweakState> DetectAsync(TweakDefinition t, CancellationToken ct = default)
     {
         if (!IsApplicable(t)) return TweakState.NotApplicable;
@@ -120,10 +121,12 @@ public sealed class TweakEngine
         return Combine(classes);
     }
 
-    /// <summary>Detect exit codes: 0 = ON, 1 = OFF. Anything else (DISM busy, a timeout, a script that threw, a program
-    /// that couldn't start) is "can't tell": never read as OFF, or turning a feature off would be skipped as already done.</summary>
+    /// <summary>Detect exit codes: 0 = ON, 1 = OFF, 3 = not on this PC (an optional feature this edition doesn't have, a
+    /// PC that can't hibernate): the step is left out, like a service that isn't installed. Anything else (DISM busy, a
+    /// timeout, a script that threw, a program that couldn't start) is "can't tell": never read as OFF, or turning a
+    /// feature off would be skipped as already done.</summary>
     internal static StepClass DetectClass(ProcessResult res) =>
-        res.TimedOut ? StepClass.Unknown : res.ExitCode switch { 0 => StepClass.On, 1 => StepClass.Off, _ => StepClass.Unknown };
+        res.TimedOut ? StepClass.Unknown : res.ExitCode switch { 0 => StepClass.On, 1 => StepClass.Off, 3 => StepClass.Ignore, _ => StepClass.Unknown };
 
     private static TweakState Combine(IReadOnlyList<StepClass> classes)
     {
@@ -302,8 +305,9 @@ public sealed class TweakEngine
                 continue;
             }
 
-            // A command whose detect says the target state already holds is not run: nothing changes, and undo will
-            // then not reverse a state the user had before Spruce (a feature they enabled themselves stays enabled).
+            // A command whose detect says the target state already holds (or that the step isn't on this PC) is not run:
+            // nothing changes, and undo will then not reverse a state the user had before Spruce (a feature they enabled
+            // themselves stays enabled).
             // "Can't tell" (DISM busy, a timeout) runs the step as asked.
             bool alreadyHolds;
             try
@@ -370,7 +374,7 @@ public sealed class TweakEngine
             catch (Exception e)
             {
                 _journal.AppendResult(runId, entryId, false, e.Message, null);
-                failures.Add(new StepFailure(idx, description, e.Message));
+                failures.Add(new StepFailure(idx, description, e.Message, SetOutside: e is SetOutsideException));
             }
         }
 
@@ -391,7 +395,8 @@ public sealed class TweakEngine
         {
             var res = await _sys.Processes.RunAsync(_sys.Files.ExpandEnvironment(c.File), detect,
                 TimeSpan.FromSeconds(Math.Max(1, Math.Min(c.TimeoutSeconds, 60))), ct).ConfigureAwait(false);
-            return DetectClass(res) == (turnOn ? StepClass.On : StepClass.Off);
+            var cls = DetectClass(res);
+            return cls == StepClass.Ignore || cls == (turnOn ? StepClass.On : StepClass.Off); // not on this PC: nothing to run
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

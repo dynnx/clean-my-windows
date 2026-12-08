@@ -9,7 +9,8 @@ internal enum StepClass { On, Off, Ignore, Unknown }
 /// <summary>A step's program was cut off part-way (time limit): it may have changed some, all or nothing.</summary>
 public sealed class CommandInterruptedException(string message) : Exception(message);
 
-/// <summary>Turning a command toggle off was refused: Clean My Windows has no record of running it successfully.</summary>
+/// <summary>Turning a toggle off was refused because something other than Clean My Windows set it: a command it has no
+/// record of running successfully, or a policy value (often the organisation's). Reported as ChangeStatus.SetOutside.</summary>
 public sealed class SetOutsideException(string message) : InvalidOperationException(message);
 
 /// <summary>Per-step-type capture, classification, apply and restore. All system access goes through SystemAccess.</summary>
@@ -248,7 +249,7 @@ internal static class StepOps
         // No record that Spruce set this. Under a policy path the value is most likely the organisation's own (Group
         // Policy, Intune, an MDM "education" profile): deleting it or writing an OFF value would undo their setting.
         if (!spruceChangedIt && step is RegistryStep or RegistryKeyStep && IsManagedPath(step is RegistryStep rp ? rp.Path : ((RegistryKeyStep)step).Path))
-            throw new InvalidOperationException("Clean My Windows didn't make this setting, and it is a policy (often set by your organisation through "
+            throw new SetOutsideException("Clean My Windows didn't make this setting, and it is a policy (often set by your organisation through "
                 + "Group Policy or device management), so it was left as it is.");
 
         switch (step)
@@ -348,7 +349,7 @@ internal static class StepOps
             if (reg.KeyExists(hive, cur))
             {
                 if (reg.GetSubKeyNames(hive, cur).Count > 0 || reg.GetValueNames(hive, cur).Count > 0) break;
-                try { reg.DeleteKey(hive, cur); }
+                try { reg.DeleteEmptyKey(hive, cur); }
                 catch (ArgumentException) { break; } // the registry layer refuses broad keys: an empty one is left, harmlessly
             }
             if (cur.Equals(top, StringComparison.OrdinalIgnoreCase)) break;

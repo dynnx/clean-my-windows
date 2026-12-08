@@ -20,6 +20,13 @@ public interface IRegistry
     bool KeyExists(RegHive hive, string path);
     void CreateKey(RegHive hive, string path);
     void DeleteKey(RegHive hive, string path);                              // recursive, no-op if missing
+    /// <summary>Deletes the key only while it holds no values and no subkeys; no-op otherwise or if missing. Used when undo
+    /// takes away a key Spruce itself created, so it may go below the broad-key floor of <see cref="DeleteKey"/> (an empty
+    /// key holds nothing anyone could lose).</summary>
+    void DeleteEmptyKey(RegHive hive, string path)
+    {
+        if (KeyExists(hive, path) && GetValueNames(hive, path).Count == 0 && GetSubKeyNames(hive, path).Count == 0) DeleteKey(hive, path);
+    }
     IReadOnlyList<string> GetValueNames(RegHive hive, string path);         // "" = the (Default) value; empty if the key is missing
     IReadOnlyList<string> GetSubKeyNames(RegHive hive, string path);        // direct children only; empty if the key is missing
     /// <summary>The key's owner, group and access list as SDDL (Windows: <c>O:..G:..D:..</c>, no audit list). Null when the

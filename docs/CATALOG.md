@@ -122,7 +122,9 @@ Undo reinstalls it from the Store. The Store, App Installer, Store purchase app 
   for `undoArgs` and `detectArgs`. Scripts are at most 700 characters, never download anything, never use
   `Invoke-Expression`.
 - Every command in a `toggle` has `undoArgs`. Actions may omit them (the engine then insists on a restore point).
-- `detectArgs` (optional) runs the same file; exit code 0 means "already on".
+- `detectArgs` (optional) runs the same file and must not change anything. Exit code 0 means "on", 1 "off", 3 "not on
+  this PC" (the step is skipped, like a service that isn't installed: an optional feature the edition lacks, a PC that
+  can't hibernate); anything else means "can't tell".
 - Any non-zero exit code is a failure. `timeoutSeconds` defaults to 120; long jobs (SFC, DISM, defrag) set more.
 
 ### Presets

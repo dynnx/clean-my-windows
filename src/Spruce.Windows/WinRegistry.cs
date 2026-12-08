@@ -113,6 +113,27 @@ public sealed class WinRegistry : IRegistry
         }
     }
 
+    /// <summary>An empty key this app created, taken away by undo. Still never a hive's top two levels
+    /// (SOFTWARE\Vendor, SYSTEM\CurrentControlSet) nor anything of a critical service; and never a key with values or
+    /// subkeys (non-recursive delete, checked first).</summary>
+    public void DeleteEmptyKey(RegHive hive, string path)
+    {
+        if (Spruce.Core.Catalog.CriticalTargets.ValueRefusal(hive, path) is { } refused)
+            throw new ArgumentException($@"Refusing to delete {hive}\{path}: {refused}", nameof(path));
+        var (root, sub) = Resolve(hive, path);
+        var segments = sub.Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        var offset = (hive == RegHive.HKCU && _userSid is not null) || hive == RegHive.HKU ? 1 : 0;
+        if (segments.Length - offset < 3)
+            throw new ArgumentException($@"Refusing to delete a broad key: {hive}\{path}", nameof(path));
+        using (root)
+        {
+            using (var key = OpenOrNull(root, sub, writable: false))
+                if (key is null || key.ValueCount > 0 || key.SubKeyCount > 0) return;
+            using var parent = OpenOrNull(root, string.Join('\\', segments[..^1]), writable: true);
+            parent?.DeleteSubKey(segments[^1], throwOnMissingSubKey: false);
+        }
+    }
+
     private static void RefuseCriticalValue(RegHive hive, string path)
     {
         if (Spruce.Core.Catalog.CriticalTargets.ValueRefusal(hive, path) is { } refused)
