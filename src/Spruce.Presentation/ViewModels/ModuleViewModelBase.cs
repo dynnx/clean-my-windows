@@ -10,7 +10,8 @@ public sealed record ModuleContext(
     SpruceServices Services,
     PreferencesViewModel Preferences,
     INavigation Navigation,
-    Func<bool> IsHoliday)
+    Func<bool> IsHoliday,
+    HelperNoticeViewModel? Helper = null)
 {
     public ISoundService Sound => Services.Sound;
     public IClock Clock => Services.Clock;
@@ -28,7 +29,7 @@ public abstract partial class ModuleViewModelBase : ObservableObject
         Descriptor = ModuleCatalog.Get(id);
         Context = context;
         if (withFlow)
-            Flow = new ModuleFlowViewModel(Descriptor, context.Services.Scan, context.Sound, context.Clock, context.IsHoliday);
+            Flow = new ModuleFlowViewModel(Descriptor, context.Services.Scan, context.Sound, context.Clock, context.IsHoliday) { Helper = context.Helper };
     }
 
     public ModuleDescriptor Descriptor { get; }
@@ -42,7 +43,7 @@ public abstract partial class ModuleViewModelBase : ObservableObject
 
     /// <summary>For a module whose scan and run are its own (Tweaks): the standard flow over <paramref name="scan"/>.</summary>
     protected ModuleFlowViewModel UseFlow(IScanService scan) =>
-        Flow = new ModuleFlowViewModel(Descriptor, scan, Context.Sound, Context.Clock, Context.IsHoliday);
+        Flow = new ModuleFlowViewModel(Descriptor, scan, Context.Sound, Context.Clock, Context.IsHoliday) { Helper = Context.Helper };
 
     /// <summary>Tabs shown in the module's top-right segmented control. Empty = no tabs.</summary>
     public virtual IReadOnlyList<TabItem> Tabs => [];

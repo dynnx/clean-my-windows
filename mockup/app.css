@@ -159,7 +159,9 @@ html.kbd .side-row:focus-visible{outline:2px solid #fff;outline-offset:-2px;box-
 .side-pill.ready{opacity:1}
 
 /* ---------------- main column ---------------- */
-.main{position:absolute;left:var(--side-w);right:0;top:var(--tb-h);bottom:0;z-index:10;overflow:hidden}
+/* overflow:clip, not hidden: a hidden box can still be scrolled by focus, which slid the review header up under the
+   title bar at 960 x 640 (focus moved into the review and .main scrolled by 24 px). */
+.main{position:absolute;left:var(--side-w);right:0;top:var(--tb-h);bottom:0;z-index:10;overflow:clip}
 .screen{position:absolute;inset:0;transition:opacity .28s var(--ease), transform .45s var(--out), filter .3s}
 .screen.out{opacity:0;transform:translateY(6px) scale(.99)}
 .main.reviewing .screen{opacity:0;transform:translateX(-60px) scale(.98);filter:blur(4px);pointer-events:none}
@@ -246,6 +248,11 @@ html.kbd .side-row:focus-visible{outline:2px solid #fff;outline-offset:-2px;box-
 .card-s{font-size:12.5px;color:var(--t2);margin-top:7px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .card-r{margin-top:auto;display:inline-flex;align-items:center;gap:3px;align-self:flex-start;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.92);
   padding:4px 9px 4px 0;border-radius:6px;transition:gap .2s var(--spring),color .15s}
+/* A card too narrow for "Review details" on one line (five cards at 960 px) says "Review": the link never wraps and
+   never squeezes the two-line detail above it. */
+.card{container-type:inline-size}
+.card-r{white-space:nowrap}
+@container (max-width: 102px){ .card-r .card-rx{display:none} }
 .card-r svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .card-r:hover{gap:6px;color:#fff}
 .card .ring{position:absolute;right:14px;top:14px}
@@ -598,7 +605,7 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
   background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.05));
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.13), inset 0 1px 0 rgba(255,255,255,.16), 0 24px 60px -26px rgba(0,0,0,.6);
   backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3)}
-.rv-cats{width:324px;flex:none;overflow:auto;padding:8px;background:rgba(0,0,0,.10);box-shadow:inset -1px 0 0 rgba(255,255,255,.08)}
+.rv-cats{width:clamp(240px,38%,324px);flex:none;overflow:auto;padding:8px;background:rgba(0,0,0,.10);box-shadow:inset -1px 0 0 rgba(255,255,255,.08)}
 .rv-cat{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:7px 10px;border-radius:10px;text-align:left;transition:background .15s;position:relative}
 .rv-cat:hover{background:rgba(255,255,255,.06)}
 .rv-cat.on{background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
@@ -608,16 +615,24 @@ html.kbd .orb:focus-visible{outline:2px solid #fff;outline-offset:6px}
 .rv-cat .ci.raw{background:none;box-shadow:none}
 .rv-cat .ci.raw svg{width:30px;height:30px;stroke:none}
 .rv-cat .cn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
-.rv-cat .cn b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-cat .cn b{font-size:13px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .rv-cat .cn span{font-size:11.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-cat .cs{font-size:12px;font-weight:600;color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rv-cat.unsel .cs{color:var(--t3);font-weight:500}
 .rv-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .rv-mh{display:flex;align-items:center;gap:12px;padding:14px 16px 10px 18px;flex:none}
 .rv-mh .rv-ht{flex:1;min-width:0}
-.rv-mh .rv-ht b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rv-mh .rv-ht span{display:block;font-size:12px;color:var(--t2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-mh .rv-ht b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:balance}
+.rv-mh .rv-ht span{display:block;font-size:12px;color:var(--t2);margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .rv-mh .search{min-width:190px;width:190px}
+/* The category heading is never cut: in a narrow pane it takes the whole row and sort + search go underneath
+   (the App's ReviewPane.ArrangeItemsHead). */
+.rv-main{container-type:inline-size}
+@container (max-width: 560px){
+  .rv-mh{flex-wrap:wrap;row-gap:10px}
+  .rv-mh .rv-ht{flex:1 0 100%}
+  .rv-mh .search{flex:1;min-width:0;width:auto}
+}
 .rv-sort{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 12px;border-radius:9px;font-size:12.5px;color:var(--t2);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
 .rv-sort:hover{color:#fff;background:rgba(255,255,255,.1)}
 .rv-sort b{color:#fff;font-weight:600}

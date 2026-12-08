@@ -147,8 +147,9 @@ public sealed partial class TweakReviewPane : UserControl
     private Grid BuildItems()
     {
         var g = Ui.Rows(Ui.Auto, Ui.Star());
-        var name = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(1), TextTrimming = TextTrimming.CharacterEllipsis };
-        var note = new TextBlock { FontSize = 13, Foreground = Ui.White(0.72), TextTrimming = TextTrimming.CharacterEllipsis };
+        // The group name and its note wrap instead of being cut; the search box keeps to the top right.
+        var name = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(1), TextWrapping = TextWrapping.WrapWholeWords };
+        var note = new TextBlock { FontSize = 13, Foreground = Ui.White(0.72), TextWrapping = TextWrapping.WrapWholeWords, MaxLines = 3 };
         var titles = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(name);
         titles.Children.Add(note);
@@ -158,6 +159,7 @@ public sealed partial class TweakReviewPane : UserControl
         head.ColumnSpacing = 10;
         head.Padding = new Thickness(22, 18, 18, 10);
         head.Children.Add(titles.At(0, 0));
+        search.VerticalAlignment = VerticalAlignment.Top;
         head.Children.Add(search.At(0, 1));
         // Narrow panes give the title room: the search box shrinks first.
         head.SizeChanged += (_, e) => search.Width = Math.Clamp(e.NewSize.Width * 0.42, 140, 220);
@@ -223,7 +225,6 @@ public sealed partial class TweakReviewPane : UserControl
             detail.Text = restart ? Loc.T("NeedsRestart") : Loc.T("TweaksSentence");
             Ui.SetPillLabel(apply, _vm.ApplyLabel);
             apply.IsEnabled = _vm.HasPending && !_vm.IsApplying;
-            apply.Opacity = apply.IsEnabled ? 1 : 0.55;
         });
         return footer;
     }

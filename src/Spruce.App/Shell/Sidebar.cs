@@ -209,7 +209,7 @@ public sealed partial class Sidebar : UserControl
 
 /// <summary>
 /// The title bar's right-hand tools, left of the caption buttons (CleanMyMac keeps them in the window's top bar;
-/// mockup .tb-demo / .tb-util): a muted "Demo data" note, then small round translucent buttons (30 px, white 10%
+/// mockup .tb-util): small round translucent buttons (30 px, white 10%
 /// with a 1 px white 12% rim, a 15 px glyph): snow (holiday only), sound, settings.
 /// </summary>
 public sealed partial class TitleBarTools : StackPanel
@@ -221,14 +221,8 @@ public sealed partial class TitleBarTools : StackPanel
         Orientation = Orientation.Horizontal;
         VerticalAlignment = VerticalAlignment.Center;
         Margin = new Thickness(0, 0, 10, 0);
-        if (shell.IsDemo)
-        {
-            var demo = Ui.Text(Loc.T("DemoData"), 11.5, 0.42);
-            demo.FontWeight = FontWeights.Medium;
-            demo.VerticalAlignment = VerticalAlignment.Center;
-            demo.Margin = new Thickness(0, 0, 12, 0);
-            Children.Add(demo);
-        }
+        // The faint "Demo data" note that sat here is gone: the example-data strip across the top of every page says it
+        // plainly, with the button that fixes it (HelperStrip, POLISH_PLAN 0.13).
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         Children.Add(tools);
 

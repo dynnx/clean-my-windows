@@ -47,6 +47,15 @@ public sealed class PathGuard
     private readonly List<string> _profilesRoots = [];
     private readonly List<string> _broadRoots = [];
 
+    // Built once at the end of the constructor (the lists never change after it), so a check costs one lookup per
+    // folder above the path instead of a walk over every protected tree: FileRefusal runs for every file a clean touches.
+    private readonly Dictionary<string, int> _protectedIndex = new(WinPath.Comparer); // tree → its place in _protectedTrees
+    private readonly Dictionary<string, int> _profilesIndex = new(WinPath.Comparer);  // root → its place in _profilesRoots
+    private readonly HashSet<string> _hardRootSet = new(WinPath.Comparer);
+    private readonly HashSet<string> _broadRootSet = new(WinPath.Comparer);
+    private static readonly HashSet<string> ProtectedProfileFolderSet = new(ProtectedProfileFolders, StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> AppDataBroadSet = new(AppDataBroad, StringComparer.OrdinalIgnoreCase);
+
     public IReadOnlyList<string> ProtectedTrees => _protectedTrees;
     public IReadOnlyList<string> ProfilesRoots => _profilesRoots;
 
@@ -117,7 +126,37 @@ public sealed class PathGuard
             Add(_broadRoots, WinPath.Combine(profile, @"AppData\LocalLow"));
             Add(_broadRoots, WinPath.Combine(profile, @"AppData\Roaming"));
         }
+
+        for (var i = 0; i < _protectedTrees.Count; i++) _protectedIndex.TryAdd(_protectedTrees[i], i);
+        for (var i = 0; i < _profilesRoots.Count; i++) _profilesIndex.TryAdd(_profilesRoots[i], i);
+        _hardRootSet.UnionWith(_hardRoots);
+        _broadRootSet.UnionWith(_broadRoots);
     }
+
+    /// <summary>The place in <paramref name="index"/> of every key the path is at or strictly under, in no order:
+    /// exactly the keys k with WinPath.IsSameOrUnder(p, k) (strictly under, for <paramref name="strict"/>). A key is
+    /// either p itself or p cut at a backslash (with the backslash kept for a key that ends in one, like "C:\").</summary>
+    private static void Containing(string p, Dictionary<string, int> index, bool strict, List<int> found)
+    {
+        found.Clear();
+        if (index.Count == 0) return;
+        var lookup = index.GetAlternateLookup<ReadOnlySpan<char>>();
+        var span = p.AsSpan();
+        if (!strict && lookup.TryGetValue(span, out var self)) found.Add(self);
+        for (var i = span.IndexOf('\\'); i >= 0; i = Next(span, i))
+        {
+            if (lookup.TryGetValue(span[..i], out var a) && i < span.Length - 1) found.Add(a);          // "C:\a" for "C:\a\b"
+            if (i + 1 < span.Length && lookup.TryGetValue(span[..(i + 1)], out var b)) found.Add(b);   // "C:\" for "C:\a"
+        }
+
+        static int Next(ReadOnlySpan<char> s, int i)
+        {
+            var j = s[(i + 1)..].IndexOf('\\');
+            return j < 0 ? -1 : i + 1 + j;
+        }
+    }
+
+    [ThreadStatic] private static List<int>? _scratch;
 
     /// <summary>"C:\" from %SystemDrive% ("C:"), or null when unset.</summary>
     public static string? SystemDrive(IFileSystem fs)
@@ -129,18 +168,19 @@ public sealed class PathGuard
 
     private bool IsHardRoot(string p) =>
         WinPath.IsRoot(p)
-        || _hardRoots.Any(h => WinPath.AreSame(h, p))
-        || (WinPath.Parent(p) is { } parent && _profilesRoots.Any(r => WinPath.AreSame(r, parent))); // any profile folder
+        || _hardRootSet.Contains(p)
+        || (WinPath.Parent(p) is { } parent && _profilesIndex.ContainsKey(parent)); // any profile folder
 
     private bool IsBroadRoot(string p)
     {
-        if (_broadRoots.Any(b => WinPath.AreSame(b, p))) return true;
+        if (_broadRootSet.Contains(p)) return true;
         // Every profile's AppData, Local, LocalLow and Roaming, not only the current user's.
-        foreach (var r in _profilesRoots)
+        var found = _scratch ??= [];
+        Containing(p, _profilesIndex, strict: true, found);
+        foreach (var i in found)
         {
-            if (!WinPath.IsStrictlyUnder(p, r)) continue;
-            var rel = string.Join('\\', WinPath.RelativeSegments(p, r).Skip(1));
-            if (AppDataBroad.Contains(rel, StringComparer.OrdinalIgnoreCase)) return true;
+            var rel = string.Join('\\', WinPath.RelativeSegments(p, _profilesRoots[i]).Skip(1));
+            if (AppDataBroadSet.Contains(rel)) return true;
         }
         return false;
     }
@@ -148,17 +188,20 @@ public sealed class PathGuard
     /// <summary>A network or admin share (\\server\share, \\localhost\C$): cleanup never works through one.</summary>
     private static bool IsUnc(string p) => p.StartsWith(@"\\", StringComparison.Ordinal);
 
-    /// <summary>Why nothing at or below this path may be deleted, or null.</summary>
+    /// <summary>Why nothing at or below this path may be deleted, or null. When several protected trees hold the path, the
+    /// one listed first in <see cref="ProtectedTrees"/> names the reason.</summary>
     public string? ProtectedReason(string p)
     {
-        foreach (var t in _protectedTrees)
-            if (WinPath.IsSameOrUnder(p, t)) return $"Protected folder ({t})";
-        // <profiles root>\<anyone>\Documents etc.
-        foreach (var r in _profilesRoots)
+        var found = _scratch ??= [];
+        Containing(p, _protectedIndex, strict: false, found);
+        if (found.Count > 0) return $"Protected folder ({_protectedTrees[found.Min()]})";
+        // <profiles root>\<anyone>\Documents etc., checked for each profiles root above the path in list order.
+        Containing(p, _profilesIndex, strict: true, found);
+        if (found.Count > 1) found.Sort();
+        foreach (var i in found)
         {
-            if (!WinPath.IsStrictlyUnder(p, r)) continue;
-            var rel = WinPath.RelativeSegments(p, r);
-            if (rel.Length >= 2 && (ProtectedProfileFolders.Contains(rel[1], StringComparer.OrdinalIgnoreCase)
+            var rel = WinPath.RelativeSegments(p, _profilesRoots[i]);
+            if (rel.Length >= 2 && (ProtectedProfileFolderSet.Contains(rel[1])
                                     || rel[1].StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase)))
                 return $"Personal folder ({rel[1]})";
             if (rel.Length >= 2)

@@ -1,4 +1,5 @@
 using Spruce.Client.Helper;
+using Spruce.Client.Platform;
 using Spruce.Core.Abstractions;
 using Spruce.Core.Clutter;
 using Spruce.Core.IO;
@@ -31,8 +32,18 @@ public sealed class ClientClutterService(ClientRuntime rt) : IClutterService
             _ => Downloads(new DownloadsAnalyzer(fs, rt.Time).Analyze(ct: ct)),
         };
         progress?.Report(new M.ScanProgress(1, ""));
-        return cats;
+        return MarkRefused(cats, rt.DeleteGuard());
     }
+
+    /// <summary>Items the delete guard refuses stay listed but unticked, with the reason, so the UI can show them as not
+    /// removable (removal refuses them again anyway).</summary>
+    internal static IReadOnlyList<M.ReviewCategory> MarkRefused(IReadOnlyList<M.ReviewCategory> cats, Spruce.Core.Cleanup.UserDeleteGuard guard) =>
+        cats.Select(c => c with
+        {
+            Items = c.Items.Select(i => ListedPaths.PathOf(i.Id) is { } path && guard.Refusal(path) is { } why
+                ? i with { Selected = false, NotRemovableReason = why }
+                : i).ToList(),
+        }).ToList();
 
     private IEnumerable<string> Roots(IReadOnlyList<string> roots) =>
         roots.Select(r => rt.System.Core.Files.ExpandEnvironment(r)).Where(rt.System.Core.Files.DirectoryExists).Distinct(WinPath.Comparer);
@@ -120,27 +131,57 @@ public sealed class ClientClutterService(ClientRuntime rt) : IClutterService
     }
 
     public Task<long> MoveToRecycleBinAsync(IReadOnlyCollection<string> itemIds, CancellationToken ct) =>
-        Task.Run(() => Recycle(rt, rt.ClutterListed, itemIds, ct), ct);
+        Task.Run(() => Recycle(rt, rt.ClutterListed, itemIds, ct).Bytes, ct);
 
-    /// <summary>Moves listed files to the Recycle Bin. Ids that weren't listed are refused. Returns bytes moved.</summary>
-    internal static long Recycle(ClientRuntime rt, ListedPaths listed, IReadOnlyCollection<string> itemIds, CancellationToken ct)
+    /// <summary>What a removal did: bytes and items that really reached the Recycle Bin, and items that stayed.</summary>
+    internal readonly record struct RecycleOutcome(long Bytes, int Moved, int Failed);
+
+    /// <summary>The listed paths behind <paramref name="itemIds"/> with their scan sizes (ids that weren't listed are
+    /// skipped).</summary>
+    internal static List<(string Path, long Bytes)> Sized(ListedPaths listed, IEnumerable<string> itemIds)
     {
-        long bytes = 0;
-        int moved = 0, failed = 0;
+        var list = new List<(string, long)>();
+        foreach (var id in itemIds)
+            if (ListedPaths.PathOf(id) is { } path && listed.TryGet(path, out var size)) list.Add((path, size));
+        return list;
+    }
+
+    /// <summary>Moves listed files (or Space Lens folders) to the Recycle Bin. Ids that weren't listed, paths the delete
+    /// guard refuses and files that changed since the scan stay where they are. Refuses the whole batch, before moving
+    /// anything, when it wouldn't fit in a drive's Recycle Bin (Windows would delete older bin items for good). Only
+    /// items that really moved are counted.</summary>
+    internal static RecycleOutcome Recycle(ClientRuntime rt, ListedPaths listed, IReadOnlyCollection<string> itemIds, CancellationToken ct)
+    {
+        var guard = rt.DeleteGuard();
+        string? firstRefusal = null;
+        var todo = new List<(string Path, long Size, DateTimeOffset? WriteUtc)>();
+        var failed = 0;
         foreach (var id in itemIds)
         {
-            ct.ThrowIfCancellationRequested();
             if (ListedPaths.PathOf(id) is not { } path || !listed.TryGet(path, out var size, out var writeUtc)) { failed++; continue; }
+            if (guard.Refusal(path) is { } why) { firstRefusal ??= why; failed++; continue; }
+            todo.Add((path, size, writeUtc));
+        }
+        if (todo.Count > 0 && RecycleBatch.Refusal(rt.Recycle, todo.Select(t => (t.Path, t.Size))) is { } full)
+            throw new InvalidOperationException(full);
+
+        long bytes = 0;
+        var moved = 0;
+        foreach (var (path, size, writeUtc) in todo)
+        {
+            ct.ThrowIfCancellationRequested();
             if (writeUtc is { } w && rt.System.Core.Files.GetFileEntry(path) is { } now && (now.SizeBytes != size || now.LastWriteUtc != w))
             { failed++; continue; } // changed since the scan: no longer the copy the user was shown
             if (rt.Recycle.TryRecycle(path)) { bytes += size; moved++; listed.Forget(path); }
             else failed++;
         }
         if (moved == 0 && failed > 0)
-            throw new InvalidOperationException("Those files couldn't be moved to the Recycle Bin. They may be open in another app.");
+            throw new InvalidOperationException(todo.Count == 0 && firstRefusal is not null
+                ? $"Clean My Windows won't remove that. {firstRefusal}"
+                : "Those files couldn't be moved to the Recycle Bin. They may be open in another app.");
         if (moved > 0)
             rt.Record(M.ModuleId.Clutter, $"Moved {Format.Plural(moved, "file")} to the Recycle Bin", Format.Bytes(bytes) +
                 (failed > 0 ? $" ({Format.Plural(failed, "file")} stayed)" : ""));
-        return bytes;
+        return new RecycleOutcome(bytes, moved, failed);
     }
 }

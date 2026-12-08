@@ -85,6 +85,8 @@ public class LaunchOptionsTests
         }
         Assert.Contains("done", TourPlan.StatesFor(ModuleId.Smart));
         Assert.Contains("done", TourPlan.StatesFor(ModuleId.Cleanup));
+        Assert.Contains("done", TourPlan.StatesFor(ModuleId.Tweaks));
+        Assert.Contains(("recommendations", "list"), TourPlan.ShellShots);
     }
 
     [Fact]
@@ -92,7 +94,7 @@ public class LaunchOptionsTests
     {
         // .github/workflows/windows.yml checks for at least this many PNGs per run.
         var onboarding = new OnboardingViewModel(new PreferencesViewModel(new InMemorySettingsStore()), new RecordingSound());
-        Assert.Equal(43, TourPlan.RequiredShots(onboarding.Pages.Count));
+        Assert.Equal(45, TourPlan.RequiredShots(onboarding.Pages.Count));
         Assert.Equal("07-cleanup-scanning.png", TourPlan.FileName(7, "cleanup", "scanning"));
     }
 }

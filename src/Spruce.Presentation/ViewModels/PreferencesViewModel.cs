@@ -51,6 +51,13 @@ public sealed class PreferencesViewModel : ObservableObject
     public bool ScheduleOnBattery { get => _s.ScheduleOnBattery; set => Set(_s with { ScheduleOnBattery = value }, _s.ScheduleOnBattery != value); }
     public DateTimeOffset? ScheduleLastChecked { get => _s.ScheduleLastChecked; set => Set(_s with { ScheduleLastChecked = value }, _s.ScheduleLastChecked != value); }
 
+    /// <summary>Closing the window keeps Clean My Windows in the tray (true, the default) or quits it.</summary>
+    public bool CloseToTray { get => _s.CloseToTray; set => Set(_s with { CloseToTray = value }, _s.CloseToTray != value); }
+    /// <summary>The one-time "still running in the tray" notification was shown.</summary>
+    public bool TrayNoticeSeen { get => _s.TrayNoticeSeen; set => Set(_s with { TrayNoticeSeen = value }, _s.TrayNoticeSeen != value); }
+    /// <summary>The main window's size, position and maximised state (saved when it hides or closes).</summary>
+    public WindowPlacement? Window { get => _s.Window; set => Set(_s with { Window = value }, _s.Window != value); }
+
     private void Set(AppSettings next, bool changed, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
         if (!changed) return;

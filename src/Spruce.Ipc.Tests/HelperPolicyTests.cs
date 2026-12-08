@@ -25,7 +25,7 @@ public sealed class HelperPolicyTests
         new(hive, path, "V", RegValueKind.DWord, JsonDocument.Parse("1").RootElement.Clone(), null, true);
 
     [Fact]
-    public void Expert_on_needs_an_elevated_client_and_expert_off_only_an_administrator()
+    public void Expert_on_and_off_need_an_elevated_administrator()
     {
         var uacOff = T("security.uac-off", Risk.Expert, Reg(RegHive.HKLM, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"));
 
@@ -33,7 +33,9 @@ public sealed class HelperPolicyTests
         Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.Refusal(uacOff, turnOn: true, Standard));
         Assert.Null(HelperPolicy.Refusal(uacOff, turnOn: true, ElevatedAdmin));
 
-        Assert.Null(HelperPolicy.Refusal(uacOff, turnOn: false, UnelevatedAdmin)); // putting protection back
+        // Polish plan 0.6: every machine-wide change, off included, needs an elevated client.
+        Assert.Equal(HelperPolicy.NeedsElevationMachine, HelperPolicy.Refusal(uacOff, turnOn: false, UnelevatedAdmin));
+        Assert.Null(HelperPolicy.Refusal(uacOff, turnOn: false, ElevatedAdmin));
         Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.Refusal(uacOff, turnOn: false, Standard));
     }
 
@@ -47,7 +49,10 @@ public sealed class HelperPolicyTests
         Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.Refusal(spotlight, turnOn: false, Standard));
         Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.Refusal(policiesRoot, turnOn: true, Standard));
         Assert.Null(HelperPolicy.Refusal(ownSetting, turnOn: true, Standard));
-        Assert.Null(HelperPolicy.Refusal(spotlight, turnOn: false, UnelevatedAdmin));
+        // Policy keys are beyond the account's own settings: an administrator confirms through UAC (polish plan 0.6).
+        Assert.Equal(HelperPolicy.NeedsElevationChange, HelperPolicy.Refusal(spotlight, turnOn: false, UnelevatedAdmin));
+        Assert.Null(HelperPolicy.Refusal(spotlight, turnOn: false, ElevatedAdmin));
+        Assert.Null(HelperPolicy.Refusal(ownSetting, turnOn: true, UnelevatedAdmin));
     }
 
     [Fact]
@@ -105,7 +110,8 @@ public sealed class HelperPolicyTests
     {
         var t = T("x.restrict", Risk.Safe, Reg(RegHive.HKCU, path));
         Assert.Equal(HelperPolicy.NeedsAdmin, HelperPolicy.Refusal(t, turnOn: true, Standard));
-        Assert.Null(HelperPolicy.Refusal(t, turnOn: true, UnelevatedAdmin));
+        Assert.Equal(HelperPolicy.NeedsElevationChange, HelperPolicy.Refusal(t, turnOn: true, UnelevatedAdmin));
+        Assert.Null(HelperPolicy.Refusal(t, turnOn: true, ElevatedAdmin));
         // Similar names that aren't the policy keys stay the user's own.
         Assert.False(HelperPolicy.IsPolicyPath(@"Software\Microsoft\Windows\CurrentVersion\PoliciesX"));
         Assert.False(HelperPolicy.IsPolicyPath(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"));

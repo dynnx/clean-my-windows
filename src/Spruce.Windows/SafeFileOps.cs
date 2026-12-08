@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
+using static Spruce.Windows.NativeFileHandles;
 
 namespace Spruce.Windows;
 
@@ -16,23 +17,8 @@ namespace Spruce.Windows;
 /// This is what closes the check-then-delete race when the SYSTEM helper cleans folders ordinary users can write to.
 /// </summary>
 [SupportedOSPlatform("windows10.0.19041.0")]
-internal static partial class SafeFileOps
+internal static class SafeFileOps
 {
-    private const uint DELETE = 0x00010000;
-    private const uint SYNCHRONIZE = 0x00100000;
-    private const uint GENERIC_READ = 0x80000000;
-    private const uint FILE_READ_ATTRIBUTES = 0x0080;
-    private const uint FILE_WRITE_ATTRIBUTES = 0x0100;
-    private const uint FILE_SHARE_ALL = 0x1 | 0x2 | 0x4;
-    private const uint FILE_SHARE_NONE = 0;
-    private const uint OPEN_EXISTING = 3;
-    private const uint FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000;
-    private const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;
-    private const uint FILE_ATTRIBUTE_READONLY = 0x1;
-    private const uint FILE_ATTRIBUTE_REPARSE_POINT = 0x400;
-
-    private const int FileBasicInfo = 0;
-    private const int FileStandardInfo = 1;
     private const int FileRenameInfo = 3;
     private const int FileDispositionInfo = 4;
     private const int FileDispositionInfoEx = 21;
@@ -41,44 +27,9 @@ internal static partial class SafeFileOps
     private const uint FILE_DISPOSITION_FLAG_POSIX_SEMANTICS = 0x2;
     private const uint FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE = 0x10;
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FILE_BASIC_INFO
-    {
-        public long CreationTime;
-        public long LastAccessTime;
-        public long LastWriteTime;
-        public long ChangeTime;
-        public uint FileAttributes;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FILE_STANDARD_INFO
-    {
-        public long AllocationSize;
-        public long EndOfFile;
-        public uint NumberOfLinks;
-        public byte DeletePending;
-        public byte Directory;
-    }
-
-    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
-    private static partial SafeFileHandle CreateFile(string fileName, uint desiredAccess, uint shareMode, nint securityAttributes,
-        uint creationDisposition, uint flagsAndAttributes, nint templateFile);
-
-    [LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", SetLastError = true)]
-    private static unsafe partial uint GetFinalPathNameByHandle(SafeFileHandle file, char* path, uint length, uint flags);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static unsafe partial bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, void* info, uint size);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static unsafe partial bool SetFileInformationByHandle(SafeFileHandle file, int infoClass, void* info, uint size);
-
     /// <summary>Opens <paramref name="fullPath"/> for deletion and checks it is still exactly that object.
     /// Returns null (and closes the handle) when anything does not match.</summary>
-    private static unsafe SafeFileHandle? OpenVerified(string fullPath, bool directory, bool alsoRead)
+    private static SafeFileHandle? OpenVerified(string fullPath, bool directory, bool alsoRead)
     {
         var access = DELETE | SYNCHRONIZE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | (alsoRead ? GENERIC_READ : 0);
         var flags = FILE_FLAG_OPEN_REPARSE_POINT | (directory ? FILE_FLAG_BACKUP_SEMANTICS : 0);
@@ -93,17 +44,13 @@ internal static partial class SafeFileOps
             var final = FinalPath(h);
             if (final is null || !string.Equals(final, fullPath, StringComparison.OrdinalIgnoreCase)) { h.Dispose(); return null; }
 
-            FILE_BASIC_INFO basic;
-            FILE_STANDARD_INFO std;
-            if (!GetFileInformationByHandleEx(h, FileBasicInfo, &basic, (uint)sizeof(FILE_BASIC_INFO))
-                || !GetFileInformationByHandleEx(h, FileStandardInfo, &std, (uint)sizeof(FILE_STANDARD_INFO)))
-            { h.Dispose(); return null; }
+            if (!TryGetInfo(h, out var basic, out var std)) { h.Dispose(); return null; }
 
             var isDir = std.Directory != 0;
             if (isDir != directory) { h.Dispose(); return null; }
             // A file: never a link, never a name shared with another file. A directory may be a junction: deleting the
             // handle opened with OPEN_REPARSE_POINT removes the junction itself, never its target.
-            if (!directory && ((basic.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 || std.NumberOfLinks > 1)) { h.Dispose(); return null; }
+            if (!directory && (IsReparsePoint(basic) || std.NumberOfLinks > 1)) { h.Dispose(); return null; }
             return h;
         }
         catch
@@ -111,18 +58,6 @@ internal static partial class SafeFileOps
             h.Dispose();
             throw;
         }
-    }
-
-    private static unsafe string? FinalPath(SafeFileHandle h)
-    {
-        var buffer = new char[32768];
-        uint n;
-        fixed (char* p = buffer) n = GetFinalPathNameByHandle(h, p, (uint)buffer.Length, 0); // normalized, DOS volume name
-        if (n == 0 || n >= buffer.Length) return null;
-        var s = new string(buffer, 0, (int)n);
-        if (s.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) return null; // never through a share
-        if (s.StartsWith(@"\\?\", StringComparison.Ordinal)) s = s[4..];
-        return s.TrimEnd('\\');
     }
 
     private static unsafe bool DeleteByHandle(SafeFileHandle h)

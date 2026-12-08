@@ -107,12 +107,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             await _history.UndoAsync(entry.Model.Id, CancellationToken.None);
             entry.IsUndone = true;
-            Message = $"Undone: {entry.Title}";
+            Message = UserMessages.Success($"Undone: {entry.Title}");
             _sound.Play(SoundEvent.Done);
         }
         catch (Exception e)
         {
-            Message = e.Message;
+            Message = UserMessages.Error(e);
             _sound.Play(SoundEvent.Error);
         }
         finally

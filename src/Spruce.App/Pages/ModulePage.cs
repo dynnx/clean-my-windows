@@ -76,7 +76,9 @@ public abstract partial class ModulePage : UserControl
     /// <summary>The Overview body. Default: the standard flow with the module's art.</summary>
     protected virtual FrameworkElement CreateOverview()
     {
-        _flow = new ModuleFlowControl(Module.Flow!, Shell, FlowOptions());
+        var options = FlowOptions();
+        options.TabStrip = _segmented;
+        _flow = new ModuleFlowControl(Module.Flow!, Shell, options);
         _flowView = WrapFlow(_flow);
         return _flowView;
     }

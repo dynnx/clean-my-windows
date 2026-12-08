@@ -15,48 +15,81 @@ public sealed partial class SmartCarePage(ShellViewModel shell, SmartCareViewMod
 {
     protected override FlowOptions FlowOptions() => new() { ArtKey = vm.Descriptor.ArtKey, ResultsExtra = Tips() };
 
-    /// <summary>One row of tips that share the width (trimmed, never wider than the window).</summary>
+    /// <summary>One row of tips that share the width. Each tip keeps its whole title: at its natural width while the row
+    /// fits, then equal shares with the title wrapping onto a second (or third) line, never an ellipsis.</summary>
     private Grid Tips()
     {
         var row = new Grid { ColumnSpacing = 10, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 1100, Margin = new Thickness(0, 4, 0, 0) };
+        var natural = new List<double>();
         Binder.OnCollection(vm.Recommendations, () =>
         {
             row.Children.Clear();
             row.ColumnDefinitions.Clear();
+            natural.Clear();
             int i = 0;
             foreach (var r in vm.Recommendations)
             {
                 var content = Ui.Columns(Ui.Auto, Ui.Star());
                 content.ColumnSpacing = 8;
                 content.Padding = new Thickness(12, 7, 14, 7);
-                content.Children.Add(Icons.Create("bulb", 16, Ui.Brush("#FFD66B")).At(0, 0));
-                content.Children.Add(Ui.Text(r.Title, 13, 0.95).At(0, 1));
+                var bulb = Icons.Create("bulb", 16, Ui.Brush("#FFD66B"));
+                bulb.VerticalAlignment = VerticalAlignment.Center;
+                content.Children.Add(bulb.At(0, 0));
+                var text = Ui.Text(r.Title, 13, 0.95);
+                text.TextWrapping = TextWrapping.WrapWholeWords;
+                text.MaxLines = 3;
+                text.VerticalAlignment = VerticalAlignment.Center;
+                content.Children.Add(text.At(0, 1));
                 var b = Ui.Plain(content, vm.OpenRecommendationCommand, r, 18);
                 Ui.Style(b, Ui.White(0.1), Ui.White(0.16), Ui.White(0.08), Ui.White(1), Ui.White(0.14));
                 b.BorderThickness = new Thickness(1);
+                b.VerticalAlignment = VerticalAlignment.Stretch;
+                b.HorizontalAlignment = HorizontalAlignment.Stretch;
+                b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 ToolTipService.SetToolTip(b, r.Detail);
                 AutomationProperties.SetName(b, r.Title);
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 Grid.SetColumn(b, i++);
                 row.Children.Add(b);
+                // padding + bulb + gap + one line of the title + border
+                natural.Add(12 + 16 + 8 + LineWidth(text) + 14 + 2);
             }
+            FitTips(row, natural);
         });
-        // Auto columns until the row is too wide for the window, then equal shares (each tip trims its text).
-        row.SizeChanged += (_, _) => FitTips(row);
+        FrameworkElement? watched = null;
+        row.Loaded += (_, _) =>
+        {
+            if (watched is null && row.Parent is FrameworkElement parent)
+            {
+                watched = parent;
+                parent.SizeChanged += (_, _) => FitTips(row, natural);
+            }
+            FitTips(row, natural);
+        };
         return row;
     }
 
-    private static void FitTips(Grid row)
+    private static double LineWidth(TextBlock like)
     {
-        if (row.Parent is not FrameworkElement parent || row.ColumnDefinitions.Count == 0) return;
-        double room = parent.ActualWidth - row.Margin.Left - row.Margin.Right;
-        bool squeeze = row.DesiredSize.Width > room + 0.5;
+        var probe = new TextBlock { Text = like.Text, FontSize = like.FontSize, FontFamily = like.FontFamily, FontWeight = like.FontWeight };
+        probe.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        return Math.Ceiling(probe.DesiredSize.Width) + 1;
+    }
+
+    /// <summary>Natural widths when they fit in the window; otherwise equal shares of the room (titles wrap).</summary>
+    private static void FitTips(Grid row, List<double> natural)
+    {
+        if (row.Parent is not FrameworkElement parent || parent.ActualWidth <= 0 || row.ColumnDefinitions.Count == 0) return;
+        double room = Math.Min(row.MaxWidth, parent.ActualWidth - 56); // 28 px each side, like the cards
+        double want = natural.Sum() + row.ColumnSpacing * Math.Max(0, natural.Count - 1);
+        bool squeeze = want > room + 0.5;
         foreach (var c in row.ColumnDefinitions)
         {
-            var want = squeeze ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-            if (c.Width != want) c.Width = want;
+            var w = squeeze ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+            if (c.Width != w) c.Width = w;
         }
-        if (squeeze) row.Width = Math.Max(0, room);
+        var width = squeeze ? Math.Max(0, room) : double.NaN;
+        if (!(double.IsNaN(width) && double.IsNaN(row.Width)) && row.Width != width) row.Width = width;
     }
 }
 

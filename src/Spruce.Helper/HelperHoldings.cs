@@ -4,7 +4,7 @@ using Spruce.Ipc;
 namespace Spruce.Helper;
 
 /// <summary>
-/// The helper's 7-day hold (PLAN.md §5 rule 2): files cleanJunk moved to %ProgramData%\Spruce\holding\&lt;run&gt;\
+/// The helper's 7-day hold (PLAN.md §5 rule 2): files cleanJunk moved to %ProgramData%\Clean My Windows\holding\&lt;run&gt;\
 /// instead of deleting. Each run folder carries spruce-hold.json (HoldingRules) naming the account that cleaned and
 /// every held file's original path. listHoldings and restoreHolding read it; the owner rule is the undo rule (own
 /// holds, or every hold for an administrator). The holding tree is SYSTEM/Administrators-only, so nothing in it was
@@ -12,7 +12,7 @@ namespace Spruce.Helper;
 /// <see cref="HeldFileMover"/> (by handle, never over anything, never through a link).
 /// A hold made before manifests existed (or one whose cleanup was cut short) is read from the files on disk; its owner
 /// is unknown unless the unsealed manifest names it, so it is administrators only.
-/// Not trusted on the folder's say-so alone (an installer could have made %ProgramData%\Spruce\holding with
+/// Not trusted on the folder's say-so alone (an installer could have made %ProgramData%\Clean My Windows\holding with
 /// ProgramData's user-writable permissions before the service first ran): a run folder or manifest that anyone but
 /// SYSTEM, Administrators or TrustedInstaller owns or can write is ignored (<paramref name="isTrusted"/>), and a file only
 /// goes back to a place a helper cleanup rule cleans, worked out again from the catalog (<paramref name="mayRestoreTo"/>).

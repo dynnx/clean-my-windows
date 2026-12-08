@@ -30,5 +30,7 @@
     <!-- Who may change what (Spruce.Core + Spruce.Ipc only), and the helper's junk scan store (Spruce.Ipc only). -->
     <Compile Include="..\Spruce.Helper\HelperPolicy.cs" Link="Linked\HelperPolicy.cs" />
     <Compile Include="..\Spruce.Helper\JunkScanStore.cs" Link="Linked\JunkScanStore.cs" />
+    <!-- Expired-hold purge (polish plan 0.3): Spruce.Core + System.IO only. -->
+    <Compile Include="..\Spruce.Helper\HoldPurge.cs" Link="Linked\HoldPurge.cs" />
   </ItemGroup>
 </Project>

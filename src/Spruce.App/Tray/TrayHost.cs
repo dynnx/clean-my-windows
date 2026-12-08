@@ -6,13 +6,15 @@ using Microsoft.UI.Xaml.Controls;
 using Spruce.App.Infrastructure;
 using Spruce.App.Shell;
 using Spruce.Presentation.ViewModels;
+using Windows.UI.ViewManagement;
 
 namespace Spruce.App.Tray;
 
 /// <summary>
 /// The notification-area icon (DESIGN.md §2.8, mockup 49 / 61): left click opens the live flyout, right click a short
-/// menu (Open Spruce, Smart Care, Quit). The icon wears a Santa hat in the holiday season and follows the taskbar's
-/// light or dark theme. At start-up it also tells the user when a scheduled Smart Care was missed
+/// menu (Open Spruce, Smart Care, Quit). The icon is the Clean My Windows glyph (Assets\tray*.ico, made by
+/// tools/render-art.sh --brand); it wears a Santa hat in the holiday season and follows the taskbar's light or dark
+/// theme live (<see cref="UISettings.ColorValuesChanged"/>). At start-up it also tells the user when a scheduled Smart Care was missed
 /// (<see cref="CheckScheduleSoon"/>; the real Windows scheduled task is a later item).
 /// </summary>
 public sealed partial class TrayHost : IDisposable
@@ -23,6 +25,9 @@ public sealed partial class TrayHost : IDisposable
     private TaskbarIcon? _icon;
     private TrayFlyout? _flyout;
     private System.Drawing.Icon? _current;
+    private string? _currentName;
+    private readonly UISettings _ui = new();
+    private readonly Microsoft.UI.Dispatching.DispatcherQueue? _queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
 
     public TrayHost(ShellViewModel shell, MainWindow window)
     {
@@ -50,6 +55,8 @@ public sealed partial class TrayHost : IDisposable
             DoubleClickCommand = new RelayCommand(_window.ShowFromTray),
         };
         _binder.On(_shell, nameof(ShellViewModel.ShowSantaHat), UpdateIcon);
+        // A taskbar switch between light and dark raises ColorValuesChanged (off the UI thread): swap the glyph.
+        _ui.ColorValuesChanged += OnColorValuesChanged;
         _icon.ForceCreate(false);
     }
 
@@ -60,15 +67,25 @@ public sealed partial class TrayHost : IDisposable
         return item;
     }
 
+    private void OnColorValuesChanged(UISettings sender, object args)
+    {
+        if (_queue is null || _queue.HasThreadAccess) UpdateIcon();
+        else _queue.TryEnqueue(UpdateIcon);
+    }
+
     private void UpdateIcon()
     {
         if (_icon is null) return;
         var name = (TaskbarIsLight() ? "tray-dark" : "tray") + (_shell.ShowSantaHat ? "-holiday" : "") + ".ico";
+        if (name == _currentName && _current is not null) return;
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", name);
         if (!File.Exists(path)) path = Path.Combine(AppContext.BaseDirectory, "Assets", "Spruce.ico");
         if (!File.Exists(path)) return;
         var old = _current;
-        _current = new System.Drawing.Icon(path);
+        _currentName = name;
+        // The small-icon size for the tray's DPI (16 px at 100 %, 20 at 125 %, 24 at 150 %…) from the multi-size file.
+        var px = Math.Max(16, GetSystemMetrics(SM_CXSMICON));
+        _current = new System.Drawing.Icon(path, px, px);
         if (_icon.IsCreated) _icon.UpdateIcon(_current);
         else _icon.Icon = _current;
         old?.Dispose();
@@ -133,11 +150,17 @@ public sealed partial class TrayHost : IDisposable
 
     public void Dispose()
     {
+        _ui.ColorValuesChanged -= OnColorValuesChanged;
         _binder.Dispose();
         _flyout?.CloseForReal();
         _icon?.Dispose();
         _current?.Dispose();
     }
+
+    private const int SM_CXSMICON = 49;
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int index);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -11,6 +11,29 @@ public sealed class FakeRegistry : IRegistry
     {
         public string Path = path;
         public readonly Dictionary<string, RegValue> Values = new(StringComparer.OrdinalIgnoreCase);
+        public string? Security;
+    }
+
+    /// <summary>Keys (hive\path) whose security can't be put back, to simulate Windows refusing the owner.</summary>
+    public HashSet<string> DenySecurity { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The security a newly created key gets (Windows: its inherited entries). Null by default.</summary>
+    public string? DefaultSecurity { get; set; }
+
+    public string? GetKeySecurity(RegHive hive, string path)
+    {
+        lock (_gate) return _keys.TryGetValue(K(hive, path), out var k) ? k.Security : null;
+    }
+
+    public void SetKeySecurity(RegHive hive, string path, string sddl)
+    {
+        lock (_gate)
+        {
+            if (DenySecurity.Contains(K(hive, path))) throw new UnauthorizedAccessException($"Access denied: {K(hive, path)}");
+            if (!_keys.TryGetValue(K(hive, path), out var k)) throw new InvalidOperationException($"No key {K(hive, path)}");
+            k.Security = sddl;
+            WriteCount++;
+        }
     }
 
     private readonly Lock _gate = new();
@@ -35,7 +58,7 @@ public sealed class FakeRegistry : IRegistry
         {
             var p = string.Join('\\', parts.Take(i));
             var k = K(hive, p);
-            if (!_keys.TryGetValue(k, out last)) _keys[k] = last = new Key(p);
+            if (!_keys.TryGetValue(k, out last)) _keys[k] = last = new Key(p) { Security = DefaultSecurity };
         }
         return last ?? throw new ArgumentException("Empty key path");
     }
@@ -118,7 +141,9 @@ public sealed class FakeRegistry : IRegistry
             var sb = new StringBuilder();
             foreach (var (name, key) in _keys.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
             {
-                sb.Append('[').Append(name).Append("]\n");
+                sb.Append('[').Append(name).Append(']');
+                if (key.Security is not null) sb.Append(" sd=").Append(key.Security);
+                sb.Append('\n');
                 foreach (var (vn, v) in key.Values.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
                 {
                     var d = RegValueData.From(v);

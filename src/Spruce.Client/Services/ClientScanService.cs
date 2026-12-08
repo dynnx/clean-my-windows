@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Spruce.Client.Helper;
+using Spruce.Client.Platform;
 using Spruce.Core.Abstractions;
 using Spruce.Core.Catalog;
 using Spruce.Core.Clutter;
@@ -429,16 +430,26 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
     private Task<M.RunSummary> RunClutterAsync(IReadOnlyList<string> ids, IReadOnlyDictionary<string, string> cardOfItem, IProgress<M.RunProgress> progress, CancellationToken ct) =>
         Task.Run(() =>
         {
+            var files = ids.Where(i => i.StartsWith(ListedPaths.Prefix, StringComparison.Ordinal)).ToList();
+            // The whole run has to fit in the Recycle Bin, not each card alone: check it all before anything moves.
+            if (RecycleBatch.Refusal(rt.Recycle, ClientClutterService.Sized(rt.ClutterListed, files)) is { } full)
+                throw new InvalidOperationException(full);
             long bytes = 0;
             var moved = 0;
-            foreach (var g in ids.Where(i => i.StartsWith(ListedPaths.Prefix, StringComparison.Ordinal)).GroupBy(i => cardOfItem.GetValueOrDefault(i, ClientClutterService.CardLarge)))
+            string? firstError = null;
+            foreach (var g in files.GroupBy(i => cardOfItem.GetValueOrDefault(i, ClientClutterService.CardLarge)))
             {
-                var list = g.ToList();
-                try { bytes += ClientClutterService.Recycle(rt, rt.ClutterListed, list, ct); moved += list.Count; }
-                catch (InvalidOperationException) { }
+                try
+                {
+                    var r = ClientClutterService.Recycle(rt, rt.ClutterListed, g.ToList(), ct);
+                    bytes += r.Bytes;
+                    moved += r.Moved; // only what really reached the Recycle Bin
+                }
+                catch (InvalidOperationException e) { firstError ??= e.Message; }
                 progress.Report(new M.RunProgress(g.Key, 1));
             }
-            if (moved == 0 && ids.Count > 0) throw new InvalidOperationException("Those files couldn't be moved to the Recycle Bin. They may be open in another app.");
+            if (moved == 0 && ids.Count > 0)
+                throw new InvalidOperationException(firstError ?? "Those files couldn't be moved to the Recycle Bin. They may be open in another app.");
             return new M.RunSummary($"{Format.Plural(moved, "file")} ({Format.Bytes(bytes)}) moved to the Recycle Bin. Restore them from there if you change your mind.",
                 [new(Format.Bytes(bytes), "moved"), new(Format.Num(moved), "files")], bytes);
         }, ct);

@@ -52,7 +52,7 @@ public sealed class InMemorySettingsStore(AppSettings? initial = null) : ISettin
     public void Save(AppSettings settings) { Current = settings; SaveCount++; }
 }
 
-/// <summary>JSON file store, e.g. %LocalAppData%\Spruce\settings.json. Corrupt or missing file = defaults.</summary>
+/// <summary>JSON file store, e.g. %LocalAppData%\Clean My Windows\settings.json. Corrupt or missing file = defaults.</summary>
 public sealed class JsonFileSettingsStore(string path) : ISettingsStore
 {
     private static readonly JsonSerializerOptions Options = new()

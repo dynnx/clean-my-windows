@@ -68,7 +68,7 @@ public sealed class HoldingTests(ITestOutputHelper output)
     [WindowsFact]
     public void A_hold_folder_someone_else_could_have_written_is_ignored()
     {
-        // Review 3 (privilege #3): an installer that pre-made %ProgramData%\Spruce\holding with ProgramData's inherited
+        // Review 3 (privilege #3): an installer that pre-made %ProgramData%\Clean My Windows\holding with ProgramData's inherited
         // permissions would let a user plant <run>\C\Windows\System32\x.dll plus a manifest naming themselves. A run
         // folder or manifest owned or writable by anyone but SYSTEM, Administrators or TrustedInstaller is never read.
         using var t = new TempDir();

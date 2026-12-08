@@ -9,6 +9,49 @@ public interface IRecycleMover
 {
     /// <summary>True when the item is now in the Recycle Bin (or was already gone).</summary>
     bool TryRecycle(string path);
+
+    /// <summary>The Recycle Bin of the drive holding <paramref name="path"/>: what it holds now and how much it may hold.
+    /// Null when it can't be read, or the drive has no Recycle Bin that keeps files (<see cref="TryRecycle"/> refuses
+    /// those items one by one anyway).</summary>
+    RecycleBinState? BinState(string path);
+}
+
+/// <param name="Volume">The drive, "C:\".</param>
+/// <param name="UsedBytes">What the bin holds now.</param>
+/// <param name="MaxBytes">The bin's limit for the drive. Past it Windows silently deletes the oldest items for good.</param>
+public sealed record RecycleBinState(string Volume, long UsedBytes, long MaxBytes);
+
+/// <summary>The check before a batch goes to the Recycle Bin: per drive, what the bin holds plus the batch must stay
+/// within the bin's limit, or Windows would make room by permanently deleting the user's older Recycle Bin items.</summary>
+public static class RecycleBatch
+{
+    /// <summary>Why the batch must not start, as a plain message, or null when it fits. Items on drives whose bin can't
+    /// be read are left to the per-item check.</summary>
+    public static string? Refusal(IRecycleMover mover, IEnumerable<(string Path, long Bytes)> items)
+    {
+        foreach (var volume in items.GroupBy(i => VolumeOf(i.Path) ?? "", StringComparer.OrdinalIgnoreCase))
+        {
+            if (volume.Key.Length == 0) continue;
+            var state = mover.BinState(volume.First().Path);
+            if (state is null) continue;
+            var batch = volume.Sum(i => Math.Max(0, i.Bytes));
+            var room = Math.Max(0, state.MaxBytes - state.UsedBytes);
+            if (batch <= room) continue;
+            var drive = volume.Key.TrimEnd('\\');
+            return $"Those items come to {Spruce.Presentation.Infrastructure.Format.Bytes(batch)}, but the Recycle Bin on {drive} has room for "
+                + $"only {Spruce.Presentation.Infrastructure.Format.Bytes(room)} more. Windows would make room by deleting older items in the Recycle Bin "
+                + "for good. Empty the Recycle Bin first, or choose fewer items.";
+        }
+        return null;
+    }
+
+    /// <summary>"C:\" for any path on C: (pure string work, so it behaves the same in tests on any OS).</summary>
+    internal static string? VolumeOf(string path)
+    {
+        var n = Spruce.Core.IO.WinPath.Normalize(path);
+        while (n is not null && !Spruce.Core.IO.WinPath.IsRoot(n)) n = Spruce.Core.IO.WinPath.Parent(n);
+        return n;
+    }
 }
 
 /// <summary>SHFileOperationW with FOF_ALLOWUNDO. FOF_WANTNUKEWARNING makes Windows ask before it would delete
@@ -39,15 +82,24 @@ public sealed partial class ShellRecycleMover : IRecycleMover
     /// against recycling (a drive that can't be read is not "fixed").</summary>
     public static BinFacts Facts(string path)
     {
+        if (Volume(path) is not { } v) return new BinFacts(false, false, null, 0, 0);
+        return new BinFacts(true, v.Off, v.MaxBytes, v.DriveBytes, ItemBytes(path));
+    }
+
+    private sealed record VolumeFacts(string Root, bool Off, long? MaxBytes, long DriveBytes);
+
+    /// <summary>The local fixed drive holding <paramref name="path"/> and its Recycle Bin settings, or null.</summary>
+    private static VolumeFacts? Volume(string path)
+    {
         var root = Path.GetPathRoot(path);
-        if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\", StringComparison.Ordinal)) return new BinFacts(false, false, null, 0, 0);
+        if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\", StringComparison.Ordinal)) return null;
         DriveInfo drive;
         try
         {
             drive = new DriveInfo(root);
-            if (drive.DriveType != DriveType.Fixed || !drive.IsReady) return new BinFacts(false, false, null, 0, 0);
+            if (drive.DriveType != DriveType.Fixed || !drive.IsReady) return null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return new BinFacts(false, false, null, 0, 0); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
 
         var off = PolicyOn(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", "NoRecycleFiles");
         long? maxBytes = null;
@@ -59,7 +111,30 @@ public sealed partial class ShellRecycleMover : IRecycleMover
             if (key?.GetValue("NukeOnDelete") is int nuke && nuke != 0) off = true;
             if (key?.GetValue("MaxCapacity") is int mb && mb > 0) maxBytes = mb * 1024L * 1024L;
         }
-        return new BinFacts(true, off, maxBytes, drive.TotalSize, ItemBytes(path));
+        return new VolumeFacts(root, off, maxBytes, drive.TotalSize);
+    }
+
+    /// <summary>SHQUERYRBINFO. On 64-bit Windows the struct has natural alignment (cbSize, 4 bytes padding, two
+    /// 64-bit counts).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SHQUERYRBINFO
+    {
+        public uint cbSize;
+        public long i64Size;
+        public long i64NumItems;
+    }
+
+    [LibraryImport("shell32.dll", EntryPoint = "SHQueryRecycleBinW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SHQueryRecycleBin(string rootPath, ref SHQUERYRBINFO info);
+
+    public RecycleBinState? BinState(string path)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) return null;
+        if (Volume(path) is not { } v || v.Off) return null;
+        var info = new SHQUERYRBINFO { cbSize = (uint)Marshal.SizeOf<SHQUERYRBINFO>() };
+        if (SHQueryRecycleBin(v.Root, ref info) != 0) return null;
+        // Windows' default limit when none is set is about 5% of the drive (as in Refusal).
+        return new RecycleBinState(v.Root, Math.Max(0, info.i64Size), v.MaxBytes ?? v.DriveBytes / 20);
     }
 
     private static bool PolicyOn(string key, string name)

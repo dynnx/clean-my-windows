@@ -22,6 +22,14 @@ public interface IRegistry
     void DeleteKey(RegHive hive, string path);                              // recursive, no-op if missing
     IReadOnlyList<string> GetValueNames(RegHive hive, string path);         // "" = the (Default) value; empty if the key is missing
     IReadOnlyList<string> GetSubKeyNames(RegHive hive, string path);        // direct children only; empty if the key is missing
+    /// <summary>The key's owner, group and access list as SDDL (Windows: <c>O:..G:..D:..</c>, no audit list). Null when the
+    /// key is missing, its security can't be read, or this registry has none. Captured with a key before Spruce deletes
+    /// it, so undo brings back its owner and permissions, not only its values (polish plan 0.10).</summary>
+    string? GetKeySecurity(RegHive hive, string path) => null;
+    /// <summary>Puts back the owner, group and access list from <see cref="GetKeySecurity"/>. Throws when it can't (the key
+    /// is missing, or Windows refuses the owner).</summary>
+    void SetKeySecurity(RegHive hive, string path, string sddl) =>
+        throw new NotSupportedException("This registry can't restore a key's permissions.");
 }
 
 public enum ServiceStartup { Automatic, AutomaticDelayed, Manual, Disabled }

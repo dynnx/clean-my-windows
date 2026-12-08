@@ -1162,7 +1162,7 @@ S.flow = (root, o) => {
         ${frac != null ? `<div class="card-bar"><div class="card-bt"><i class="card-bf" style="transform:scaleX(${clamp(Number(frac) || 0, 0, 1)})"></i></div>${c.detail ? `<div class="card-d">${c.detail}</div>` : ''}</div>` : (c.detail ? `<div class="card-bar"><div class="card-d">${c.detail}</div></div>` : '')}
         <span class="card-ok">${S.icon('check')}</span></div>`);
       if (c.review || o.onReview) {
-        const r = S.h(`<button type="button" class="card-r">Review details${S.icon('chevR')}</button>`);
+        const r = S.h(`<button type="button" class="card-r" aria-label="Review details: ${S.esc(c.label || '')}">Review<span class="card-rx"> details</span>${S.icon('chevR')}</button>`);
         r.addEventListener('click', () => { S.sfx.tock(); if (c.review) c.review(); else o.onReview(c.key); });
         card.appendChild(r);
       }

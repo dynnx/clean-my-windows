@@ -348,7 +348,7 @@ public class FilesTests
         Assert.NotNull(ClientSpaceLensService.Refusal(fs, @"C:\Users"));
         Assert.NotNull(ClientSpaceLensService.Refusal(fs, @"C:\Users\bob"));
         Assert.NotNull(ClientSpaceLensService.Refusal(fs, @"C:\Users\bob\AppData\Local"));
-        Assert.NotNull(ClientSpaceLensService.Refusal(fs, @"C:\Users\bob\AppData\Local\Spruce\Holding"));
+        Assert.NotNull(ClientSpaceLensService.Refusal(fs, @"C:\Users\bob\AppData\Local\Clean My Windows\Holding"));
         Assert.NotNull(ClientSpaceLensService.Refusal(fs, @"C:\Users\bob\Videos\*other"));
         Assert.Null(ClientSpaceLensService.Refusal(fs, @"C:\Users\bob\Videos\big.mkv"));
         Assert.Null(ClientSpaceLensService.Refusal(fs, @"C:\Users\bob\AppData\Local\SomeApp\cache.bin"));

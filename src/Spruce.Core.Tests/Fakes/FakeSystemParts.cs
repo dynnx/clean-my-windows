@@ -201,11 +201,17 @@ public sealed class FakeRecycleBin : IRecycleBin
     public long SizeBytes { get; set; }
     public long ItemCount { get; set; }
     public bool EmptySucceeds { get; set; } = true;
+    /// <summary>The bin's index entries; null = can't be listed (the default, like an IRecycleBin without the method).</summary>
+    public List<RecycleBinEntry>? Entries { get; set; }
+    public int EmptyCalls { get; private set; }
     public (long SizeBytes, long ItemCount) Query() => (SizeBytes, ItemCount);
+    public IReadOnlyList<RecycleBinEntry>? ListEntries() => Entries?.ToList();
     public bool Empty()
     {
+        EmptyCalls++;
         if (!EmptySucceeds) return false;
         SizeBytes = 0; ItemCount = 0;
+        Entries?.Clear();
         return true;
     }
 }

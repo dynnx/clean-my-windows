@@ -280,11 +280,19 @@ public sealed class TweakEngineTests : IDisposable
 
         Assert.Equal(ServiceStartup.Manual, _sys.Services.GetStartup("dmwappushservice"));
         Assert.True(_sys.Tasks.IsEnabled(@"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser"));
+        // Commands Spruce never ran are "set outside Clean My Windows": their undo scripts don't run (polish plan 0.9).
+        Assert.Equal(ChangeStatus.SetOutside, r.Changes.Single(c => c.TweakId == "hib").Status);
+        Assert.Equal(ChangeStatus.SetOutside, r.Changes.Single(c => c.TweakId == "oneway").Status);
+        Assert.DoesNotContain(_sys.Processes.CommandLines(), c => c.EndsWith("powercfg.exe /hibernate on", StringComparison.Ordinal));
+        Assert.DoesNotContain(_sys.Processes.CommandLines(), c => c.Contains("compact", StringComparison.Ordinal));
+
+        // Commands Spruce ran: the reversible one is reversed, the one-way one points at the restore point.
+        await _engine.ApplyAsync([new(reversible, true), new(oneWay, true)]);
+        var r2 = await _engine.ApplyAsync([new(reversible, false), new(oneWay, false)]);
         Assert.Contains(_sys.Processes.CommandLines(), c => c.EndsWith("powercfg.exe /hibernate on", StringComparison.Ordinal));
-        var oneWayResult = r.Changes.Single(c => c.TweakId == "oneway");
+        var oneWayResult = r2.Changes.Single(c => c.TweakId == "oneway");
         Assert.Equal(ChangeStatus.Failed, oneWayResult.Status);
         Assert.Contains("restore point", oneWayResult.Failures[0].Error);
-        Assert.DoesNotContain(_sys.Processes.CommandLines(), c => c.Contains("compact", StringComparison.Ordinal));
 
         // App removed by Spruce then turned off: reinstalled from the Store.
         await _engine.ApplyAsync([new(Debloat(), true)]);
@@ -348,7 +356,8 @@ public sealed class TweakEngineTests : IDisposable
         var before = _sys.Snapshot();
         var runId = _journal.BeginRun("crashed");
         var prior = new RegistryValueState(RegHive.HKCU, @"Software\Test", "X", null, @"Software\Test");
-        _journal.AppendStep(runId, "t", "T", 0, true, prior, "Set X");
+        _journal.AppendStep(runId, "t", "T", 0, true, prior, "Set X",
+            onState: new RegistryValueState(RegHive.HKCU, @"Software\Test", "X", RegValueData.From(new RegValue(RegValueKind.DWord, 1u)), null));
         _sys.Registry.SetValue(RegHive.HKCU, @"Software\Test", "X", new RegValue(RegValueKind.DWord, 1u));
         var reloaded = new UndoJournal(_dir, _sys.Clock);
         Assert.Null(reloaded.GetRun(runId)!.Entries[0].Ok);

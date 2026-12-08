@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using System.Security;
+using System.Security.AccessControl;
 using Microsoft.Win32;
 using Spruce.Core.Abstractions;
 
@@ -135,6 +136,49 @@ public sealed class WinRegistry : IRegistry
         {
             using var key = OpenOrNull(root, sub, writable: false);
             return key?.GetSubKeyNames() ?? [];
+        }
+    }
+
+    private const AccessControlSections KeySections = AccessControlSections.Owner | AccessControlSections.Group | AccessControlSections.Access;
+
+    /// <summary>Owner, group and access list as SDDL (no audit list: reading it needs SeSecurityPrivilege, and Spruce
+    /// never changes it). Null when the key is missing or its security can't be read.</summary>
+    public string? GetKeySecurity(RegHive hive, string path)
+    {
+        var (root, sub) = Resolve(hive, path);
+        using (root)
+        {
+            try
+            {
+                using var key = sub.Length == 0 ? null : root.OpenSubKey(sub, RegistryKeyPermissionCheck.ReadSubTree, RegistryRights.ReadPermissions);
+                return key?.GetAccessControl(KeySections).GetSecurityDescriptorSddlForm(KeySections);
+            }
+            catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>Puts back a key's owner, group and access list. The owner may be another account (TrustedInstaller,
+    /// Administrators): SeRestorePrivilege, which the LocalSystem helper holds, is turned on for the call and back off
+    /// after. Refused for the critical keys Spruce never writes (CriticalTargets).</summary>
+    public void SetKeySecurity(RegHive hive, string path, string sddl)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sddl);
+        RefuseCriticalValue(hive, path);
+        var security = new RegistrySecurity();
+        security.SetSecurityDescriptorSddlForm(sddl, KeySections);
+        var (root, sub) = Resolve(hive, path);
+        using (root)
+        {
+            if (sub.Length == 0) throw new ArgumentException("Refusing to change a hive root's permissions.", nameof(path));
+            using var restore = new TokenPrivilege("SeRestorePrivilege");
+            using var take = new TokenPrivilege("SeTakeOwnershipPrivilege");
+            using var key = root.OpenSubKey(sub, RegistryKeyPermissionCheck.ReadWriteSubTree,
+                    RegistryRights.ReadPermissions | RegistryRights.ChangePermissions | RegistryRights.TakeOwnership)
+                ?? throw new InvalidOperationException($@"{hive}\{path} doesn't exist.");
+            key.SetAccessControl(security);
         }
     }
 

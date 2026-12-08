@@ -37,13 +37,16 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
     private readonly ModuleContext _context;
     private bool _isHoliday;
 
-    public ShellViewModel(SpruceServices services, bool isDemo = false)
+    /// <param name="helperNotice">Why the app shows example data (the app builds it from the helper check). Default: none
+    /// for real services, <see cref="HelperIssue.DemoRequested"/> when <paramref name="isDemo"/>.</param>
+    public ShellViewModel(SpruceServices services, bool isDemo = false, HelperNoticeViewModel? helperNotice = null)
     {
         _services = services;
         IsDemo = isDemo;
+        HelperNotice = helperNotice ?? new HelperNoticeViewModel(isDemo ? HelperIssue.DemoRequested : HelperIssue.None, null, services.Sound);
         Preferences = new PreferencesViewModel(services.Settings);
         Preferences.PropertyChanged += OnPreferenceChanged;
-        _context = new ModuleContext(services, Preferences, this, () => IsHoliday);
+        _context = new ModuleContext(services, Preferences, this, () => IsHoliday, HelperNotice);
         _isHoliday = ComputeHoliday();
 
         Modules = new ObservableCollection<ModuleItemViewModel>(ModuleCatalog.All.Select(d => new ModuleItemViewModel(d, _isHoliday)));
@@ -56,6 +59,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
     }
 
     public bool IsDemo { get; }
+    /// <summary>The "Showing example data" strip, its repair and the blocked Clean / Run buttons (POLISH_PLAN 0.13).</summary>
+    public HelperNoticeViewModel HelperNotice { get; }
     public PreferencesViewModel Preferences { get; }
     public SettingsViewModel Settings { get; }
     public OnboardingViewModel Onboarding { get; }
@@ -157,6 +162,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
     /// <summary>The app's own Reduce motion switch.</summary>
     public bool ReduceMotion { get => Preferences.ReduceMotion; set => Preferences.ReduceMotion = value; }
     public bool ExpertMode { get => Preferences.ExpertMode; set => Preferences.ExpertMode = value; }
+    /// <summary>Closing the window keeps the app in the tray (true) or quits it (false).</summary>
+    public bool CloseToTray { get => Preferences.CloseToTray; set => Preferences.CloseToTray = value; }
 
     /// <summary>Windows "Animation effects" off. The WinUI app sets this from UISettings.AnimationsEnabled.</summary>
     [ObservableProperty]
@@ -252,6 +259,9 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
                 break;
             case nameof(PreferencesViewModel.ExpertMode):
                 OnPropertyChanged(nameof(ExpertMode));
+                break;
+            case nameof(PreferencesViewModel.CloseToTray):
+                OnPropertyChanged(nameof(CloseToTray));
                 break;
             case nameof(PreferencesViewModel.OnboardingSeen):
                 OnPropertyChanged(nameof(ShowOnboarding));

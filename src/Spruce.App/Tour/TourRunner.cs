@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Spruce.App.Controls;
+using Spruce.App.Infrastructure;
 using Spruce.App.Shell;
 using Spruce.App.Tray;
 using Spruce.Presentation.Infrastructure;
@@ -14,8 +15,8 @@ namespace Spruce.App.Tour;
 /// <summary>
 /// The screenshot tour (<c>Spruce.exe --tour &lt;outDir&gt; [--holiday on|off]</c>, docs/APP.md). Runs on demo data
 /// with in-memory settings (App.SettingsStoreFor), drives the real view-models through every module in sidebar order
-/// and saves <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c> for each state in <see cref="TourPlan"/>, then each
-/// Settings section, each onboarding page and the tray flyout. Waits are on view-model state (with timeouts); short
+/// and saves <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c> for each state in <see cref="TourPlan"/>, then the
+/// shell shots (Recommendations), each Settings section, each onboarding page and the tray flyout. Waits are on view-model state (with timeouts); short
 /// fixed pauses only let slide-ins and art loads finish before a capture. Exits with 0 when every required shot was
 /// saved, 1 when a step failed (details in %LocalAppData%\Spruce\logs\app.log and &lt;outDir&gt;\tour.txt), 3 when
 /// the whole tour overran.
@@ -55,6 +56,8 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
             foreach (var m in ModuleCatalog.All)
                 await StepAsync(TourPlan.Slug(m.Id), () => ModuleAsync(m.Id));
             shell.SelectModuleCommand.Execute(ModuleId.Smart);
+            foreach (var (area, state) in TourPlan.ShellShots)
+                await StepAsync(area, () => ShellShotAsync(area, state));
             await StepAsync("settings", SettingsAsync);
             await StepAsync("onboarding", OnboardingAsync);
             await TrayAsync();
@@ -248,6 +251,14 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
                         await WaitFor("the review pane", () => tweaks.IsReviewOpen, Short, tweaks);
                         await Settle(800);
                         break;
+                    case "done":
+                        // Apply the staged recommended changes (demo data only): the review closes, the flow runs.
+                        _ = tweaks.StartApplyCommand.ExecuteAsync(null);
+                        await WaitFor("the apply to start", () => tweaks.IsApplyConfirmOpen || flow.State is FlowState.Running or FlowState.Done, Short, tweaks, flow);
+                        if (tweaks.IsApplyConfirmOpen) _ = tweaks.ConfirmApplyCommand.ExecuteAsync(null);
+                        await WaitFor("the apply to finish", () => flow.State == FlowState.Done, Long, flow);
+                        await Settle(900); // the check draws itself
+                        break;
                 }
                 await ShotAsync(slug, state);
             }
@@ -257,6 +268,63 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
             if (tweaks.IsReviewOpen) tweaks.CloseReviewCommand.Execute(null);
             await ResetFlowAsync(flow);
         }
+    }
+
+    /// <summary>
+    /// The shell's own screens (<see cref="TourPlan.ShellShots"/>), on the Smart Care page.
+    /// "recommendations": the sidebar's Recommendations row is pressed and its list flyout is captured over the window.
+    /// <para>Hook for the "helper missing" strip: add <c>("helper", "missing")</c> to <c>TourPlan.ShellShots</c> and a
+    /// <c>case "helper":</c> here that puts the shell into that state, captures with <see cref="ShotAsync"/> and
+    /// restores it in a finally block.</para>
+    /// </summary>
+    private async Task ShellShotAsync(string area, string state)
+    {
+        var smart = shell.GetModule(ModuleId.Smart);
+        await WaitFor("the Smart Care page", () => window.CurrentPage?.ViewModel == smart && window.CurrentPage.IsLoaded, Short);
+        await Settle(500);
+        switch (area)
+        {
+            case "recommendations":
+                await RecommendationsAsync(area, state);
+                break;
+            default:
+                throw new InvalidOperationException($"no tour step for shell shot {area}-{state}");
+        }
+    }
+
+    private async Task RecommendationsAsync(string area, string state)
+    {
+        var root = window.CaptureRoot;
+        var name = Loc.T("Recommendations");
+        var row = Find<Microsoft.UI.Xaml.Controls.Button>(root, b => Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b) == name)
+            ?? throw new InvalidOperationException("the sidebar's Recommendations row was not found");
+        new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(row).Invoke();
+        IReadOnlyList<Microsoft.UI.Xaml.Controls.Primitives.Popup> Open() => Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot);
+        try
+        {
+            await WaitFor("the Recommendations list", () => Open().Any(p => p.Child is FrameworkElement { ActualWidth: > 0 }), Short);
+            await Settle(600);
+            var popups = Open().Select(p => p.Child).OfType<FrameworkElement>().ToList();
+            await ShotAsync(area, state, popups: popups);
+        }
+        finally
+        {
+            foreach (var p in Open()) p.IsOpen = false;
+            await Settle(300);
+        }
+    }
+
+    /// <summary>Depth-first search of the visual tree under <paramref name="from"/>.</summary>
+    private static T? Find<T>(DependencyObject from, Func<T, bool> match) where T : DependencyObject
+    {
+        int n = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(from);
+        for (int i = 0; i < n; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(from, i);
+            if (child is T t && match(t)) return t;
+            if (Find(child, match) is { } hit) return hit;
+        }
+        return null;
     }
 
     private async Task SettingsAsync()
@@ -329,10 +397,10 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
 
     // ---------------- capture ----------------
 
-    private async Task ShotAsync(string area, string state, FrameworkElement? root = null, (FrameworkElement, ISnapshotPaint)[]? layers = null, Color? background = null, double renderScale = 1)
+    private async Task ShotAsync(string area, string state, FrameworkElement? root = null, (FrameworkElement, ISnapshotPaint)[]? layers = null, Color? background = null, double renderScale = 1, IReadOnlyList<FrameworkElement>? popups = null)
     {
         var name = TourPlan.FileName(++_number, area, state);
-        await TourCapture.SaveAsync(root ?? window.CaptureRoot, layers ?? window.SnapshotLayers, background, Path.Combine(_dir, name), renderScale);
+        await TourCapture.SaveAsync(root ?? window.CaptureRoot, layers ?? window.SnapshotLayers, background, Path.Combine(_dir, name), renderScale, popups);
         _saved.Add(name);
         Log("saved " + name);
     }

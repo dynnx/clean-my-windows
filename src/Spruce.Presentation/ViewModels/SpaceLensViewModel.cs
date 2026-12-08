@@ -124,7 +124,7 @@ public sealed partial class SpaceLensViewModel : ModuleViewModelBase
             foreach (var d in await Context.Services.SpaceLens.GetDrivesAsync(CancellationToken.None)) Drives.Add(d);
             SelectedDrive ??= Drives.FirstOrDefault();
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
     }
 
     private bool CanScan() => State != LensState.Scanning && SelectedDrive is not null;
@@ -156,7 +156,7 @@ public sealed partial class SpaceLensViewModel : ModuleViewModelBase
         catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
         catch (Exception e)
         {
-            Message = e.Message;
+            Message = UserMessages.Error(e);
             State = LensState.Idle;
             Sound.Play(SoundEvent.Error);
         }
@@ -218,10 +218,10 @@ public sealed partial class SpaceLensViewModel : ModuleViewModelBase
                 for (var p = n.Parent; p is not null; p = p.Parent) p.SizeBytes -= n.SizeBytes;
                 n.Parent?.RemoveChild(n);
             }
-            Message = $"Moved {Format.Bytes(bytes)} to the Recycle Bin.";
+            Message = UserMessages.Success($"Moved {Format.Bytes(bytes)} to the Recycle Bin.");
             Sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = e.Message; Sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); Sound.Play(SoundEvent.Error); }
         OnSelectionChanged();
     }
 

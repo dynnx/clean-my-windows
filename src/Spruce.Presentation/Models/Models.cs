@@ -37,7 +37,8 @@ public sealed record ReviewItem(
     DateTimeOffset? Date = null,
     Risk Risk = Risk.Safe,
     bool Selected = true,
-    string? IconKey = null);
+    string? IconKey = null,
+    string? NotRemovableReason = null);
 
 /// <summary>A review category. <paramref name="CardKey"/> ties it to the result card it belongs to.</summary>
 public sealed record ReviewCategory(
@@ -104,7 +105,8 @@ public sealed record InstalledApp(
     AppSource Source,
     string? IconKey = null);
 
-public sealed record AppLeftover(string Id, string Kind, string Path, long SizeBytes, bool Selected = true);
+/// <summary><paramref name="NotRemovableReason"/>: set when the delete guard refuses the path (shown greyed with the reason).</summary>
+public sealed record AppLeftover(string Id, string Kind, string Path, long SizeBytes, bool Selected = true, string? NotRemovableReason = null);
 
 public sealed record AppUpdate(string Id, string Name, string FromVersion, string ToVersion, long DownloadBytes, string Publisher);
 
@@ -126,9 +128,11 @@ public enum ClutterTab { LargeOld, Duplicates, SimilarPhotos, Downloads }
 
 public sealed record DriveSummary(string Root, string Label, long TotalBytes, long FreeBytes);
 
-public sealed record SpaceNode(string Name, string Path, long SizeBytes, bool IsFolder, IReadOnlyList<SpaceNode> Children)
+/// <summary><paramref name="NotRemovableReason"/>: set when the delete guard refuses the path (it can't be sent to the
+/// Recycle Bin; the UI shows it greyed with the reason).</summary>
+public sealed record SpaceNode(string Name, string Path, long SizeBytes, bool IsFolder, IReadOnlyList<SpaceNode> Children, string? NotRemovableReason = null)
 {
-    public static SpaceNode File(string name, string path, long size) => new(name, path, size, false, []);
+    public static SpaceNode File(string name, string path, long size, string? notRemovableReason = null) => new(name, path, size, false, [], notRemovableReason);
 }
 
 // ---------- Protection ----------
@@ -197,7 +201,14 @@ public sealed record AppSettings(
     int ScheduleHour = 19,
     bool ScheduleNotifyOnly = true,
     bool ScheduleOnBattery = false,
-    DateTimeOffset? ScheduleLastChecked = null);
+    DateTimeOffset? ScheduleLastChecked = null,
+    bool CloseToTray = true,
+    bool TrayNoticeSeen = false,
+    WindowPlacement? Window = null);
+
+/// <summary>The main window's last restored rectangle in physical pixels (virtual-screen coordinates) and whether it
+/// was maximised. The app clamps it to the current work area when it opens.</summary>
+public sealed record WindowPlacement(int X, int Y, int Width, int Height, bool Maximized);
 
 /// <summary>Settings › Scheduled care: how often Smart Care runs in the background.</summary>
 public enum ScheduleFrequency

@@ -1,5 +1,6 @@
 using Spruce.Client.Catalog;
 using Spruce.Client.Helper;
+using Spruce.Client.Platform;
 using Spruce.Core.Abstractions;
 using Spruce.Core.Cleanup;
 using Spruce.Core.IO;
@@ -40,13 +41,15 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         var found = await Task.Run(() => rt.System.InstalledApps.FindLeftovers(app), ct).ConfigureAwait(false);
         var map = new Dictionary<string, Leftover>(StringComparer.Ordinal);
         var list = new List<M.AppLeftover>();
+        var guard = rt.DeleteGuard();
         for (var i = 0; i < found.Count; i++)
         {
             var id = $"lo:{i}";
             map[id] = found[i];
+            var refused = OnDisk(found[i]) ? LeftoverRefusal(found[i].Path, guard) : null;
             // Folders are offered unticked: a guess about a folder that may hold someone's data should be a choice.
             list.Add(new M.AppLeftover(id, Kind(found[i].Kind), found[i].Path, found[i].SizeBytes,
-                CanRemoveAsUser(found[i]) && found[i].Kind != LeftoverKind.Folder));
+                refused is null && CanRemoveAsUser(found[i]) && found[i].Kind != LeftoverKind.Folder, refused));
         }
         rt.Apps.RememberLeftovers(appId, map);
         return list;
@@ -71,14 +74,16 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         return !string.IsNullOrEmpty(profile) && l.Path.StartsWith(profile.TrimEnd('\\') + @"\", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Last check before a leftover goes to the Recycle Bin: never a protected folder, a profile or AppData
-    /// root, or anything else PathGuard refuses, whatever the inventory reported.</summary>
-    private string? LeftoverRefusal(string path)
+    /// <summary>Last check before a leftover goes to the Recycle Bin: never anything the user delete guard refuses (drives,
+    /// Windows, Program Files, profiles, AppData and Known Folder roots and what holds them), nor a protected folder, a
+    /// profile or AppData root, or anything else PathGuard refuses, whatever the inventory reported.</summary>
+    private string? LeftoverRefusal(string path, UserDeleteGuard userGuard)
     {
-        if (!WinPath.TryNormalize(path, out var n)) return "Not a plain absolute path";
+        if (!WinPath.TryNormalize(path, out var n)) return "It isn't a plain path.";
+        if (userGuard.Refusal(n) is { } refused) return refused;
         var guard = new PathGuard(rt.System.Core.Files);
         if (guard.ProtectedReason(n) is { } why) return why;
-        if (!guard.CanRemoveDirectory(n)) return "Too broad";
+        if (!guard.CanRemoveDirectory(n)) return "It is too broad a folder to remove.";
         return null;
     }
 
@@ -93,26 +98,34 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         // Leftovers the user ticked before (orphaned entries), then whatever turned up now the app is gone.
         var known = rt.Apps.Leftovers(appId);
         var picked = leftoverIds.Select(id => known.GetValueOrDefault(id)).OfType<Leftover>().ToList();
-        var (removed, failed) = RemoveLeftovers(picked);
+        var (removed, failed, note) = RemoveLeftovers(picked);
         var after = await Task.Run(() => rt.System.InstalledApps.FindLeftovers(app), ct).ConfigureAwait(false);
         progress?.Report(1);
 
-        string? message = null;
+        var message = note; // the leftovers wouldn't fit in the Recycle Bin, so they stayed
         var remaining = after.Where(a => !picked.Any(p => string.Equals(p.Path, a.Path, StringComparison.OrdinalIgnoreCase))).ToList();
         if (remaining.Count > 0)
-            message = $"{app.Name} left {Format.Plural(remaining.Count, "item")} behind ({Format.Bytes(remaining.Sum(r => r.SizeBytes))}). Select it again to review them.";
+            message = (message is null ? "" : message + " ") +
+                $"{app.Name} left {Format.Plural(remaining.Count, "item")} behind ({Format.Bytes(remaining.Sum(r => r.SizeBytes))}). Select it again to review them.";
         var e = rt.Record(M.ModuleId.Applications, $"Uninstalled {app.Name}",
             removed > 0 ? $"{Format.Plural(removed, "leftover")} moved to the Recycle Bin" : app.Publisher ?? "");
         return new M.OperationResult(1, failed, false, e.Id, message);
     }
 
-    private (int Removed, int Failed) RemoveLeftovers(IReadOnlyList<Leftover> list)
+    /// <summary>Leftovers that go to the Recycle Bin (and so through the delete guard).</summary>
+    private static bool OnDisk(Leftover l) => l.Kind is LeftoverKind.Folder or LeftoverKind.File or LeftoverKind.Shortcut;
+
+    private (int Removed, int Failed, string? Note) RemoveLeftovers(IReadOnlyList<Leftover> list)
     {
         int ok = 0, bad = 0;
+        var userGuard = rt.DeleteGuard();
+        // Would the files and folders overflow the Recycle Bin (pushing older items out for good)? Then none of them go.
+        var files = list.Where(l => OnDisk(l) && CanRemoveAsUser(l) && LeftoverRefusal(l.Path, userGuard) is null);
+        var full = RecycleBatch.Refusal(rt.Recycle, files.Select(l => (l.Path, l.SizeBytes)));
         foreach (var l in list)
         {
             if (!CanRemoveAsUser(l)) { bad++; continue; }
-            if (l.Kind is LeftoverKind.Folder or LeftoverKind.File && LeftoverRefusal(l.Path) is not null) { bad++; continue; }
+            if (OnDisk(l) && (full is not null || LeftoverRefusal(l.Path, userGuard) is not null)) { bad++; continue; }
             try
             {
                 if (l.Kind == LeftoverKind.RegistryKey)
@@ -125,7 +138,7 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
             }
             catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException) { bad++; }
         }
-        return (ok, bad);
+        return (ok, bad, full);
     }
 
     // ---- updates (winget) ----

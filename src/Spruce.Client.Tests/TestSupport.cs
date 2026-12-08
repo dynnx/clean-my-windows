@@ -93,12 +93,16 @@ internal sealed class FakeRecycleMover : IRecycleMover
 {
     public List<string> Moved { get; } = [];
     public HashSet<string> Fail { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Recycle Bin per drive ("C:\"): what it holds and its limit. Drives not here report no state.</summary>
+    public Dictionary<string, RecycleBinState> Bins { get; } = new(StringComparer.OrdinalIgnoreCase);
     public bool TryRecycle(string path)
     {
         if (Fail.Contains(path)) return false;
         Moved.Add(path);
         return true;
     }
+    public RecycleBinState? BinState(string path) =>
+        RecycleBatch.VolumeOf(path) is { } v && Bins.TryGetValue(v, out var s) ? s : null;
 }
 
 /// <summary>Passes through to the fake file system but holds files under a Windows-style root, because the real

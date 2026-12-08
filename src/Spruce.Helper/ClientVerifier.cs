@@ -16,10 +16,14 @@ namespace Spruce.Helper;
 ///  3. the process handle is opened before the path is read and the pipe's client id is read again afterwards,
 ///     so a recycled process id cannot pass for the real client;
 ///  4. Release builds: the image must carry a valid Authenticode signature (WinVerifyTrust, revocation checked from the
-///     cache) from the same publisher as the helper: the same signer identity (<see cref="SignerIdentity"/>: the
-///     certificate's subject, its root and its key usages), not the same certificate. Short-lived signing certificates
-///     (Azure Trusted Signing renews them daily) would otherwise lock every client out whenever the UI and the helper
-///     were signed on different days.
+///     cache) from the same publisher as the helper: the same signer identity (<see cref="SignerIdentity"/>), read from
+///     the helper's own image. Two kinds of signer are understood:
+///     a. a certificate that chains to a root: the certificate's subject, its root and its key usages, not the same
+///        certificate. Short-lived signing certificates (Azure Trusted Signing renews them daily) would otherwise lock
+///        every client out whenever the UI and the helper were signed on different days;
+///     b. a self-signed certificate (the free release path, docs/HELPER.md §4.1): no chain, so Windows reports
+///        "untrusted root". That one verdict is accepted only when the helper is itself signed by a self-signed
+///        certificate, and then the client's signing key must be the helper's own (SHA-256 of the public key).
 /// Debug builds only: step 4 is skipped when HKLM\SOFTWARE\Policies\Spruce\Helper AllowUnsignedClients = 1
 /// (writable by administrators only). Release builds ignore that value.
 /// </summary>
@@ -91,7 +95,7 @@ internal sealed class ClientVerifier
         if (_requireSignature)
         {
             if (_helperSigner is null) return Deny("Helper is unsigned; signed clients cannot be matched.", identity);
-            if (!AuthenticodeValid(image)) return Deny($"Client {image} has no valid Authenticode signature (or its certificate was revoked).", identity);
+            if (!AuthenticodeValid(image, allowUntrustedRoot: IsSelfSigned(_helperSigner))) return Deny($"Client {image} has no valid Authenticode signature (or its certificate was revoked).", identity);
             var signer = SignerIdentity(image);
             if (signer is null || !SameSigner(signer, _helperSigner))
                 return Deny($"Client {image} is signed by a different publisher.", identity);
@@ -191,12 +195,22 @@ internal sealed class ClientVerifier
 
     private const int CRYPT_E_NO_REVOCATION_CHECK = unchecked((int)0x80092012);
     private const int CRYPT_E_REVOCATION_OFFLINE = unchecked((int)0x80092013);
+    private const int CERT_E_UNTRUSTEDROOT = unchecked((int)0x800B0109);
+
+    /// <summary>Start of a <see cref="SignerIdentity"/> for a self-signed certificate (pinned by its public key).</summary>
+    internal const string SelfSignedPrefix = "self|";
+
+    internal static bool IsSelfSigned(string signerIdentity) => signerIdentity.StartsWith(SelfSignedPrefix, StringComparison.Ordinal);
 
     /// <summary>WinVerifyTrust with the generic Authenticode policy. No UI. Revocation is checked for the whole chain, but
     /// only from what Windows already has cached (no network fetch while a client waits on the pipe): a certificate known
     /// to be revoked is refused; when no revocation answer is cached the signature still counts (soft fail), so a PC
-    /// offline doesn't lock every client out. The file is held open without write/delete sharing while it is checked.</summary>
-    private static unsafe bool AuthenticodeValid(string path)
+    /// offline doesn't lock every client out. The file is held open without write/delete sharing while it is checked.
+    /// <paramref name="allowUntrustedRoot"/>: also accept CERT_E_UNTRUSTEDROOT, the verdict for a self-signed publisher.
+    /// WinVerifyTrust reaches that verdict only in its last (policy) step, after the file's hash and the signer's signature
+    /// have been verified; a changed file or a broken signature fails earlier with its own error (TRUST_E_BAD_DIGEST,
+    /// TRUST_E_NOSIGNATURE...), which is never accepted. Who the signer is gets pinned by the caller (public key).</summary>
+    internal static unsafe bool AuthenticodeValid(string path, bool allowUntrustedRoot)
     {
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var pathPtr = Marshal.StringToHGlobalUni(path);
@@ -223,7 +237,8 @@ internal sealed class ClientVerifier
             data.dwStateAction = NativeMethods.WTD_STATEACTION_CLOSE;
             NativeMethods.WinVerifyTrust(-1, ref action, ref data);
             GC.KeepAlive(file);
-            return hr is 0 or CRYPT_E_NO_REVOCATION_CHECK or CRYPT_E_REVOCATION_OFFLINE;
+            return hr is 0 or CRYPT_E_NO_REVOCATION_CHECK or CRYPT_E_REVOCATION_OFFLINE
+                || (allowUntrustedRoot && hr == CERT_E_UNTRUSTEDROOT);
         }
         finally
         {
@@ -232,10 +247,13 @@ internal sealed class ClientVerifier
     }
 
     /// <summary>
-    /// Who signed the file, as a value that stays the same when the publisher's certificate is renewed: the certificate's
-    /// full subject name, the SHA-256 thumbprint of the root it chains to, and its enhanced key usages (Azure Trusted
-    /// Signing puts a per-identity OID there). Null when the file is unsigned or the chain can't be read. The signature
-    /// itself is validated by <see cref="AuthenticodeValid"/>; this only says whose it is.
+    /// Who signed the file. For a certificate that chains to a root: a value that stays the same when the publisher's
+    /// certificate is renewed: the certificate's full subject name, the SHA-256 thumbprint of the root it chains to, and
+    /// its enhanced key usages (Azure Trusted Signing puts a per-identity OID there). For a self-signed certificate
+    /// (subject and issuer equal, nothing above it): <c>self|spki:&lt;SHA-256 of the public key&gt;|eku:...</c>, so only
+    /// a file signed with the very same private key matches; a self-signed certificate anyone can make with the same name
+    /// doesn't. Null when the file is unsigned or the chain can't be read. The signature itself is validated by
+    /// <see cref="AuthenticodeValid"/>; this only says whose it is.
     /// </summary>
     internal static string? SignerIdentity(string path)
     {
@@ -249,12 +267,21 @@ internal sealed class ClientVerifier
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck; // revocation is WinVerifyTrust's job
             chain.ChainPolicy.VerificationFlags = X509VerificationFlags.IgnoreNotTimeValid; // a timestamped signature outlives its cert
             chain.Build(cert);
-            if (chain.ChainElements.Count < 2) return null; // self-signed or no chain: no publisher to speak of
-            var root = chain.ChainElements[^1].Certificate;
-            if (!root.SubjectName.RawData.AsSpan().SequenceEqual(root.IssuerName.RawData)) return null; // didn't reach a root
             var ekus = cert.Extensions.OfType<X509EnhancedKeyUsageExtension>()
                 .SelectMany(e => e.EnhancedKeyUsages.Cast<Oid>().Select(o => o.Value ?? ""))
-                .Order(StringComparer.Ordinal);
+                .Order(StringComparer.Ordinal).ToList();
+            if (chain.ChainElements.Count == 1)
+            {
+                // Self-signed: the certificate is its own root. Its own signature must check out; then the key is the pin.
+                var self = chain.ChainElements[0];
+                if (!cert.SubjectName.RawData.AsSpan().SequenceEqual(cert.IssuerName.RawData)) return null; // issuer not found
+                if (self.ChainElementStatus.Any(s => (s.Status & (X509ChainStatusFlags.NotSignatureValid | X509ChainStatusFlags.PartialChain)) != 0)) return null;
+                var spki = Convert.ToHexString(SHA256.HashData(cert.PublicKey.ExportSubjectPublicKeyInfo()));
+                return $"{SelfSignedPrefix}spki:{spki}|eku:{string.Join(',', ekus)}";
+            }
+            if (chain.ChainElements.Count < 2) return null; // no chain: no publisher to speak of
+            var root = chain.ChainElements[^1].Certificate;
+            if (!root.SubjectName.RawData.AsSpan().SequenceEqual(root.IssuerName.RawData)) return null; // didn't reach a root
             return $"{cert.SubjectName.Name}|root:{root.GetCertHashString(HashAlgorithmName.SHA256)}|eku:{string.Join(',', ekus)}";
         }
         catch (CryptographicException)

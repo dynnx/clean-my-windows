@@ -11,7 +11,7 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <RootNamespace>Spruce.App</RootNamespace>
-    <AssemblyName>Spruce</AssemblyName>
+    <AssemblyName>CleanMyWindows</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Spruce.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
@@ -55,9 +55,7 @@
   <ItemGroup>
     <Content Include="..\..\assets\art\**\*.svg;..\..\assets\art\**\*.png" LinkBase="assets\art" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\assets\sounds\*.wav;..\..\assets\sounds\sounds.json" LinkBase="assets\sounds" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- The icon build scripts stay out of the output (the MSIX tooling would include all of Assets\ by default). -->
-    <Content Remove="Assets\make-icons.*" />
-    <None Remove="Assets\make-icons.*" />
+    <!-- App and tray icons: the Clean My Windows mark, made by tools/render-art.sh with the brand option. -->
     <Content Remove="Assets\*.ico" />
     <Content Include="Assets\*.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\catalog\**\*.json" LinkBase="catalog" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

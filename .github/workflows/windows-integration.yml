@@ -2,7 +2,10 @@
 # deletes against real junctions and hard links, the helper's put-back under a junction race, the registry, read-only
 # service/task queries, the tweak engine on the real HKCU, and the helper's named pipe in process.
 # GitHub's windows-latest runner is an elevated administrator, which the symlink, HKLM-policy and pipe-owner tests need.
-# Debug on purpose: the pipe round trip uses the helper's Debug-only unsigned-client bypass.
+# Job "integration" is Debug on purpose: the pipe round trip uses the helper's Debug-only unsigned-client bypass.
+# Job "integration-release" is the shipping configuration: Release builds (no bypass at all), the self-signed signer
+# pin (docs/HELPER.md §4.1) checked against throwaway test certificates, and a test-signed helper registered as the real
+# CleanMyWindowsHelper service under Program Files, so the install-folder and same-signer checks decide who gets in.
 name: windows-integration
 
 on:
@@ -25,9 +28,9 @@ jobs:
       DOTNET_NOLOGO: 1
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: 10.0.x
 
@@ -39,15 +42,117 @@ jobs:
           "account: $($id.Name)  elevated admin: $admin"
           "temp: $env:TEMP  runner temp: $env:RUNNER_TEMP"
           Get-PSDrive -PSProvider FileSystem | Select-Object Name, Root, Used, Free | Format-Table -AutoSize
-          Get-Service SpruceHelper -ErrorAction SilentlyContinue
+          Get-Service CleanMyWindowsHelper -ErrorAction SilentlyContinue
 
       - name: Integration tests
         run: dotnet test src/Spruce.Windows.IntegrationTests -c Debug --logger "console;verbosity=normal" --logger "trx;LogFileName=windows-integration.trx" --results-directory TestResults
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
           name: Spruce-integration-results
+          path: TestResults
+          if-no-files-found: warn
+          retention-days: 14
+
+  integration-release:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 10.0.x
+
+      # Throwaway certificates made here (tools/release/make-signing-fixtures.ps1): no secrets, never trusted.
+      # cert-a plays the release certificate; cert-b has the same name and another key.
+      - name: Test-signing fixtures
+        shell: pwsh
+        run: |
+          dotnet publish src/Spruce.SmokeClient -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tools/release/make-signing-fixtures.ps1 -Exe smoke/Spruce.SmokeClient.exe -OutDir "$env:RUNNER_TEMP/fixtures"
+          "SPRUCE_SIGNING_FIXTURES=$env:RUNNER_TEMP\fixtures" >> $env:GITHUB_ENV
+          "FIXTURE_PFX_PASSWORD=$env:FIXTURE_PFX_PASSWORD" >> $env:GITHUB_ENV
+
+      # Release: the dev-bypass pipe tests skip; the signature tests (unsigned helper refuses all, Microsoft-signed
+      # client matches a Microsoft-signed "helper", the self-signed pin against the fixtures) run.
+      - name: Integration tests (Release)
+        run: dotnet test src/Spruce.Windows.IntegrationTests -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=windows-integration-release.trx" --results-directory TestResults
+
+      - name: Install a test-signed Release helper as the CleanMyWindowsHelper service
+        shell: pwsh
+        run: |
+          ./tools/release/stage.ps1 -Arch x64 -Version 0.0.1-ci -OutDir stage/x64
+          ./tools/release/sign-files.ps1 -Pfx "$env:RUNNER_TEMP/fixtures/cert-a.pfx" -PasswordVariable FIXTURE_PFX_PASSWORD -NoTimestamp -Path stage/x64
+          $dir = Join-Path $env:ProgramFiles 'Clean My Windows CI'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item stage/x64/* $dir -Recurse -Force
+          # The exact commands of docs/HELPER.md §6 (the installer runs the same ones).
+          sc.exe create CleanMyWindowsHelper binPath= "`"$dir\CleanMyWindows.Helper.exe`"" start= delayed-auto obj= LocalSystem DisplayName= "Clean My Windows Helper"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          sc.exe failure CleanMyWindowsHelper reset= 86400 actions= restart/5000/restart/60000//
+          sc.exe sidtype CleanMyWindowsHelper unrestricted
+          sc.exe start CleanMyWindowsHelper
+          "HELPER_DIR=$dir" >> $env:GITHUB_ENV
+
+      - name: Pipe handshake and refusals against the installed service
+        shell: pwsh
+        run: |
+          ./tools/release/smoke-helper.ps1 -InstallDir $env:HELPER_DIR -SignedClient "$env:RUNNER_TEMP/fixtures/signed-a1.exe" `
+            -UnsignedClient "$env:RUNNER_TEMP/fixtures/unsigned.exe" -OtherSignedClient "$env:RUNNER_TEMP/fixtures/signed-b.exe"
+
+      # The service pointed at a copy in a folder Users can modify: it must stop at start with the install-folder error.
+      - name: A Release helper in a user-writable folder refuses to run
+        shell: pwsh
+        run: |
+          sc.exe stop CleanMyWindowsHelper | Out-Null
+          (Get-Service CleanMyWindowsHelper).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
+          $weak = 'C:\SpruceWritable'
+          New-Item -ItemType Directory -Force $weak | Out-Null
+          Copy-Item "$env:HELPER_DIR\*" $weak -Recurse -Force
+          icacls $weak /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
+          $since = Get-Date
+          sc.exe config CleanMyWindowsHelper binPath= "`"$weak\CleanMyWindows.Helper.exe`"" | Out-Null
+          sc.exe start CleanMyWindowsHelper | Out-Null
+          $deadline = (Get-Date).AddSeconds(60)
+          do { Start-Sleep -Seconds 2 } while ((Get-Service CleanMyWindowsHelper).Status -ne 'Stopped' -and (Get-Date) -lt $deadline)
+          $state = (Get-Service CleanMyWindowsHelper).Status
+          $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $since } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -in 'CleanMyWindows.Helper', '.NET Runtime', 'Application Error' } | ForEach-Object { $_.Message }
+          $events | Select-Object -First 5
+          sc.exe config CleanMyWindowsHelper binPath= "`"$env:HELPER_DIR\CleanMyWindows.Helper.exe`"" | Out-Null
+          if ($state -ne 'Stopped') { Write-Error "the helper kept running from a user-writable folder ($state)"; exit 1 }
+          if (-not ($events -match 'writable by ordinary users')) { Write-Error 'stopped, but not with the install-folder refusal'; exit 1 }
+          'Refused as expected.'
+
+      - name: Undo-all command against the stopped service
+        shell: pwsh
+        run: |
+          & "$env:HELPER_DIR\CleanMyWindows.Helper.exe" --undo-all --holds=purge
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$env:HELPER_DIR\CleanMyWindows.Helper.exe" --holds=everything
+          if ($LASTEXITCODE -ne 2) { Write-Error 'bad arguments must exit 2'; exit 1 }
+          'ok'
+
+      - name: Remove the service
+        if: always()
+        shell: pwsh
+        run: |
+          sc.exe stop CleanMyWindowsHelper 2>$null | Out-Null
+          Start-Sleep -Seconds 3
+          sc.exe delete CleanMyWindowsHelper 2>$null | Out-Null
+          Remove-Item "$env:RUNNER_TEMP/fixtures" -Recurse -Force -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: always()
+        with:
+          name: Spruce-integration-release-results
           path: TestResults
           if-no-files-found: warn
           retention-days: 14

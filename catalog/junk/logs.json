@@ -12,6 +12,7 @@
     ],
     "minAgeHours": 24,
     "needsAdmin": true,
+    "hold": true,
     "source": {
       "repo": "spruce"
     }
@@ -26,6 +27,7 @@
       "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportQueue",
       "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportArchive"
     ],
+    "hold": true,
     "source": {
       "repo": "spruce"
     }
@@ -41,6 +43,7 @@
     ],
     "pattern": "*.dmp",
     "needsAdmin": true,
+    "hold": true,
     "source": {
       "repo": "spruce"
     }
@@ -49,7 +52,7 @@
     "id": "junk.memory-dump",
     "name": "Full crash dump",
     "group": "Logs & crash reports",
-    "description": "The full memory dump from the last blue screen. Can be several GB.",
+    "description": "The full memory dump from the last blue screen. Can be several GB. Deleted at once, not kept for 7 days: Windows writes a new one if it crashes again.",
     "risk": "safe",
     "paths": [
       "%SystemRoot%"
@@ -57,6 +60,7 @@
     "pattern": "MEMORY.DMP",
     "recursive": false,
     "needsAdmin": true,
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -71,6 +75,7 @@
       "%LOCALAPPDATA%\\CrashDumps"
     ],
     "pattern": "*.dmp",
+    "hold": true,
     "source": {
       "repo": "spruce"
     }
@@ -86,6 +91,7 @@
     ],
     "minAgeHours": 168,
     "needsAdmin": true,
+    "hold": true,
     "source": {
       "repo": "spruce"
     }
@@ -101,6 +107,7 @@
     ],
     "minAgeHours": 168,
     "needsAdmin": true,
+    "hold": true,
     "source": {
       "repo": "spruce"
     }

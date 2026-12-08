@@ -86,5 +86,9 @@ public sealed record JunkRule
     public bool DefaultSelected { get; init; } = true;
     /// <summary>Skipped while Windows waits for a restart (an update staged in SoftwareDistribution may still be needed).</summary>
     public bool WaitsForRestart { get; init; }
+    /// <summary>Whether cleaned files go to the 7-day hold (true) or are deleted at once (false). Every catalog rule sets
+    /// it (a catalog test checks); only <c>files</c> rules can be held. Null (a rule built in code without it) is
+    /// treated as held for a files rule: the safer choice. See <see cref="Cleanup.JunkHolding"/>.</summary>
+    public bool? Hold { get; init; }
     public SourceRef? Source { get; init; }
 }

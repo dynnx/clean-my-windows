@@ -198,7 +198,7 @@ S.css(`
 .protection-tc.working .protection-prog{opacity:1}
 .protection-tc.working .protection-prog i{transform:none}
 .protection-meta{margin-top:auto;display:flex;gap:4px;min-width:0}
-.protection-flow .card-s{-webkit-line-clamp:1}
+.protection-flow .card-s{-webkit-line-clamp:2}
 .protection-meta span{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 10px 0 8px;border-radius:999px;font-size:11.5px;white-space:nowrap;font-weight:600;color:var(--t1);background:rgba(255,255,255,.12)}
 .protection-meta svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .protection-meta span.amb{color:#FFE2A0;background:rgba(255,196,60,.16);box-shadow:inset 0 0 0 1px rgba(255,210,110,.24);padding:0 9px}

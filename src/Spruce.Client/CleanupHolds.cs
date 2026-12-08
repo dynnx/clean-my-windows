@@ -6,8 +6,8 @@ namespace Spruce.Client;
 
 /// <summary>
 /// The 7-day "Undo cleanup" across both sides. One cleanup can hold files in two places: the user's own junk in
-/// %LocalAppData%\Spruce\Holding (<see cref="HoldingStore"/>), and system junk the helper cleaned in
-/// %ProgramData%\Spruce\holding (listHoldings / restoreHolding, the caller's own holds or, for an administrator, all).
+/// %LocalAppData%\Clean My Windows\Holding (<see cref="HoldingStore"/>), and system junk the helper cleaned in
+/// %ProgramData%\Clean My Windows\holding (listHoldings / restoreHolding, the caller's own holds or, for an administrator, all).
 /// A held cleanup's id is a <see cref="HeldRef"/>, the same string the history entry carries, so "Undo cleanup" and the
 /// history's Undo put back the same files.
 /// </summary>

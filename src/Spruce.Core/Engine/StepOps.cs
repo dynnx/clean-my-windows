@@ -9,9 +9,17 @@ internal enum StepClass { On, Off, Ignore, Unknown }
 /// <summary>A step's program was cut off part-way (time limit): it may have changed some, all or nothing.</summary>
 public sealed class CommandInterruptedException(string message) : Exception(message);
 
+/// <summary>Turning a command toggle off was refused: Clean My Windows has no record of running it successfully.</summary>
+public sealed class SetOutsideException(string message) : InvalidOperationException(message);
+
 /// <summary>Per-step-type capture, classification, apply and restore. All system access goes through SystemAccess.</summary>
 internal static class StepOps
 {
+    public const string SetOutsideMessage = "Set outside Clean My Windows: it has no record of making this change, so it didn't run the script that reverses it. "
+        + "Windows, you or another program set it; change it there, or use a restore point.";
+    public const string UnfinishedCommandMessage = "Clean My Windows started this change but it didn't finish (it was stopped, or failed part-way), "
+        + "so it can't tell what to reverse and didn't run the script that turns it off. Use the restore point made before that run.";
+
     // ── capture ──
 
     public static StepState Capture(TweakStep step, SystemAccess sys) => step switch
@@ -67,7 +75,7 @@ internal static class StepOps
                         throw new NotSupportedException($@"{hive}\{full} holds a registry value of a type Spruce can't record exactly ({(name.Length == 0 ? "(Default)" : name)}), so the key was left as it is.");
                     values.Add(new RegNamedValue(name, RegValueData.From(v)));
                 }
-            result.Add(new RegKeySnapshot(rel, values));
+            result.Add(new RegKeySnapshot(rel, values, reg.GetKeySecurity(hive, full)));
             foreach (var child in reg.GetSubKeyNames(hive, full).Order(StringComparer.OrdinalIgnoreCase))
                 queue.Enqueue(rel.Length == 0 ? child : rel + "\\" + child);
         }
@@ -76,12 +84,38 @@ internal static class StepOps
 
     private static void RestoreTree(IRegistry reg, RegHive hive, string path, IReadOnlyList<RegKeySnapshot> tree)
     {
+        string Full(RegKeySnapshot node) => node.SubPath.Length == 0 ? path : path.TrimEnd('\\') + "\\" + node.SubPath;
         foreach (var node in tree)
         {
-            var full = node.SubPath.Length == 0 ? path : path.TrimEnd('\\') + "\\" + node.SubPath;
+            var full = Full(node);
             if (!reg.KeyExists(hive, full)) reg.CreateKey(hive, full);
             foreach (var v in node.Values) reg.SetValue(hive, full, v.Name, v.Value.ToRegValue());
         }
+    }
+
+    /// <summary>Owner and permissions of a restored tree. Called last, after every key and value (the (Default) value
+    /// included) is back, deepest key first: a key's own restored access list may no longer let Spruce create its
+    /// children or write its values (polish plan 0.10).</summary>
+    private static void RestoreTreeSecurity(IRegistry reg, RegHive hive, string path, IReadOnlyList<RegKeySnapshot> tree)
+    {
+        string Full(RegKeySnapshot node) => node.SubPath.Length == 0 ? path : path.TrimEnd('\\') + "\\" + node.SubPath;
+        List<string>? failed = null;
+        foreach (var node in tree.Reverse())
+        {
+            if (node.Security is not { } sddl) continue;
+            // A re-created key that already has exactly the recorded descriptor (typically one whose entries are all
+            // inherited) is left alone: writing it again would only add Windows' auto-inherit flag and needs privileges.
+            if (string.Equals(reg.GetKeySecurity(hive, Full(node)), sddl, StringComparison.Ordinal)) continue;
+            try { reg.SetKeySecurity(hive, Full(node), sddl); }
+            catch (Exception e) when (e is UnauthorizedAccessException or InvalidOperationException or NotSupportedException
+                                          or System.Security.SecurityException or IOException or ArgumentException)
+            {
+                (failed ??= []).Add($@"{hive}\{Full(node)}");
+            }
+        }
+        if (failed is not null)
+            throw new InvalidOperationException($"{string.Join(", ", failed.Take(3))}{(failed.Count > 3 ? $" and {failed.Count - 3} more" : "")}: "
+                + "the key and its values are back, but Windows didn't let Clean My Windows put back its owner and permissions.");
     }
 
     private static AppxState CaptureAppx(IAppxPackages appx, string package)
@@ -188,10 +222,14 @@ internal static class StepOps
     /// </summary>
     /// <param name="spruceChangedIt">The journal shows Spruce (any tweak) once really changed this target. Without that,
     /// a policy value is taken for the organisation's own and left alone.</param>
-    public static async Task ApplyOffAsync(TweakStep step, StepState? journalPrior, SystemAccess sys, CancellationToken ct, bool spruceChangedIt = false)
+    /// <param name="commandRanOk">For a command step: the journal shows Clean My Windows ran it successfully (and it wasn't
+    /// undone or turned off since). Without that its undo script is never run (polish plan 0.9).</param>
+    public static async Task ApplyOffAsync(TweakStep step, StepState? journalPrior, SystemAccess sys, CancellationToken ct, bool spruceChangedIt = false,
+        bool commandRanOk = false)
     {
         if (step is CommandStep c)
         {
+            if (!commandRanOk) throw new SetOutsideException(SetOutsideMessage);
             if (c.UndoArgs is null)
                 throw new InvalidOperationException("This change can't be turned off on its own. Use the restore point made before it ran.");
             await RunCommandAsync(sys, c.File, c.UndoArgs, c.TimeoutSeconds, ct).ConfigureAwait(false);
@@ -356,6 +394,60 @@ internal static class StepOps
         }
     }
 
+    /// <summary>The state turning <paramref name="step"/> ON is about to write, said in advance for the journal
+    /// (<see cref="StepRecord.OnState"/>). Null when it can't be (commands, a service or task that isn't there).</summary>
+    public static StepState? OnStateOf(TweakStep step, StepState prior)
+    {
+        try
+        {
+            return (step, prior) switch
+            {
+                (RegistryStep r, _) => new RegistryValueState(r.Hive, r.Path, r.Name, RegValueData.From(RegValues.FromJson(r.ValueKind, r.Value)), null),
+                (RegistryKeyStep k, _) => new RegistryKeyState(k.Hive, k.Path, k.Present, null, null),
+                (ServiceStep sv, ServiceState { Startup: not null }) => new ServiceState(sv.Name, sv.Startup, false),
+                (ScheduledTaskStep t, TaskState { Enabled: not null }) => new TaskState(t.Path, t.Enabled),
+                (AppxStep a, _) => new AppxState(a.Package, false, null),
+                _ => null,
+            };
+        }
+        catch (Exception e) when (e is NotSupportedException or InvalidOperationException or FormatException or ArgumentException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Whether the target <paramref name="state"/> describes holds exactly that state now, in what undo could
+    /// restore: a registry value's data, a key's existence (and its whole tree when one was captured), a service's
+    /// startup type, a task's enabled flag, a Store app's presence. Null = can't tell (commands, odd value types).</summary>
+    public static bool? Holds(StepState state, SystemAccess sys)
+    {
+        try
+        {
+            switch (state)
+            {
+                case RegistryValueState v:
+                    var now = CaptureValue(sys.Registry, v.Hive, v.Path, v.Name).Value;
+                    return v.Value is null ? now is null : v.Value.SameAs(now);
+                case RegistryKeyState k:
+                    var exists = sys.Registry.KeyExists(k.Hive, k.Path);
+                    if (exists != k.Exists) return false;
+                    return !k.Exists || k.Tree is not { } tree || SameTree(tree, CaptureTree(sys.Registry, k.Hive, k.Path));
+                case ServiceState svc:
+                    return sys.Services.GetStartup(svc.Name) == svc.Startup;
+                case TaskState t:
+                    return sys.Tasks.IsEnabled(t.Path) == t.Enabled;
+                case AppxState a:
+                    return sys.Appx.ListInstalled().Any(p => string.Equals(p.Name, a.Package, StringComparison.OrdinalIgnoreCase)) == a.Present;
+                default:
+                    return null;
+            }
+        }
+        catch (Exception e) when (e is NotSupportedException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     // ── restore (undo) ──
 
     /// <summary>Puts the system back to a recorded prior state. ok = the step's recorded outcome (null = unknown).
@@ -388,6 +480,7 @@ internal static class StepOps
                     if (k.Tree is not null) RestoreTree(sys.Registry, k.Hive, k.Path, k.Tree);
                     if (k.DefaultValue is not null) sys.Registry.SetValue(k.Hive, k.Path, "", k.DefaultValue.ToRegValue());
                     else sys.Registry.DeleteValue(k.Hive, k.Path, "");
+                    if (k.Tree is not null) RestoreTreeSecurity(sys.Registry, k.Hive, k.Path, k.Tree);
                 }
                 else if (gentle)
                 {

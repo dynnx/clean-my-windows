@@ -31,9 +31,12 @@ public sealed record ApplyProgress(ApplyPhase Phase, int Index, int Total, strin
 
 public enum RunOutcome { Completed, CompletedWithErrors, Refused, RestorePointFailed, Cancelled }
 public enum RestorePointUse { NotNeeded, Created, Reused, Failed }
-public enum ChangeStatus { Applied, PartiallyApplied, Failed, NotApplicable, Skipped }
+/// <summary>SetOutside: turning a command toggle off was refused because Clean My Windows never ran it successfully
+/// (Windows, the user or another program set it), so its undo script wasn't run (polish plan 0.9).</summary>
+public enum ChangeStatus { Applied, PartiallyApplied, Failed, NotApplicable, Skipped, SetOutside }
 
-public sealed record StepFailure(int StepIndex, string Description, string Error);
+/// <summary>SetOutside: this step is a command Clean My Windows didn't run (see <see cref="ChangeStatus.SetOutside"/>).</summary>
+public sealed record StepFailure(int StepIndex, string Description, string Error, bool SetOutside = false);
 
 public sealed record ChangeResult(string TweakId, string TweakName, bool TurnOn, ChangeStatus Status, IReadOnlyList<StepFailure> Failures, RestartNeed Restart);
 
@@ -185,40 +188,51 @@ public sealed class TweakEngine
         var runId = _journal.BeginRun(options.Title, options.OwnerSid);
         var results = new List<ChangeResult>();
         var cancelled = false;
-        for (var i = 0; i < changes.Count; i++)
+        try
         {
-            var change = changes[i];
-            if (ct.IsCancellationRequested) { cancelled = true; }
-            if (cancelled)
+            for (var i = 0; i < changes.Count; i++)
             {
-                results.Add(new ChangeResult(change.Tweak.Id, change.Tweak.Name, change.TurnOn, ChangeStatus.Skipped, [], RestartNeed.None));
-                continue;
-            }
-            progress?.Report(new ApplyProgress(ApplyPhase.Applying, i, changes.Count, change.Tweak.Id, change.Tweak.Name, i / (double)changes.Count));
-            if (!IsApplicable(change.Tweak))
-            {
-                results.Add(new ChangeResult(change.Tweak.Id, change.Tweak.Name, change.TurnOn, ChangeStatus.NotApplicable, [], RestartNeed.None));
-                continue;
-            }
-            if (refusals.TryGetValue(i, out var refusal))
-            {
-                results.Add(new ChangeResult(change.Tweak.Id, change.Tweak.Name, change.TurnOn, ChangeStatus.Failed,
-                    [new StepFailure(-1, "", refusal)], RestartNeed.None));
-                continue;
-            }
-            try
-            {
-                var (result, stopped) = await ApplyOneAsync(runId, change, options.OwnerSid, ct).ConfigureAwait(false);
-                results.Add(result);
-                if (stopped) cancelled = true;
-            }
-            catch (OperationCanceledException)
-            {
-                cancelled = true;
-                results.Add(new ChangeResult(change.Tweak.Id, change.Tweak.Name, change.TurnOn, ChangeStatus.Failed,
-                    [new StepFailure(-1, "", "Stopped")], RestartNeed.None));
+                var change = changes[i];
+                if (ct.IsCancellationRequested) { cancelled = true; }
+                if (cancelled)
+                {
+                    results.Add(new ChangeResult(change.Tweak.Id, change.Tweak.Name, change.TurnOn, ChangeStatus.Skipped, [], RestartNeed.None));
+                    continue;
+                }
+                progress?.Report(new ApplyProgress(ApplyPhase.Applying, i, changes.Count, change.Tweak.Id, change.Tweak.Name, i / (double)changes.Count));
+                if (!IsApplicable(change.Tweak))
+                {
+                    results.Add(new ChangeResult(change.Tweak.Id, change.Tweak.Name, change.TurnOn, ChangeStatus.NotApplicable, [], RestartNeed.None));
+                    continue;
+                }
+                if (refusals.TryGetValue(i, out var refusal))
+                {
+                    results.Add(new ChangeResult(change.Tweak.Id, change.Tweak.Name, change.TurnOn, ChangeStatus.Failed,
+                        [new StepFailure(-1, "", refusal)], RestartNeed.None));
+                    continue;
+                }
+                try
+                {
+                    var (result, stopped) = await ApplyOneAsync(runId, change, options.OwnerSid, ct).ConfigureAwait(false);
+                    results.Add(result);
+                    if (stopped) cancelled = true;
+                }
+                catch (OperationCanceledException)
+                {
+                    cancelled = true;
+                    results.Add(new ChangeResult(change.Tweak.Id, change.Tweak.Name, change.TurnOn, ChangeStatus.Failed,
+                        [new StepFailure(-1, "", "Stopped")], RestartNeed.None));
+                }
             }
         }
+        catch
+        {
+            // An unexpected error ended the run part-way: say so in the journal, so it is listed as interrupted.
+            try { _journal.EndRun(runId, interrupted: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
+        // The run's end (polish plan 0.8): a run without one is listed as interrupted after a crash or power loss.
+        _journal.EndRun(runId);
         progress?.Report(new ApplyProgress(ApplyPhase.Done, changes.Count, changes.Count, null, null, 1));
 
         var restarts = results.Where(r => r.Status is ChangeStatus.Applied or ChangeStatus.PartiallyApplied && r.Restart != RestartNeed.None)
@@ -307,12 +321,30 @@ public sealed class TweakEngine
             }
             if (ct.IsCancellationRequested) { stopped = true; break; }
 
-            var entryId = _journal.AppendStep(runId, t.Id, t.Name, idx, change.TurnOn, prior, description);
+            // Turning a command off runs its undo script as SYSTEM. Only when the journal shows Clean My Windows ran that
+            // step successfully (polish plan 0.9): a state Windows, the user or another program set is not ours to
+            // reverse, and a run that never finished can't say what it did. Nothing is run or journaled then.
+            var commandRanOk = false;
+            if (!change.TurnOn && step is CommandStep)
+            {
+                var on = _journal.LatestCommandOn(t.Id, idx);
+                commandRanOk = on is { TurnOn: true, Ok: true, Prior: CommandState { AlreadyDone: false } };
+                if (!commandRanOk)
+                {
+                    failures.Add(on is { Ok: null }
+                        ? new StepFailure(idx, description, StepOps.UnfinishedCommandMessage)
+                        : new StepFailure(idx, description, StepOps.SetOutsideMessage, SetOutside: true));
+                    continue;
+                }
+            }
+
+            var entryId = _journal.AppendStep(runId, t.Id, t.Name, idx, change.TurnOn, prior, description,
+                change.TurnOn ? StepOps.OnStateOf(step, prior) : null);
             try
             {
                 if (change.TurnOn) await StepOps.ApplyOnAsync(step, _sys, ct).ConfigureAwait(false);
                 else await StepOps.ApplyOffAsync(step, journalPrior, _sys, ct,
-                    spruceChangedIt: journalPrior is not null || _journal.SpruceChanged(prior, ownerSid)).ConfigureAwait(false);
+                    spruceChangedIt: journalPrior is not null || _journal.SpruceChanged(prior, ownerSid), commandRanOk: commandRanOk).ConfigureAwait(false);
                 StepState? after = null;
                 try { after = step is CommandStep ? null : StepOps.Capture(step, _sys); } catch (Exception e) when (e is not OperationCanceledException) { }
                 _journal.AppendResult(runId, entryId, true, null, after);
@@ -344,6 +376,7 @@ public sealed class TweakEngine
 
         if (stopped) failures.Add(new StepFailure(-1, "", "Stopped"));
         var status = failures.Count == 0 ? ChangeStatus.Applied
+            : succeeded == 0 && !changedSomething && failures.All(f => f.SetOutside) ? ChangeStatus.SetOutside
             : succeeded == 0 && !changedSomething ? ChangeStatus.Failed
             : ChangeStatus.PartiallyApplied;
         // A change stopped after some steps ran still needs its restart (a telemetry change cut short after the policy

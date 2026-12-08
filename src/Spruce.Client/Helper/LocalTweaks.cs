@@ -12,7 +12,7 @@ namespace Spruce.Client.Helper;
 /// <summary>
 /// Tweaks (or the Store-app part of a tweak) that run in this process, as the signed-in user: Spruce.Core's TweakEngine
 /// over the user's own SystemAccess (Spruce.Windows), journaled in the user's own journal
-/// (%LocalAppData%\Spruce\journal), so they are undone exactly like a helper run. See <see cref="TweakRouting"/>.
+/// (%LocalAppData%\Clean My Windows\journal), so they are undone exactly like a helper run. See <see cref="TweakRouting"/>.
 /// The one thing a standard account can't do itself is make a restore point: the engine asks the helper for one
 /// (createRestorePoint, which any caller may ask for) through <see cref="HelperRestorePoints"/>.
 /// </summary>

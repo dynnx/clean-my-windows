@@ -3,7 +3,7 @@
 Spruce.Client is the real implementation of every service interface in `src/Spruce.Presentation/Services`. It is a class library (`net10.0-windows10.0.19041.0`) that the WinUI app composes in place of `DemoServices`.
 
 - **Reads** run in-process, as the signed-in user, over Spruce.Core and Spruce.Windows. These are scans, lists, states and sizes.
-- **Changes to the machine** go to the elevated helper (SpruceHelper service) through `Spruce.Ipc.HelperClient` over the named pipe. These are tweaks, privacy, presets, features, built-in apps, admin junk, maintenance and Defender.
+- **Changes to the machine** go to the elevated helper (CleanMyWindowsHelper service) through `Spruce.Ipc.HelperClient` over the named pipe. These are tweaks, privacy, presets, features, built-in apps, admin junk, maintenance and Defender.
 - **Changes to the user's own files** run in-process, as the user. These are user junk, the Recycle Bin, clutter, Space Lens, startup entries in HKCU or the user's Startup folder, leftovers, winget, and Defender signature updates.
 
 ## Composition
@@ -23,7 +23,7 @@ else
 
 `AddSpruceClient` registers everything with `TryAdd`. If you register any of these first, your registration is used instead:
 
-- `ISettingsStore` (default: `JsonFileSettingsStore` at `%LocalAppData%\Spruce\settings.json`)
+- `ISettingsStore` (default: `JsonFileSettingsStore` at `%LocalAppData%\Clean My Windows\settings.json`)
 - `IClock`
 - `ISoundService` (default: silent)
 - `TimeProvider`
@@ -35,7 +35,7 @@ else
 
 ## HelperAvailability
 
-`HelperAvailability.QueryService()` reads the `SpruceHelper` Windows service. `DetectAsync()` then exchanges hello on the pipe. `Evaluate(service, hello, error)` is the pure decision:
+`HelperAvailability.QueryService()` reads the `CleanMyWindowsHelper` Windows service. `DetectAsync()` then exchanges hello on the pipe. `Evaluate(service, hello, error)` is the pure decision:
 
 | State | Meaning | Banner |
 |---|---|---|
@@ -69,7 +69,7 @@ else
 | Apps, leftovers, winget updates and installs | in-process | in-process (the app's own uninstaller, winget) |
 | Clutter, Space Lens | in-process | Recycle Bin, in-process; only paths the last scan listed |
 | Free RAM | WMI standby counters | helper `trimStandby` |
-| History | `%LocalAppData%\Spruce\history.json` plus helper `listRuns` | see Undo |
+| History | `%LocalAppData%\Clean My Windows\history.json` plus helper `listRuns` | see Undo |
 
 Why user junk isn't sent to the helper: the helper runs as SYSTEM, so `%LOCALAPPDATA%` and `%TEMP%` would expand to SYSTEM's profile.
 
@@ -105,11 +105,11 @@ Card keys:
 History entries record how they are undone (`UndoKind`):
 
 - `JournalRun`: entry id `run:<runId>`; the helper's `undoRun`. Runs that are in the journal but have no local line are merged into the list.
-- `HeldCleanup`: files go back from `%LocalAppData%\Spruce\Holding\<id>`. The full original path is kept in the held path (`C\Users\…`). A file whose place is taken stays held. Holds expire after 7 days (held back by `PurgeClock` when the clock jumps forward). The hold is in the user's own folder, so nothing in it is trusted: the manifest may only rename a file within the folder its held path mirrors, and `ClientRuntime.HoldRestoreRefusal` puts a file back only into a folder a client cleanup rule cleans (`JunkRoots.Covers`), outside `PathGuard`'s protected places, with no link on the way, and never while Spruce runs elevated. A run folder is deleted as empty only when its files were listed successfully and there were none.
+- `HeldCleanup`: files go back from `%LocalAppData%\Clean My Windows\Holding\<id>`. The full original path is kept in the held path (`C\Users\…`). A file whose place is taken stays held. Holds expire after 7 days (held back by `PurgeClock` when the clock jumps forward). The hold is in the user's own folder, so nothing in it is trusted: the manifest may only rename a file within the folder its held path mirrors, and `ClientRuntime.HoldRestoreRefusal` puts a file back only into a folder a client cleanup rule cleans (`JunkRoots.Covers`), outside `PathGuard`'s protected places, with no link on the way, and never while Spruce runs elevated. A run folder is deleted as empty only when its files were listed successfully and there were none.
   System junk the helper cleaned is held by the helper (`listHoldings` / `restoreHolding`, docs/HELPER.md §3.1). `cleanJunk` names its hold (`holdRunId`), and the history entry links exactly that hold (`h:<runId>`, or `l:<id>|h:<runId>` when both sides held files); the client never guesses the hold from the list, which for an administrator includes other accounts' holds.
 - `Startup`: re-enables or disables the entry.
 - `None`: Recycle Bin moves (restore from the Recycle Bin), deleted caches, uninstalls and updates.
-- Local runs (`lrun:`): undone from the user's own journal (`%LocalAppData%\Spruce\journal`), which `LocalTweaks` opens with `JournalTrust`: an entry is acted on only when it is exactly the catalogue step this side runs (HKCU, a Store app, the catalogue's own command and arguments). A record any program could have planted there is reported as not matching and left alone.
+- Local runs (`lrun:`): undone from the user's own journal (`%LocalAppData%\Clean My Windows\journal`), which `LocalTweaks` opens with `JournalTrust`: an entry is acted on only when it is exactly the catalogue step this side runs (HKCU, a Store app, the catalogue's own command and arguments). A record any program could have planted there is reported as not matching and left alone.
 
 `ShellRecycleMover` recycles only what Windows would really keep: a local fixed drive, a Recycle Bin not set to delete straight away (per-volume `NukeOnDelete`, the `NoRecycleFiles` policy), and an item within the bin's size limit for that drive (`MaxCapacity`, default about 5%). Anything else is reported as failed and left where it is, so "moved to the Recycle Bin" is always true.
 

@@ -90,7 +90,7 @@ public sealed partial class OptimizationViewModel(IPerformanceService service, I
             foreach (var i in items.OrderByDescending(i => i.Impact)) StartupItems.Add(new StartupItemViewModel(i, this));
             await RefreshConsumersAsync();
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
         finally
         {
             IsLoading = false;
@@ -115,7 +115,7 @@ public sealed partial class OptimizationViewModel(IPerformanceService service, I
         catch (Exception e)
         {
             item.Revert(!enabled);
-            Message = e.Message;
+            Message = UserMessages.Error(e);
             sound.Play(SoundEvent.Error);
         }
         finally
@@ -134,9 +134,9 @@ public sealed partial class OptimizationViewModel(IPerformanceService service, I
         {
             await service.QuitProcessAsync(c.ProcessId, CancellationToken.None);
             HeavyConsumers.Remove(c);
-            Message = $"Quit {c.Name}.";
+            Message = UserMessages.Success($"Quit {c.Name}.");
         }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
     }
 }
 
@@ -168,7 +168,7 @@ public sealed partial class MaintenanceViewModel(IPerformanceService service, IS
             }
             RunCommand.NotifyCanExecuteChanged();
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
     }
 
     private bool CanRun() => !IsRunning && Tasks.Any(t => t.IsSelected);
@@ -193,10 +193,10 @@ public sealed partial class MaintenanceViewModel(IPerformanceService service, IS
             var now = clock.Now;
             foreach (var t in picked) { t.Model = t.Model with { LastRun = now }; t.Status = "Done"; t.IsSelected = false; }
             RestartNeeded = r.RestartNeeded;
-            Message = $"Ran {Format.Plural(r.Succeeded, "task")}." + (r.RestartNeeded ? " Restart to finish." : "");
+            Message = UserMessages.Success($"Ran {Format.Plural(r.Succeeded, "task")}." + (r.RestartNeeded ? " Restart to finish." : ""));
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally { IsRunning = false; }
     }
 }
@@ -227,7 +227,7 @@ public sealed partial class PresetsViewModel(IPerformanceService service, ISound
             foreach (var p in await service.GetPresetsAsync(CancellationToken.None)) Presets.Add(p);
             SelectedPreset ??= Presets.FirstOrDefault();
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
     }
 
     private bool CanApply() => SelectedPreset is not null && !IsApplying;
@@ -244,10 +244,10 @@ public sealed partial class PresetsViewModel(IPerformanceService service, ISound
         {
             var r = await service.ApplyPresetAsync(SelectedPreset.Id, new UiProgress<double>(p => Progress = p), CancellationToken.None);
             RestartNeeded = r.RestartNeeded || SelectedPreset.RestartAfter;
-            Message = $"{SelectedPreset.Name} applied: {Format.Plural(r.Succeeded, "change")}." + (RestartNeeded ? " Restart to finish." : "");
+            Message = UserMessages.Success($"{SelectedPreset.Name} applied: {Format.Plural(r.Succeeded, "change")}." + (RestartNeeded ? " Restart to finish." : ""));
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally { IsApplying = false; Progress = 0; }
     }
 

@@ -114,6 +114,7 @@ public static class Ui
             CommandParameter = parameter,
         };
         Style(b, bg, hover, press, fg, kind == PillKind.Ghost ? Transparent : White(0.14));
+        DimContentWhenDisabled(b, content);
         AutomationProperties.SetName(b, label);
         return b;
     }
@@ -139,6 +140,7 @@ public static class Ui
             Command = command,
         };
         Style(b, Transparent, White(0.12), White(0.08), White(0.9), Transparent);
+        DimContentWhenDisabled(b, (UIElement)b.Content);
         AutomationProperties.SetName(b, label);
         ToolTipService.SetToolTip(b, label);
         return b;
@@ -163,24 +165,44 @@ public static class Ui
         return b;
     }
 
+    /// <summary>Opacity of a disabled button's fill, text and rim relative to the enabled look (POLISH_PLAN 0.12).</summary>
+    public const double DisabledAlpha = 0.4;
+
     public static void Style(Button b, Brush bg, Brush hover, Brush press, Brush fg, Brush border)
     {
         var r = b.Resources;
         r["ButtonBackground"] = bg;
         r["ButtonBackgroundPointerOver"] = hover;
         r["ButtonBackgroundPressed"] = press;
-        r["ButtonBackgroundDisabled"] = bg;
+        r["ButtonBackgroundDisabled"] = Faded(bg);
         r["ButtonForeground"] = fg;
         r["ButtonForegroundPointerOver"] = fg;
         r["ButtonForegroundPressed"] = fg;
-        r["ButtonForegroundDisabled"] = fg;
+        r["ButtonForegroundDisabled"] = Faded(fg);
         r["ButtonBorderBrush"] = border;
         r["ButtonBorderBrushPointerOver"] = border;
         r["ButtonBorderBrushPressed"] = border;
-        r["ButtonBorderBrushDisabled"] = border;
+        r["ButtonBorderBrushDisabled"] = Faded(border);
         b.Background = bg;
         b.Foreground = fg;
         b.BorderBrush = border;
+    }
+
+    /// <summary>The disabled version of a brush: the same colour at <see cref="DisabledAlpha"/> of its alpha.</summary>
+    public static Brush Faded(Brush brush) => brush switch
+    {
+        SolidColorBrush s => new SolidColorBrush(WithAlpha(s.Color, s.Color.A / 255.0 * s.Opacity * DisabledAlpha)),
+        _ => brush,
+    };
+
+    /// <summary>
+    /// Pill and icon-button content draws in fixed colours (the label's Foreground, the glyph's stroke), which the
+    /// disabled brushes can't reach, so the content itself fades to <see cref="DisabledAlpha"/> while the button is off.
+    /// </summary>
+    public static void DimContentWhenDisabled(Button b, UIElement content)
+    {
+        content.Opacity = b.IsEnabled ? 1 : DisabledAlpha;
+        b.IsEnabledChanged += (_, _) => content.Opacity = b.IsEnabled ? 1 : DisabledAlpha;
     }
 
     // ---------- surfaces ----------

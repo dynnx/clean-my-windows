@@ -69,7 +69,7 @@ public sealed partial class CleanupViewModel : ModuleViewModelBase
             Held.Clear();
             foreach (var h in list) Held.Add(h);
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
         OnPropertyChanged(nameof(HasHeld));
     }
 
@@ -82,12 +82,12 @@ public sealed partial class CleanupViewModel : ModuleViewModelBase
         {
             await Context.Services.Clean.RestoreAsync(held.Id, CancellationToken.None);
             Held.Remove(held);
-            Message = $"Put back {Format.Plural(held.ItemCount, "item")} ({Format.Bytes(held.Bytes)}).";
+            Message = UserMessages.Success($"Put back {Format.Plural(held.ItemCount, "item")} ({Format.Bytes(held.Bytes)}).");
             Sound.Play(SoundEvent.Done);
         }
         catch (Exception e)
         {
-            Message = e.Message;
+            Message = UserMessages.Error(e);
             Sound.Play(SoundEvent.Error);
         }
         OnPropertyChanged(nameof(HasHeld));
@@ -158,7 +158,7 @@ public sealed partial class ClutterViewModel : ModuleViewModelBase
             if (TabFor(SelectedTab) == tab) TabReview = review;
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
-        catch (Exception e) { Message = e.Message; Sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); Sound.Play(SoundEvent.Error); }
         finally { if (_cts == cts) IsLoading = false; }
     }
 
@@ -189,12 +189,12 @@ public sealed partial class ClutterViewModel : ModuleViewModelBase
         {
             var bytes = await Context.Services.Clutter.MoveToRecycleBinAsync(ids, CancellationToken.None);
             review.RemoveItems(ids);
-            Message = $"Moved {Format.Plural(ids.Count, "item")} ({Format.Bytes(bytes)}) to the Recycle Bin.";
+            Message = UserMessages.Success($"Moved {Format.Plural(ids.Count, "item")} ({Format.Bytes(bytes)}) to the Recycle Bin.");
             Sound.Play(SoundEvent.Done);
         }
         catch (Exception e)
         {
-            Message = e.Message;
+            Message = UserMessages.Error(e);
             Sound.Play(SoundEvent.Error);
         }
     }

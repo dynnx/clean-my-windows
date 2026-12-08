@@ -71,6 +71,10 @@ Order: safety first, then what users see, then what pros expect, then shipping.
 
 ## Phase 4: shipping
 
+*Built 2026-12-07 on the free path (owner: no paid signing): see docs/RELEASE.md. Self-signed certificate with the
+helper pinning its key instead of Azure Trusted Signing; Inno Setup instead of MSIX/WiX; GitHub Releases + an
+ECDSA-signed update check instead of Velopack. The nightly VM tweak job is still open.*
+
 - **Release workflow** triggered by a tag:
   - the version comes from the tag;
   - the app and the helper are published together;

@@ -169,7 +169,7 @@ public sealed class FakeFileSystem : IFileSystem, IFileReader, IReparsePointProb
         if (!WinPath.TryNormalize(path, out var n)) return false;
         lock (_gate)
         {
-            if (Locked.Contains(n) || !_files.Remove(n)) return false;
+            if (Locked.Contains(n) || ThroughLinkLocked(n) || !_files.Remove(n)) return false;
             Deleted.Add(n);
         }
         AfterRemove?.Invoke(n);
@@ -196,7 +196,7 @@ public sealed class FakeFileSystem : IFileSystem, IFileReader, IReparsePointProb
         if (!WinPath.TryNormalize(path, out var n) || !WinPath.TryNormalize(holdingRoot, out var h)) return false;
         lock (_gate)
         {
-            if (Locked.Contains(n) || !_files.Remove(n, out var f)) return false;
+            if (Locked.Contains(n) || ThroughLinkLocked(n) || !_files.Remove(n, out var f)) return false;
             var dest = WinPath.Combine(WinPath.Combine(h, Guid.NewGuid().ToString("N")[..8]), WinPath.FileName(n));
             _files[dest] = new FakeFile { Path = dest, Size = f.Size, Write = f.Write, Access = f.Access, Content = f.Content, Created = f.Created };
             AddDirLocked(WinPath.Parent(dest)!);
@@ -204,6 +204,16 @@ public sealed class FakeFileSystem : IFileSystem, IFileReader, IReparsePointProb
         }
         AfterRemove?.Invoke(n);
         return true;
+    }
+
+    /// <summary>The IFileSystem contract for deletes and moves: never through a link swapped into the path after the
+    /// caller's checks. WinFileSystem keeps it by opening the file and checking its final path (SafeFileOps); here the
+    /// file or any folder above it being a link refuses the same way.</summary>
+    private bool ThroughLinkLocked(string n)
+    {
+        for (var cur = n; cur is not null && !WinPath.IsRoot(cur); cur = WinPath.Parent(cur))
+            if (_links.Contains(cur)) return true;
+        return false;
     }
 
     // ── IFileReader / IReparsePointProbe ──

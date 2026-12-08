@@ -119,6 +119,9 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     public string Title { get; }
     public string FooterLabel { get; }
+
+    /// <summary>Replaces the whole footer text (e.g. "Install helper" while the app shows example data).</summary>
+    public string? FooterOverride { get; init; }
     public ObservableCollection<ReviewCategoryViewModel> Categories { get; }
     public ObservableCollection<ReviewItemViewModel> VisibleItems { get; } = [];
     public IReadOnlyList<ReviewSort> SortOptions { get; } = [ReviewSort.Size, ReviewSort.Name, ReviewSort.Date];
@@ -144,9 +147,9 @@ public sealed partial class ReviewViewModel : ObservableObject
     public string TotalSelectedText => Format.Bytes(TotalSelectedBytes);
     public bool HasSelection => SelectedCount > 0;
     /// <summary>"Clean 4.21 GB" or "Remove 3 items" when the items have no size.</summary>
-    public string FooterText => TotalSelectedBytes > 0
+    public string FooterText => FooterOverride ?? (TotalSelectedBytes > 0
         ? $"{FooterLabel} {TotalSelectedText}"
-        : SelectedCount > 0 ? $"{FooterLabel} {Format.Plural(SelectedCount, "item")}" : FooterLabel;
+        : SelectedCount > 0 ? $"{FooterLabel} {Format.Plural(SelectedCount, "item")}" : FooterLabel);
 
     /// <summary>Tri-state over everything: true all, false none, null some.</summary>
     public bool? AllChecked

@@ -21,6 +21,9 @@ public sealed class FlowOptions
     public FrameworkElement? ResultsExtra { get; init; }
     /// <summary>The round button's command. Default: the flow's PrimaryCommand (Tweaks asks first for Expert changes).</summary>
     public System.Windows.Input.ICommand? Primary { get; init; }
+    /// <summary>The page's tab switch (top right, over the review header), so the review pane can keep clear of it. Set
+    /// by <c>ModulePage</c>.</summary>
+    public FrameworkElement? TabStrip { get; set; }
 }
 
 /// <summary>
@@ -106,6 +109,8 @@ public sealed partial class ModuleFlowControl : UserControl
         _donePills.Children.Add(undo);
         _donePills.Children.Add(done);
 
+        if (options.TabStrip is { } tabs) KeepBackClearOf(tabs);
+
         var root = new Grid();
         root.Children.Add(_stage);
         root.Children.Add(_back);
@@ -129,6 +134,35 @@ public sealed partial class ModuleFlowControl : UserControl
     }
 
     public ModuleFlowViewModel Flow => _flow;
+
+    /// <summary>
+    /// "Start over" shares the top strip with the page's tab switch. When the full pill would reach the tabs (six
+    /// Applications tabs in a 960 px window) it drops to its chevron, with the words as its tooltip and name.
+    /// </summary>
+    private void KeepBackClearOf(FrameworkElement tabs)
+    {
+        const double Gap = 12;
+        var content = (StackPanel)_back.Content;
+        var label = content.Children.OfType<TextBlock>().Last();
+        var full = _back.Padding;
+        ToolTipService.SetToolTip(_back, label.Text);
+        void Check()
+        {
+            if (ActualWidth <= 0 || tabs.ActualWidth <= 0 || tabs.Visibility != Visibility.Visible) return;
+            double tabsLeft;
+            try { tabsLeft = tabs.TransformToVisual(this).TransformPoint(new global::Windows.Foundation.Point(0, 0)).X; }
+            catch (ArgumentException) { return; }
+            var probe = new TextBlock { Text = label.Text, FontSize = label.FontSize, FontWeight = label.FontWeight };
+            probe.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            double fullWidth = full.Left + 16 + content.Spacing + probe.DesiredSize.Width + full.Right;
+            bool compact = _back.Margin.Left + fullWidth + Gap > tabsLeft;
+            label.Visibility = Ui.Show(!compact);
+            _back.Padding = compact ? new Thickness(9, 0, 9, 0) : full;
+        }
+        SizeChanged += (_, _) => Check();
+        tabs.SizeChanged += (_, _) => Check();
+        Loaded += (_, _) => Check();
+    }
 
     /// <summary>The module became visible: pop the art in (scale 0.92 → 1, spring) and fade the texts up.</summary>
     public void OnShown()
@@ -251,7 +285,7 @@ public sealed partial class ModuleFlowControl : UserControl
         {
             if (_review?.ViewModel != review)
             {
-                _review = new ReviewPane(review);
+                _review = new ReviewPane(review, tabStrip: _options.TabStrip);
                 _reviewLayer.Children.Clear();
                 _reviewLayer.Children.Add(_review);
             }

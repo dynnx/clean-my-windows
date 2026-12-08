@@ -166,12 +166,12 @@ public sealed partial class TrayViewModel : ObservableObject
         {
             _sound.Play(SoundEvent.Sweep);
             var freed = await _status.FreeRamAsync(CancellationToken.None);
-            Message = freed > 0 ? $"Freed {Format.Bytes(freed)} of memory." : "Memory is already in good shape.";
+            Message = UserMessages.Success(freed > 0 ? $"Freed {Format.Bytes(freed)} of memory." : "Memory is already in good shape.");
             _sound.Play(SoundEvent.Done);
         }
         catch (Exception e)
         {
-            Message = e.Message;
+            Message = UserMessages.Error(e);
             _sound.Play(SoundEvent.Error);
         }
         finally { IsFreeingRam = false; }

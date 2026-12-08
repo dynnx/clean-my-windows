@@ -154,6 +154,7 @@ because Smart Care runs Cleanup anyway.
   ],
   "closesApp": true,
   "appProcess": "chrome",
+  "hold": false,
   "source": { "repo": "spruce" }
 }
 ```
@@ -168,6 +169,7 @@ because Smart Care runs Cleanup anyway.
 | `needsAdmin` | `true` for anything under `%SystemRoot%` or `%ProgramData%`. |
 | `closesApp` / `appProcess` | Browser and app caches: skipped while the process is running. |
 | `defaultSelected` | Default `true`. Every `moderate` rule (Windows.old, app caches, dev caches) is `false`. |
+| `hold` | **Required on every rule.** `true`: cleaned files move to the 7-day hold (PLAN.md §5 rule 2) and the user can put them back; `false`: deleted at once. Only `files` rules may be `true` (the other handlers hand the job to Windows). Hold logs, crash reports, temp folders and anything a person may want back (`junk.spotify-cache`: some Spotify versions keep downloaded songs there). Don't hold caches that rebuild themselves, or regenerable bulk that would fill `%ProgramData%` for a week: `junk.memory-dump` (Windows writes a new one at the next crash) and `junk.windows-update-downloads` (Windows downloads again what it needs). The id or group never decides it. |
 
 Hard rules, checked by the tests:
 
@@ -175,6 +177,8 @@ Hard rules, checked by the tests:
   (Chromium) and `cache2` (Firefox). Never cookies, history, `Login Data`, `Web Data`, Local Storage, IndexedDB,
   sessions, bookmarks or preferences.
 - No rule touches Documents, Desktop, Pictures, OneDrive or Prefetch.
+- Every rule sets `hold` (`true` or `false`), only `files` rules are held, `junk.spotify-cache` is held, and
+  `junk.memory-dump` and `junk.windows-update-downloads` are not.
 
 ## shortcuts.json
 

@@ -6,14 +6,22 @@ The Spruce UI runs as the signed-in user, without elevation. Anything that needs
 Windows service running as LocalSystem, over one named pipe (PLAN.md D5). The helper accepts **only catalog ids and a
 fixed list of operations**. It never accepts a path to delete, a program to run, a command line or a script.
 
+**Names (pre-1.0 rename, 2026-12-07).** Service `CleanMyWindowsHelper` ("Clean My Windows Helper"), pipe
+`\\.\pipe\CleanMyWindows.Helper.v1`, executables `CleanMyWindows.exe` (app) and `CleanMyWindows.Helper.exe`, data
+folders `%ProgramData%\Clean My Windows` and `%LocalAppData%\Clean My Windows` (one constant,
+`Spruce.Core.ProductNames.DataFolderName`; pipe and service names in `Spruce.Ipc.IpcConstants`). Kept on purpose: the
+`HKLM/HKCU\Software\Spruce\Saved*` registry keys that catalog command scripts use to keep prior values (the catalog
+scripts and their undo data name them), the policy keys under `HKLM\SOFTWARE\Policies\Spruce`, and the `Spruce.*`
+code names (namespaces, projects). Nothing had shipped, so there is no migration from the old names.
+
 ---
 
 ## 1. Transport
 
 | | |
 |---|---|
-| Pipe | `\\.\pipe\Spruce.Helper.v1` (byte mode, overlapped I/O, at most 4 instances) |
-| Client open | `NamedPipeClientStream(".", "Spruce.Helper.v1", InOut, Asynchronous, TokenImpersonationLevel.Identification)`: the helper can read who the caller is but can never act as the caller |
+| Pipe | `\\.\pipe\CleanMyWindows.Helper.v1` (byte mode, overlapped I/O, at most 4 instances) |
+| Client open | `NamedPipeClientStream(".", "CleanMyWindows.Helper.v1", InOut, Asynchronous, TokenImpersonationLevel.Identification)`: the helper can read who the caller is but can never act as the caller |
 | Client check of the server | On Windows, `NamedPipeTransport.ConnectAsync` refuses a pipe whose owner is not SYSTEM or Administrators (stops a squatter, see §4) |
 | Frame | 4-byte **little-endian** signed length, then that many bytes of UTF-8 JSON. Length must be 1..limit |
 | Limits | Helper → client: 4 MB a frame. Client → helper: 256 KB a frame (requests carry only ids). A reader never allocates more than the limit, whatever the prefix says |
@@ -40,17 +48,17 @@ or `null` required value is `malformedJson`.
 |---|---|---|---|
 | `hello` | `protocolVersion` (1), `clientVersion` | `hello`: `protocolVersion`, `helperVersion`, `capabilities[]`, `elevated` | no |
 | `detectTweaks` | `tweakIds[]` (empty = every toggle in the catalog) | `tweakStates`: `states[]` of `{id, status: on/off/partial/notApplicable/unknown, note}` | no |
-| `applyTweaks` | `changes[]` of `{id, on}`, `expertMode`, `continueWithoutRestorePoint` (optional, default false) | `run`: `runId`, `outcomes[]`, `restart`, `restorePointCreated`, `cancelled` | yes |
-| `undoRun` | `runId` | `undo`: `runId`, `restored`, `skipped`, `failures[]` | yes |
+| `applyTweaks` | `changes[]` of `{id, on}`, `expertMode`, `continueWithoutRestorePoint` (optional, default false) | `run`: `runId`, `outcomes[]` of `{id, ok, error, code}`, `restart`, `restorePointCreated`, `cancelled`. `code` is optional: `setOutside` when turning off a command step Clean My Windows didn't run itself (the setting was made outside Clean My Windows, so its undo command is not run) | yes |
+| `undoRun` | `runId` | `undo`: `runId`, `restored`, `skipped`, `failures[]` of `{id, ok, error, code}`; `code` `notRestoredUnfinished` = the step was cut off mid-change and its target no longer holds the value the step was setting, so it was left alone | yes |
 | `undoTweak` | `runId`, `tweakId` | `undo` | yes |
-| `listRuns` | (none) | `runList`: `runs[]` of `{runId, startedUtc, kind, itemCount, undone}` | no |
+| `listRuns` | (none) | `runList`: `runs[]` of `{runId, startedUtc, kind, itemCount, undone, interrupted}`. `interrupted` (optional, default false): the run has no end record because the helper stopped mid-run; it can still be undone (§3.2) | no |
 | `scanJunk` | `ruleIds[]` | `junkScan`: `scanToken`, `expiresUtc`, `items[]` of `{itemId, ruleId, name, group, status, sizeBytes, fileCount, defaultSelected, samplePaths[], note}` | no |
-| `cleanJunk` | `scanToken`, `itemIds[]` | `clean`: `freedBytes`, `filesRemoved`, `filesSkipped`, `failedItemIds[]`, `holdRunId` (the run id of the hold this clean moved files into, `null` when it held nothing; the client links its history entry to exactly this hold) | yes |
+| `cleanJunk` | `scanToken`, `itemIds[]` | `clean`: `freedBytes` (bytes deleted now; held bytes are not counted), `heldBytes` (optional, default 0: bytes moved into the 7-day hold, freed when it expires), `holdExpiresUtc` (optional: when this clean's hold is purged, `null` when nothing was held), `filesRemoved`, `filesSkipped`, `failedItemIds[]`, `holdRunId` (the run id of the hold this clean moved files into, `null` when it held nothing; the client links its history entry to exactly this hold) | yes |
 | `runMaintenance` | `actionId` (see §2.3) | `maintenance`: `actionId`, `ok`, `exitCode`, `summary`, `restart` | yes |
 | `createRestorePoint` | (none) | `restorePoint`: `created`, `reusedRecent`, `lastCreatedUtc` | yes |
 | `defenderStatus` | (none) | `defenderStatus` | no |
-| `defenderScan` | `kind`: `quick` / `full` | `defenderThreats`: `threats[]` | yes (serialised) |
-| `removeThreats` | (none) | `ok` | yes |
+| `defenderScan` | `kind`: `quick` / `full` | `defenderThreats`: `threats[]`. For callers who are not administrators each threat's `resources[]` keeps only paths inside the caller's own profile or registry hive | yes (serialised) |
+| `removeThreats` | (none) | `ok`. Elevated administrators only (§2.2) | yes |
 | `removeAppx` | `names[]` (package Names, e.g. `Microsoft.BingNews`) | `appx`: `outcomes[]` of `{name, ok, error}` | yes |
 | `reinstallAppx` | `names[]` | `appx` | yes |
 | `trimStandbyMemory` | (none) | `ok` | yes |
@@ -80,7 +88,9 @@ Error codes: `badRequest`, `unknownOp`, `malformedJson`, `frameTooLarge`, `malfo
 `continueWithoutRestorePoint: true`.
 
 `hello` lists the capability `holdings` when the helper answers `listHoldings` and `restoreHolding`. Older helpers answer
-them with `unknownOp`.
+them with `unknownOp`. It also lists `heldBytes` (`clean.freedBytes` excludes held bytes and `heldBytes`/`holdExpiresUtc`
+are sent; older helpers counted held bytes in `freedBytes`), `runEnds` (`listRuns` sends `interrupted`) and `setOutside`
+(`outcomes[].code` is sent).
 
 ### 2.2 Who may call what (`OpInfo.Access`)
 
@@ -88,7 +98,8 @@ them with `unknownOp`.
 |---|---|
 | Any verified caller | everything not listed below (per-item rules still apply: tweak risk and HKCU-only steps, scan tokens bound to the scanning account) |
 | Own or admin | `listRuns`, `undoRun`, `undoTweak`, `listHoldings`, `restoreHolding`: a caller reaches what their own account made; an administrator reaches everyone's. Someone else's run or hold answers `notFound`, exactly like a missing one |
-| Admin only | `runMaintenance` |
+| Admin only | `runMaintenance` (most jobs also need an elevated client, §3) |
+| Elevated admin only | `removeThreats`: removal acts on every account's files, so an unelevated administrator's Spruce (drivable by any program at its integrity level) gets `notAllowed` |
 
 ### 2.3 Maintenance ids
 
@@ -141,22 +152,31 @@ does them without elevation.
 
 | Operation | Check |
 |---|---|
-| Tweaks | Every id must be in the catalog loaded from the install folder. Expert-risk items need `expertMode` (checked here and again by the engine). Detect/apply/undo run through `Spruce.Core` `TweakEngine` + `UndoJournal` (`%ProgramData%\Spruce\journal`). A tweak that would touch a critical target (`Spruce.Core` `CriticalTargets`: disable or stop RpcSs, BFE, Windows Update, Defender and ~30 more services, switch off update or Defender tasks, delete a key under HKLM `SYSTEM` or `SOFTWARE\Microsoft` less than five levels deep, write a critical service's own key) is dropped when the catalog loads and logged; `Spruce.Windows` refuses the same targets again at the moment of change |
+| Tweaks | Every id must be in the catalog loaded from the install folder. Expert-risk items need `expertMode` (checked here and again by the engine). Detect/apply/undo run through `Spruce.Core` `TweakEngine` + `UndoJournal` (`%ProgramData%\Clean My Windows\journal`). A tweak that would touch a critical target (`Spruce.Core` `CriticalTargets`: disable or stop RpcSs, BFE, Windows Update, Defender and ~30 more services, switch off update or Defender tasks, delete a key under HKLM `SYSTEM` or `SOFTWARE\Microsoft` less than five levels deep, write a critical service's own key) is dropped when the catalog loads and logged; `Spruce.Windows` refuses the same targets again at the moment of change |
 | Junk scan | Administrators only (every rule the helper cleans is a machine-wide `needsAdmin` rule; a per-user rule id is refused, the UI cleans those as the user). Every rule id must be in the catalog. The helper keeps the findings; the client gets a 192-bit random token and item ids `i0`, `i1`... |
 | Junk clean | Token must exist, belong to the same Windows account that scanned, be under 30 minutes old, and every item id must come from that scan. The token works once. Cleaning goes through `Spruce.Core` `JunkCleaner`, which re-checks every file against what the scanner found, the rule's roots, the denylist and reparse points |
 | Store apps | Name must be the package of an `appx` step in the catalog, and never one of the protected set (Store, App Installer, Windows Security, shell hosts, frameworks) |
-| Junk clean (who) | Administrators only. Handler rules (Windows.old, component store, Delivery Optimization, Recycle Bin) also need an elevated client: an unelevated administrator's Spruce can be driven by any program at its integrity level, and removing Windows.old can't be undone |
-| Maintenance | Id must be in the fixed table (§2.3). Administrators only; the jobs that reset machine settings or can't be undone (network reset, component store cleanup, disk check at restart) also need an elevated client |
+| Tweaks (who) | A change confined to the caller's own account (every step in `HKCU`, no policy path) is allowed for any caller at Safe risk, and for administrators at any risk. Every other change, turning on or off, needs an elevated administrator: a standard user gets `notAllowed` (administrators only), an unelevated administrator gets `notAllowed` asking to restart Spruce as administrator. Expert items always need an elevated administrator |
+| Undo (who) | Undoing your own run whose remaining steps are all per-user is allowed unelevated. Undoing a run with machine-wide steps, or another account's run, needs an elevated administrator |
+| Junk clean (who) | Administrators only. Rules whose files are not held (handler rules such as Windows.old, component store, Delivery Optimization, Recycle Bin, and file rules with `hold: false` such as memory dumps and Windows Update downloads) also need an elevated client: an unelevated administrator's Spruce can be driven by any program at its integrity level, and those deletions can't be undone |
+| Recycle Bin | The scan records the bin's `$I` entries (name and deletion time) for the caller's account on every drive. The clean refuses to empty the bin when any entry is new since the scan, when the bin grew, or when the entries can't be read now but could be at scan time |
+| Maintenance | Id must be in the fixed table (§2.3). Administrators only; every job except `maint.flush-dns` and `maint.restart-audio` changes machine state and also needs an elevated client |
+| Defender | `defenderScan`: any verified caller; non-administrators see only threat resources inside their own profile or hive. `removeThreats`: elevated administrators only |
 | Restore point | Fixed description "Spruce: before changes"; reuses one made in the last 24 h |
 | Holdings | Run id must name a hold folder whose manifest gives the caller's account as owner (administrators: any hold). Item ids must come from that hold. See §3.1 for how files go back |
 
 ### 3.1 The 7-day hold (`HelperHoldings.cs`, `HoldingRules.cs`, `HeldFileMover.cs`)
 
-`cleanJunk` deletes caches outright and moves everything else (logs, crash dumps, WER reports, Windows Temp) to
-`%ProgramData%\Spruce\holding\<run>\` (PLAN.md §5 rule 2), keeping each file's full path underneath
+Each junk rule sets `hold` explicitly (docs/CATALOG.md). `cleanJunk` moves the files of rules with `hold: true` (logs,
+crash dumps, WER reports, Windows Temp, user Temp, the Spotify cache) and deletes the rest outright. Regenerable bulk
+is not held: `junk.memory-dump` and `junk.windows-update-downloads` can be gigabytes, and holding them would delay the
+space for a week, so they are deleted at once (and need an elevated client). Held files go to
+`%ProgramData%\Clean My Windows\holding\<run>\` (PLAN.md §5 rule 2), keeping each file's full path underneath
 (`C:\Windows\Temp\x.tmp` → `<run>\C\Windows\Temp\x.tmp`, or `x (2).tmp` when that name was taken). Run folders older
-than 7 days (by creation time) are purged at the start of the next `cleanJunk`, unless the wall clock just jumped:
-`PurgeClock` (`%ProgramData%\Spruce\purge-clock.json`) records when the last purge pass ran, and when the clock is
+than 7 days (by creation time) are purged when the helper starts, once a day after that (`HoldPurgeService`), and at
+the start of every `cleanJunk`; the purge, `cleanJunk`'s move into the hold and `restoreHolding` take the same lock
+(`HoldGate`), so a purge never races a restore. Nothing is purged if the wall clock just jumped:
+`PurgeClock` (`%ProgramData%\Clean My Windows\purge-clock.json`) records when the last purge pass ran, and when the clock is
 more than 30 days past it nothing is purged for a further 7 days (a bad time sync can't take every hold at once).
 Meanwhile those holds are still listed and restorable.
 
@@ -178,13 +198,13 @@ Each run folder has `spruce-hold.json`, written by the helper only:
   from disk instead.
 
 A run folder or manifest is only read when nobody but SYSTEM, Administrators or TrustedInstaller owns it or can write
-it, and it is not a link (`SecureDirectory.IsTrusted`). An installer could create `%ProgramData%\Spruce\holding`
+it, and it is not a link (`SecureDirectory.IsTrusted`). An installer could create `%ProgramData%\Clean My Windows\holding`
 with ProgramData's user-writable permissions before the service first starts; a file a user planted there is then
 never trusted. The holding and helper folders' contents are also checked at every start (§4).
 
 `restoreHolding` puts each picked item back, one at a time, with progress stage `restoring`:
 
-1. Refused outright: a path that fails the checks above, one inside `%ProgramData%\Spruce` or the install folder, or
+1. Refused outright: a path that fails the checks above, one inside `%ProgramData%\Clean My Windows` or the install folder, or
    one no helper cleanup rule cleans (worked out again from the catalog: `JunkRoots.Covers` over the `needsAdmin`
    rules, same pattern and depth). A hold can only ever put files back where the helper took them from.
 2. Something (file, folder, or a link, even a broken one) already at the original path: the item stays held and
@@ -210,6 +230,22 @@ never trusted. The holding and helper folders' contents are also checked at ever
 `listHoldings` leaves out holds past their 7 days and items whose held file is gone. Original paths go to
 administrators only: ordinary users can't list `Windows\Temp` or the WER queues, the same reason `scanJunk` gives them
 no `samplePaths`. They still get item ids, sizes and counts, and can restore their own holds.
+
+### 3.2 Runs, interruptions and undo (`UndoJournal`, `TweakEngine`, `StepOps`)
+
+* Every run started by the helper writes an end record when it finishes. At start the helper marks runs with no end
+  record as interrupted (logged as a warning); `listRuns` flags them and they can be undone. Runs written before end
+  records existed are never flagged.
+* A step that was cut off before its result was recorded is undone only if the target still holds the value the step
+  had already put back (no-op), or holds the value the step was setting (then the recorded prior value is restored).
+  Otherwise it is left alone and reported `notRestoredUnfinished`.
+* Turning off a command tweak (for example `powercfg /hibernate off` → on) runs its undo command only when the journal
+  shows Clean My Windows itself ran the ON command successfully and it hasn't been turned off since. Otherwise the
+  outcome is `failed` with code `setOutside`, and nothing runs.
+* Deleting a registry key journals each key's owner, group and access list (SDDL) with its values. Undo recreates the
+  keys and values, then puts the security descriptors back deepest key first (with `SeRestorePrivilege` and
+  `SeTakeOwnershipPrivilege`). If Windows refuses a descriptor, the undo reports that the key and values are back but
+  the permissions are not.
 
 ## 4. Security model
 
@@ -238,13 +274,20 @@ no `samplePaths`. They still get item ids, sizes and counts, and can restore the
      alternate data streams).
   4. **Release builds:** the image must pass `WinVerifyTrust` (Authenticode, no UI) with revocation checked for the
      whole chain from the local cache only (no network fetch while a client waits; "no revocation information" and
-     "revocation server offline" pass, a revoked certificate fails). Its signer identity must equal the helper's own:
-     the leaf subject, the SHA-256 of the chain's root certificate and the leaf's enhanced key usages. The certificate
-     itself is not pinned, so short-lived signing certificates (Azure Trusted Signing renews daily) don't lock out a
-     UI signed on another day than the helper. An unsigned helper refuses every client.
+     "revocation server offline" pass, a revoked certificate fails). Its signer identity must equal the helper's own,
+     read from the helper's own image at start. Two kinds of signer:
+     * **Chain-trusted** (a paid or Azure Trusted Signing certificate): the leaf subject, the SHA-256 of the chain's
+       root certificate and the leaf's enhanced key usages. The certificate itself is not pinned, so short-lived
+       signing certificates (Azure Trusted Signing renews daily) don't lock out a UI signed on another day than the
+       helper.
+     * **Self-signed** (what releases use today, §4.1): `self|spki:<SHA-256 of the public key>|eku:<usages>`. Windows
+       can't chain it to a trusted root, so `WinVerifyTrust` answers `CERT_E_UNTRUSTEDROOT`; that one answer is
+       accepted only when the helper is itself self-signed, and then the client's key must be the helper's key.
+     An unsigned helper refuses every client.
   5. **Debug builds only:** step 4 is skipped when `HKLM\SOFTWARE\Policies\Spruce\Helper` has DWORD
      `AllowUnsignedClients = 1`. Only administrators can write there. Release builds never read that value.
 * A refused caller gets one connection-level `unauthorized` error; the refusal and the reason are journaled.
+
 * Release builds refuse to start when the install folder is writable by Users, Authenticated Users, Everyone or
   INTERACTIVE (a writable folder would let anyone plant a "Spruce" exe), and when any folder above it could be
   replaced: a link, an owner other than SYSTEM, Administrators or TrustedInstaller, or an allow entry for anyone else
@@ -253,6 +296,52 @@ no `samplePaths`. They still get item ids, sizes and counts, and can restore the
   Inherit-only entries (C:\ gives Authenticated Users "Modify, subfolders and files only") don't count. Debug builds
   log a warning.
 
+### 4.1 Signing without a paid certificate (trust model of the free releases)
+
+The owner ships Clean My Windows free (2026-12-07): no paid code-signing certificate, and Windows' "unknown publisher"
+warning (SmartScreen, UAC) is accepted. Signing still matters to the helper, so releases are signed with **one
+self-signed code-signing certificate** made once (RSA 3072, digital signature, code-signing EKU, 10 years, subject
+`CN=Clean My Windows, O=Clean My Windows`). Its PFX and password are GitHub Actions secrets (`CODESIGN_PFX_BASE64`,
+`CODESIGN_PFX_PASSWORD`); the owner keeps the backup copy offline (docs/RELEASE.md §Keys). The release workflow signs
+every PE file that isn't already signed by someone else (our exes and DLLs; Microsoft's runtime files keep Microsoft's
+signatures), with an RFC 3161 timestamp, then the installer and its uninstaller.
+
+How the helper decides, in Release builds (`ClientVerifier`):
+
+1. At start it reads **its own** signer (`SignerIdentity(CleanMyWindows.Helper.exe)`). For the self-signed certificate that is
+   the SHA-256 of the certificate's public key (SubjectPublicKeyInfo) plus its key usages. Nothing is hard-coded in the
+   helper: the pin is whatever key signed the helper the installer put in Program Files (admin-only).
+2. For each client it runs `WinVerifyTrust`. A self-signed certificate can't reach a trusted root, so the verdict is
+   `CERT_E_UNTRUSTEDROOT` (0x800B0109). Windows gives that verdict only in its final policy step, **after** it has
+   checked the file's hash against the signature and the signature against the certificate; a changed file
+   (`TRUST_E_BAD_DIGEST`), a broken or missing signature, or an explicitly distrusted certificate fails earlier with its
+   own code and is refused. `CERT_E_UNTRUSTEDROOT` is accepted **only** when the helper's own signer is self-signed.
+3. The client's signer must then equal the helper's: the same public key. A certificate anyone can make with the same
+   name has another key and doesn't match; a client signed by a real publisher (Microsoft, a paid certificate) has a
+   chain-trusted identity and doesn't match a self-signed helper either.
+4. The client must still run from inside the helper's install folder (step 3 above), so a signed exe copied elsewhere
+   is refused before its signature is even looked at.
+
+What this does and doesn't protect:
+
+* The install-folder rule is the main defence; the signature is the second. To get in, an attacker needs both write
+  access to `C:\Program Files\Clean My Windows` (administrator) **and** the private key. An administrator can already
+  do anything the helper can, so neither alone gains anything.
+* The private key lives only in GitHub secrets and the owner's offline backup. If it leaks: make a new certificate,
+  replace the two secrets, release. Each release replaces the helper and the app together, so the new helper pins the
+  new key at once; nothing on users' PCs has to be revoked (there is no chain to revoke, the pin is per install).
+* Users can't tell a genuine installer from a re-signed one by the publisher name ("unknown publisher"). What they can
+  check: the SHA-256 in the release's `SHA256SUMS.txt`, and the in-app updater checks a separate ECDSA signature
+  (docs/RELEASE.md §Auto-update) before it runs anything.
+* Switching to a paid or Azure Trusted Signing certificate later needs no code change: sign both with it and the
+  chain-trusted branch applies.
+* `AllowUnsignedClients` exists in Debug builds only (`#if DEBUG`); Release builds never read it.
+
+Tests: `src/Spruce.Windows.IntegrationTests/SelfSignedSignerTests.cs` (same name, other key: refused; one byte changed:
+refused; unsigned: refused; Microsoft-signed vs self-signed: no match), run by the `integration-release` job in
+`.github/workflows/windows-integration.yml` with throwaway certificates, which also installs a test-signed Release helper
+as the real service and runs `tools/release/smoke-helper.ps1` (signed client inside the folder accepted; the same client
+outside it, an unsigned copy and a copy signed with the other key refused).
 ### What a caller may do
 
 Only the operations in §2, only on ids from the catalog and the fixed tables, which live in the admin-only install
@@ -261,7 +350,7 @@ absolute System32 paths, and arguments are constants. The helper's worst case is
 
 Every program the helper starts gets a fixed environment: `PATH` is only `System32`, `Windows`, `System32\Wbem` and
 `WindowsPowerShell\v1.0` (the machine PATH often holds user-writable folders such as `C:\Python311`, from which a
-DLL loaded by name could be planted), and `TEMP`/`TMP` are `%ProgramData%\Spruce\temp`, which only SYSTEM and
+DLL loaded by name could be planted), and `TEMP`/`TMP` are `%ProgramData%\Clean My Windows\temp`, which only SYSTEM and
 Administrators can write (unlike `C:\Windows\Temp`).
 
 ### Per-user settings
@@ -271,12 +360,12 @@ Each connection gets its own `SystemAccess` built for the caller's account SID (
 
 ### Journals and data
 
-* `%ProgramData%\Spruce` (and `journal`, `holding`, `helper`, `temp` under it) is created with a protected access list:
+* `%ProgramData%\Clean My Windows` (and `journal`, `holding`, `helper`, `temp` under it) is created with a protected access list:
   owner SYSTEM, SYSTEM and Administrators full control, nothing for anyone else (the UI reads everything through the
   pipe; before 2026-12-07 this page said Users could read). A folder that already exists with another owner, or as a
   link, is moved aside and never trusted (stops a user pre-creating it). `journal`, `holding` and `helper` also have
   their contents checked at every start.
-* Every connection, refusal, request (its JSON: ids only), and outcome goes to `%ProgramData%\Spruce\helper\audit.log`,
+* Every connection, refusal, request (its JSON: ids only), and outcome goes to `%ProgramData%\Clean My Windows\helper\audit.log`,
   one JSON object per line, rolled to `audit.1.log` at 10 MB.
 * Every registry, service, task and Store-app change made by `applyTweaks` is journaled with its old value by
   `Spruce.Core`'s `UndoJournal` before it is made.
@@ -286,9 +375,9 @@ Each connection gets its own `SystemAccess` built for the caller's account SID (
 
 | Attack | Result |
 |---|---|
-| Talk to the pipe from their own program | Refused: image outside the install folder, or not signed by Spruce's certificate |
-| Copy `Spruce.exe` somewhere writable and patch or side-load DLLs into it | Refused: outside the install folder |
-| Launch the real signed `Spruce.exe` and inject code into it, or drive its UI | **Works.** A user can always control their own processes. The helper's fixed operation list is the defence: the attacker gets exactly what the Spruce UI offers that user (toggle catalog tweaks, clean catalog junk, run fixed maintenance), never arbitrary code as SYSTEM |
+| Talk to the pipe from their own program | Refused: image outside the install folder, or not signed with the release key (§4.1) |
+| Copy `CleanMyWindows.exe` somewhere writable and patch or side-load DLLs into it | Refused: outside the install folder |
+| Launch the real signed `CleanMyWindows.exe` and inject code into it, or drive its UI | **Works.** A user can always control their own processes. The helper's fixed operation list is the defence: the attacker gets exactly what the Spruce UI offers that user, never arbitrary code as SYSTEM. An unelevated Spruce (standard user, or administrator without elevation) only gets changes confined to its own account: Safe per-user tweaks and their undo, held junk cleaning (administrators), a DNS flush and an audio restart. Machine-wide tweaks on or off, undo of machine-wide runs, other maintenance, unheld junk and threat removal all need an elevated client, which a program at medium integrity can't inject into |
 | Connect, then hand the pipe handle to another process | The check runs once at connect; the borrowed handle has the same limits as above |
 | Squat the pipe name to phish the UI or capture requests | The service won't start beside a squatter and the UI refuses a pipe not owned by SYSTEM/Administrators. Requests carry no secrets |
 | Send a path or command (`"ruleIds":["C:\\Windows"]`, `"op":"runScript"`) | `badRequest` / `unknownOp`. No op takes a path or command |
@@ -297,7 +386,7 @@ Each connection gets its own `SystemAccess` built for the caller's account SID (
 | Detect 2,000 copies of a slow tweak to hold the program lock for hours | Ids de-duplicated; the lock is taken per tweak; after one 30 s wait the rest come back `unknown` |
 | Clean other accounts' files in `Windows\Temp`, crash dumps or servicing logs as a standard user | Refused: helper junk scan and clean are administrators only |
 | Plant a hold folder (`holding\<id>\C\Windows\System32\x.dll` + manifest) and restore it | Ignored: untrusted folders and manifests are never read, and a file only goes back into a folder a cleanup rule cleans |
-| Pre-create `%ProgramData%\Spruce` or plant files in the journal | Folder moved aside unless owned by SYSTEM/Administrators; protected access list applied |
+| Pre-create `%ProgramData%\Clean My Windows` or plant files in the journal | Folder moved aside unless owned by SYSTEM/Administrators; protected access list applied |
 | Reach the pipe from the network | NETWORK SID denied |
 | Use the helper from a remote shell on the PC (SSH, WinRM, PsExec-style network logons), even as an administrator | Refused by design: those tokens carry NETWORK, and the deny entry wins over the Administrators allow. The client turns Windows' access-denied into `HelperException(Unauthorized)` saying the helper only serves people signed in at the PC (console or Remote Desktop) and elevated administrators. Batch and service logons get in only as elevated administrators (they aren't INTERACTIVE) |
 | Make the helper run as their own account via impersonation | The UI connects at Identification level; the helper never impersonates |
@@ -311,29 +400,49 @@ Residual risks, listed so they are tracked:
 * Undo history and held files are per account, but an administrator can list and undo any account's runs and restore
   any account's holds. A run that changed `HKCU` values goes back into the hive of the account it was made for,
   whoever undoes it.
-* `defenderScan` and `removeThreats` act machine-wide for any verified caller.
+* `defenderScan` scans machine-wide for any verified caller (results for non-administrators are cut down to their own
+  profile and hive). `removeThreats` is elevated administrators only.
 * If the UI ships as MSIX, its exe lives under `C:\Program Files\WindowsApps\...`, outside the helper's folder; the
   install-folder rule then needs a package-family check instead (installer lane).
 
 ## 6. Install and uninstall
 
-The installer lane owns this; these are the exact commands. The quotes inside `binPath=` matter (an unquoted path with
-spaces is a privilege-escalation bug). The space after each `=` is required by `sc.exe`.
+The installer (`installer/CleanMyWindows.iss`, Inno Setup; docs/RELEASE.md) runs exactly these steps. The quotes inside
+`binPath=` matter (an unquoted path with spaces is a privilege-escalation bug). The space after each `=` is required by
+`sc.exe`.
 
 ```bat
-:: Install (elevated). Spruce.exe, Spruce.Helper.exe and catalog\ all in C:\Program Files\Spruce\
-sc.exe create SpruceHelper binPath= "\"C:\Program Files\Spruce\Spruce.Helper.exe\"" start= delayed-auto obj= LocalSystem DisplayName= "Spruce Helper"
-sc.exe description SpruceHelper "Does admin tasks for Spruce PC care. Accepts only fixed operations from signed Spruce apps."
-sc.exe failure SpruceHelper reset= 86400 actions= restart/5000/restart/60000//
-sc.exe sidtype SpruceHelper unrestricted
-sc.exe start SpruceHelper
+:: Install (elevated). CleanMyWindows.exe (+ its runtime), CleanMyWindows.Helper.exe (single file) and catalog\ all in one folder:
+:: C:\Program Files\Clean My Windows\  (fixed; the installer has no folder page)
+:: %ProgramData%\Clean My Windows is created first when missing, SYSTEM and Administrators only (the helper re-checks it at start):
+icacls "%ProgramData%\Clean My Windows" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F
+sc.exe create CleanMyWindowsHelper binPath= "\"C:\Program Files\Clean My Windows\CleanMyWindows.Helper.exe\"" start= delayed-auto obj= LocalSystem DisplayName= "Clean My Windows Helper"
+sc.exe description CleanMyWindowsHelper "Does admin tasks for Clean My Windows. Accepts only fixed operations from signed Clean My Windows apps."
+sc.exe failure CleanMyWindowsHelper reset= 86400 actions= restart/5000/restart/60000//
+sc.exe sidtype CleanMyWindowsHelper unrestricted
+sc.exe start CleanMyWindowsHelper
 
-:: Uninstall (elevated)
-sc.exe stop SpruceHelper
-sc.exe delete SpruceHelper
-:: optional: remove data (journal, audit log, held files)
-rmdir /s /q "%ProgramData%\Spruce"
+:: Upgrade (same installer, newer version): stop the service, close the app, replace the files (catalog\ is replaced
+:: whole), "sc.exe config" with the same values, start the service, start the app again.
+
+:: Uninstall (elevated): close the app, stop the service, then (by the user's choice in the uninstaller)
+"C:\Program Files\Clean My Windows\CleanMyWindows.Helper.exe" --undo-all --holds=restore|purge|keep
+sc.exe delete CleanMyWindowsHelper
+:: %ProgramData%\Clean My Windows (journal, audit log, held files) is removed only when everything was undone and the hold
+:: was restored or purged; otherwise the journal stays so a later install can still undo.
 ```
+
+`CleanMyWindows.Helper.exe --undo-all` (`UndoAllCommand.cs`) undoes every journaled run that isn't fully undone, newest first,
+each into the hive of the account it was made for, exactly as `undoRun` does over the pipe. `--holds=restore` puts every
+held file back (the `restoreHolding` rules), `--holds=purge` deletes the hold now, `keep` leaves it. It runs only as an
+elevated administrator, only while the service is stopped (one journal writer), refuses a journal or hold folder that
+anyone but SYSTEM or Administrators could have written, and (Release) an install folder ordinary users can change. It
+takes no ids or paths. Exit codes: 0 done, 1 done with problems (listed on the console; the uninstaller writes them to
+`%TEMP%\CleanMyWindows-uninstall.log`), 2 refused. Limits: per-user steps of a run made for another account whose
+profile isn't loaded fail and are reported; changes the app made as the user (its own journal in
+`%LocalAppData%\Clean My Windows\journal`, Store apps) and its per-user hold are not reached by the helper.
+
+Silent uninstall: `unins000.exe /VERYSILENT [/UNDOALL] [/HOLDS=restore|purge|keep]` (default: no undo, keep).
 
 Dev machine (Debug build, unsigned): also set the policy value, and remove it after testing.
 
@@ -347,19 +456,19 @@ reg delete HKLM\SOFTWARE\Policies\Spruce\Helper /f
 `Host.CreateApplicationBuilder` + `AddWindowsService` run the same exe as a plain console app when it is not started by
 the service manager, so a Debug build can be run under a debugger. Needed for that:
 
-1. Stop the installed service first (`sc.exe stop SpruceHelper`): the helper refuses to share the pipe name
+1. Stop the installed service first (`sc.exe stop CleanMyWindowsHelper`): the helper refuses to share the pipe name
    (`FILE_FLAG_FIRST_PIPE_INSTANCE`) and exits if the name is taken.
-2. Run it as **LocalSystem**, e.g. `psexec -s -i "C:\dev\spruce\bin\Spruce.Helper.exe"` (Sysinternals). An elevated
+2. Run it as **LocalSystem**, e.g. `psexec -s -i "C:\dev\spruce\bin\CleanMyWindows.Helper.exe"` (Sysinternals). An elevated
    administrator console is not enough: the pipe's security descriptor sets SYSTEM as owner, which an administrator
    process may not assign, and per-user steps write to `HKU\<caller SID>`, which needs SYSTEM's rights anyway.
-3. Put `Spruce.exe` (the UI) in the **same folder** as `Spruce.Helper.exe`: the caller check requires the client image
+3. Put `CleanMyWindows.exe` (the UI) in the **same folder** as `CleanMyWindows.Helper.exe`: the caller check requires the client image
    inside the helper's own folder, in every build. In Debug, set `AllowUnsignedClients = 1` (above) for unsigned dev
    builds. A Debug helper only warns when that folder is user-writable; Release refuses to start.
 4. `DOTNET_ENVIRONMENT=Development` (set by `launchSettings.json` under `dotnet run`) loads `appsettings.Development.json`.
    Logs go to the console as well as the Event Log.
 
 The UI will still refuse this helper: `NamedPipeTransport.ConnectAsync` accepts the pipe only when its server process
-id is the process id the service manager reports for `SpruceHelper`, and a console process isn't that. That check
+id is the process id the service manager reports for `CleanMyWindowsHelper`, and a console process isn't that. That check
 stays, and **there is no client-side bypass today**: no code reads a dev variable, so a UI build of either
 configuration cannot talk to a console helper. Test a console helper from a small harness that calls
 `NamedPipeTransport.ConnectClientAsync(..., requirePrivilegedServer: false)` (as `Spruce.Ipc.Tests` does) instead. *Planned, not built:* an environment variable
@@ -372,7 +481,7 @@ and publish output (`dotnet publish src/Spruce.Helper -c Release -r win-x64 --se
 `<dir>\catalog\junk\*.json`, `<dir>\catalog\tweaks\*.json` and `<dir>\catalog\shortcuts.json`). The helper reads nothing
 from `assets\`.
 
-The helper logs to the Windows Event Log (Application log, source `Spruce.Helper`: `AddWindowsService` uses the
+The helper logs to the Windows Event Log (Application log, source `CleanMyWindows.Helper`: `AddWindowsService` uses the
 application name) and to the audit log above.
 
 ## 7. Tests

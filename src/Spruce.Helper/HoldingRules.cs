@@ -5,7 +5,7 @@ using Spruce.Ipc;
 
 namespace Spruce.Helper;
 
-// Platform-neutral rules for the helper's 7-day hold (%ProgramData%\Spruce\holding\<run>\). Kept free of Windows and
+// Platform-neutral rules for the helper's 7-day hold (%ProgramData%\Clean My Windows\holding\<run>\). Kept free of Windows and
 // Spruce.Core types so Spruce.Ipc.Tests can compile this file and test it on any OS. The file moves themselves are in
 // HeldFileMover (Windows only); the folder walking is in HelperHoldings.
 

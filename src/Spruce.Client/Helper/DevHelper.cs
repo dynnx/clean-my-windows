@@ -8,9 +8,9 @@ namespace Spruce.Client.Helper;
 
 /// <summary>
 /// DEBUG BUILDS ONLY (this whole file is compiled out of Release). With <c>SPRUCE_DEV_HELPER=1</c> the client talks to
-/// a helper started by hand as a console process (stop the service, run Spruce.Helper.exe as SYSTEM with
+/// a helper started by hand as a console process (stop the service, run CleanMyWindows.Helper.exe as SYSTEM with
 /// <c>psexec -s -i</c>, the UI exe in the same folder: docs/HELPER.md). It skips exactly one check: that the pipe is
-/// served by the running SpruceHelper service's process (that service is stopped on purpose then). The pipe must still
+/// served by the running CleanMyWindowsHelper service's process (that service is stopped on purpose then). The pipe must still
 /// be owned by LocalSystem or Administrators, so a pipe an ordinary user squats on is refused as before. Every use is
 /// written to stderr and the debugger output.
 /// </summary>
@@ -25,7 +25,7 @@ internal static class DevHelper
 
     public static void Warn(string what)
     {
-        var line = $"[Clean My Windows] *** {EnvironmentVariable}=1 (Debug build): {what} The SpruceHelper service-process check is OFF; never ship this. ***";
+        var line = $"[Clean My Windows] *** {EnvironmentVariable}=1 (Debug build): {what} The CleanMyWindowsHelper service-process check is OFF; never ship this. ***";
         Console.Error.WriteLine(line);
         System.Diagnostics.Trace.TraceWarning(line);
     }

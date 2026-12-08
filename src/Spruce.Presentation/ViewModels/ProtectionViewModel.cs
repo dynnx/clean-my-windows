@@ -69,7 +69,7 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
     public async Task LoadAsync()
     {
         try { Status = await service.GetDefenderStatusAsync(CancellationToken.None); }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
     }
 
     private bool CanScan() => !IsScanning;
@@ -100,7 +100,7 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
             Status = await service.GetDefenderStatusAsync(CancellationToken.None);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested) { ResultText = "Scan stopped."; }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally
         {
             IsScanning = false;
@@ -128,10 +128,10 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
         {
             var r = await service.RemoveThreatsAsync(picked.Select(t => t.Model.Id).ToList(), CancellationToken.None);
             foreach (var t in picked) Threats.Remove(t);
-            Message = $"Removed {Format.Plural(r.Succeeded, "threat")}.";
+            Message = UserMessages.Success($"Removed {Format.Plural(r.Succeeded, "threat")}.");
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         OnPropertyChanged(nameof(HasThreats));
     }
 
@@ -144,9 +144,9 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
         try
         {
             Status = await service.UpdateDefinitionsAsync(CancellationToken.None);
-            Message = "Definitions are up to date.";
+            Message = UserMessages.Success("Definitions are up to date.");
         }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally { IsUpdating = false; }
     }
 }
@@ -207,7 +207,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
             _loaded = true;
             Rebuild();
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
     }
 
     private void Rebuild()
@@ -232,10 +232,10 @@ public sealed partial class PrivacyViewModel : ObservableObject
         {
             var r = await _service.ApplyPrivacyAsync(picked.Select(i => i.Model.Id).ToList(), new UiProgress<double>(p => Progress = p), CancellationToken.None);
             foreach (var i in picked) { i.IsProtected = true; i.IsSelected = false; }
-            Message = $"Applied {Format.Plural(r.Succeeded, "privacy setting")}." + (r.RestartNeeded ? " Restart to finish." : "");
+            Message = UserMessages.Success($"Applied {Format.Plural(r.Succeeded, "privacy setting")}." + (r.RestartNeeded ? " Restart to finish." : ""));
             _sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = e.Message; _sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); _sound.Play(SoundEvent.Error); }
         finally { IsBusy = false; Progress = 0; }
     }
 

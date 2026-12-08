@@ -16,6 +16,7 @@
   <Project Path="Spruce.Ipc/Spruce.Ipc.csproj" />
   <Project Path="Spruce.Presentation.Tests/Spruce.Presentation.Tests.csproj" />
   <Project Path="Spruce.Presentation/Spruce.Presentation.csproj" />
+  <Project Path="Spruce.SmokeClient/Spruce.SmokeClient.csproj" />
   <Project Path="Spruce.Windows.IntegrationTests/Spruce.Windows.IntegrationTests.csproj" />
   <Project Path="Spruce.Windows/Spruce.Windows.csproj" />
 </Solution>

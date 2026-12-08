@@ -14,7 +14,8 @@ the helper.
 | Platforms | x64 and ARM64 (`win-x64`, `win-arm64`); there is no AnyCPU build |
 | Manifest | `app.manifest`: `asInvoker`, PerMonitorV2 DPI, long paths |
 | Packages | Microsoft.WindowsAppSDK 1.8, Win2D 1.4, H.NotifyIcon.WinUI 2.4, Microsoft.Extensions.DependencyInjection |
-| Output | `Spruce.exe`, with `assets\art`, `assets\sounds`, `catalog\`, `Assets\*.ico` and `Strings\en-US\Strings.resw` next to it |
+| Assembly | `CleanMyWindows` (project and namespaces stay `Spruce.App`); data and logs in `%LocalAppData%\Clean My Windows` (`Spruce.Core.ProductNames.DataFolderName`) |
+| Output | `CleanMyWindows.exe`, with `assets\art`, `assets\sounds`, `catalog\`, `Assets\*.ico` and `Strings\en-US\Strings.resw` next to it |
 
 The app is **not** in `src/Spruce.slnx`, which must keep building on the Mac. `src/Spruce.Windows.slnx` has every
 project plus the app.
@@ -51,7 +52,7 @@ Pages/                 one page per module: Smart Care, Cleanup, Protection, Per
 Tray/                  TrayHost (notification-area icon + menu), TrayFlyout (live tiles window)
 Tour/                  TourRunner (the --tour screenshot walk), TourCapture (RenderTargetBitmap + Win2D layers → PNG)
 Strings/en-US/         Strings.resw (every visible string); check-strings.py
-Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); make-icons.mjs + make-icons.py rebuild them
+Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, holiday); tools/render-art.sh --brand rebuilds them
 ```
 
 ### Startup
@@ -76,7 +77,7 @@ Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); mak
    notification ("Scheduled care … Open Spruce to scan"). This start-up check never scans or cleans, even with
    "Only notify" off. **A real Windows scheduled task (running Smart Care at the chosen time, on battery or not,
    cleaning safe items when "Only notify" is off) is a later item**; until then the Settings page says so.
-6. Startup failures are written to `%LocalAppData%\Spruce\logs\app.log` and shown in a plain window.
+6. Startup failures are written to `%LocalAppData%\Clean My Windows\logs\app.log` and shown in a plain window.
 
 ### Window
 
@@ -111,7 +112,7 @@ Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); mak
 
 ## Screenshot tour
 
-`Spruce.exe --tour <outDir> [--holiday on|off]` walks the whole app and saves a PNG of each screen, then exits.
+`CleanMyWindows.exe --tour <outDir> [--holiday on|off]` walks the whole app and saves a PNG of each screen, then exits.
 
 - Implies `--demo`. Settings live in memory for the run (the user's `settings.json` is never read or written):
   onboarding and the holiday greeting count as seen, sound is off, the theme comes from `--holiday` (default
@@ -122,25 +123,27 @@ Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); mak
 - Order (`TourPlan`): every module in sidebar order (smart, cleanup, protection, performance, applications,
   clutter, lens, tweaks) with `landing`, `scanning` (mid-scan), `results`, `review` (the review pane; My Clutter's
   Large & old tab; Space Lens's selection with the remove confirmation) and `done` for Smart Care and Cleanup.
-  Tweaks has the same four: `landing`, `scanning` (reading every setting), `results` (the recommended changes,
-  one card per area) and `review` (its own two-column review with the staged changes, discarded after).
-  Then Settings (`general`, `appearance`, `schedule`, `undo`, `about`), each onboarding page, and the tray flyout
-  when the session can show it. 43 shots are required; the tray flyout is extra.
+  Tweaks has five: `landing`, `scanning` (reading every setting), `results` (the recommended changes, one card per
+  area), `review` (its own two-column review with the staged changes) and `done` (those changes applied to the demo
+  data). Then the shell shots (`TourPlan.ShellShots`): `recommendations-list`, the sidebar's Recommendations flyout
+  painted over the window. Then Settings (`general`, `appearance`, `schedule`, `undo`, `about`), each onboarding
+  page, and the tray flyout when the session can show it. 45 shots are required; the tray flyout is extra.
 - Files: `<outDir>/<nn>-<module>-<state>.png`, e.g. `07-cleanup-scanning.png`, plus `tour.txt` (the list, any
-  failures, the exit code). Each step and failure also goes to `%LocalAppData%\Spruce\logs\app.log`.
+  failures, the exit code). Each step and failure also goes to `%LocalAppData%\Clean My Windows\logs\app.log`.
 - Capture: `RenderTargetBitmap` of the window's root element. The snow and confetti are Win2D swap chains, which
   `RenderTargetBitmap` cannot see, so `TourCapture` paints their current frame on top with Win2D before the PNG is
   encoded (`BitmapEncoder`). The backdrop keeps a plain XAML gradient under its Composition sprite so the module
   colour is in the shot even if hand-in visuals are not rendered. The tray flyout's Mica is replaced by a solid
-  #202124.
+  #202124. Popups (the Recommendations flyout) are outside the root's tree: each is rendered on its own and painted
+  at its place on a solid #2C2C30 plate.
 - Waits are on view-model state (scan progress ≥ 35 %, `Results`, `Review`, `Done`, sheet open …) with 15 s / 60 s
   timeouts; short fixed pauses only let slide-ins and art loads finish.
 - Exit code: 0 when every required shot was saved; 1 when any step threw or timed out (the tour carries on with the
   next area first); 3 when the whole tour overran 3.5 minutes.
 
 ```powershell
-Spruce.exe --tour shots\normal --holiday off
-Spruce.exe --tour shots\holiday --holiday on
+CleanMyWindows.exe --tour shots\normal --holiday off
+CleanMyWindows.exe --tour shots\holiday --holiday on
 ```
 
 `--holiday on|off|auto` also works without `--tour`: the theme is forced for that run and not saved, until the
@@ -161,7 +164,7 @@ CI (`.github/workflows/windows.yml`, on every push and on demand) runs the Core,
 tests, builds the helper, publishes the app for win-x64, checks the publish folder, runs a 15-second `--demo`
 start with a desktop screenshot (`shots/demo-start.png`), then the screenshot tour twice (`--holiday off` into
 `shots/normal`, `--holiday on` into `shots/holiday`, 4 minutes each; the job fails on a non-zero exit or fewer
-than 42 PNGs). `shots/` is uploaded as `Spruce-screenshots`, the publish folder as `Spruce-win-x64`.
+than 45 PNGs). `shots/` is uploaded as `Spruce-screenshots`, the publish folder as `Spruce-win-x64`.
 
 ## Check on the Mac
 

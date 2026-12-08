@@ -127,7 +127,7 @@ function metaRow(it) {
 S.css(`
 .smart-flow .card{height:190px;padding-top:14px}
 .smart-flow .card .card-ok{top:12px;right:12px;width:26px;height:26px}
-.smart-flow .card .smart-dial{right:14px;top:auto;bottom:50px}
+.smart-flow .card .smart-dial{right:14px;top:auto;bottom:41px}
 .smart-flow .card .smart-dial .rl{font-size:10.5px!important}
 .smart-flow .card .card-d b{display:none}
 .smart-flow .card .card-d{height:40px;align-items:center;margin-top:0;padding-right:50px}
@@ -135,7 +135,7 @@ S.css(`
 .smart-flow .card.active .smart-dial{opacity:0;transition:opacity .2s}
 .smart-flow .card .card-ok svg{width:14px;height:14px}
 .smart-flow .card-v{font-size:27px;margin-top:7px}
-.smart-flow .card-s{-webkit-line-clamp:1;margin-top:5px}
+.smart-flow .card-s{-webkit-line-clamp:2;margin-top:5px;line-height:1.25}
 .smart-reco{position:absolute;left:28px;right:28px;top:424px;display:flex;gap:8px;align-items:stretch;opacity:0;pointer-events:none}
 .flow[data-state=results] .smart-reco{opacity:1;pointer-events:auto}
 .flow.smart-flow[data-state=landing] .fl-cards,.flow.smart-flow[data-state=scanning] .fl-cards{opacity:0}
@@ -153,6 +153,9 @@ S.css(`
 .smart-ti svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .smart-tt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
 .smart-tt b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Each tip keeps its whole title: it wraps onto a second line when the row is narrow (the detail line stays under it
+   and is also in the tooltip). The App wraps its tip titles the same way (SmartCarePage.Tips). */
+.smart-tt b{white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.22}
 .smart-tt span{font-size:11.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .smart-tt span em{font-style:normal;color:var(--t1);font-weight:600}
 .smart-tip > svg{width:12px;height:12px;flex:none;fill:none;stroke:var(--t3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s var(--spring)}
@@ -259,7 +262,7 @@ function paintRecos() {
   box.innerHTML = '';
   list.forEach((r, i) => {
     const c = S.colors(r.mod);
-    const b = S.h(`<button type="button" class="smart-tip" style="--dl:${640 + i * 70}ms" title="Open ${S.esc(r.act)}"><span class="smart-ti" style="background:linear-gradient(150deg,${c[2]},${c[1]})">${S.icon(r.icon)}</span><span class="smart-tt"><b>${S.esc(r.title)}</b><span>${r.sub}</span></span>${S.icon('chevR')}</button>`);
+    const b = S.h(`<button type="button" class="smart-tip" style="--dl:${640 + i * 70}ms" title="${S.esc(String(r.sub).replace(/<[^>]+>/g, ''))}. Open ${S.esc(r.act)}"><span class="smart-ti" style="background:linear-gradient(150deg,${c[2]},${c[1]})">${S.icon(r.icon)}</span><span class="smart-tt"><b>${S.esc(r.title)}</b><span>${r.sub}</span></span>${S.icon('chevR')}</button>`);
     b.addEventListener('click', () => { S.sfx.tock(); S.go(r.mod, r.sub2); });
     box.appendChild(b);
   });

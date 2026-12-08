@@ -24,14 +24,14 @@ namespace Spruce.Windows.IntegrationTests;
 ///  - The service runs as LocalSystem; here the server is the runner's elevated administrator. Its access list names
 ///    SYSTEM as owner, which an administrator may only assign with SeRestorePrivilege, so the test enables that
 ///    privilege in its own token first.
-///  - The client's "served by the SpruceHelper service" check (SCM process id) can't pass for an in-process server, so
+///  - The client's "served by the CleanMyWindowsHelper service" check (SCM process id) can't pass for an in-process server, so
 ///    the round trip connects with requirePrivilegedServer: false, and a separate test asserts that the real check
 ///    REFUSES this impostor server.
 ///  - The test host is not signed by Spruce's certificate, so the round trip uses the Debug-only dev bypass
 ///    (HKLM\SOFTWARE\Policies\Spruce\Helper AllowUnsignedClients = 1, read once when the verifier is built, then put
 ///    back at once). Release builds ignore that value, so those tests skip in Release. A separate test keeps the
 ///    signature check ON and asserts the unsigned helper refuses every client.
-/// The pipe name is the production one (\\.\pipe\Spruce.Helper.v1): on a machine with SpruceHelper installed and
+/// The pipe name is the production one (\\.\pipe\CleanMyWindows.Helper.v1): on a machine with CleanMyWindowsHelper installed and
 /// running, the host refuses to start and these tests fail (never on the CI runner).
 /// </summary>
 public sealed class PipeTests(ITestOutputHelper output)
@@ -82,7 +82,7 @@ public sealed class PipeTests(ITestOutputHelper output)
     {
         await using var host = await TestHost.StartAsync(signatureCheck: false, helperExe: null, new RecordingAudit(), output);
 
-        // This in-process server owns the pipe as SYSTEM (so the owner check passes) but is not the SpruceHelper service.
+        // This in-process server owns the pipe as SYSTEM (so the owner check passes) but is not the CleanMyWindowsHelper service.
         var e = await Assert.ThrowsAsync<HelperException>(() =>
             NamedPipeTransport.ConnectClientAsync("0.0.0-integration", TimeSpan.FromSeconds(10), default));
         Assert.Equal(IpcErrorCode.Unauthorized, e.Code);
@@ -207,7 +207,7 @@ public sealed class PipeTests(ITestOutputHelper output)
             await Task.Delay(200);
             if (lifetime.StopRequested || host.ExecuteTask is { IsCompleted: true })
             {
-                var why = host.ExecuteTask?.Exception?.GetBaseException().Message ?? "the pipe name is taken (is SpruceHelper installed?)";
+                var why = host.ExecuteTask?.Exception?.GetBaseException().Message ?? "the pipe name is taken (is CleanMyWindowsHelper installed?)";
                 await host.StopAsync(CancellationToken.None);
                 journal.Dispose();
                 Assert.Fail("PipeServerHost did not start: " + why);

@@ -22,8 +22,9 @@ public sealed partial class ResultCardView : UserControl
     private readonly Border _done;
     private readonly Binder _binder = new();
 
-    /// <summary>DESIGN.md §2: cards are 200 × 150 (a little wider on wide windows, narrower when five share a small one).</summary>
-    public const double MaxCardWidth = 212, CardHeight = 150;
+    /// <summary>DESIGN.md §2: cards are 200 × 156 (a little wider on wide windows, narrower when five share a small one);
+    /// the height leaves room for a two-line detail.</summary>
+    public const double MaxCardWidth = 212, CardHeight = 156;
 
     public ResultCardView(ResultCardViewModel card, Action<string>? onReview, bool holiday)
     {
@@ -58,7 +59,7 @@ public sealed partial class ResultCardView : UserControl
         };
         var valueLine = Ui.Columns(Ui.Star(), Ui.Auto);
         valueLine.ColumnSpacing = 6;
-        valueLine.Margin = new Thickness(0, 10, -4, 0);
+        valueLine.Margin = new Thickness(0, 8, -4, 0);
         valueLine.Children.Add(valueBox.At(0, 0));
         var dialCell = new Grid { Width = 38, Height = 38, VerticalAlignment = VerticalAlignment.Center };
         if (card.HasRing)
@@ -69,8 +70,15 @@ public sealed partial class ResultCardView : UserControl
         dialCell.Children.Add(_done);
         valueLine.Children.Add(dialCell.At(0, 1));
         g.Children.Add(valueLine.At(1));
+        // The detail wraps to a second line instead of being cut ("maintenance tasks t…"); the copy is written to fit
+        // two lines of the narrowest card, so the ellipsis is only a last resort.
         var sub = Ui.Text(card.Sub, 12.5, 0.72);
+        sub.TextWrapping = TextWrapping.WrapWholeWords;
+        sub.MaxLines = 2;
+        sub.LineHeight = 16;
+        sub.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         sub.Margin = new Thickness(0, 3, 0, 0);
+        ToolTipService.SetToolTip(sub, card.Sub);
         g.Children.Add(sub.At(2));
 
         if (card.HasReview && onReview is not null)

@@ -241,7 +241,21 @@ function style() {
 .clu-br{position:absolute;inset:0;display:flex;flex-direction:column;padding:6px 20px 16px;animation:rvIn .5s var(--out) both}
 .clu-br.closing{animation:rvOut .3s var(--ease) both}
 .clu-top{display:flex;align-items:center;gap:10px;height:48px;flex:none}
-.clu-top .rv-title{flex:1}
+.clu-top .rv-title{flex:1;min-width:0;white-space:nowrap}
+.clu-tab span{white-space:nowrap}
+/* Header collisions (the App's ReviewPane.AvoidTabs): when Back, the title and the four tabs don't fit on one row, the
+   tabs take their own row under the title; a narrow pane puts its heading on its own row above the tools. */
+.clu-br{container-type:inline-size;container-name:clu}
+.clu-pane{container-type:inline-size;container-name:clup}
+@container clu (max-width: 780px){
+  .clu-top{flex-wrap:wrap;height:auto;row-gap:8px;padding:6px 0 10px}
+  .clu-tabs{flex-basis:100%;justify-content:flex-start;width:max-content;max-width:100%}
+}
+@container clup (max-width: 760px){
+  .clu-pane .clu-head{flex-wrap:wrap;row-gap:10px}
+  .clu-pane .clu-head .clu-ht{flex:1 0 100%}
+  .clu-pane .clu-head .search{flex:1;width:auto;min-width:120px}
+}
 .clu-tabs{display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(0,0,0,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
 .clu-tab{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 12px;border-radius:9px;font-size:12.5px;font-weight:500;color:var(--t2);transition:background .2s,color .2s}
 .clu-tab svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -259,7 +273,7 @@ function style() {
 .clu-head{display:flex;align-items:center;gap:10px;padding:14px 14px 10px 18px;flex:none}
 .clu-ht{flex:1;min-width:0}
 .clu-ht b{display:block;font-family:var(--font-d);font-size:17px;font-weight:600;letter-spacing:-.01em}
-.clu-ht span{display:block;font-size:12px;color:var(--t2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clu-ht span{display:block;font-size:12px;color:var(--t2);margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .clu-head .search{width:200px}
 .clu-dd{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 12px;border-radius:9px;font-size:12.5px;color:var(--t2);white-space:nowrap;
   background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:background .15s,color .15s}

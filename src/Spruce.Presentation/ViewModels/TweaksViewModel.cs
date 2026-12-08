@@ -159,7 +159,8 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
     public bool PendingHasExpert => PendingChanges.Any(p => p.IsExpert);
     public string PendingText => PendingCount == 0 ? "No changes" : Format.Plural(PendingCount, "change") + " to apply";
     /// <summary>The review's action button: "Apply 3".</summary>
-    public string ApplyLabel => PendingCount == 0 ? "Apply" : $"Apply {PendingCount}";
+    public string ApplyLabel => Context.Helper?.BlocksActions == true ? Context.Helper.ActionLabel
+        : PendingCount == 0 ? "Apply" : $"Apply {PendingCount}";
     public int HiddenExpertCount => ExpertMode ? 0 : _all.Count(t => t.IsExpert);
     public IReadOnlyList<TweakItemViewModel> AllTweaks => _all;
     /// <summary>Settings the review can show (Expert ones only in Expert mode).</summary>
@@ -198,7 +199,7 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         {
             Load(await Context.Services.Tweaks.GetTweaksAsync(CancellationToken.None));
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
         finally { IsLoading = false; NotifyPending(); }
     }
 
@@ -339,6 +340,7 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
     private async Task StartApplyAsync()
     {
         if (IsApplying) return;
+        if (Context.Helper?.BlocksActions == true) { await Context.Helper.RequestAsync(); return; }
         if (!HasPending)
         {
             if (!IsReviewOpen) OpenReview(null);
@@ -482,18 +484,19 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
     {
         var pending = PendingChanges.ToList();
         if (pending.Count == 0) return;
+        if (Context.Helper?.BlocksActions == true) { await Context.Helper.RequestAsync(); return; }
         Sound.Play(SoundEvent.Sweep);
         try
         {
             var result = await ApplyCoreAsync(pending, new UiProgress<double>(p => Progress = p), CancellationToken.None);
             Message = result.Failed == 0
-                ? $"Applied {Format.Plural(result.Applied, "change")}." + (RestartNeeded ? " Restart to finish." : "")
-                : $"Applied {result.Applied}, {result.Failed} could not be changed.";
+                ? UserMessages.Success($"Applied {Format.Plural(result.Applied, "change")}." + (RestartNeeded ? " Restart to finish." : ""))
+                : UserMessages.Failure($"Applied {result.Applied}, {result.Failed} could not be changed.");
             Sound.Play(result.Failed == 0 ? SoundEvent.Done : SoundEvent.Error);
         }
         catch (Exception e)
         {
-            Message = e.Message;
+            Message = UserMessages.Error(e);
             Sound.Play(SoundEvent.Error);
         }
     }

@@ -4,7 +4,7 @@ using Spruce.Presentation.Services;
 namespace Spruce.Presentation.Infrastructure;
 
 /// <summary>
-/// Command-line switches of Spruce.exe (docs/APP.md):
+/// Command-line switches of CleanMyWindows.exe (docs/APP.md):
 /// <c>--demo</c> (example data), <c>--tour &lt;outDir&gt;</c> (the screenshot tour, implies --demo) and
 /// <c>--holiday on|off|auto</c> (force the theme for this run). Unknown arguments are ignored.
 /// </summary>
@@ -81,20 +81,30 @@ public sealed class HolidayOverrideSettingsStore(ISettingsStore inner, HolidayMo
 }
 
 /// <summary>
-/// What the screenshot tour (<c>--tour</c>) captures, in order: every module in sidebar order, then each Settings
-/// section, each onboarding page and (when it can be shown) the tray flyout. Files are
-/// <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c>.
+/// What the screenshot tour (<c>--tour</c>) captures, in order: every module in sidebar order, then the shell's own
+/// screens (<see cref="ShellShots"/>: Recommendations), each Settings section, each onboarding page and (when it can
+/// be shown) the tray flyout. Files are <c>&lt;nn&gt;-&lt;module&gt;-&lt;state&gt;.png</c>.
 /// </summary>
 public static class TourPlan
 {
     public static readonly string[] SettingsSections = ["general", "appearance", "schedule", "undo", "about"];
 
+    /// <summary>
+    /// Shots of the shell between the modules and Settings, as (area, state): the Recommendations list opened from the
+    /// sidebar. Add a new shell state here and give it a case in <c>TourRunner.ShellShotAsync</c>; the numbering and
+    /// the required count follow. (The "helper missing" strip goes here as ("helper", "missing").)
+    /// </summary>
+    public static readonly (string Area, string State)[] ShellShots =
+    [
+        ("recommendations", "list"),
+    ];
+
     /// <summary>Shots per module. "review" is the review pane (My Clutter: its review tab; Space Lens: the
     /// selection and the remove confirmation; Tweaks: its own review with the staged changes); "done" only where the
-    /// run is part of the tour.</summary>
+    /// run is part of the tour (Tweaks: the recommended changes applied to the demo data).</summary>
     public static IReadOnlyList<string> StatesFor(ModuleId id) => id switch
     {
-        ModuleId.Smart or ModuleId.Cleanup => ["landing", "scanning", "results", "review", "done"],
+        ModuleId.Smart or ModuleId.Cleanup or ModuleId.Tweaks => ["landing", "scanning", "results", "review", "done"],
         _ => ["landing", "scanning", "results", "review"],
     };
 
@@ -105,5 +115,5 @@ public static class TourPlan
 
     /// <summary>Shots that must exist for the tour to pass (the tray flyout is extra: it needs a desktop session).</summary>
     public static int RequiredShots(int onboardingPages) =>
-        ModuleCatalog.All.Sum(m => StatesFor(m.Id).Count) + SettingsSections.Length + onboardingPages;
+        ModuleCatalog.All.Sum(m => StatesFor(m.Id).Count) + ShellShots.Length + SettingsSections.Length + onboardingPages;
 }

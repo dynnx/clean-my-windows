@@ -35,7 +35,7 @@ public sealed partial class WinInstalledApps(IFileSystem files) : IInstalledApps
         "Advanced Micro Devices, Inc.", "Realtek", "Google", "Mozilla", "Apple", "Apple Inc.", "Adobe", "Package Cache",
         "Installer", "WindowsApps", "Windows Defender", "Windows Mail", "Windows Media Player", "Windows Photo Viewer",
         "Windows Security", "Internet Explorer", "Start Menu", "Desktop", "Documents", "Downloads", "Steam", "Epic Games",
-        "Spruce", "Oracle", "Java", "Python", "Git", "NuGet", "npm", "Comms", "ConnectedDevicesPlatform", "CrashDumps",
+        "Spruce", "Clean My Windows", "Oracle", "Java", "Python", "Git", "NuGet", "npm", "Comms", "ConnectedDevicesPlatform", "CrashDumps",
         "D3DSCache", "PeerDistRepub", "SoftwareDistribution", "ssh", "regid.1991-06.com.microsoft", "USOShared", "USOPrivate",
     };
 

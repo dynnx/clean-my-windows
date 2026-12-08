@@ -150,7 +150,7 @@ internal static class SecureDirectory
     /// The first folder above <paramref name="path"/> (up to the drive root) that anyone but SYSTEM, Administrators or
     /// TrustedInstaller owns, could delete, rename or re-permission, or whose children they could delete; or that is a
     /// link. Null when every one is safe. The install folder's own permissions don't help if its parent belongs to the
-    /// user: they could rename C:\Tools\Spruce away and put their own Spruce.Helper.exe and catalog in its place, which the
+    /// user: they could rename C:\Tools\Spruce away and put their own CleanMyWindows.Helper.exe and catalog in its place, which the
     /// service would then run as SYSTEM. Entries that only apply to children (inherit-only, such as C:\'s Authenticated
     /// Users "Modify, subfolders and files only") don't grant anything on the folder itself and are not counted.
     /// </summary>

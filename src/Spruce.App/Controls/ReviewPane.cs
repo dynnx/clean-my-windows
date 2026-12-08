@@ -21,7 +21,9 @@ public sealed partial class ReviewPane : UserControl
     private readonly ReviewViewModel _vm;
     private readonly Binder _binder = new();
 
-    public ReviewPane(ReviewViewModel vm, string? title = null)
+    /// <param name="tabStrip">The module's tab switch, top right of the page over this pane's header row (null when the
+    /// module has no tabs). When Back + title would run into it, the header steps down under the strip.</param>
+    public ReviewPane(ReviewViewModel vm, string? title = null, FrameworkElement? tabStrip = null)
     {
         _vm = vm;
         var root = Ui.Rows(Ui.Auto, Ui.Star(), Ui.Auto);
@@ -31,8 +33,10 @@ public sealed partial class ReviewPane : UserControl
         var back = Ui.Pill(Loc.T("Back"), PillKind.Secondary, vm.BackCommand, "chevL", height: 34);
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
         header.Children.Add(back);
-        header.Children.Add(new TextBlock { Text = title ?? Loc.F("DetailsTitle", vm.Title), FontSize = 24, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.White(1), VerticalAlignment = VerticalAlignment.Center });
+        var heading = new TextBlock { Text = title ?? Loc.F("DetailsTitle", vm.Title), FontSize = 24, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Display, Foreground = Ui.White(1), VerticalAlignment = VerticalAlignment.Center };
+        header.Children.Add(heading);
         root.Children.Add(header.At(0));
+        if (tabStrip is not null) AvoidTabs(header, back, heading, tabStrip);
 
         // ----- body: two columns in one glass panel -----
         var body = Ui.Columns(Ui.Star(2), Ui.Star(3));
@@ -54,9 +58,10 @@ public sealed partial class ReviewPane : UserControl
 
         // ----- footer: selection text over a thin meter on the left, the run button on the right -----
         var summary = new TextBlock { FontSize = 13.5, Foreground = Ui.White(0.92), TextTrimming = TextTrimming.CharacterEllipsis };
-        var meter = Ui.Meter();
-        meter.MaxWidth = 240;
-        meter.HorizontalAlignment = HorizontalAlignment.Stretch;
+        // The meter sits under the summary, left-aligned (mockup .rv-sum .meter-t, 240 px). It used to stretch with a
+        // MaxWidth, which centres it in the footer: the stray white bar at the bottom of every review screen.
+        var meter = Ui.Meter(240);
+        meter.HorizontalAlignment = HorizontalAlignment.Left;
         var info = new StackPanel { Spacing = 7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         info.Children.Add(summary);
         info.Children.Add(meter);
@@ -126,8 +131,10 @@ public sealed partial class ReviewPane : UserControl
     {
         var g = Ui.Rows(Ui.Auto, Ui.Auto, Ui.Star());
         // Category title + note, sort, search
-        var name = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(1), TextTrimming = TextTrimming.CharacterEllipsis };
-        var note = new TextBlock { FontSize = 13, Foreground = Ui.White(0.72), TextTrimming = TextTrimming.CharacterEllipsis };
+        // The category name and note are never cut: they wrap, and the sort and search controls move under them when
+        // the name would not fit beside them ("User te…", "Mainte…", "Diagno…" in a narrow pane).
+        var name = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Ui.White(1), TextWrapping = TextWrapping.WrapWholeWords, TextTrimming = TextTrimming.None };
+        var note = new TextBlock { FontSize = 13, Foreground = Ui.White(0.72), TextWrapping = TextWrapping.WrapWholeWords, TextTrimming = TextTrimming.None, MaxLines = 3 };
         var titles = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(name);
         titles.Children.Add(note);
@@ -140,15 +147,23 @@ public sealed partial class ReviewPane : UserControl
         {
             if (sort.SelectedIndex >= 0) _vm.Sort = (ReviewSort)sort.SelectedIndex;
         };
-        var search = Ui.SearchBox(Loc.T("Search"), 200);
+        var search = Ui.SearchBox(Loc.T("Search"), SearchWidth);
         var setSearch = Ui.TwoWay(search, v => _vm.SearchText = v);
-        var head = Ui.Columns(Ui.Star(), Ui.Auto, Ui.Auto);
-        head.ColumnSpacing = 10;
+        var tools = Ui.Columns(Ui.Auto, Ui.Auto);
+        tools.ColumnSpacing = 10;
+        tools.VerticalAlignment = VerticalAlignment.Top;
+        tools.Children.Add(sort.At(0, 0));
+        tools.Children.Add(search.At(0, 1));
+        var head = Ui.Rows(Ui.Auto, Ui.Auto);
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = Ui.Star() });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = Ui.Auto });
+        head.ColumnSpacing = 14;
         head.Padding = new Thickness(22, 18, 18, 10);
         head.Children.Add(titles.At(0, 0));
-        head.Children.Add(sort.At(0, 1));
-        head.Children.Add(search.At(0, 2));
+        head.Children.Add(tools.At(0, 1));
         g.Children.Add(head.At(0));
+        void Arrange() => ArrangeItemsHead(head, titles, name, tools, sort, search);
+        head.SizeChanged += (_, _) => Arrange();
 
         // "Select all" for the shown category + column titles
         var all = new RoundCheck(Loc.T("SelectAll"));
@@ -189,6 +204,7 @@ public sealed partial class ReviewPane : UserControl
             var cat = _vm.SelectedCategory;
             name.Text = cat?.Name ?? "";
             note.Text = cat?.Note ?? "";
+            Arrange();
             var (sizes, dates) = ItemRow.ColumnsFor(cat);
             allRow.ColumnDefinitions[2].Width = Ui.Px(sizes ? ItemRow.SizeWidth : 0);
             allRow.ColumnDefinitions[3].Width = Ui.Px(dates ? ItemRow.DateWidth : 0);
@@ -210,6 +226,82 @@ public sealed partial class ReviewPane : UserControl
         return g;
     }
 
+    private const double SearchWidth = 200;
+
+    /// <summary>Width a single line of <paramref name="like"/>'s text would take (an off-screen probe, so the real
+    /// block's own measure is untouched).</summary>
+    private static double LineWidth(TextBlock like)
+    {
+        var probe = new TextBlock { Text = like.Text, FontSize = like.FontSize, FontWeight = like.FontWeight, FontFamily = like.FontFamily, TextWrapping = TextWrapping.NoWrap };
+        probe.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        return Math.Ceiling(probe.DesiredSize.Width) + 2;
+    }
+
+    /// <summary>
+    /// The items pane's heading: the category name with sort and search beside it when the whole name fits there;
+    /// otherwise the name (and note) take the full row and sort and search go on a row underneath, the search box
+    /// filling what is left. Never an ellipsis on the name.
+    /// </summary>
+    private static void ArrangeItemsHead(Grid head, FrameworkElement titles, TextBlock name, Grid tools, ComboBox sort, TextBox search)
+    {
+        double room = head.ActualWidth - head.Padding.Left - head.Padding.Right;
+        if (room <= 0) return;
+        double sortWidth = Math.Max(sort.ActualWidth, sort.MinWidth);
+        double toolsWidth = sortWidth + tools.ColumnSpacing + SearchWidth;
+        bool beside = LineWidth(name) + head.ColumnSpacing + toolsWidth <= room;
+        if (beside)
+        {
+            Grid.SetRow(tools, 0);
+            Grid.SetColumn(tools, 1);
+            Grid.SetColumnSpan(titles, 1);
+            tools.Margin = new Thickness(0);
+            tools.HorizontalAlignment = HorizontalAlignment.Right;
+            tools.ColumnDefinitions[1].Width = Ui.Auto;
+            search.Width = SearchWidth;
+        }
+        else
+        {
+            Grid.SetRow(tools, 1);
+            Grid.SetColumn(tools, 0);
+            Grid.SetColumnSpan(tools, 2);
+            Grid.SetColumnSpan(titles, 2);
+            tools.Margin = new Thickness(0, 10, 0, 0);
+            tools.HorizontalAlignment = HorizontalAlignment.Stretch;
+            tools.ColumnDefinitions[1].Width = Ui.Star();
+            search.Width = double.NaN;
+        }
+    }
+
+    /// <summary>
+    /// Keeps Back + title clear of the module's tab switch (it lives in the page's top strip, over this header row):
+    /// when both fit side by side the header stays in the strip; otherwise it steps down under the strip, so the six
+    /// Applications tabs never sit on top of the title at any window width.
+    /// </summary>
+    private static void AvoidTabs(StackPanel header, FrameworkElement back, TextBlock heading, FrameworkElement tabs)
+    {
+        const double Gap = 16, Strip = 44;
+        void Check()
+        {
+            if (header.ActualWidth <= 0) return;
+            bool clash = false;
+            if (tabs.Visibility == Visibility.Visible && tabs.ActualWidth > 0)
+            {
+                double tabsLeft;
+                try { tabsLeft = tabs.TransformToVisual(header).TransformPoint(new global::Windows.Foundation.Point(0, 0)).X; }
+                catch (ArgumentException) { return; } // not in the same tree yet
+                double need = back.ActualWidth + header.Spacing + LineWidth(heading);
+                clash = need + Gap > tabsLeft;
+            }
+            // The pane's own top margin is 4; the strip is 44 tall.
+            var want = clash ? new Thickness(0, Strip - 4, 0, 0) : new Thickness(0);
+            if (header.Margin != want) header.Margin = want;
+        }
+        header.SizeChanged += (_, _) => Check();
+        tabs.SizeChanged += (_, _) => Check();
+        header.Loaded += (_, _) => Check();
+        tabs.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => Check());
+    }
+
     /// <summary>Left column row: tri-state check, icon tile, name + note, size (selected, else total) or "n of m".</summary>
     private sealed partial class CategoryRow : UserControl
     {
@@ -225,6 +317,9 @@ public sealed partial class ReviewPane : UserControl
         public CategoryRow(ReviewViewModel owner)
         {
             _owner = owner;
+            // Category names wrap onto a second line rather than lose their end ("Windows Update leftov…").
+            _name.TextWrapping = TextWrapping.WrapWholeWords;
+            _name.MaxLines = 2;
             var texts = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
             texts.Children.Add(_name);
             texts.Children.Add(_note);

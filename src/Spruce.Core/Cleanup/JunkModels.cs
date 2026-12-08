@@ -32,6 +32,11 @@ public sealed record JunkFinding
     /// finding built or edited outside the scanner can't widen what gets deleted. Copied by with-expressions.</summary>
     internal IReadOnlySet<string> ScannedPaths { get; init; } = new HashSet<string>();
 
+    /// <summary>The Recycle Bin's index entries when the scanner looked (RecycleBin handler only; null = not listed). The
+    /// cleaner hands them back to the handler, which refuses to empty a bin holding anything new (polish plan 0.5).
+    /// Set by the scanner only, copied by with-expressions.</summary>
+    internal IReadOnlyList<RecycleBinEntry>? BinEntries { get; init; }
+
     /// <summary>The same finding narrowed to the given paths (the user unticked some files in Review).</summary>
     public JunkFinding WithOnly(IEnumerable<string> paths)
     {
@@ -72,7 +77,10 @@ public sealed record CleanOptions
 
 public sealed record SkippedFile(string Path, string Reason);
 
-public sealed record RuleCleanResult(string RuleId, long FreedBytes, int RemovedFiles, int RemovedDirectories, IReadOnlyList<SkippedFile> Skipped, string? Error);
+/// <summary>FreedBytes: bytes taken away from where they were, held or deleted. HeldBytes: the part of FreedBytes that went
+/// to the 7-day hold (still on the disk until the hold expires); FreedBytes - HeldBytes is space really freed now.</summary>
+public sealed record RuleCleanResult(string RuleId, long FreedBytes, int RemovedFiles, int RemovedDirectories, IReadOnlyList<SkippedFile> Skipped, string? Error,
+    long HeldBytes = 0);
 
 /// <summary>Where a held file came from and where it is now. Restore uses this pair, so a file renamed on its way into
 /// the hold ("x (2).tmp") goes back under its own name.</summary>
@@ -80,7 +88,12 @@ public sealed record HeldItem(string OriginalPath, string HeldPath);
 
 public sealed record JunkCleanResult(IReadOnlyList<RuleCleanResult> Rules, IReadOnlyList<string> HeldPaths, IReadOnlyList<HeldItem>? HeldItems = null)
 {
+    /// <summary>Bytes taken away from where they were, held ones included (see <see cref="HeldBytes"/>).</summary>
     public long FreedBytes => Rules.Sum(r => r.FreedBytes);
+    /// <summary>Bytes moved to the 7-day hold: still on the disk until the hold expires.</summary>
+    public long HeldBytes => Rules.Sum(r => r.HeldBytes);
+    /// <summary>Space really freed now: deleted, not held.</summary>
+    public long DeletedBytes => FreedBytes - HeldBytes;
     public int RemovedFiles => Rules.Sum(r => r.RemovedFiles);
     public int RemovedDirectories => Rules.Sum(r => r.RemovedDirectories);
     public IEnumerable<SkippedFile> Skipped => Rules.SelectMany(r => r.Skipped);
@@ -88,12 +101,12 @@ public sealed record JunkCleanResult(IReadOnlyList<RuleCleanResult> Rules, IRead
 
 public sealed record JunkCleanProgress(string RuleName, string? CurrentPath, long FreedSoFar, double Fraction);
 
-/// <summary>PLAN.md §5 rule 2: which cleaned files go to the 7-day hold. Caches rebuild themselves, so they are deleted
-/// straight away; everything else (logs, crash dumps, temp files, update downloads) is held. Used by the UI and the helper.</summary>
+/// <summary>PLAN.md §5 rule 2: which cleaned files go to the 7-day hold. Set per rule by the catalog's explicit
+/// <c>hold</c> field (docs/CATALOG.md), never guessed from the rule's name. Only <c>files</c> rules can be held (the
+/// other handlers hand the job to Windows). A files rule without the field is held: keeping a file for 7 days is the
+/// safe default. Used by the UI and the helper.</summary>
 public static class JunkHolding
 {
     public static bool ShouldHold(JunkRule rule) =>
-        rule.Handler == JunkHandler.Files
-        && !rule.Group.Contains("cache", StringComparison.OrdinalIgnoreCase)
-        && !rule.Id.Contains("cache", StringComparison.OrdinalIgnoreCase);
+        rule.Handler == JunkHandler.Files && (rule.Hold ?? true);
 }

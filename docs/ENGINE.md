@@ -15,7 +15,7 @@ Pure C# (net10.0). No Windows API calls: everything goes through `Spruce.Core.Ab
 ## Tweaks: `Spruce.Core.Engine.TweakEngine`
 
 ```csharp
-var journal = new UndoJournal(@"C:\ProgramData\Spruce\journal");
+var journal = new UndoJournal(@"C:\ProgramData\Clean My Windows\journal");
 var engine  = new TweakEngine(systemAccess, journal);
 
 TweakState s = engine.Detect(tweak);               // On | Off | Partial | Unknown | NotApplicable

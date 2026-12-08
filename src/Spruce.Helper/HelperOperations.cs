@@ -38,15 +38,32 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         TrimStandbyMemoryRequest => Task.FromResult<HelperResult>(TrimStandby()),
         // Held files: the caller's own holds, or every hold for an administrator (OpAccess.OwnOrAdmin, as undo).
         ListHoldingsRequest => Task.Run<HelperResult>(() => _holdings.List(ctx.Client), ctx.CancellationToken),
-        RestoreHoldingRequest r => Task.Run<HelperResult>(() => _holdings.Restore(r, ctx), ctx.CancellationToken),
+        RestoreHoldingRequest r => RestoreHoldingAsync(r, ctx),
         _ => throw new HelperException(IpcErrorCode.Unsupported, "This helper cannot do that."),
     };
+
+    /// <summary>Under the hold lock, so the daily purge never deletes a hold part-way through its restore.</summary>
+    private async Task<HelperResult> RestoreHoldingAsync(RestoreHoldingRequest r, RequestContext ctx)
+    {
+        await state.HoldGate.WaitAsync(ctx.CancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run<HelperResult>(() => _holdings.Restore(r, ctx), ctx.CancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            state.HoldGate.Release();
+        }
+    }
 
     private static async Task<HelperResult> Wrap<T>(Task<T> task) where T : HelperResult => await task.ConfigureAwait(false);
 
     private HelloResult Hello()
     {
-        var caps = new List<string> { "tweaks", "runs", "junk", "holdings", "maintenance", "restorePoint", "defender", "appx" };
+        // heldBytes: cleanJunk reports held bytes apart (CleanResult.HeldBytes) and FreedBytes leaves them out.
+        // runEnds: listRuns flags interrupted runs. setOutside: tweak outcomes may carry a TweakOutcomeCode.
+        var caps = new List<string> { "tweaks", "runs", "junk", "holdings", "maintenance", "restorePoint", "defender", "appx",
+            "heldBytes", "runEnds", "setOutside" };
         if (sys.Machine is not null) caps.Add("trimStandby");
         return new HelloResult(IpcConstants.ProtocolVersion, state.Version, caps, sys.Access.Info.IsElevated);
     }
@@ -154,11 +171,37 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
             state.DefenderGate.Release();
         }
         var threats = await sys.Defender.GetThreatsAsync(ctx.CancellationToken).ConfigureAwait(false);
+        // The threat list is machine-wide. Someone who isn't an administrator sees only the paths inside their own
+        // profile and hive (polish plan 0.7): other accounts' file names are not theirs to read.
+        if (!ctx.Client.IsAdmin)
+        {
+            var profile = ProfilePath(ctx.Client.UserSid);
+            return new DefenderThreatsResult(threats.Select(t => new ThreatInfo(t.ThreatId, t.Name, t.Severity,
+                HelperPolicy.VisibleThreatResources(t.Resources, profile, ctx.Client.UserSid), t.Active)).ToList());
+        }
         return new DefenderThreatsResult(threats.Select(t => new ThreatInfo(t.ThreatId, t.Name, t.Severity, t.Resources, t.Active)).ToList());
+    }
+
+    /// <summary>The account's profile folder from ProfileList (null when it can't be read: then no file path is shown).</summary>
+    private string? ProfilePath(string? sid)
+    {
+        if (sid is null || !System.Text.RegularExpressions.Regex.IsMatch(sid, @"^S-1-[0-9-]+$")) return null;
+        try
+        {
+            var v = sys.Access.Registry.GetValue(RegHive.HKLM, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\" + sid, "ProfileImagePath");
+            return v?.Data is string s && s.Length > 3 ? sys.Access.Files.ExpandEnvironment(s) : null;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     private async Task<HelperResult> RemoveThreatsAsync(RequestContext ctx)
     {
+        // Defender removes (or quarantines) files in every account's profile as SYSTEM: an elevated administrator only.
+        if (!ctx.Client.IsAdmin) throw new HelperException(IpcErrorCode.NotAllowed, HelperPolicy.NeedsAdmin);
+        if (!ctx.Client.IsElevated) throw new HelperException(IpcErrorCode.NotAllowed, HelperPolicy.NeedsElevationThreats);
         var ok = await sys.Defender.RemoveThreatsAsync(ctx.CancellationToken).ConfigureAwait(false);
         return new OkResult(ok, ok ? null : "Defender could not remove every threat.");
     }

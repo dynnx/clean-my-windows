@@ -144,10 +144,27 @@ public static class JunkRoots
 
     /// <summary>True when the path or any folder above it (up to the drive root) is a reparse point. Asked fresh every
     /// time: a cached "not a link" would let a folder be swapped for a junction between checks.</summary>
-    public static bool CrossesReparsePoint(IReparsePointProbe probe, string normalized)
+    public static bool CrossesReparsePoint(IReparsePointProbe probe, string normalized) =>
+        CrossesReparsePoint(probe, normalized, folderCache: null);
+
+    /// <summary>
+    /// <see cref="CrossesReparsePoint(IReparsePointProbe, string)"/> with the answers for the folders above the path kept
+    /// in <paramref name="folderCache"/> for one clean pass (one rule), so a folder of 10,000 files is probed once, not
+    /// 10,000 times. The path itself is always asked fresh. A folder swapped for a junction after it was cached is not
+    /// seen here, and doesn't need to be: the delete or move itself opens the file by handle and refuses it unless its
+    /// final path is exactly the checked path (IFileSystem.TryDeleteFile / TryMoveToHolding; SafeFileOps on Windows),
+    /// which is what closes that race. This check only keeps links out of the plan early.
+    /// </summary>
+    public static bool CrossesReparsePoint(IReparsePointProbe probe, string normalized, Dictionary<string, bool>? folderCache)
     {
-        for (var cur = normalized; cur is not null && !WinPath.IsRoot(cur); cur = WinPath.Parent(cur))
-            if (probe.IsReparsePoint(cur)) return true;
+        if (WinPath.IsRoot(normalized)) return false;
+        if (probe.IsReparsePoint(normalized)) return true;
+        for (var cur = WinPath.Parent(normalized); cur is not null && !WinPath.IsRoot(cur); cur = WinPath.Parent(cur))
+        {
+            if (folderCache is null) { if (probe.IsReparsePoint(cur)) return true; continue; }
+            if (!folderCache.TryGetValue(cur, out var link)) folderCache[cur] = link = probe.IsReparsePoint(cur);
+            if (link) return true;
+        }
         return false;
     }
 }

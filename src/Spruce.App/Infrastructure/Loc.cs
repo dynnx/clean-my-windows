@@ -6,7 +6,7 @@ namespace Spruce.App.Infrastructure;
 
 /// <summary>
 /// App-owned UI text from Strings\en-US\Strings.resw. Reads through MRT Core (resources.pri) and falls back to
-/// parsing the .resw copied next to Spruce.exe, so a missing or stale .pri never shows raw keys.
+/// parsing the .resw copied next to CleanMyWindows.exe, so a missing or stale .pri never shows raw keys.
 /// Text that comes from the view-models (titles, results, messages) is already final and is not looked up here.
 /// </summary>
 public static class Loc

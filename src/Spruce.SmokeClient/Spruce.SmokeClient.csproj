@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- CI-only pipe check (never shipped in the installer): connects to the installed SpruceHelper service over the real
+       named pipe with every client-side check on (pipe owned by SYSTEM/Administrators, served by the SpruceHelper
+       service process) and sends hello. The release and Release-integration workflows sign it with the release key and
+       copy it into the install folder, so the helper's caller check (install folder + same signer) is what decides.
+       Used by tools/release/smoke-helper.ps1. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Spruce.SmokeClient</RootNamespace>
+    <AssemblyName>Spruce.SmokeClient</AssemblyName>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Spruce.Ipc\Spruce.Ipc.csproj" />
+  </ItemGroup>
+</Project>

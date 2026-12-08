@@ -4,6 +4,7 @@
 #   tools/render-art.sh                     everything: heroes (+ holiday), sidebar icons, WebP copies
 #   tools/render-art.sh --only smart,lens   just these keys (heroes and/or sidebar icons with that name)
 #   tools/render-art.sh --heroes | --sidebar
+#   tools/render-art.sh --brand             only the Clean My Windows mark: app/tray .ico files + About/onboarding PNGs
 #   tools/render-art.sh --preview           512 px / 64 samples into $TMPDIR/spruce-art-preview (repo untouched)
 #
 # Outputs (names are wired into the app and the prototype, do not rename):
@@ -11,9 +12,13 @@
 #   assets/art/sidebar/<key>.png                      96 x 96 RGBA (rendered at 384 and scaled down)
 #   mockup/art3d/<key>.webp, <key>-holiday.webp       640 x 640, quality 85
 #   mockup/art3d/sidebar-<key>.webp                   96 x 96, quality 85
+#   assets/art/brand/mark.png, mark-holiday.png       512 x 512 app mark (--brand)
+#   src/Spruce.App/Assets/Spruce*.ico, tray*.ico      app icon + tray glyphs, 16-256 px (--brand)
+#   mockup/art3d/brand-sheet.png                      preview of the mark and tray glyphs on light and dark (--brand)
 #
 # Needs Blender 4.2+ (tested 5.3; BLENDER=/path overrides) and python3 with Pillow; cwebp is used when installed.
-# Scene code: tools/blender/spruce3d.py (shared kit), heroes.py, sidebar.py, post.py (glow, icon scaling, WebP).
+# Scene code: tools/blender/spruce3d.py (shared kit), heroes.py, sidebar.py, post.py (glow, icon scaling, WebP),
+# brand.py + brandgeo.py + brandkit.py (the mark, its hinted small sizes and the .ico files).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,18 +32,20 @@ fi
 HEROES=(smart cleanup protection performance applications clutter lens tweaks privacy)
 ICONS=(smart cleanup protection performance applications clutter lens tweaks recommendations settings)
 RES=1024; SAMPLES=160; ICON_RES=384; ICON_SAMPLES=96
-DO_HEROES=1; DO_ICONS=1; ONLY=""
-OUT_ART="$ROOT/assets/art"; OUT_WEB="$ROOT/mockup/art3d"
+DO_HEROES=1; DO_ICONS=1; DO_BRAND=0; ONLY=""
+OUT_ART="$ROOT/assets/art"; OUT_WEB="$ROOT/mockup/art3d"; OUT_ICO="$ROOT/src/Spruce.App/Assets"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --only) ONLY="$2"; shift 2 ;;
     --heroes) DO_ICONS=0; shift ;;
     --sidebar) DO_HEROES=0; shift ;;
+    --brand) DO_HEROES=0; DO_ICONS=0; DO_BRAND=1; shift ;;
     --preview)
       RES=512; SAMPLES=64; ICON_SAMPLES=48
-      OUT_ART="${TMPDIR:-/tmp}/spruce-art-preview/art"; OUT_WEB="${TMPDIR:-/tmp}/spruce-art-preview/web"; shift ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+      OUT_ART="${TMPDIR:-/tmp}/spruce-art-preview/art"; OUT_WEB="${TMPDIR:-/tmp}/spruce-art-preview/web"
+      OUT_ICO="${TMPDIR:-/tmp}/spruce-art-preview/ico"; shift ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -94,5 +101,14 @@ if [[ $DO_ICONS == 1 ]]; then
     webp "$OUT_ART/sidebar/$key.png" "$OUT_WEB/sidebar-$key.webp" 96
     echo "sidebar $key  $(( $(date +%s) - t0 )) s"
   done
+fi
+if [[ $DO_BRAND == 1 ]]; then
+  t0=$(date +%s)
+  mkdir -p "$WORK/brand" "$OUT_ART/brand" "$OUT_ICO"
+  for variant in mark mark-holiday tile; do
+    blend brand.py --variant "$variant" --out "$WORK/brand/$variant.png" --res "$RES" --samples "$SAMPLES"
+  done
+  python3 -I "$TOOLS/brandkit.py" "$WORK/brand" "$OUT_ART/brand" "$OUT_ICO" "$OUT_WEB/brand-sheet.png"
+  echo "brand   mark + icons  $(( $(date +%s) - t0 )) s"
 fi
 echo "done in $(( $(date +%s) - start )) s -> $OUT_ART/3d, $OUT_ART/sidebar, $OUT_WEB"

@@ -29,7 +29,7 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
 {
     private sealed record Kept(string ItemId, JunkFinding Finding);
 
-    /// <summary>How long cleaned system files stay in %ProgramData%\Spruce\holding before they are purged (PLAN.md §5 rule 2).</summary>
+    /// <summary>How long cleaned system files stay in %ProgramData%\Clean My Windows\holding before they are purged (PLAN.md §5 rule 2).</summary>
     public static readonly TimeSpan HoldFor = HoldingRules.HoldFor;
 
     private TweakEngine Engine() => new(sys.Access, state.Journal, state.Time);
@@ -130,7 +130,9 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
                 r.Changes.Select(c => new TweakOutcome(c.TweakId,
                     c.Status is ChangeStatus.Applied or ChangeStatus.NotApplicable,
                     c.Failures.Count == 0 ? (c.Status == ChangeStatus.Applied ? null : c.Status.ToString())
-                        : Short(string.Join("; ", c.Failures.Select(f => f.Error))))).ToList(),
+                        : Short(string.Join("; ", c.Failures.Select(f => f.Error))),
+                    // A command toggle Clean My Windows never ran was not turned off (polish plan 0.9).
+                    c.Failures.Any(f => f.SetOutside) ? TweakOutcomeCode.SetOutside : null)).ToList(),
                 MapRestart(r.RestartNeeds),
                 r.RestorePoint == RestorePointUse.Created,
                 Cancelled: r.Outcome == RunOutcome.Cancelled),
@@ -146,6 +148,9 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
             if (run is null || !MaySee(run, ctx.Client)) throw new HelperException(IpcErrorCode.NotFound, "No such run.");
             if (tweakId is not null && !run.TweakIds.Contains(tweakId, StringComparer.Ordinal))
                 throw new HelperException(IpcErrorCode.NotFound, "That tweak is not part of this run.");
+            // Putting back a machine-wide (or someone else's) setting needs an elevated administrator, like making it did.
+            if (HelperPolicy.UndoRefusal(run.Entries.Where(e => tweakId is null || e.TweakId == tweakId), run.OwnerSid, ctx.Client) is { } why)
+                throw new HelperException(IpcErrorCode.NotAllowed, why);
 
             var progress = new SyncProgress<double>(f => ctx.Progress.Report(new OperationProgress(f, "undoing")));
             // HKCU entries go back into the hive of the account the run was for, whoever asks for the undo. A run
@@ -167,7 +172,7 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
                 state.ProgramGate.Release();
             }
             return new IpcUndoResult(r.RunId, r.Restored, r.Skipped,
-                r.Failures.Select(f => new TweakOutcome(f.TweakId, false, Short(f.Error))).ToList());
+                r.Failures.Select(f => new TweakOutcome(f.TweakId, false, Short(f.Error), f.Unfinished ? TweakOutcomeCode.NotRestoredUnfinished : null)).ToList());
         }
         finally
         {
@@ -182,7 +187,7 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
         {
             return new RunListResult(state.Journal.ListRuns()
                 .Where(r => MaySee(r, ctx.Client))
-                .Select(r => new RunSummary(r.RunId, r.TimeUtc, r.Title, r.TweakIds.Count(), r.FullyUndone))
+                .Select(r => new RunSummary(r.RunId, r.TimeUtc, r.Title, r.TweakIds.Count(), r.FullyUndone, r.Interrupted))
                 .ToList());
         }
         finally
@@ -248,7 +253,9 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
 
     private async Task<CleanResult> CleanPickedAsync(List<Kept> picked, RequestContext ctx)
     {
-        PurgeExpiredHolds();
+        await state.HoldGate.WaitAsync(ctx.CancellationToken).ConfigureAwait(false);
+        try { HoldPurge.PurgeExpired(HelperPaths.HoldingDir, state.Time.GetUtcNow(), HelperPaths.PurgeClock); }
+        finally { state.HoldGate.Release(); }
         var handlers = JunkHandlers.CreateDefault(sys.Access, sys.RecycleBin, sys.ReparseProbe);
         var admin = ctx.Client.IsAdmin;
         var report = new SyncProgress<JunkCleanProgress>(p =>
@@ -260,6 +267,7 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
         var direct = picked.Where(p => !JunkHolding.ShouldHold(p.Finding.Rule)).ToList();
         var results = new List<RuleCleanResult>();
         string? holdRunId = null;
+        var heldAtUtc = state.Time.GetUtcNow();
         if (toHold.Count > 0)
         {
             var holdRoot = Path.Combine(HelperPaths.HoldingDir,
@@ -268,10 +276,9 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
                 new CleanOptions { HoldingRoot = holdRoot, PendingRestart = PendingRestart });
             // The manifest names the cleaning account first (so a cleanup cut short is still theirs to restore), then
             // lists every held file with its original path once the moves are done (listHoldings / restoreHolding).
-            var heldAt = state.Time.GetUtcNow();
-            HelperHoldings.Begin(holdRoot, ctx.Client.UserSid, heldAt);
+            HelperHoldings.Begin(holdRoot, ctx.Client.UserSid, heldAtUtc);
             var held = await holder.CleanAsync(toHold.Select(p => p.Finding), report, ctx.CancellationToken).ConfigureAwait(false);
-            HelperHoldings.Seal(holdRoot, ctx.Client.UserSid, heldAt, held.HeldItems ?? []);
+            HelperHoldings.Seal(holdRoot, ctx.Client.UserSid, heldAtUtc, held.HeldItems ?? []);
             // Seal removes a run that held nothing; otherwise the caller is told which hold is theirs.
             if (Directory.Exists(holdRoot)) holdRunId = Path.GetFileName(holdRoot);
             results.AddRange(held.Rules);
@@ -284,29 +291,13 @@ internal sealed class CoreEngineAdapter(HelperState state, HelperSystem sys, Fun
         }
 
         var failedRules = results.Where(x => x.Error is not null).Select(x => x.RuleId).ToHashSet(StringComparer.Ordinal);
-        return new CleanResult(results.Sum(x => x.FreedBytes), results.Sum(x => x.RemovedFiles), results.Sum(x => x.Skipped.Count),
-            picked.Where(p => failedRules.Contains(p.Finding.Rule.Id)).Select(p => p.ItemId).ToList(), holdRunId);
-    }
-
-    /// <summary>Deletes hold folders older than <see cref="HoldFor"/>. The holding folder is SYSTEM/Administrators-only, so
-    /// nothing in it was planted by an ordinary user; links are still never followed. Nothing is purged while the
-    /// <see cref="PurgeClock"/> holds expiry back (the wall clock just jumped forward by weeks).</summary>
-    private void PurgeExpiredHolds()
-    {
-        try
-        {
-            var root = new DirectoryInfo(HelperPaths.HoldingDir);
-            if (!root.Exists) return;
-            var now = state.Time.GetUtcNow();
-            if (!HelperPaths.PurgeClock.Check(now).MayPurge) return;
-            var cutoff = now.UtcDateTime - HoldFor;
-            foreach (var run in root.EnumerateDirectories())
-            {
-                if (run.Attributes.HasFlag(FileAttributes.ReparsePoint)) { run.Delete(); continue; } // the link only
-                if (run.CreationTimeUtc < cutoff) run.Delete(recursive: true); // .NET removes links inside, never their targets
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        // Held files are not freed yet: they stay in the hold until it expires (polish plan 0.3). Reported apart, with
+        // the date the space comes back, so the UI never shows held bytes as "freed".
+        var heldBytes = results.Sum(x => x.HeldBytes);
+        return new CleanResult(results.Sum(x => x.FreedBytes - x.HeldBytes), results.Sum(x => x.RemovedFiles), results.Sum(x => x.Skipped.Count),
+            picked.Where(p => failedRules.Contains(p.Finding.Rule.Id)).Select(p => p.ItemId).ToList(), holdRunId,
+            HeldBytes: holdRunId is null ? 0 : heldBytes,
+            HoldExpiresUtc: holdRunId is null ? null : heldAtUtc + HoldFor);
     }
 
     private static TweakStatus Map(CoreTweakState s) => s switch

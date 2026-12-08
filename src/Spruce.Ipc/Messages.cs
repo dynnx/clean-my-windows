@@ -86,7 +86,7 @@ public sealed record ReinstallAppxRequest(IReadOnlyList<string> Names) : HelperR
 /// <summary>"Free up RAM": empties the standby list.</summary>
 public sealed record TrimStandbyMemoryRequest : HelperRequest;
 
-/// <summary>Lists the 7-day holds of files the helper cleaned (%ProgramData%\Spruce\holding): the caller's own, or every
+/// <summary>Lists the 7-day holds of files the helper cleaned (%ProgramData%\Clean My Windows\holding): the caller's own, or every
 /// hold for an administrator.</summary>
 public sealed record ListHoldingsRequest : HelperRequest;
 
@@ -141,7 +141,20 @@ public enum TweakStatus { On, Off, Partial, NotApplicable, Unknown }
 public sealed record TweakState(string Id, TweakStatus Status, string? Note);
 public sealed record TweakStatesResult(IReadOnlyList<TweakState> States) : HelperResult;
 
-public sealed record TweakOutcome(string Id, bool Ok, string? Error);
+/// <summary>Why a tweak outcome is what it is, when a plain Ok/Error isn't enough for the UI to act on. Null on older
+/// helpers and for ordinary successes and failures.</summary>
+public enum TweakOutcomeCode
+{
+    /// <summary>Turning a command toggle off was refused because the journal shows no successful run of it by Clean My
+    /// Windows: Windows, the user or another program set it, so its undo script was not run. The UI says "set outside
+    /// Clean My Windows" and asks before anything else is done.</summary>
+    SetOutside,
+    /// <summary>Undo left a step alone: it never recorded a result (cut off by a crash or power loss), and the setting no
+    /// longer holds the value that step was writing, so putting the old value back could overwrite someone else's change.</summary>
+    NotRestoredUnfinished,
+}
+
+public sealed record TweakOutcome(string Id, bool Ok, string? Error, TweakOutcomeCode? Code = null);
 /// <summary>RunId is empty when nothing was changed (every item already in the asked state or not applicable).
 /// Cancelled is true when the run stopped early; what did change is journaled and can be undone by RunId.</summary>
 public sealed record RunResult(string RunId, IReadOnlyList<TweakOutcome> Outcomes, RestartKind Restart, bool RestorePointCreated, bool Cancelled = false) : HelperResult;
@@ -149,7 +162,9 @@ public sealed record RunResult(string RunId, IReadOnlyList<TweakOutcome> Outcome
 /// <summary>Result of undoing a run or one tweak of a run. Failures lists what could not be put back.</summary>
 public sealed record UndoResult(string RunId, int Restored, int Skipped, IReadOnlyList<TweakOutcome> Failures) : HelperResult;
 
-public sealed record RunSummary(string RunId, DateTimeOffset StartedUtc, string Kind, int ItemCount, bool Undone);
+/// <summary>Interrupted: the run never recorded its end (the helper or the PC stopped part-way: crash, power loss). What
+/// it changed is journaled and can be undone like any run; the UI should offer Undo for it.</summary>
+public sealed record RunSummary(string RunId, DateTimeOffset StartedUtc, string Kind, int ItemCount, bool Undone, bool Interrupted = false);
 public sealed record RunListResult(IReadOnlyList<RunSummary> Runs) : HelperResult;
 
 public enum JunkItemStatus { Ready, Empty, AppRunning, Refused, Unavailable, Failed }
@@ -161,9 +176,12 @@ public sealed record JunkItem(string ItemId, string RuleId, string Name, string 
 public sealed record JunkScanResult(string ScanToken, DateTimeOffset ExpiresUtc, IReadOnlyList<JunkItem> Items) : HelperResult;
 
 /// <summary>HoldRunId: the run id of the hold this clean moved files into (listHoldings / restoreHolding), or null when
-/// it held nothing. The client links its history entry to exactly this hold, never to one it guesses from the list.</summary>
+/// it held nothing. The client links its history entry to exactly this hold, never to one it guesses from the list.
+/// FreedBytes: space freed now (deleted files and what the handlers report). HeldBytes: bytes moved to that hold, still
+/// on the disk until HoldExpiresUtc ("frees on &lt;date&gt;"); 0 and null from helpers before 2026-12-07, whose
+/// FreedBytes counted held files too.</summary>
 public sealed record CleanResult(long FreedBytes, int FilesRemoved, int FilesSkipped, IReadOnlyList<string> FailedItemIds,
-    string? HoldRunId = null) : HelperResult;
+    string? HoldRunId = null, long HeldBytes = 0, DateTimeOffset? HoldExpiresUtc = null) : HelperResult;
 
 public sealed record MaintenanceResult(string ActionId, bool Ok, int? ExitCode, string? Summary, RestartKind Restart) : HelperResult;
 

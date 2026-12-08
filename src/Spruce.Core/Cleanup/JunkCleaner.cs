@@ -10,8 +10,9 @@ namespace Spruce.Core.Cleanup;
 ///  2. it normalizes cleanly (no "..", device paths, streams or wildcards) and sits strictly inside one of the
 ///     rule's roots, re-expanded now from the rule itself;
 ///  3. neither the root nor the file passes the PathGuard denylist;
-///  4. neither the file nor any folder above it is a reparse point (no symlink or junction is ever followed). This is
-///     asked again for every file, never cached: a folder that was checked can be swapped for a junction later;
+///  4. neither the file nor any folder above it is a reparse point (no symlink or junction is ever followed). The file
+///     is asked every time; the folders above it once per rule (polish plan phase 5): a folder swapped for a junction
+///     after that is caught by the delete itself, which verifies the opened file's final path (see below);
 ///  5. the file is the one the scan saw: same size, write and creation time (an installer that rewrote or recreated
 ///     it since keeps its file);
 ///  6. the rule's app isn't running.
@@ -76,7 +77,7 @@ public sealed class JunkCleaner
         var rule = finding.Rule;
         if (!_handlers.TryGetValue(rule.Handler, out var h))
             return new RuleCleanResult(rule.Id, 0, 0, 0, [], "Not available in this edition.");
-        var res = await h.CleanAsync(rule, new HandlerEstimate(finding.Status, finding.SizeBytes, finding.ItemCount, finding.Note), ct).ConfigureAwait(false);
+        var res = await h.CleanAsync(rule, new HandlerEstimate(finding.Status, finding.SizeBytes, finding.ItemCount, finding.Note, finding.BinEntries), ct).ConfigureAwait(false);
         return new RuleCleanResult(rule.Id, res.FreedBytes, 0, 0, [], res.Ok ? null : res.Error);
     }
 
@@ -99,6 +100,7 @@ public sealed class JunkCleaner
         long freed = 0;
         var removed = 0;
         var touchedDirs = new Dictionary<string, string>(WinPath.Comparer); // dir → its root
+        var linkCache = new Dictionary<string, bool>(WinPath.Comparer);     // folder → is a link, for this pass only
         var tick = 0;
         foreach (var f in finding.Files)
         {
@@ -108,7 +110,7 @@ public sealed class JunkCleaner
             var root = roots.FirstOrDefault(r => WinPath.IsStrictlyUnder(path, r));
             if (root is null) { skipped.Add(new(path, "Outside the rule's folders")); continue; }
             if (_guard.FileRefusal(path) is { } why) { skipped.Add(new(path, why)); continue; }
-            if (JunkRoots.CrossesReparsePoint(_probe, path)) { skipped.Add(new(path, "Is or sits under a link")); continue; }
+            if (JunkRoots.CrossesReparsePoint(_probe, path, linkCache)) { skipped.Add(new(path, "Is or sits under a link")); continue; }
             var now = _fs.GetFileEntry(path);
             if (now is null) { skipped.Add(new(path, "Already gone")); continue; }
             if (now.SizeBytes != f.SizeBytes || now.LastWriteUtc != f.LastWriteUtc || now.CreationUtc != f.CreationUtc)
@@ -126,7 +128,12 @@ public sealed class JunkCleaner
             }
             else ok = _fs.TryDeleteFile(path);
 
-            if (!ok) { skipped.Add(new(path, "In use or access denied")); continue; }
+            if (!ok)
+            {
+                // Refused by the handle check: say "link" when a folder above became one since it was cached (asked fresh).
+                skipped.Add(new(path, JunkRoots.CrossesReparsePoint(_probe, path) ? "Is or sits under a link" : "In use or access denied"));
+                continue;
+            }
             freed += f.SizeBytes;
             removed++;
             for (var d = WinPath.Parent(path); d is not null && WinPath.IsStrictlyUnder(d, root); d = WinPath.Parent(d))
@@ -144,6 +151,6 @@ public sealed class JunkCleaner
             if (_fs.TryDeleteEmptyDirectory(dir)) removedDirs++;
         }
 
-        return new RuleCleanResult(rule.Id, freed, removed, removedDirs, skipped, null);
+        return new RuleCleanResult(rule.Id, freed, removed, removedDirs, skipped, null, HeldBytes: _options.HoldingRoot is null ? 0 : freed);
     }
 }

@@ -82,6 +82,34 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
 
     public ModuleDescriptor Module { get; }
 
+    /// <summary>The helper notice: while it blocks actions (example data, helper missing), the Clean / Run button says
+    /// what is needed and opens it instead of running (POLISH_PLAN 0.13).</summary>
+    public HelperNoticeViewModel? Helper
+    {
+        get => _helper;
+        set
+        {
+            if (_helper == value) return;
+            if (_helper is not null) _helper.PropertyChanged -= OnHelperChanged;
+            _helper = value;
+            if (_helper is not null) _helper.PropertyChanged += OnHelperChanged;
+            OnPropertyChanged(nameof(PrimaryLabel));
+            OnPropertyChanged(nameof(NeedsHelper));
+        }
+    }
+
+    private HelperNoticeViewModel? _helper;
+
+    /// <summary>Clean / Run would run on example data: they open the helper notice instead.</summary>
+    public bool NeedsHelper => _helper?.BlocksActions == true;
+
+    private void OnHelperChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(HelperNoticeViewModel.BlocksActions)) return;
+        OnPropertyChanged(nameof(PrimaryLabel));
+        OnPropertyChanged(nameof(NeedsHelper));
+    }
+
     /// <summary>Set false to skip the faint per-path ticks (they are throttled to 8 per second).</summary>
     public bool PlayScanTicks { get; set; } = true;
 
@@ -120,7 +148,7 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
     public string PrimaryLabel => State switch
     {
         FlowState.Scanning or FlowState.Running => "Stop",
-        FlowState.Results or FlowState.Review => Module.RunLabel,
+        FlowState.Results or FlowState.Review => NeedsHelper ? _helper!.ActionLabel : Module.RunLabel,
         FlowState.Done => "Done",
         FlowState.Error => "Try again",
         _ => Module.ScanLabel,
@@ -225,6 +253,12 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
     private async Task RunAsync()
     {
         if (!CanRun()) return;
+        if (NeedsHelper)
+        {
+            // Example data: say what's needed instead of pretending to clean.
+            await _helper!.RequestAsync();
+            return;
+        }
         var gen = ++_generation;
         _cts?.Dispose();
         _cts = new CancellationTokenSource();
@@ -351,7 +385,7 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
 
     private void Fail(Exception e)
     {
-        ErrorMessage = string.IsNullOrWhiteSpace(e.Message) ? "Something went wrong." : e.Message;
+        ErrorMessage = UserMessages.Error(e);
         Ticker = "";
         State = FlowState.Error;
         _sound.Play(SoundEvent.Error);
@@ -369,6 +403,7 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
         {
             var review = new ReviewViewModel(Module.Name, result.Categories, Module.RunLabel, _clock.Now)
             {
+                FooterOverride = NeedsHelper ? _helper!.ActionLabel : null,
                 RunHandler = () => RunAsync(),
                 BackHandler = Back,
             };

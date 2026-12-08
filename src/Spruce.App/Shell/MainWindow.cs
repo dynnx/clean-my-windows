@@ -19,7 +19,10 @@ namespace Spruce.App.Shell;
 /// The one main window (DESIGN.md §1, §2): custom 48 px title bar over the gradient (drag area, then the demo note and
 /// the small round tools left of the caption buttons), the 232 px sidebar, the module page, and the overlays —
 /// string of lights, snow, confetti, toasts and sheets.
-/// Closing hides to the tray; the tray's Quit really closes (App.Quit → CloseForReal).
+/// Closing hides to the tray (or quits, Settings › General); the tray's Quit really closes (App.Quit → CloseForReal).
+/// While the app runs on example data a strip across the top of the content says so (HelperStrip, POLISH_PLAN 0.13);
+/// failures show in a persistent error bar under it (POLISH_PLAN 1.9). Size, position and maximised state are saved
+/// and restored inside the work area, and the minimum size follows the DPI (POLISH_PLAN 1.11).
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -40,18 +43,22 @@ public sealed partial class MainWindow : Window
     private readonly SnowLayer _snow = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     private readonly Confetti _confetti = new() { IsHitTestVisible = false };
     private readonly ToastHost _toast = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(232, 0, 0, 28) };
+    private readonly ErrorBar _errorBar = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(24, 6, 24, 0) };
     private readonly SheetHost _sheets = new();
     private readonly Grid _titleBar = Ui.Columns(Ui.Star(), Ui.Auto, Ui.Px(CaptionFallback));
     private TitleBarTools? _tools;
     private ModulePage? _current;
     private SettingsSheet? _settings;
     private bool _reallyClose;
-    private bool _hiddenToastShown;
     private readonly bool _fixedLayout;
+    /// <summary>The last size and position while neither maximised nor minimised (physical pixels).</summary>
+    private RectInt32? _normalRect;
+    private bool _pendingMaximize;
+    private double _minSizeScale;
 
     /// <param name="fixedLayout">Screenshot tour: the content is laid out at exactly 1100 × 720 whatever the screen
     /// (a CI desktop is 1024 × 768, and Windows will not make a window wider than the screen).</param>
-    public MainWindow(ShellViewModel shell, string? bannerText, bool fixedLayout = false)
+    public MainWindow(ShellViewModel shell, bool fixedLayout = false)
     {
         _shell = shell;
         _fixedLayout = fixedLayout;
@@ -64,8 +71,14 @@ public sealed partial class MainWindow : Window
 
         var main = Ui.Columns(Ui.Px(SidebarWidth), Ui.Star());
         main.Children.Add(new Sidebar(shell).At(0, 0));
-        _pageHost.Margin = new Thickness(0, 48, 0, 0);
-        main.Children.Add(_pageHost.At(0, 1));
+        // Content: the example-data strip (its own row, so pages move down rather than being covered), then the page,
+        // with the error bar floating at the page's top.
+        var content = Ui.Rows(Ui.Auto, Ui.Star());
+        content.Margin = new Thickness(0, 48, 0, 0);
+        content.Children.Add(new HelperStrip(shell.HelperNotice).At(0));
+        content.Children.Add(_pageHost.At(1));
+        content.Children.Add(_errorBar.At(1));
+        main.Children.Add(content.At(0, 1));
         _root.Children.Add(main);
 
         // Title bar: the drag area, then the tools, then room for the caption buttons (UpdateLightsInset sizes it).
@@ -103,18 +116,36 @@ public sealed partial class MainWindow : Window
         {
             UpdateLightsInset();
             ShowModule(shell.SelectedModuleId, animate: false);
-            if (!string.IsNullOrWhiteSpace(bannerText))
-                Motion.After(900, () => _toast.Show(bannerText, "info", 7000));
+            if (_root.XamlRoot is { } xr)
+            {
+                // Moving to a screen with another scale: the minimum size is in DIPs, so recompute it in pixels.
+                xr.Changed += (sender, _) => { if (Math.Abs(sender.RasterizationScale - _minSizeScale) > 0.001) UpdateMinSize(sender.RasterizationScale); };
+            }
+            if (_pendingMaximize && AppWindow.Presenter is OverlappedPresenter op)
+            {
+                _pendingMaximize = false;
+                op.Maximize();
+            }
         };
 
+        AppWindow.Changed += OnAppWindowChanged;
+        VisibilityChanged += (_, _) => UpdateSnowSuspension();
         AppWindow.Closing += (_, e) =>
         {
             if (_reallyClose) return;
             e.Cancel = true;
-            AppWindow.Hide();
-            if (!_hiddenToastShown)
+            SavePlacement();
+            if (!_shell.CloseToTray && !_fixedLayout)
             {
-                _hiddenToastShown = true;
+                // Settings › General › "When I close the window: Quit". Not from inside Closing itself.
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, App.Quit);
+                return;
+            }
+            AppWindow.Hide();
+            UpdateSnowSuspension();
+            if (!_shell.Preferences.TrayNoticeSeen)
+            {
+                _shell.Preferences.TrayNoticeSeen = true;
                 App.Tray?.ShowBalloon(Loc.T("StillRunningTitle"), Loc.T("StillRunningBody"));
             }
         };
@@ -142,19 +173,103 @@ public sealed partial class MainWindow : Window
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
 
         double scale = Scale();
-        if (AppWindow.Presenter is OverlappedPresenter p)
-        {
-            p.PreferredMinimumWidth = (int)(MinWidth * scale);
-            p.PreferredMinimumHeight = (int)(MinHeight * scale);
-        }
-        var size = new SizeInt32((int)(DesignWidth * scale), (int)(DesignHeight * scale));
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        if (!_fixedLayout && _shell.Preferences.Window is { Width: > 0, Height: > 0 } saved && RestorePlacement(saved, scale)) return;
+
+        UpdateMinSize(scale);
+        var size = new SizeInt32((int)(DesignWidth * scale), (int)(DesignHeight * scale));
         if (!_fixedLayout)
         {
             size.Width = Math.Min(size.Width, area.Width);
             size.Height = Math.Min(size.Height, area.Height);
         }
         AppWindow.MoveAndResize(new RectInt32(area.X + Math.Max(0, (area.Width - size.Width) / 2), area.Y + Math.Max(0, (area.Height - size.Height) / 2), size.Width, size.Height));
+    }
+
+    /// <summary>
+    /// The minimum window size (960 × 640 DIPs) in physical pixels for <paramref name="scale"/>, but never more than the
+    /// work area: 1366 × 768 at 125 % has about 1092 × 576 DIPs, so the window must be allowed to be smaller there.
+    /// </summary>
+    private void UpdateMinSize(double scale)
+    {
+        if (scale <= 0) scale = 1;
+        _minSizeScale = scale;
+        if (AppWindow.Presenter is not OverlappedPresenter p) return;
+        int w = (int)(MinWidth * scale), h = (int)(MinHeight * scale);
+        try
+        {
+            var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+            if (!_fixedLayout && area.Width > 0 && area.Height > 0)
+            {
+                w = Math.Min(w, area.Width);
+                h = Math.Min(h, area.Height);
+            }
+        }
+        catch (Exception e) { CrashLog.Write("min-size", e); }
+        p.PreferredMinimumWidth = w;
+        p.PreferredMinimumHeight = h;
+    }
+
+    /// <summary>Puts the window back where it was last time, clamped to the work area of the screen it was on (or the
+    /// nearest one, when that screen is gone). Maximise waits until the window is shown.</summary>
+    private bool RestorePlacement(WindowPlacement saved, double scale)
+    {
+        try
+        {
+            var rect = new RectInt32(saved.X, saved.Y, saved.Width, saved.Height);
+            var area = DisplayArea.GetFromRect(rect, DisplayAreaFallback.Nearest).WorkArea;
+            if (area.Width <= 0 || area.Height <= 0) return false;
+            UpdateMinSize(scale);
+            int minW = Math.Min((int)(MinWidth * scale), area.Width), minH = Math.Min((int)(MinHeight * scale), area.Height);
+            int w = Math.Clamp(saved.Width, minW, area.Width);
+            int h = Math.Clamp(saved.Height, minH, area.Height);
+            int x = Math.Clamp(saved.X, area.X, area.X + area.Width - w);
+            int y = Math.Clamp(saved.Y, area.Y, area.Y + area.Height - h);
+            var placed = new RectInt32(x, y, w, h);
+            AppWindow.MoveAndResize(placed);
+            _normalRect = placed;
+            _pendingMaximize = saved.Maximized;
+            return true;
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write("window-restore", e);
+            return false;
+        }
+    }
+
+    /// <summary>Saves the restored size and position and whether the window is maximised (Settings JSON).</summary>
+    private void SavePlacement()
+    {
+        if (_fixedLayout) return;
+        try
+        {
+            var state = (AppWindow.Presenter as OverlappedPresenter)?.State;
+            var r = _normalRect;
+            if (r is null && state == OverlappedPresenterState.Restored)
+                r = new RectInt32(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+            if (r is not { Width: > 0, Height: > 0 } rect) return;
+            _shell.Preferences.Window = new WindowPlacement(rect.X, rect.Y, rect.Width, rect.Height, state == OverlappedPresenterState.Maximized);
+        }
+        catch (Exception e) { CrashLog.Write("window-save", e); }
+    }
+
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (args.DidPresenterChange || args.DidVisibilityChange) UpdateSnowSuspension();
+        if ((args.DidPositionChange || args.DidSizeChange) && sender.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored } && sender.IsVisible)
+            _normalRect = new RectInt32(sender.Position.X, sender.Position.Y, sender.Size.Width, sender.Size.Height);
+    }
+
+    /// <summary>The snow's draw loop stops while the window is in the tray or minimised (POLISH_PLAN 1.11).</summary>
+    private void UpdateSnowSuspension()
+    {
+        try
+        {
+            bool minimized = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+            _snow.Suspended = !AppWindow.IsVisible || minimized;
+        }
+        catch (Exception) { _snow.Suspended = false; }
     }
 
     /// <summary>Keeps the title-bar tools and the string of lights out from under the caption buttons (min / max /
@@ -254,6 +369,10 @@ public sealed partial class MainWindow : Window
         _sheets.BindSheet(_binder, _shell, nameof(ShellViewModel.IsSettingsOpen), () => _shell.IsSettingsOpen,
             () => _settings ??= new SettingsSheet(_shell, this), () => _shell.CloseSettingsCommand.Execute(null));
 
+        var notice = _shell.HelperNotice;
+        _sheets.BindSheet(_binder, notice, nameof(HelperNoticeViewModel.IsExplainOpen), () => notice.IsExplainOpen,
+            () => HelperSheet.Create(notice), () => notice.CloseExplainCommand.Execute(null));
+
         FrameworkElement? onboarding = null;
         _binder.On(_shell, nameof(ShellViewModel.ShowOnboarding), () =>
         {
@@ -335,7 +454,31 @@ public sealed partial class MainWindow : Window
         _confetti.Burst(origin);
     }
 
-    public void ShowToast(string? text, string kind = "info") => _toast.Show(text, kind);
+    /// <summary>
+    /// A view-model message. Failures (UserMessages.Error / Failure) go to the error bar, which stays until dismissed;
+    /// finished actions get the toast's green dot; anything else is a plain toast (POLISH_PLAN 1.9).
+    /// </summary>
+    public void ShowToast(string? text, string kind = "info")
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        switch (UserMessages.KindOf(text))
+        {
+            case MessageKind.Error:
+                _errorBar.Show(text);
+                return;
+            case MessageKind.Success:
+                kind = "ok";
+                break;
+        }
+        if (kind == "error") { _errorBar.Show(text); return; }
+        _toast.Show(text, kind);
+    }
+
+    /// <summary>Shows a failure in the persistent error bar.</summary>
+    public void ShowError(string text) => _errorBar.Show(text);
+
+    /// <summary>The error bar (the tour's errors-state shot).</summary>
+    internal ErrorBar ErrorBar => _errorBar;
 
     /// <summary>Tray "Open Clean My Windows": bring the window back and to the front.</summary>
     public void ShowFromTray()
@@ -343,6 +486,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
+        UpdateSnowSuspension();
     }
 
     /// <summary>
@@ -362,6 +506,7 @@ public sealed partial class MainWindow : Window
 
     public void CloseForReal()
     {
+        if (!_reallyClose && AppWindow.IsVisible) SavePlacement();
         _reallyClose = true;
         _snow.Running = false;
         Close();

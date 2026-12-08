@@ -207,7 +207,8 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
             _rowBinder = new Binder();
             items.Children.Clear();
             if (vm.Current is null) return;
-            foreach (var n in vm.Current.Children.Take(200)) items.Children.Add(NodeRow(n));
+            int index = 0;
+            foreach (var n in vm.Current.Children.Take(200)) items.Children.Add(NodeRow(n, sunburst.ColorFor(index++, 0, 0)));
             sunburst.Invalidate();
         }
         Binder? currentBinder = null;
@@ -219,6 +220,12 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
             else Rebuild();
         });
         Binder.Hook(() => { }, () => currentBinder?.Dispose());
+        // The chart is tinted in the module's own palette (holiday too); the list's swatches follow it.
+        Binder.On(Shell, nameof(ShellViewModel.IsHoliday), () =>
+        {
+            sunburst.Palette = Module.Descriptor.PaletteFor(Shell.IsHoliday);
+            Rebuild();
+        });
         var side = Ui.Card(Ui.Scroll(items), 18, 0.1, new Thickness(10));
         side.Width = 340;
 
@@ -244,24 +251,27 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
         return g;
     }
 
-    private Grid NodeRow(SpaceNodeViewModel n)
+    /// <summary>A side-list row: check, the segment's colour (as in the chart), icon, name, size.</summary>
+    private Grid NodeRow(SpaceNodeViewModel n, Color tone)
     {
-        var g = Ui.Columns(Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
+        var g = Ui.Columns(Ui.Auto, Ui.Auto, Ui.Auto, Ui.Star(), Ui.Auto);
         g.ColumnSpacing = 10;
         g.Padding = new Thickness(4, 4, 8, 4);
         g.Background = Ui.Transparent;
         var check = new RoundCheck();
         BindCheck(check, _rowBinder, n, nameof(SpaceNodeViewModel.IsSelected), () => n.IsSelected, v => n.IsSelected = v, n.Name);
         g.Children.Add(check.At(0, 0));
-        g.Children.Add(Icons.Create(n.IsFolder ? "folder" : "file", 18, Ui.White(0.85)).At(0, 1));
+        var swatch = new Border { Width = 4, Height = 18, CornerRadius = new CornerRadius(2), Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(tone), VerticalAlignment = VerticalAlignment.Center };
+        g.Children.Add(swatch.At(0, 1));
+        g.Children.Add(Icons.Create(n.IsFolder ? "folder" : "file", 18, Ui.White(0.85)).At(0, 2));
         var name = Ui.Plain(Ui.Text(n.Name, 13.5, 0.95), n.HasChildren ? vm.ZoomInCommand : null, n, 8);
         name.Padding = new Thickness(4, 3, 4, 3);
         name.HorizontalAlignment = HorizontalAlignment.Left;
-        g.Children.Add(name.At(0, 2));
+        g.Children.Add(name.At(0, 3));
         var size = Ui.Text("", 12.5, 0.75);
         size.VerticalAlignment = VerticalAlignment.Center;
         _rowBinder.On(n, nameof(SpaceNodeViewModel.SizeBytes), () => size.Text = n.SizeText);
-        g.Children.Add(size.At(0, 3));
+        g.Children.Add(size.At(0, 4));
         g.PointerEntered += (_, _) => vm.Hovered = n;
         g.PointerExited += (_, _) => { if (vm.Hovered == n) vm.Hovered = null; };
         return g;
@@ -275,7 +285,9 @@ public sealed partial class Sunburst : UserControl
     private const float TwoPi = MathF.PI * 2;
     private readonly SpaceLensViewModel _vm;
     private readonly CanvasControl _canvas = new();
-    private readonly List<(SpaceNodeViewModel Node, int Depth, float Start, float Sweep)> _segments = [];
+    private readonly List<(SpaceNodeViewModel Node, int Depth, float Start, float Sweep, Color Tone)> _segments = [];
+    private double _hue = 24, _sat = 0.62;
+    private ModulePalette? _palette;
     private float _cx, _cy, _r0, _ring;
 
     public Sunburst(SpaceLensViewModel vm)
@@ -292,6 +304,47 @@ public sealed partial class Sunburst : UserControl
 
     public void Invalidate() => _canvas.Invalidate();
 
+    /// <summary>The module palette the rings are tinted from (Space Lens: the orange family). Its glow colour sets the
+    /// base hue; segments are tonal steps of it, like CleanMyMac's one-colour Space Lens.</summary>
+    public ModulePalette? Palette
+    {
+        get => _palette;
+        set
+        {
+            if (value == _palette) return;
+            _palette = value;
+            if (value is not null) (_hue, _sat) = HueSat(Ui.Hex(value.Glow));
+            Invalidate();
+        }
+    }
+
+    // Neighbouring top-level segments alternate light and dark and drift a few degrees either side of the base hue,
+    // so they stay apart without leaving the palette.
+    private static readonly double[] TopLight = [0.66, 0.50, 0.73, 0.57, 0.45, 0.62, 0.54, 0.69];
+    private static readonly double[] TopHue = [0, -9, 7, -4, 12, -13, 4, -7];
+
+    /// <summary>The tone of a segment: <paramref name="top"/> is the index of its top-level ancestor among the current
+    /// folder's children, <paramref name="depth"/> its ring (0 = innermost), <paramref name="sibling"/> its index under
+    /// its parent. Outer rings are lighter and a little less saturated; siblings alternate by a small step.</summary>
+    public Color ColorFor(int top, int depth, int sibling)
+    {
+        double l = TopLight[top % TopLight.Length] + depth * 0.04 + (depth > 0 && sibling % 2 == 1 ? -0.08 : 0);
+        double s = Math.Clamp(_sat + 0.12 - depth * 0.09, 0.25, 0.9);
+        double h = (_hue + TopHue[top % TopHue.Length] + 360) % 360;
+        return Ui.Hsl(h, s, Math.Clamp(l, 0.3, 0.86));
+    }
+
+    private static (double Hue, double Sat) HueSat(Color c)
+    {
+        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;
+        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), d = max - min;
+        if (d < 1e-6) return (24, 0.3);
+        double l = (max + min) / 2;
+        double s = d / (1 - Math.Abs(2 * l - 1));
+        double h = max == r ? 60 * (((g - b) / d) % 6) : max == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+        return ((h + 360) % 360, Math.Clamp(s, 0.35, 0.8));
+    }
+
     private void OnDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
         var ds = args.DrawingSession;
@@ -306,15 +359,14 @@ public sealed partial class Sunburst : UserControl
         _r0 = radius * 0.3f;
         _ring = (radius - _r0) / Rings;
 
-        Collect(current, 0, -MathF.PI / 2, TwoPi, 0);
+        Collect(current, 0, -MathF.PI / 2, TwoPi, 0, 0);
 
         var selected = _vm.SelectedItems.ToHashSet();
-        foreach (var (node, depth, start, sweep) in _segments)
+        foreach (var (node, depth, start, sweep, tone) in _segments)
         {
             var inner = _r0 + depth * _ring + 1.5f;
             var outer = inner + _ring - 3f;
-            var hue = HueFor(node, current);
-            var color = Ui.Hsl(hue, 0.62, 0.62 - depth * 0.08);
+            var color = tone;
             if (node == _vm.Hovered) color = Ui.Mix(color, Colors.White, 0.35);
             using var geo = Segment(sender, inner, outer, start, sweep);
             ds.FillGeometry(geo, Ui.WithAlpha(color, 0.92));
@@ -339,26 +391,23 @@ public sealed partial class Sunburst : UserControl
         ds.DrawText(current.Parent is null ? current.Name : Loc.T("ClickToGoUp"), new Vector2(_cx, _cy + 11), Ui.WithAlpha(Colors.White, 0.75), fmt);
     }
 
-    private void Collect(SpaceNodeViewModel node, int depth, float start, float sweep, int guard)
+    /// <param name="top">Index of the top-level segment this branch belongs to (its tone family).</param>
+    private void Collect(SpaceNodeViewModel node, int depth, float start, float sweep, int guard, int top)
     {
         if (depth >= Rings || guard > 4000) return;
         if (node.SizeBytes <= 0) return;
         float s = start;
+        int i = 0;
         foreach (var child in node.Children)
         {
             var childSweep = sweep * (float)((double)child.SizeBytes / node.SizeBytes);
             if (childSweep < 0.006f) break; // children are sorted largest first: the rest are too thin to draw
-            _segments.Add((child, depth, s, childSweep));
-            if (child.HasChildren) Collect(child, depth + 1, s, childSweep, guard + _segments.Count);
+            int family = depth == 0 ? i : top;
+            _segments.Add((child, depth, s, childSweep, ColorFor(family, depth, i)));
+            if (child.HasChildren) Collect(child, depth + 1, s, childSweep, guard + _segments.Count, family);
             s += childSweep;
+            i++;
         }
-    }
-
-    private static double HueFor(SpaceNodeViewModel node, SpaceNodeViewModel current)
-    {
-        var top = node;
-        while (top.Parent is not null && top.Parent != current) top = top.Parent;
-        return Ui.StableHash(top.Name) % 360;
     }
 
     private CanvasGeometry Segment(ICanvasResourceCreator rc, float inner, float outer, float start, float sweep)
@@ -388,7 +437,7 @@ public sealed partial class Sunburst : UserControl
         var depth = (int)((dist - _r0) / MathF.Max(_ring, 1));
         if (depth >= Rings) return (null, false);
         var angle = MathF.Atan2(dy, dx);
-        foreach (var (node, d, start, sweep) in _segments)
+        foreach (var (node, d, start, sweep, _) in _segments)
         {
             if (d != depth) continue;
             var rel = angle - start;

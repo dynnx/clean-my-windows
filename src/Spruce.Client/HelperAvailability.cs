@@ -6,7 +6,7 @@ namespace Spruce.Client;
 
 public enum HelperState
 {
-    /// <summary>The SpruceHelper service isn't installed.</summary>
+    /// <summary>The CleanMyWindowsHelper service isn't installed.</summary>
     NotInstalled,
     /// <summary>Installed but stopped, paused or disabled.</summary>
     Stopped,
@@ -28,7 +28,7 @@ public sealed record HelperStatus(HelperState State, string? HelperVersion, IRea
 }
 
 /// <summary>
-/// Is the elevated helper there? Checks the Windows service (SpruceHelper), then opens the pipe and exchanges hello.
+/// Is the elevated helper there? Checks the Windows service (CleanMyWindowsHelper), then opens the pipe and exchanges hello.
 /// When it isn't, the app falls back to demo data with a banner (App.xaml.cs):
 /// <code>
 /// var status = await HelperAvailability.DetectAsync();
@@ -39,7 +39,7 @@ public sealed record HelperStatus(HelperState State, string? HelperVersion, IRea
 public static class HelperAvailability
 {
     /// <summary>Service name used by the installer (docs/HELPER.md §6).</summary>
-    public const string ServiceName = "SpruceHelper";
+    public const string ServiceName = Spruce.Ipc.IpcConstants.ServiceName;
 
     public static HelperState QueryService(string serviceName = ServiceName)
     {

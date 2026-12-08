@@ -218,4 +218,31 @@
   <data name="FilterChanged" xml:space="preserve"><value>Changed</value></data>
   <data name="ReviewAllSettings" xml:space="preserve"><value>Review all settings</value></data>
   <data name="NoTweaksMatch" xml:space="preserve"><value>No settings here</value></data>
+  <data name="AndNMore" xml:space="preserve"><value>…and {0} more</value></data>
+  <data name="AndNMoreSize" xml:space="preserve"><value>…and {0} more ({1})</value></data>
+  <data name="ShowAll" xml:space="preserve"><value>Show all</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="RestartApp" xml:space="preserve"><value>Restart Clean My Windows</value></data>
+  <data name="NotNow" xml:space="preserve"><value>Not now</value></data>
+  <data name="CloseWindowTitle" xml:space="preserve"><value>When I close the window</value></data>
+  <data name="CloseWindowDetail" xml:space="preserve"><value>Clean My Windows can keep running in the notification area, ready for scheduled care, or quit.</value></data>
+  <data name="CloseToTray" xml:space="preserve"><value>Keep running in the tray</value></data>
+  <data name="CloseQuits" xml:space="preserve"><value>Quit</value></data>
+  <data name="ExampleDataTitle" xml:space="preserve"><value>Example data</value></data>
+  <data name="ExampleDataDetail" xml:space="preserve"><value>Every screen shows example data until the Clean My Windows helper runs. Nothing on this PC is changed.</value></data>
+  <data name="SettingsLicences" xml:space="preserve"><value>Licences</value></data>
+  <data name="LicencesIntro" xml:space="preserve"><value>Clean My Windows is built with these components. Each is used under the MIT License, printed below. Thank you to their authors.</value></data>
+  <data name="MitLicence" xml:space="preserve"><value>MIT</value></data>
+  <data name="MitLicenceTitle" xml:space="preserve"><value>MIT License</value></data>
+  <data name="MitLicenceText" xml:space="preserve"><value>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</value></data>
+  <data name="ViewLicences" xml:space="preserve"><value>View licences</value></data>
+  <data name="LogsTitle" xml:space="preserve"><value>Logs</value></data>
+  <data name="LogsDetail" xml:space="preserve"><value>Crash details stay on this PC, in %LocalAppData%\Spruce\logs. Nothing is sent anywhere.</value></data>
+  <data name="OpenLogsFolder" xml:space="preserve"><value>Open logs folder</value></data>
+  <data name="OpenLogsFailed" xml:space="preserve"><value>Clean My Windows couldn't open the logs folder. It's in %LocalAppData%\Spruce\logs.</value></data>
+  <data name="HelperStartDeclined" xml:space="preserve"><value>The helper wasn't started because Windows didn't get permission. Try again and choose Yes when Windows asks.</value></data>
+  <data name="HelperStartFailed" xml:space="preserve"><value>Windows couldn't start the helper service. Restarting your PC or running the Clean My Windows installer again usually fixes this.</value></data>
+  <data name="HelperStillMissing" xml:space="preserve"><value>The helper still isn't installed. Run the Clean My Windows installer again to add it.</value></data>
+  <data name="HelperStillNotRunning" xml:space="preserve"><value>The helper still isn't answering. Wait a moment and check again, or restart your PC.</value></data>
+  <data name="RestartFailed" xml:space="preserve"><value>Clean My Windows couldn't restart itself. Quit it from the tray and open it again.</value></data>
 </root>

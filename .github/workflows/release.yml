@@ -1,0 +1,254 @@
+# Release: on a v* tag (git tag v0.2.0 && git push --tags). docs/RELEASE.md has the whole story.
+#  1. version from the tag (fed to every project with -p:Version, over Directory.Build.props' default);
+#  2. app + helper published self-contained for x64 and arm64 (tools/release/stage.ps1);
+#  3. every unsigned PE file signed with the self-signed release certificate (free path: no paid certificate, so
+#     Windows shows "unknown publisher"; the helper pins the signing key, docs/HELPER.md §4.1);
+#  4. Inno Setup installer per architecture, itself signed (setup and uninstaller);
+#  5. x64 installer installed on this runner: service registered and running, Release pipe handshake from a release-signed
+#     client inside the install folder, refusals for clients that must be refused; then a silent uninstall with undo;
+#  6. SHA256SUMS.txt and, per installer, a detached ECDSA P-256 signature over (file, version, SHA-256) for the in-app
+#     updater; then a GitHub Release with the commits since the previous tag as notes.
+# Secrets: CODESIGN_PFX_BASE64, CODESIGN_PFX_PASSWORD (signing certificate), UPDATE_SIGNING_KEY_PEM (update key).
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to (re)build, e.g. v0.2.0. Publishes a draft release.'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Version from the tag
+        id: version
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if ($env:TAG -notmatch '^v((0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$') {
+            Write-Error "Tag '$env:TAG' is not v<major>.<minor>.<patch>[-prerelease]"; exit 1
+          }
+          $version = $env:TAG.Substring(1)
+          "tag=$env:TAG" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "numeric=$($Matches[1])" >> $env:GITHUB_OUTPUT
+          "Releasing $version"
+
+      - name: Test (Core, Catalog, Ipc, Presentation, Client)
+        shell: pwsh
+        run: |
+          foreach ($p in 'Spruce.Core.Tests', 'Spruce.Catalog.Tests', 'Spruce.Ipc.Tests', 'Spruce.Presentation.Tests', 'Spruce.Client.Tests') {
+            dotnet test "src/$p/$p.csproj" -c Release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Signing certificate
+        shell: pwsh
+        env:
+          CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+        run: |
+          if (-not $env:CODESIGN_PFX_BASE64) { Write-Error 'Secret CODESIGN_PFX_BASE64 is missing (docs/RELEASE.md §Keys).'; exit 1 }
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP/codesign.pfx", [Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
+
+      - name: Stage app + helper (x64, arm64)
+        shell: pwsh
+        run: |
+          foreach ($arch in 'x64', 'arm64') {
+            ./tools/release/stage.ps1 -Arch $arch -Version '${{ steps.version.outputs.version }}' -OutDir "stage/$arch"
+          }
+
+      - name: Sign every PE file
+        shell: pwsh
+        env:
+          CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
+        run: ./tools/release/sign-files.ps1 -Pfx "$env:RUNNER_TEMP/codesign.pfx" -Path stage/x64, stage/arm64
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          choco upgrade innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { Write-Error 'ISCC.exe not found'; exit 1 }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+          (Get-Item $iscc).VersionInfo.ProductVersion
+
+      - name: Build and sign the installers
+        shell: pwsh
+        env:
+          CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
+        run: |
+          $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $signtool = (Get-ChildItem $kits -Recurse -Filter signtool.exe | Where-Object { $_.Directory.Name -eq 'x64' } |
+            Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          $pfx = "$env:RUNNER_TEMP\codesign.pfx"
+          # ISCC signs the uninstaller it embeds and the finished setup exe ($f is the file, $q a quote).
+          $sign = "cmwsign=`$q$signtool`$q sign /fd SHA256 /f `$q$pfx`$q /p $env:CODESIGN_PFX_PASSWORD /d `$qClean My Windows`$q /tr http://timestamp.digicert.com /td SHA256 `$f"
+          foreach ($arch in 'x64', 'arm64') {
+            & $env:ISCC "/DAppVersion=${{ steps.version.outputs.version }}" "/DAppVersionNumeric=${{ steps.version.outputs.numeric }}" `
+              "/DArch=$arch" "/DSourceDir=$PWD\stage\$arch" "/DOutputDir=$PWD\dist" /DSign "/S$sign" installer\CleanMyWindows.iss
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          # Belt and braces: the setup files carry our certificate, intact.
+          ./tools/release/sign-files.ps1 -Pfx $pfx -Path dist -RequireOurs
+          Get-ChildItem dist | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Smoke client (release-signed, not shipped)
+        shell: pwsh
+        env:
+          CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
+        run: |
+          dotnet publish src/Spruce.SmokeClient -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item smoke/Spruce.SmokeClient.exe smoke/unsigned.exe
+          Copy-Item smoke/Spruce.SmokeClient.exe smoke/other.exe
+          ./tools/release/sign-files.ps1 -Pfx "$env:RUNNER_TEMP/codesign.pfx" -Path smoke/Spruce.SmokeClient.exe -NoTimestamp
+          # A second self-signed certificate with the same name, another key: must be refused.
+          ./tools/release/make-signing-fixtures.ps1 -Exe smoke/unsigned.exe -OutDir "$env:RUNNER_TEMP/fixtures"
+          Copy-Item "$env:RUNNER_TEMP/fixtures/signed-b.exe" smoke/other.exe -Force
+
+      - name: Install on this runner and check the helper
+        shell: pwsh
+        run: |
+          $setup = (Get-Item "dist/CleanMyWindows-${{ steps.version.outputs.version }}-x64-setup.exe").FullName
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\install.log" -Wait -PassThru
+          Get-Content "$env:RUNNER_TEMP\install.log" -Tail 60
+          if ($p.ExitCode -ne 0) { Write-Error "setup exited with $($p.ExitCode)"; exit 1 }
+          $dir = Join-Path $env:ProgramFiles 'Clean My Windows'
+          foreach ($f in 'CleanMyWindows.exe', 'CleanMyWindows.Helper.exe', 'unins000.exe') { if (-not (Test-Path "$dir/$f")) { Write-Error "missing $f"; exit 1 } }
+          foreach ($lnk in "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Clean My Windows.lnk", "$env:PUBLIC\Desktop\Clean My Windows.lnk") {
+            if (-not (Test-Path $lnk)) { Write-Error "missing shortcut $lnk"; exit 1 }
+          }
+          ./tools/release/smoke-helper.ps1 -InstallDir $dir -SignedClient smoke/Spruce.SmokeClient.exe -UnsignedClient smoke/unsigned.exe -OtherSignedClient smoke/other.exe
+
+      - name: Upgrade in place (same installer again) and check again
+        shell: pwsh
+        run: |
+          $setup = (Get-Item "dist/CleanMyWindows-${{ steps.version.outputs.version }}-x64-setup.exe").FullName
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\upgrade.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\upgrade.log" -Tail 60; Write-Error "setup exited with $($p.ExitCode)"; exit 1 }
+          ./tools/release/smoke-helper.ps1 -InstallDir (Join-Path $env:ProgramFiles 'Clean My Windows') -SignedClient smoke/Spruce.SmokeClient.exe
+
+      - name: Uninstall (silent, undo all, purge holds)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:ProgramFiles 'Clean My Windows'
+          $p = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/UNDOALL', '/HOLDS=purge', "/LOG=$env:RUNNER_TEMP\uninstall.log" -Wait -PassThru
+          # The uninstaller runs its second phase from a copy of itself; wait for that to finish too.
+          $deadline = (Get-Date).AddMinutes(10)
+          while ((Test-Path "$dir\unins000.exe") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          Start-Sleep -Seconds 3
+          Get-Content "$env:RUNNER_TEMP\uninstall.log" -Tail 40 -ErrorAction SilentlyContinue
+          Get-Content "$env:TEMP\CleanMyWindows-uninstall.log" -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { Write-Error "uninstall exited with $($p.ExitCode)"; exit 1 }
+          if (Get-Service CleanMyWindowsHelper -ErrorAction SilentlyContinue) { Write-Error 'service still registered'; exit 1 }
+          if (Test-Path "$dir\CleanMyWindows.Helper.exe") { Write-Error 'files left behind'; exit 1 }
+          if (Test-Path "$env:ProgramData\Clean My Windows") { Write-Error 'data folder left behind after a full undo'; exit 1 }
+          'Uninstalled cleanly.'
+
+      - name: Checksums and update signatures
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY_PEM: ${{ secrets.UPDATE_SIGNING_KEY_PEM }}
+        run: |
+          if (-not $env:UPDATE_SIGNING_KEY_PEM) { Write-Error 'Secret UPDATE_SIGNING_KEY_PEM is missing (docs/RELEASE.md §Keys).'; exit 1 }
+          $version = '${{ steps.version.outputs.version }}'
+          $key = [System.Security.Cryptography.ECDsa]::Create()
+          $key.ImportFromPem($env:UPDATE_SIGNING_KEY_PEM)
+          $sums = foreach ($f in Get-ChildItem dist -Filter '*-setup.exe' | Sort-Object Name) {
+            $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            # Byte-exact with Spruce.Client.Update.UpdateSignature.Statement (a unit test pins the format).
+            $statement = "clean-my-windows-update/1`nfile: $($f.Name)`nversion: $version`nsha256: $hash`n"
+            $sig = $key.SignData([Text.Encoding]::UTF8.GetBytes($statement), [System.Security.Cryptography.HashAlgorithmName]::SHA256,
+              [System.Security.Cryptography.DSASignatureFormat]::IeeeP1363FixedFieldConcatenation)
+            [IO.File]::WriteAllText("$($f.FullName).sig", [Convert]::ToBase64String($sig) + "`n")
+            "$hash  $($f.Name)"
+          }
+          [IO.File]::WriteAllText("$PWD/dist/SHA256SUMS.txt", (($sums -join "`n") + "`n"))
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Release notes from the commits
+        shell: pwsh
+        run: |
+          $tag = '${{ steps.version.outputs.tag }}'
+          $prev = git describe --tags --abbrev=0 --match 'v*' "$tag^" 2>$null
+          $range = if ($LASTEXITCODE -eq 0 -and $prev) { "$prev..$tag" } else { $tag }
+          $lines = git log $range --no-merges --pretty=format:'- %s (%h)'
+          $notes = @(
+            "Clean My Windows $('${{ steps.version.outputs.version }}')", '',
+            $(if ($prev) { "Changes since $($prev):" } else { 'Changes:' }), ''
+          ) + $lines + @('',
+            'Install: download the setup for your PC (x64 for most PCs, arm64 for Windows on Arm) and run it.',
+            'Windows will say the publisher is unknown: the app is signed with its own certificate, not a paid one.',
+            'Verify a download: compare its SHA-256 with SHA256SUMS.txt (Get-FileHash <file>).')
+          [IO.File]::WriteAllText("$PWD/dist/release-notes.md", ($notes -join "`n") + "`n")
+          Get-Content dist/release-notes.md
+
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: release-dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean up the signing material
+        if: always()
+        shell: pwsh
+        run: Remove-Item "$env:RUNNER_TEMP/codesign.pfx", "$env:RUNNER_TEMP/fixtures" -Recurse -Force -ErrorAction SilentlyContinue
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: release-dist
+          path: dist
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          flags=()
+          [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
+          [[ "$MANUAL" == "true" ]] && flags+=(--draft)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Clean My Windows $VERSION" \
+            --notes-file dist/release-notes.md --verify-tag "${flags[@]}" \
+            dist/*-setup.exe dist/*-setup.exe.sig dist/SHA256SUMS.txt

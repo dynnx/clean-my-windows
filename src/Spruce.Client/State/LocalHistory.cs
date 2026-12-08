@@ -24,7 +24,7 @@ public sealed record LocalHistoryRecord(
     public HistoryEntry ToEntry() => new(Id, Timestamp, Module, Title, Detail, CanUndo, Undone);
 }
 
-/// <summary>%LocalAppData%\Spruce\history.json, newest first, at most <see cref="MaxEntries"/>.</summary>
+/// <summary>%LocalAppData%\Clean My Windows\history.json, newest first, at most <see cref="MaxEntries"/>.</summary>
 public sealed class LocalHistory(string path)
 {
     public const int MaxEntries = 500;

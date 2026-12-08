@@ -1,3 +1,4 @@
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
 using Spruce.Presentation.ViewModels;
 
@@ -122,7 +123,9 @@ public class ModuleFlowTests
 
         Assert.Equal(FlowState.Error, flow.State);
         Assert.True(flow.ShowError);
-        Assert.Equal("The helper service is not running.", flow.ErrorMessage);
+        // Plain sentence, never the raw exception text (POLISH_PLAN 1.9).
+        Assert.Equal("Windows couldn't read or change a file. Try again.", flow.ErrorMessage);
+        Assert.Equal(MessageKind.Error, UserMessages.KindOf(flow.ErrorMessage));
         Assert.Equal("Try again", flow.PrimaryLabel);
         Assert.Equal([SoundEvent.Scan, SoundEvent.Error], sound.Meaningful);
 
@@ -163,7 +166,7 @@ public class ModuleFlowTests
         await r;
 
         Assert.Equal(FlowState.Error, flow.State);
-        Assert.Equal("Access is denied.", flow.ErrorMessage);
+        Assert.Equal("Windows didn't allow that. The item may be protected or in use by another app.", flow.ErrorMessage);
         Assert.Equal([SoundEvent.Scan, SoundEvent.Found, SoundEvent.Sweep, SoundEvent.Error], sound.Meaningful);
     }
 

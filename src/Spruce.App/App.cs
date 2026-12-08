@@ -92,6 +92,8 @@ public sealed partial class App : Application, IXamlMetadataProvider
     private async Task StartAsync()
     {
         var options = new ClientOptions();
+        // View-model failures are shown as plain sentences; the exception itself goes to the log (POLISH_PLAN 1.9).
+        UserMessages.Log = CrashLog.Write;
         var media = new MediaSoundService(Path.Combine(AppContext.BaseDirectory, "assets", "sounds"));
         // Quiet during Windows' first-run quiet time, presentation mode or a full-screen app or game (not Focus: see QuietCheck).
         var launch = Options;
@@ -128,7 +130,19 @@ public sealed partial class App : Application, IXamlMetadataProvider
         _container = sc.BuildServiceProvider();
         var services = _container.GetRequiredService<SpruceServices>();
 
-        var shell = new ShellViewModel(services, isDemo: demo);
+        // Example data: say so on every page and make Clean / Run ask for the helper (POLISH_PLAN 0.13). The tour runs on
+        // demo data on purpose, so it hides the strip and lets the demo clean (it shows the strip in one extra shot).
+        var notice = new HelperNoticeViewModel(IssueFor(launch, status), status?.BannerText, media)
+        {
+            IsHidden = launch.IsTour,
+            AllowExampleActions = launch.IsTour,
+        };
+        if (!launch.IsTour)
+        {
+            notice.RepairHandler = (issue, ct) => RepairHelperAsync(issue, options, ct);
+            notice.RestartHandler = Restart;
+        }
+        var shell = new ShellViewModel(services, isDemo: demo, helperNotice: notice);
         Shell = shell;
         // The tour shows the full look (snow, twinkling lights, confetti) even where Windows animations are off,
         // as on a CI server.
@@ -142,7 +156,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
         media.Preload();
 
-        var window = new MainWindow(shell, demo ? status?.BannerText : null, fixedLayout: launch.IsTour);
+        var window = new MainWindow(shell, fixedLayout: launch.IsTour);
         Window = window;
         window.Activate();
 
@@ -189,6 +203,92 @@ public sealed partial class App : Application, IXamlMetadataProvider
         return launch.Holiday is { } forced ? new HolidayOverrideSettingsStore(store, forced) : store;
     }
 
+    /// <summary>Why the app is on example data (HelperIssue.None when the helper answered).</summary>
+    internal static HelperIssue IssueFor(LaunchOptions launch, HelperStatus? status)
+    {
+        // The tour shows the helper-missing look (its strip is hidden except in the one shot that shows it).
+        if (launch.IsTour) return HelperIssue.NotInstalled;
+        if (launch.Demo) return HelperIssue.DemoRequested;
+        if (status is null) return HelperIssue.Unreachable; // the check itself failed (logged)
+        return status.State switch
+        {
+            HelperState.Running => HelperIssue.None,
+            HelperState.NotInstalled => HelperIssue.NotInstalled,
+            HelperState.Stopped => HelperIssue.Stopped,
+            HelperState.Pending => HelperIssue.Starting,
+            _ when status.BannerText?.Contains("different version", StringComparison.OrdinalIgnoreCase) == true => HelperIssue.VersionMismatch,
+            _ => HelperIssue.Unreachable,
+        };
+    }
+
+    /// <summary>
+    /// The helper sheet's "Start helper" / "Check again": a stopped service is started with sc.exe (Windows asks for
+    /// administrator permission); then the helper is checked again for up to 10 s. Installing it needs the installer,
+    /// which the app can't run yet, so a missing helper is only explained (the sheet's text).
+    /// </summary>
+    private static async Task<HelperRepairResult> RepairHelperAsync(HelperIssue issue, ClientOptions options, CancellationToken ct)
+    {
+        if (issue == HelperIssue.Stopped)
+        {
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo(
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "sc.exe"),
+                    "start " + HelperAvailability.ServiceName)
+                {
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
+                };
+                using var p = System.Diagnostics.Process.Start(psi);
+                if (p is not null) await p.WaitForExitAsync(ct);
+            }
+            catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 1223) // ERROR_CANCELLED: UAC declined
+            {
+                return new HelperRepairResult(false, Loc.T("HelperStartDeclined"));
+            }
+            catch (Exception e)
+            {
+                CrashLog.Write("helper-start", e);
+                return new HelperRepairResult(false, Loc.T("HelperStartFailed"));
+            }
+        }
+
+        for (int i = 0; i < 10; i++)
+        {
+            try
+            {
+                var status = await HelperAvailability.DetectAsync(options, ct);
+                if (status.IsAvailable) return new HelperRepairResult(true);
+                if (status.State is HelperState.NotInstalled) return new HelperRepairResult(false, Loc.T("HelperStillMissing"));
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception e) { CrashLog.Write("helper-recheck", e); }
+            await Task.Delay(1000, ct);
+        }
+        return new HelperRepairResult(false, Loc.T("HelperStillNotRunning"));
+    }
+
+    /// <summary>Starts a fresh copy (which finds the helper and uses real data) and quits this one. The single-instance
+    /// key is released first, so the new copy doesn't hand itself back to this one.</summary>
+    private static void Restart()
+    {
+        try
+        {
+            try { Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().UnregisterKey(); }
+            catch (Exception e) { CrashLog.Write("restart-unregister", e); }
+            var exe = Environment.ProcessPath;
+            if (exe is not null) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false });
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write("restart", e);
+            Window?.ShowError(Loc.T("RestartFailed"));
+            return;
+        }
+        Quit();
+    }
+
     /// <summary>Tray "Quit": closes everything for real.</summary>
     public static void Quit()
     {
@@ -199,14 +299,17 @@ public sealed partial class App : Application, IXamlMetadataProvider
     }
 }
 
-/// <summary>Writes crash details to %LocalAppData%\Spruce\logs (no network, nothing personal beyond the stack).</summary>
+/// <summary>Writes crash details to %LocalAppData%\Clean My Windows\logs (no network, nothing personal beyond the stack).</summary>
 public static class CrashLog
 {
+    /// <summary>%LocalAppData%\Clean My Windows\logs (Settings › About › Open logs folder).</summary>
+    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Spruce.Core.ProductNames.DataFolderName, "logs");
+
     public static void Write(string kind, Exception e)
     {
         try
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Spruce", "logs");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Spruce.Core.ProductNames.DataFolderName, "logs");
             Directory.CreateDirectory(dir);
             File.AppendAllText(Path.Combine(dir, "app.log"), $"[{DateTimeOffset.Now:O}] {kind}: {e}{Environment.NewLine}");
         }
@@ -221,7 +324,7 @@ public static class CrashLog
     {
         try
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Spruce", "logs");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Spruce.Core.ProductNames.DataFolderName, "logs");
             Directory.CreateDirectory(dir);
             File.AppendAllText(Path.Combine(dir, "app.log"), $"[{DateTimeOffset.Now:O}] {kind}: {message}{Environment.NewLine}");
         }

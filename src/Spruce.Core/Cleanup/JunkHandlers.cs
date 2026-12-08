@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Spruce.Core.Abstractions;
 using Spruce.Core.Catalog;
@@ -6,7 +7,9 @@ using Spruce.Core.IO;
 
 namespace Spruce.Core.Cleanup;
 
-public sealed record HandlerEstimate(JunkStatus Status, long SizeBytes, long ItemCount, string? Note);
+/// <summary>BinEntries: what the Recycle Bin held at scan time (RecycleBinHandler only; null = not listed).</summary>
+public sealed record HandlerEstimate(JunkStatus Status, long SizeBytes, long ItemCount, string? Note,
+    IReadOnlyList<RecycleBinEntry>? BinEntries = null);
 public sealed record HandlerCleanResult(bool Ok, long FreedBytes, string? Error);
 
 /// <summary>Strategy for a junk rule whose Handler isn't Files: it knows its own location and how to clean it.</summary>
@@ -45,43 +48,90 @@ public sealed class RecycleBinHandler(IRecycleBin bin) : IJunkHandler
 {
     public JunkHandler Kind => JunkHandler.RecycleBin;
 
+    public const string GrewMessage = "Something was deleted to the Recycle Bin after the scan, so it wasn't emptied. Scan again to include it.";
+    public const string UncheckedMessage = "Clean My Windows couldn't check what is in the Recycle Bin now, so it wasn't emptied. Scan again.";
+
     public Task<HandlerEstimate> EstimateAsync(JunkRule rule, CancellationToken ct)
     {
+        // Listed before the totals: an item deleted in between is then counted but not listed, so it reads as new at clean
+        // time and the bin is left alone (the safe side).
+        var entries = bin.ListEntries();
         var (size, count) = bin.Query();
-        return Task.FromResult(new HandlerEstimate(count > 0 || size > 0 ? JunkStatus.Ready : JunkStatus.Empty, size, count, null));
+        return Task.FromResult(new HandlerEstimate(count > 0 || size > 0 ? JunkStatus.Ready : JunkStatus.Empty, size, count, null, entries));
     }
 
-    /// <summary>Emptying is all or nothing (SHEmptyRecycleBin, every drive): only when the bin holds no more than the
-    /// scan showed. Anything deleted since (files My Clutter just recycled, a document deleted a minute ago) would be
-    /// destroyed with it, so then nothing is emptied and the user scans again.</summary>
+    /// <summary>Emptying is all or nothing (SHEmptyRecycleBin, every drive): only when the bin holds nothing the scan
+    /// didn't show. Anything deleted since (files My Clutter just recycled, a document deleted a minute ago) would be
+    /// destroyed with it, so then nothing is emptied and the user scans again. Checked twice: the totals (count and size
+    /// never grew), and each index entry (name and deletion time) was there at the scan, so an item deleted after the
+    /// scan is caught even when the user restored or emptied something else meanwhile and the totals didn't grow.</summary>
     public Task<HandlerCleanResult> CleanAsync(JunkRule rule, HandlerEstimate scanned, CancellationToken ct)
     {
         var (size, count) = bin.Query();
         if (count > scanned.ItemCount || size > scanned.SizeBytes)
-            return Task.FromResult(new HandlerCleanResult(false, 0,
-                "Something was deleted to the Recycle Bin after the scan, so it wasn't emptied. Scan again to include it."));
-        return CleanAsync(rule, ct);
+            return Task.FromResult(new HandlerCleanResult(false, 0, GrewMessage));
+        var now = bin.ListEntries();
+        if (scanned.BinEntries is { } before)
+        {
+            if (now is null) return Task.FromResult(new HandlerCleanResult(false, 0, UncheckedMessage));
+            if (HasNewEntries(before, now)) return Task.FromResult(new HandlerCleanResult(false, 0, GrewMessage));
+        }
+        else if (now is { Count: > 0 })
+        {
+            // The scan couldn't list the bin but it can be listed now: nothing to compare with, so don't guess.
+            return Task.FromResult(new HandlerCleanResult(false, 0, UncheckedMessage));
+        }
+        return EmptyAsync(size);
     }
 
-    public Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct)
+    /// <summary>Any entry in <paramref name="now"/> that the scan didn't see (same name and same deletion time).</summary>
+    public static bool HasNewEntries(IReadOnlyList<RecycleBinEntry> scanned, IReadOnlyList<RecycleBinEntry> now)
     {
-        var (size, _) = bin.Query();
+        var seen = new HashSet<(string, long)>(scanned.Select(e => (e.Name.ToUpperInvariant(), e.DeletedUtc.UtcTicks)));
+        return now.Any(e => !seen.Contains((e.Name.ToUpperInvariant(), e.DeletedUtc.UtcTicks)));
+    }
+
+    /// <summary>Empties without comparing against a scan. Only for callers that showed the user the bin's contents
+    /// themselves; the cleaner always goes through the checked overload above.</summary>
+    public Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct) => EmptyAsync(bin.Query().SizeBytes);
+
+    private Task<HandlerCleanResult> EmptyAsync(long size)
+    {
         var ok = bin.Empty();
         return Task.FromResult(new HandlerCleanResult(ok, ok ? size : 0, ok ? null : "The Recycle Bin couldn't be emptied."));
     }
 }
 
 /// <summary>Windows Update leftovers: DISM's component store cleanup (the supported way; never touch WinSxS directly).</summary>
-public sealed partial class ComponentStoreHandler(IProcessRunner runner, IFileSystem fs) : IJunkHandler
+/// <summary>The component store (WinSxS), analysed and cleaned by DISM. An analysis takes minutes, so a successful one
+/// is reused for <see cref="AnalysisLifetime"/> by every handler on the same process runner (a scan creates new
+/// handlers each time; the runner lives as long as the app or helper). Cleaning forgets it.</summary>
+public sealed partial class ComponentStoreHandler(IProcessRunner runner, IFileSystem fs, TimeProvider? clock = null) : IJunkHandler
 {
     public JunkHandler Kind => JunkHandler.ComponentStore;
     public static readonly TimeSpan AnalyzeTimeout = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan CleanupTimeout = TimeSpan.FromHours(2);
+    public static readonly TimeSpan AnalysisLifetime = TimeSpan.FromMinutes(10);
+
+    private sealed class CachedAnalysis(DateTimeOffset at, HandlerEstimate estimate)
+    {
+        public DateTimeOffset At { get; } = at;
+        public HandlerEstimate Estimate { get; } = estimate;
+    }
+
+    /// <summary>Last good analysis per process runner (weak: a runner that is gone takes its entry with it).</summary>
+    private static readonly ConditionalWeakTable<IProcessRunner, CachedAnalysis> Analyses = new();
+
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     private string Dism => fs.ExpandEnvironment(@"%WINDIR%\System32\dism.exe");
 
     public async Task<HandlerEstimate> EstimateAsync(JunkRule rule, CancellationToken ct)
     {
+        var now = _clock.GetUtcNow();
+        if (Analyses.TryGetValue(runner, out var cached) && now >= cached.At && now - cached.At < AnalysisLifetime)
+            return cached.Estimate;
+
         var res = await runner.RunAsync(Dism, ["/online", "/cleanup-image", "/analyzecomponentstore"], AnalyzeTimeout, ct).ConfigureAwait(false);
         if (res.ExitCode != 0)
             return new HandlerEstimate(JunkStatus.Unavailable, 0, 0, "Needs administrator rights (the Clean My Windows helper).");
@@ -89,9 +139,11 @@ public sealed partial class ComponentStoreHandler(IProcessRunner runner, IFileSy
         var recommended = RecommendedRegex().Match(res.StdOut) is { Success: true } m
             ? m.Groups[1].Value.StartsWith('Y') || m.Groups[1].Value.StartsWith('y')
             : size > 0;
-        return recommended
+        var estimate = recommended
             ? new HandlerEstimate(JunkStatus.Ready, size, 1, null)
             : new HandlerEstimate(JunkStatus.Empty, 0, 0, null);
+        Analyses.AddOrUpdate(runner, new CachedAnalysis(_clock.GetUtcNow(), estimate));
+        return estimate;
     }
 
     public async Task<HandlerCleanResult> CleanAsync(JunkRule rule, CancellationToken ct)
@@ -99,6 +151,7 @@ public sealed partial class ComponentStoreHandler(IProcessRunner runner, IFileSy
         ct.ThrowIfCancellationRequested();
         // Never killed by Stop or a dropped connection: a DISM servicing run cut off part-way can damage the component
         // store. Stop takes effect once it finishes; only the time limit ends it early.
+        Analyses.Remove(runner); // whatever happens, the store is no longer what was analysed
         var res = await runner.RunAsync(Dism, ["/online", "/cleanup-image", "/startcomponentcleanup"], CleanupTimeout, CancellationToken.None).ConfigureAwait(false);
         return res.ExitCode == 0
             ? new HandlerCleanResult(true, 0, null) // DISM doesn't report bytes; callers measure free space before and after

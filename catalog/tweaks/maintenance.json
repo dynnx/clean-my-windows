@@ -139,7 +139,7 @@
     "module": "performance",
     "group": "Maintenance",
     "name": "Back up the registry now",
-    "description": "Exports HKLM\\SOFTWARE and HKLM\\SYSTEM to %ProgramData%\\Spruce\\RegistryBackup, which only administrators can open. The 5 newest backups are kept.",
+    "description": "Exports HKLM\\SOFTWARE and HKLM\\SYSTEM to %ProgramData%\\Clean My Windows\\RegistryBackup, which only administrators can open. The 5 newest backups are kept.",
     "risk": "safe",
     "kind": "action",
     "source": {
@@ -156,7 +156,7 @@
           "-ExecutionPolicy",
           "Bypass",
           "-Command",
-          "$ErrorActionPreference='Stop'; $r=Join-Path $env:ProgramData 'Spruce\\RegistryBackup'; $w=Join-Path $env:SystemRoot 'System32'; md -Force $r | Out-Null; & (Join-Path $w 'icacls.exe') $r /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }; $d=Join-Path $r (Get-Date -Format yyyyMMdd-HHmmss); md $d | Out-Null; foreach ($k in 'SOFTWARE','SYSTEM') { & (Join-Path $w 'reg.exe') export \"HKLM\\$k\" (Join-Path $d \"$k.reg\") /y | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE } }; dir -LiteralPath $r -Directory | sort Name -Descending | select -Skip 5 | Remove-Item -Recurse -Force; exit 0"
+          "$ErrorActionPreference='Stop'; $r=Join-Path $env:ProgramData 'Clean My Windows\\RegistryBackup'; $w=Join-Path $env:SystemRoot 'System32'; md -Force $r | Out-Null; & (Join-Path $w 'icacls.exe') $r /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE }; $d=Join-Path $r (Get-Date -Format yyyyMMdd-HHmmss); md $d | Out-Null; foreach ($k in 'SOFTWARE','SYSTEM') { & (Join-Path $w 'reg.exe') export \"HKLM\\$k\" (Join-Path $d \"$k.reg\") /y | Out-Null; if ($LASTEXITCODE) { exit $LASTEXITCODE } }; dir -LiteralPath $r -Directory | sort Name -Descending | select -Skip 5 | Remove-Item -Recurse -Force; exit 0"
         ],
         "timeoutSeconds": 900
       }

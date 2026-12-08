@@ -11,6 +11,8 @@ public enum OpAccess
     OwnOrAdmin,
     /// <summary>Only a caller whose account is in Administrators (elevated or not).</summary>
     AdminOnly,
+    /// <summary>Only an administrator whose client is elevated (went through a UAC prompt).</summary>
+    ElevatedAdminOnly,
 }
 
 /// <summary>Per-op facts the server enforces.</summary>
@@ -33,6 +35,8 @@ public static class OpInfo
     {
         ListRunsRequest or UndoRunRequest or UndoTweakRequest or ListHoldingsRequest or RestoreHoldingRequest => OpAccess.OwnOrAdmin,
         RunMaintenanceRequest => OpAccess.AdminOnly,
+        // Removes files from every account's profile as SYSTEM (polish plan 0.7).
+        RemoveThreatsRequest => OpAccess.ElevatedAdminOnly,
         _ => OpAccess.AnyCaller,
     };
 

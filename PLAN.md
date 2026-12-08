@@ -32,7 +32,7 @@ The brief said to decide everything without asking, so each decision is written 
 | D9 | The **holiday theme is on by default from 1 December to 6 January** and can be switched off. It includes snow, festive colours, sleigh bells layered onto the sounds, and a Santa hat on the icon. | This is the owner's top priority. See DESIGN.md §7. |
 | D10 | **Business model:** the free version scans and cleans junk. The paid version (one-time fee, or about $3/month) unlocks Smart Care one-click, Performance, Uninstaller leftovers, Clutter, Space Lens and scheduled runs. | Same split as CleanMyMac's free/paid tiers. The prices are placeholders. |
 | D11 | **Builds run on GitHub Actions Windows runners**, and the code is tested on a Windows 11 VM on the Mac (UTM/Parallels, ARM64 + x64 emulation) and on the old Windows PC. | The Mac is the dev machine; WinUI apps only compile on Windows. This is the same setup as the AeroLog Windows build. |
-| D12 | **Code signing:** Azure Trusted Signing (about $10/month). Ship as an MSIX through the Microsoft Store plus a signed `.exe` installer on our own site. | Unsigned cleaners trigger SmartScreen warnings and look like malware, and trust matters a lot for this kind of app. |
+| D12 | ~~Code signing: Azure Trusted Signing (about $10/month), MSIX through the Microsoft Store plus a signed `.exe` installer.~~ **Replaced 2026-12-07 (owner): ship free.** One self-signed certificate signs everything; the helper pins its key; an Inno Setup installer from GitHub Releases; Windows' "unknown publisher" warning is accepted (docs/RELEASE.md). | A paid certificate can be dropped in later with no code change (docs/HELPER.md §4.1). |
 
 ---
 

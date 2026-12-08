@@ -10,6 +10,7 @@
     ],
     "minAgeHours": 24,
     "needsAdmin": true,
+    "hold": true,
     "source": {
       "repo": "vukilis",
       "id": "DblDeleteTempFiles"
@@ -25,6 +26,7 @@
       "%TEMP%"
     ],
     "minAgeHours": 24,
+    "hold": true,
     "source": {
       "repo": "vukilis",
       "id": "DblDeleteTempFiles"
@@ -38,6 +40,7 @@
     "risk": "moderate",
     "handler": "recycleBin",
     "defaultSelected": false,
+    "hold": false,
     "source": {
       "repo": "vukilis",
       "id": "DblRecycleBin"
@@ -47,7 +50,7 @@
     "id": "junk.windows-update-downloads",
     "name": "Windows Update downloads",
     "group": "System junk",
-    "description": "Update files Windows already installed. Downloads from the last week are kept in case an update is still pending.",
+    "description": "Update files Windows already installed. Downloads from the last week are kept in case an update is still pending. The rest are deleted at once, not kept for 7 days: Windows downloads them again if it needs them.",
     "risk": "safe",
     "paths": [
       "%SystemRoot%\\SoftwareDistribution\\Download"
@@ -55,6 +58,7 @@
     "minAgeHours": 168,
     "needsAdmin": true,
     "waitsForRestart": true,
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -67,6 +71,7 @@
     "risk": "safe",
     "handler": "componentStore",
     "needsAdmin": true,
+    "hold": false,
     "source": {
       "repo": "vukilis",
       "id": "DblDiskCleanup"
@@ -83,6 +88,7 @@
       "%SystemRoot%\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache"
     ],
     "needsAdmin": true,
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -101,6 +107,7 @@
     ],
     "needsAdmin": true,
     "defaultSelected": false,
+    "hold": false,
     "source": {
       "repo": "vukilis",
       "id": "DblDiskCleanup"
@@ -117,6 +124,7 @@
     ],
     "pattern": "thumbcache_*.db",
     "recursive": false,
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -132,6 +140,7 @@
     ],
     "pattern": "iconcache_*.db",
     "recursive": false,
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -145,6 +154,7 @@
     "paths": [
       "%LOCALAPPDATA%\\D3DSCache"
     ],
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -161,6 +171,7 @@
       "%USERPROFILE%\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache",
       "%USERPROFILE%\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\GLCache"
     ],
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -175,6 +186,7 @@
       "%ProgramData%\\NVIDIA Corporation\\NV_Cache"
     ],
     "needsAdmin": true,
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -191,6 +203,7 @@
       "%LOCALAPPDATA%\\AMD\\GLCache",
       "%LOCALAPPDATA%\\AMD\\VkCache"
     ],
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -205,6 +218,7 @@
       "%USERPROFILE%\\AppData\\LocalLow\\Intel\\ShaderCache",
       "%LOCALAPPDATA%\\Intel\\ShaderCache"
     ],
+    "hold": false,
     "source": {
       "repo": "spruce"
     }

@@ -40,7 +40,7 @@ internal sealed record CleanOutcome(long FreedBytes, int FilesRemoved, int Files
 /// user, with Spruce.Core's JunkScanner / JunkCleaner; the helper runs as SYSTEM and would expand %LOCALAPPDATA% to
 /// its own profile. Rules that need admin (Windows temp, update leftovers, the component store, system logs) go to
 /// the helper (scanJunk → token → cleanJunk). Files that aren't caches go to the 7-day hold: the client's own
-/// (%LocalAppData%\Spruce\Holding) for user junk, the helper's for system junk; the cleanup's history entry and
+/// (%LocalAppData%\Clean My Windows\Holding) for user junk, the helper's for system junk; the cleanup's history entry and
 /// <see cref="M.HeldCleanup"/> name both (<see cref="HeldRef"/>).
 /// </summary>
 internal sealed class CleanupEngine(ClientRuntime rt)

@@ -15,11 +15,8 @@ internal static class MaintenanceActions
 
     /// <summary>NeedsRestorePoint: the job changes settings the journal can't record (static IP, DNS, VPN adapters for a
     /// network reset), so a restore point is made (or a recent one reused) first, and the job refused without one.</summary>
-    /// <summary>Elevated: the job resets machine settings or can't be undone, so the caller must be an elevated
-    /// administrator (went through UAC), not just a member of Administrators.</summary>
     private sealed record Action(string Id, string Label, RestartKind Restart, Command[]? Commands = null,
-        Func<SystemAccess, CancellationToken, Task<(bool Ok, string Summary)>>? Custom = null, bool NeedsRestorePoint = false,
-        bool Elevated = false);
+        Func<SystemAccess, CancellationToken, Task<(bool Ok, string Summary)>>? Custom = null, bool NeedsRestorePoint = false);
 
     private static string Sys32(string exe) => Path.Combine(Environment.SystemDirectory, exe);
 
@@ -29,24 +26,24 @@ internal static class MaintenanceActions
             [new(Sys32("ipconfig.exe"), ["/flushdns"], TimeSpan.FromMinutes(1), Killable: true)]),
         new("maint.reset-network", "Reset network stack", RestartKind.Reboot,
             [new(Sys32("netsh.exe"), ["winsock", "reset"], TimeSpan.FromMinutes(2)),
-             new(Sys32("netsh.exe"), ["int", "ip", "reset"], TimeSpan.FromMinutes(2))], NeedsRestorePoint: true, Elevated: true),
+             new(Sys32("netsh.exe"), ["int", "ip", "reset"], TimeSpan.FromMinutes(2))], NeedsRestorePoint: true),
         new("maint.sfc", "System file check", RestartKind.None,
             [new(Sys32("sfc.exe"), ["/scannow"], TimeSpan.FromHours(2))]),
         new("maint.dism-restore-health", "Repair the Windows image", RestartKind.None,
             [new(Sys32("dism.exe"), ["/Online", "/Cleanup-Image", "/RestoreHealth"], TimeSpan.FromHours(3))]),
         new("maint.component-cleanup", "Clean up Windows Update leftovers", RestartKind.None,
-            [new(Sys32("dism.exe"), ["/Online", "/Cleanup-Image", "/StartComponentCleanup"], TimeSpan.FromHours(2))], Elevated: true),
+            [new(Sys32("dism.exe"), ["/Online", "/Cleanup-Image", "/StartComponentCleanup"], TimeSpan.FromHours(2))]),
         new("maint.optimize-drives", "Optimise drives", RestartKind.None,
             [new(Sys32("defrag.exe"), ["/C", "/O"], TimeSpan.FromHours(4), Killable: true)]),
         new("maint.check-disk-on-restart", "Check the system disk on next restart", RestartKind.Reboot,
-            [new(Sys32("fsutil.exe"), ["dirty", "set", Path.GetPathRoot(Environment.SystemDirectory)!.TrimEnd('\\')], TimeSpan.FromMinutes(1))], Elevated: true),
+            [new(Sys32("fsutil.exe"), ["dirty", "set", Path.GetPathRoot(Environment.SystemDirectory)!.TrimEnd('\\')], TimeSpan.FromMinutes(1))]),
         new("maint.restart-audio", "Restart the sound service", RestartKind.None, Custom: RestartAudioAsync),
     }.ToDictionary(a => a.Id, StringComparer.Ordinal);
 
     public static IReadOnlyCollection<string> Ids => Actions.Keys;
 
-    /// <summary>True when the job needs an elevated caller (unknown ids are refused later anyway).</summary>
-    public static bool NeedsElevation(string id) => Actions.TryGetValue(id, out var a) && a.Elevated;
+    /// <summary>True when the job needs an elevated caller: every job that changes machine state (<see cref="HelperPolicy.MaintenanceNeedsElevation"/>).</summary>
+    public static bool NeedsElevation(string id) => HelperPolicy.MaintenanceNeedsElevation(id);
 
     public static async Task<MaintenanceResult> RunAsync(string id, SystemAccess sys, IProgress<OperationProgress> progress, CancellationToken ct,
         TimeProvider? time = null)

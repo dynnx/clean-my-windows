@@ -22,6 +22,9 @@ internal sealed class HelperState
     /// <summary>One Defender scan at a time. Kept apart from the change lock: a full scan takes hours and must not leave
     /// every administrator's changes "busy" for that long.</summary>
     public SemaphoreSlim DefenderGate { get; } = new(1, 1);
+    /// <summary>Held while hold folders are purged (start, daily, before a clean) or restored, so a hold is never deleted
+    /// part-way through its restore. Taken on its own, never while waiting for another gate.</summary>
+    public SemaphoreSlim HoldGate { get; } = new(1, 1);
     public JunkScanStore Scans { get; }
     public TimeProvider Time { get; }
 

@@ -89,6 +89,12 @@ internal static partial class Native
     internal static partial bool AdjustTokenPrivileges(IntPtr tokenHandle, [MarshalAs(UnmanagedType.Bool)] bool disableAllPrivileges,
         ref TOKEN_PRIVILEGES_1 newState, uint bufferLength, IntPtr previousState, IntPtr returnLength);
 
+    /// <summary>Same call, also returning the privilege's state before the change (to put it back afterwards).</summary>
+    [LibraryImport("advapi32.dll", EntryPoint = "AdjustTokenPrivileges", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool AdjustTokenPrivilegesWithPrevious(IntPtr tokenHandle, [MarshalAs(UnmanagedType.Bool)] bool disableAllPrivileges,
+        ref TOKEN_PRIVILEGES_1 newState, uint bufferLength, out TOKEN_PRIVILEGES_1 previousState, out uint returnLength);
+
     // ---------- advapi32: service control manager ----------
 
     internal const uint SC_MANAGER_CONNECT = 0x0001;

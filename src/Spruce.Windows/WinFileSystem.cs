@@ -127,11 +127,13 @@ public sealed class WinFileSystem : IFileSystem
     }
 
     /// <summary>
-    /// Moves a file (or a folder on the same volume) to holdingRoot, keeping its full path underneath:
+    /// Moves a file to holdingRoot, keeping its full path underneath:
     /// C:\Users\a\x.tmp → &lt;holdingRoot&gt;\C\Users\a\x.tmp; \\srv\share\x → &lt;holdingRoot&gt;\UNC\srv\share\x.
-    /// The caller passes the run's folder, e.g. %ProgramData%\Spruce\Holding\&lt;runId&gt;. The holding tree is created
+    /// The caller passes the run's folder, e.g. %ProgramData%\Clean My Windows\Holding\&lt;runId&gt;. The holding tree is created
     /// readable only by SYSTEM, Administrators and the current account, so one user's held files are not readable by
     /// other users of the PC (ProgramData's default ACL lets every user read).
+    /// Files only: a folder (or a junction, which is a folder) is refused. The cleaner holds files one by one, each
+    /// verified by handle; a folder moved as a whole would skip those checks for everything inside it.
     /// </summary>
     public bool TryMoveToHolding(string path, string holdingRoot, out string? heldPath)
     {
@@ -140,8 +142,7 @@ public sealed class WinFileSystem : IFileSystem
         {
             var full = Path.GetFullPath(Literal(path));
             var hold = Path.GetFullPath(ExpandEnvironment(holdingRoot));
-            var isDir = Directory.Exists(full);
-            if (!isDir && !File.Exists(full)) return false;
+            if (Directory.Exists(full) || !File.Exists(full)) return false;
             // Never move the holding area into itself, or a parent of it into it.
             if (IsSameOrUnder(full, hold) || IsSameOrUnder(hold, full)) return false;
 
@@ -150,13 +151,7 @@ public sealed class WinFileSystem : IFileSystem
             EnsureHoldingRoot(hold);
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
 
-            if (isDir)
-            {
-                // Directory.Move cannot cross volumes; a partial cross-volume copy of a tree is not something we risk.
-                if (!string.Equals(Path.GetPathRoot(full), Path.GetPathRoot(dest), StringComparison.OrdinalIgnoreCase)) return false;
-                Directory.Move(full, dest);
-            }
-            else if (!SafeFileOps.TryMoveFile(full, dest))
+            if (!SafeFileOps.TryMoveFile(full, dest))
             {
                 // Verified by handle, then renamed (or copied and deleted) through that handle: a folder swapped for a
                 // junction after the cleaner's checks is refused here.
@@ -209,7 +204,7 @@ public sealed class WinFileSystem : IFileSystem
     {
         if (Directory.Exists(hold)) return;
         var parent = Path.GetDirectoryName(hold);
-        // Parents (%ProgramData%\Spruce\Holding) keep normal inheritance; only the run folder itself is locked down.
+        // Parents (%ProgramData%\Clean My Windows\Holding) keep normal inheritance; only the run folder itself is locked down.
         if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
         var security = new DirectorySecurity();
         security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);

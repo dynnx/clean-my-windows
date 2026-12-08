@@ -92,7 +92,7 @@ public sealed partial class UninstallerViewModel(IAppsService service, ISoundSer
         if (_all.Count > 0) return;
         IsLoading = true;
         try { _all = (await service.GetInstalledAsync(CancellationToken.None)).ToList(); Rebuild(); }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
         finally { IsLoading = false; OnPropertyChanged(nameof(TotalText)); }
     }
 
@@ -127,7 +127,7 @@ public sealed partial class UninstallerViewModel(IAppsService service, ISoundSer
                 Leftovers.Add(row);
             }
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
         OnPropertyChanged(nameof(LeftoverBytes));
         OnPropertyChanged(nameof(LeftoverText));
     }
@@ -150,10 +150,10 @@ public sealed partial class UninstallerViewModel(IAppsService service, ISoundSer
             _all.Remove(app);
             SelectedApp = null;
             Rebuild();
-            Message = $"{app.Name} removed. {Format.Bytes(bytes)} freed.";
+            Message = UserMessages.Success($"{app.Name} removed. {Format.Bytes(bytes)} freed.");
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally { IsBusy = false; Progress = 0; OnPropertyChanged(nameof(TotalText)); }
     }
 }
@@ -185,7 +185,7 @@ public sealed partial class UpdaterViewModel(IAppsService service, ISoundService
                 Updates.Add(row);
             }
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
         finally
         {
             IsLoading = false;
@@ -221,10 +221,10 @@ public sealed partial class UpdaterViewModel(IAppsService service, ISoundService
                 row.Status = p.Fraction >= 1 ? "Updated" : "Updating";
             }), CancellationToken.None);
             foreach (var r in rows) Updates.Remove(r);
-            Message = $"Updated {Format.Plural(res.Succeeded, "app")}.";
+            Message = UserMessages.Success($"Updated {Format.Plural(res.Succeeded, "app")}.");
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally
         {
             IsBusy = false;
@@ -259,7 +259,7 @@ public sealed partial class BuiltInAppsViewModel(IAppsService service, ISoundSer
                 Apps.Add(row);
             }
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
         OnPropertyChanged(nameof(SelectedCount));
         RemoveSelectedCommand.NotifyCanExecuteChanged();
     }
@@ -276,10 +276,10 @@ public sealed partial class BuiltInAppsViewModel(IAppsService service, ISoundSer
         {
             var r = await service.RemoveBuiltInAsync(picked.Select(a => a.Model.Id).ToList(), new UiProgress<double>(p => Progress = p), CancellationToken.None);
             foreach (var a in picked) { a.Model = a.Model with { Installed = false }; a.IsSelected = false; a.Status = "Removed"; }
-            Message = $"Removed {Format.Plural(r.Succeeded, "app")}. Each can be reinstalled here.";
+            Message = UserMessages.Success($"Removed {Format.Plural(r.Succeeded, "app")}. Each can be reinstalled here.");
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally { IsBusy = false; Progress = 0; OnPropertyChanged(nameof(SelectedCount)); }
     }
 
@@ -295,7 +295,7 @@ public sealed partial class BuiltInAppsViewModel(IAppsService service, ISoundSer
             row.Status = "Reinstalled";
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { row.Status = null; Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { row.Status = null; Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
     }
 }
 
@@ -332,7 +332,7 @@ public sealed partial class InstallViewModel(IAppsService service, ISoundService
             foreach (var p in await service.GetCatalogPresetsAsync(CancellationToken.None)) Presets.Add(p);
             Rebuild();
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
     }
 
     private void Rebuild()
@@ -379,10 +379,10 @@ public sealed partial class InstallViewModel(IAppsService service, ISoundService
                 row.Status = p.Fraction >= 1 ? "Installed" : "Installing";
             }), CancellationToken.None);
             foreach (var a in picked) { a.Model = a.Model with { Installed = true }; a.IsSelected = false; a.Status = "Installed"; }
-            Message = $"Installed {Format.Plural(r.Succeeded, "app")}.";
+            Message = UserMessages.Success($"Installed {Format.Plural(r.Succeeded, "app")}.");
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally { IsBusy = false; OnPropertyChanged(nameof(SelectedCount)); }
     }
 }
@@ -436,7 +436,7 @@ public sealed partial class FeaturesViewModel(IAppsService service, ISoundServic
         {
             foreach (var f in await service.GetOptionalFeaturesAsync(CancellationToken.None)) Features.Add(new FeatureViewModel(f, this));
         }
-        catch (Exception e) { Message = e.Message; }
+        catch (Exception e) { Message = UserMessages.Error(e); }
         OnChanged();
     }
 
@@ -461,10 +461,10 @@ public sealed partial class FeaturesViewModel(IAppsService service, ISoundServic
             var r = await service.SetFeaturesAsync(pending.ToDictionary(f => f.Model.Id, f => f.IsEnabled), new UiProgress<double>(p => Progress = p), CancellationToken.None);
             foreach (var f in pending) f.Commit();
             RestartNeeded = r.RestartNeeded || pending.Any(f => f.Model.RequiresRestart);
-            Message = $"Changed {Format.Plural(r.Succeeded, "feature")}." + (RestartNeeded ? " Restart to finish." : "");
+            Message = UserMessages.Success($"Changed {Format.Plural(r.Succeeded, "feature")}." + (RestartNeeded ? " Restart to finish." : ""));
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = e.Message; sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally { IsBusy = false; Progress = 0; OnChanged(); }
     }
 

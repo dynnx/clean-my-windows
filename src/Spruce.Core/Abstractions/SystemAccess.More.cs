@@ -12,7 +12,15 @@ public interface IRecycleBin
 {
     (long SizeBytes, long ItemCount) Query();
     bool Empty();
+    /// <summary>The bin's index entries on every drive (Windows: each <c>$I*</c> file in <c>X:\$Recycle.Bin\&lt;SID&gt;</c>,
+    /// with the deletion time written inside it). Null = can't be listed here. Emptying compares this with what the
+    /// scan saw and refuses when anything is new (polish plan 0.5).</summary>
+    IReadOnlyList<RecycleBinEntry>? ListEntries() => null;
 }
+
+/// <summary>One item in the Recycle Bin: its index file (<c>C:\$IAB12CD.txt</c>: drive and <c>$I</c> name) and when it was
+/// deleted. The pair identifies the item: a name Windows reuses later comes with a new deletion time.</summary>
+public sealed record RecycleBinEntry(string Name, DateTimeOffset DeletedUtc);
 
 public enum DefenderScanKind { Quick, Full }
 public sealed record DefenderStatus(bool Available, bool RealTimeOn, DateTimeOffset? SignaturesUpdatedUtc, string? EngineVersion, DateTimeOffset? LastQuickScanUtc);

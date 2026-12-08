@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using static Spruce.Windows.NativeFileHandles;
 
 namespace Spruce.Helper;
 
@@ -36,16 +37,6 @@ internal readonly record struct PutBack(PutBackStatus Status, string? Reason = n
 /// </summary>
 internal static partial class HeldFileMover
 {
-    private const uint DELETE = 0x00010000;
-    private const uint SYNCHRONIZE = 0x00100000;
-    private const uint FILE_LIST_DIRECTORY = 0x0001;
-    private const uint FILE_READ_ATTRIBUTES = 0x0080;
-    private const uint FILE_SHARE_READ = 0x1;
-    private const uint FILE_SHARE_WRITE = 0x2;
-    private const uint OPEN_EXISTING = 3;
-    private const uint FILE_ATTRIBUTE_REPARSE_POINT = 0x400;
-    private const uint FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000;
-    private const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;
 
     // NtCreateFile
     private const uint FILE_OPEN = 1;
@@ -63,28 +54,6 @@ internal static partial class HeldFileMover
     private const int ERROR_FILE_NOT_FOUND = 2;
     private const int ERROR_PATH_NOT_FOUND = 3;
 
-    private const int FileBasicInfo = 0;
-    private const int FileStandardInfo = 1;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FILE_BASIC_INFO
-    {
-        public long CreationTime;
-        public long LastAccessTime;
-        public long LastWriteTime;
-        public long ChangeTime;
-        public uint FileAttributes;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FILE_STANDARD_INFO
-    {
-        public long AllocationSize;
-        public long EndOfFile;
-        public uint NumberOfLinks;
-        public byte DeletePending;
-        public byte Directory;
-    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct UNICODE_STRING
@@ -121,19 +90,8 @@ internal static partial class HeldFileMover
         public uint FileNameLength;
     }
 
-    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
-    private static partial SafeFileHandle CreateFile(string fileName, uint desiredAccess, uint shareMode, nint securityAttributes,
-        uint creationDisposition, uint flagsAndAttributes, nint templateFile);
-
     [LibraryImport("kernel32.dll", EntryPoint = "GetFileAttributesW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     private static partial uint GetFileAttributes(string path);
-
-    [LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", SetLastError = true)]
-    private static unsafe partial uint GetFinalPathNameByHandle(SafeFileHandle file, char* path, uint length, uint flags);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static unsafe partial bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, void* info, uint size);
 
     [LibraryImport("ntdll.dll")]
     private static unsafe partial int NtCreateFile(nint* fileHandle, uint desiredAccess, OBJECT_ATTRIBUTES* objectAttributes,
@@ -289,45 +247,23 @@ internal static partial class HeldFileMover
     }
 
     /// <summary>The opened object is a directory, not a reparse point, and its final path is exactly <paramref name="path"/>.</summary>
-    private static unsafe bool IsPlainFolderAt(SafeFileHandle h, string path)
-    {
-        FILE_BASIC_INFO basic;
-        FILE_STANDARD_INFO std;
-        return SameObjectAs(h, path)
-            && GetFileInformationByHandleEx(h, FileBasicInfo, &basic, (uint)sizeof(FILE_BASIC_INFO))
-            && GetFileInformationByHandleEx(h, FileStandardInfo, &std, (uint)sizeof(FILE_STANDARD_INFO))
-            && std.Directory != 0 && (basic.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0;
-    }
+    private static bool IsPlainFolderAt(SafeFileHandle h, string path) =>
+        SameObjectAs(h, path) && TryGetInfo(h, out var basic, out var std) && std.Directory != 0 && !IsReparsePoint(basic);
 
     /// <summary>The held file, opened for moving: a plain file with one name, at exactly that path.</summary>
-    private static unsafe SafeFileHandle? OpenHeldFile(string path)
+    private static SafeFileHandle? OpenHeldFile(string path)
     {
         var h = CreateFile(@"\\?\" + path, DELETE | SYNCHRONIZE | FILE_READ_ATTRIBUTES,
             FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, 0);
         if (h.IsInvalid) { h.Dispose(); return null; }
-        FILE_BASIC_INFO basic;
-        FILE_STANDARD_INFO std;
         if (!SameObjectAs(h, path)
-            || !GetFileInformationByHandleEx(h, FileBasicInfo, &basic, (uint)sizeof(FILE_BASIC_INFO))
-            || !GetFileInformationByHandleEx(h, FileStandardInfo, &std, (uint)sizeof(FILE_STANDARD_INFO))
-            || std.Directory != 0 || std.NumberOfLinks != 1 || (basic.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+            || !TryGetInfo(h, out var basic, out var std)
+            || std.Directory != 0 || std.NumberOfLinks != 1 || IsReparsePoint(basic))
         {
             h.Dispose();
             return null;
         }
         return h;
-    }
-
-    private static unsafe bool SameObjectAs(SafeFileHandle h, string expected)
-    {
-        var buffer = new char[32768];
-        uint n;
-        fixed (char* p = buffer) n = GetFinalPathNameByHandle(h, p, (uint)buffer.Length, 0); // normalized, DOS volume name
-        if (n == 0 || n >= buffer.Length) return false;
-        var final = new string(buffer, 0, (int)n);
-        if (final.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) return false; // never through a share
-        if (final.StartsWith(@"\\?\", StringComparison.Ordinal)) final = final[4..];
-        return string.Equals(final.TrimEnd('\\'), expected.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Renames the file behind <paramref name="file"/> to <paramref name="leaf"/> inside the directory behind

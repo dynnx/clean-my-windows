@@ -264,4 +264,51 @@ public sealed partial class CatalogSafetyTests
         Assert.NotNull(CriticalTargets.ValueRefusal(RegHive.HKLM, @"SYSTEM\CurrentControlSet\Services\RpcSs"));
         Assert.Null(CriticalTargets.ValueRefusal(RegHive.HKLM, @"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters"));
     }
+
+    // ---- polish plan 0.3 / 0.4 (2026-12-07): the hold is explicit per rule ----
+
+    /// <summary>Whether a rule's files are held for 7 days or deleted at once is written on the rule ("hold"), never
+    /// guessed from its id or group. Read from the raw JSON, so a rule that leaves it out fails even though the model
+    /// would default it.</summary>
+    [Fact]
+    public void Every_junk_rule_says_whether_it_is_held()
+    {
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(Root, "junk"), "*.json"))
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file),
+                new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            foreach (var rule in doc.RootElement.EnumerateArray())
+            {
+                var id = rule.GetProperty("id").GetString();
+                Assert.True(rule.TryGetProperty("hold", out var hold), $"{Path.GetFileName(file)}: {id} has no \"hold\"");
+                Assert.True(hold.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False, $"{id}: \"hold\" must be true or false");
+            }
+        }
+        Assert.All(Bundle.Value.Junk, j => Assert.NotNull(j.Hold));
+    }
+
+    /// <summary>Only file rules can be held: the other handlers (Recycle Bin, DISM, Delivery Optimization, Disk Cleanup)
+    /// hand the job to Windows, so a "hold": true there would promise an undo that doesn't exist.</summary>
+    [Fact]
+    public void Only_file_rules_are_held()
+    {
+        Assert.All(Bundle.Value.Junk.Where(j => j.Handler != JunkHandler.Files), j => Assert.False(j.Hold, j.Id));
+    }
+
+    [Fact]
+    public void Hold_choices_the_plan_names()
+    {
+        var junk = Bundle.Value.Junk.ToDictionary(j => j.Id);
+        // Spotify keeps downloaded songs in its cache on some versions: held, so a cleanup can be taken back.
+        Assert.True(Spruce.Core.Cleanup.JunkHolding.ShouldHold(junk["junk.spotify-cache"]));
+        // Regenerable bulk is deleted at once instead of filling %ProgramData% for a week (docs/CATALOG.md).
+        Assert.False(Spruce.Core.Cleanup.JunkHolding.ShouldHold(junk["junk.memory-dump"]));
+        Assert.False(Spruce.Core.Cleanup.JunkHolding.ShouldHold(junk["junk.windows-update-downloads"]));
+        // What was held before stays held: logs, crash reports, temp folders.
+        foreach (var id in new[] { "junk.windows-temp", "junk.user-temp", "junk.wer-system", "junk.wer-user", "junk.minidumps", "junk.app-crash-dumps", "junk.cbs-logs", "junk.dism-logs" })
+            Assert.True(Spruce.Core.Cleanup.JunkHolding.ShouldHold(junk[id]), id);
+        // Caches rebuild themselves.
+        foreach (var id in new[] { "junk.edge-cache", "junk.chrome-cache", "junk.thumbnail-cache", "junk.npm-cache" })
+            Assert.False(Spruce.Core.Cleanup.JunkHolding.ShouldHold(junk[id]), id);
+    }
 }

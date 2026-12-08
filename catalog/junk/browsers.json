@@ -12,6 +12,7 @@
     ],
     "closesApp": true,
     "appProcess": "msedge",
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -29,6 +30,7 @@
     ],
     "closesApp": true,
     "appProcess": "chrome",
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -46,6 +48,7 @@
     ],
     "closesApp": true,
     "appProcess": "brave",
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -72,6 +75,7 @@
     ],
     "closesApp": true,
     "appProcess": "opera",
+    "hold": false,
     "source": {
       "repo": "spruce"
     }
@@ -87,6 +91,7 @@
     ],
     "closesApp": true,
     "appProcess": "firefox",
+    "hold": false,
     "source": {
       "repo": "spruce"
     }

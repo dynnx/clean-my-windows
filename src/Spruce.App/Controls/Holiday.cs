@@ -68,15 +68,35 @@ public sealed partial class SnowLayer : UserControl, ISnapshotPaint
     /// <summary>1 = the window; the tray flyout header uses less.</summary>
     public float Density { get; }
 
+    private bool _wanted = true; // a new canvas runs (CanvasAnimatedControl starts unpaused)
+    private bool _suspended;
+
+    /// <summary>Snow is wanted (holiday look, snow on, motion allowed). Shows the layer and runs it unless suspended.</summary>
     public bool Running
     {
-        get => !_canvas.Paused;
+        get => _wanted;
         set
         {
-            _canvas.Paused = !value;
+            _wanted = value;
             Visibility = Ui.Show(value);
+            Apply();
         }
     }
+
+    /// <summary>The window is hidden (in the tray) or minimised: stop the animation loop so it costs nothing, without
+    /// changing whether snow is wanted (POLISH_PLAN 1.11).</summary>
+    public bool Suspended
+    {
+        get => _suspended;
+        set
+        {
+            if (_suspended == value) return;
+            _suspended = value;
+            Apply();
+        }
+    }
+
+    private void Apply() => _canvas.Paused = !_wanted || _suspended;
 
     private void Seed()
     {

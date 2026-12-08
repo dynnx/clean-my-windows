@@ -1,5 +1,5 @@
 # Windows build of Spruce: tests, the helper, and the WinUI app (published self-contained, x64).
-# The publish folder (Spruce.exe + catalog\ + assets\ + Strings\) is uploaded as the "Spruce-win-x64" artifact.
+# The publish folder (CleanMyWindows.exe + catalog\ + assets\ + Strings\) is uploaded as the "Spruce-win-x64" artifact.
 # Screenshots (the desktop after a demo start, plus the --tour shots of every screen, normal and holiday) are
 # uploaded as "Spruce-screenshots".
 name: windows
@@ -24,19 +24,44 @@ jobs:
       DOTNET_NOLOGO: 1
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: 10.0.x
 
-      - name: Test (Core, Catalog, Ipc, Presentation)
+      - name: Test (Core, Catalog, Ipc, Presentation, Client)
         shell: pwsh
         run: |
-          foreach ($p in 'Spruce.Core.Tests', 'Spruce.Catalog.Tests', 'Spruce.Ipc.Tests', 'Spruce.Presentation.Tests') {
+          foreach ($p in 'Spruce.Core.Tests', 'Spruce.Catalog.Tests', 'Spruce.Ipc.Tests', 'Spruce.Presentation.Tests', 'Spruce.Client.Tests') {
             dotnet test "src/$p/$p.csproj" -c Release --logger "console;verbosity=normal"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+
+      # Fails the build on any package (direct or transitive) with a known High or Critical advisory. Lower severities
+      # are listed but don't fail. Dependabot (.github/dependabot.yml) proposes the upgrades.
+      - name: Vulnerable packages (fail on High or Critical)
+        shell: pwsh
+        run: |
+          dotnet restore src/Spruce.Windows.slnx -p:Platform=x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $json = dotnet list src/Spruce.Windows.slnx package --vulnerable --include-transitive --format json
+          if ($LASTEXITCODE -ne 0) { $json; exit $LASTEXITCODE }
+          $report = $json | Out-String | ConvertFrom-Json
+          $found = foreach ($proj in @($report.projects)) {
+            foreach ($fw in @($proj.frameworks)) {
+              foreach ($pkg in @($fw.topLevelPackages) + @($fw.transitivePackages)) {
+                foreach ($v in @($pkg.vulnerabilities)) {
+                  if ($v) { [pscustomobject]@{ Project = Split-Path $proj.path -Leaf; Package = $pkg.id; Version = $pkg.resolvedVersion; Severity = $v.severity; Advisory = $v.advisoryurl } }
+                }
+              }
+            }
+          }
+          $found = @($found | Sort-Object Package, Version, Advisory -Unique)
+          if ($found.Count -eq 0) { 'No known vulnerable packages.'; exit 0 }
+          $found | Format-Table -AutoSize | Out-String -Width 250
+          $bad = @($found | Where-Object { $_.Severity -in 'High', 'Critical' })
+          if ($bad.Count -gt 0) { Write-Error "$($bad.Count) package(s) with High or Critical advisories."; exit 1 }
 
       - name: Build helper
         run: dotnet build src/Spruce.Helper -c Release
@@ -48,7 +73,7 @@ jobs:
         shell: pwsh
         run: |
           $out = 'publish/win-x64'
-          foreach ($f in 'Spruce.exe', 'Assets/Spruce.ico', 'Strings/en-US/Strings.resw') {
+          foreach ($f in 'CleanMyWindows.exe', 'Assets/Spruce.ico', 'Strings/en-US/Strings.resw') {
             if (-not (Test-Path "$out/$f")) { Write-Error "missing $f"; exit 1 }
           }
           if (-not (Get-ChildItem $out -Filter *.pri)) { Write-Warning "no .pri file: strings fall back to Strings.resw" }
@@ -61,7 +86,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
-          $p = Start-Process -FilePath "publish/win-x64/Spruce.exe" -ArgumentList '--demo' -PassThru
+          $p = Start-Process -FilePath "publish/win-x64/CleanMyWindows.exe" -ArgumentList '--demo' -PassThru
           Start-Sleep -Seconds 12
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -70,20 +95,20 @@ jobs:
           try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save("shots/demo-start.png") } catch { Write-Warning "screenshot failed: $_" }
           $g.Dispose(); $bmp.Dispose()
           Start-Sleep -Seconds 3
-          if ($p.HasExited) { Write-Error "Spruce.exe exited with $($p.ExitCode)"; Get-Content "$env:LOCALAPPDATA/Spruce/logs/app.log" -ErrorAction SilentlyContinue; exit 1 }
+          if ($p.HasExited) { Write-Error "CleanMyWindows.exe exited with $($p.ExitCode)"; Get-Content "$env:LOCALAPPDATA/Clean My Windows/logs/app.log" -ErrorAction SilentlyContinue; exit 1 }
           Stop-Process -Id $p.Id -Force
-          Get-Content "$env:LOCALAPPDATA/Spruce/logs/app.log" -ErrorAction SilentlyContinue
+          Get-Content "$env:LOCALAPPDATA/Clean My Windows/logs/app.log" -ErrorAction SilentlyContinue
 
-      # Spruce.exe --tour <dir> walks every module, Settings section, onboarding page and the tray flyout on demo
-      # data and saves <nn>-<module>-<state>.png (docs/APP.md). 43 shots are required per run (TourPlan, checked by
-      # Spruce.Presentation.Tests); the tray flyout is a 44th when the session can show it.
+      # CleanMyWindows.exe --tour <dir> walks every module, Settings section, onboarding page and the tray flyout on demo
+      # data and saves <nn>-<module>-<state>.png (docs/APP.md). 45 shots are required per run (TourPlan, checked by
+      # Spruce.Presentation.Tests); the tray flyout is a 46th when the session can show it.
       - name: Screenshot tour (holiday off, holiday on)
         shell: pwsh
         timeout-minutes: 12
         run: |
-          $required = 43
-          $exe = (Resolve-Path 'publish/win-x64/Spruce.exe').Path
-          $log = "$env:LOCALAPPDATA/Spruce/logs/app.log"
+          $required = 45
+          $exe = (Resolve-Path 'publish/win-x64/CleanMyWindows.exe').Path
+          $log = "$env:LOCALAPPDATA/Clean My Windows/logs/app.log"
           $failed = @()
           foreach ($run in @(@{ Name = 'normal'; Holiday = 'off' }, @{ Name = 'holiday'; Holiday = 'on' })) {
             $out = Join-Path $PWD "shots/$($run.Name)"
@@ -111,7 +136,7 @@ jobs:
             exit 1
           }
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
           name: Spruce-screenshots
@@ -119,7 +144,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: Spruce-win-x64
           path: publish/win-x64

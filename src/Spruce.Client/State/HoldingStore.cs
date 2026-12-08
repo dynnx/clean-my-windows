@@ -5,7 +5,7 @@ namespace Spruce.Client.State;
 
 /// <summary>
 /// The 7-day "Undo cleanup" hold (PLAN.md §5 rule 2) for files the client cleans itself (user-folder junk).
-/// Each cleanup gets its own folder under %LocalAppData%\Spruce\Holding\&lt;id&gt;. Spruce.Windows'
+/// Each cleanup gets its own folder under %LocalAppData%\Clean My Windows\Holding\&lt;id&gt;. Spruce.Windows'
 /// TryMoveToHolding keeps each file's full path underneath (C:\Users\a\x.tmp → &lt;run&gt;\C\Users\a\x.tmp), so the
 /// original location is read back from the held path. A small manifest records size, count, expiry and each file's
 /// original path (so a file renamed on its way in, "x (2).tmp", is restored under its own name).

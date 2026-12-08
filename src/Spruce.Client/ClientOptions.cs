@@ -3,12 +3,12 @@ namespace Spruce.Client;
 /// <summary>Where the client finds its data and how it reaches the helper. Defaults suit the installed app.</summary>
 public sealed record ClientOptions
 {
-    /// <summary>catalog\tweaks and catalog\junk. The installer puts them next to Spruce.exe (the helper reads the same copy).</summary>
+    /// <summary>catalog\tweaks and catalog\junk. The installer puts them next to CleanMyWindows.exe (the helper reads the same copy).</summary>
     public string CatalogDirectory { get; init; } = Path.Combine(AppContext.BaseDirectory, "catalog");
 
-    /// <summary>Per-user data: history, the user's own journal, the 7-day cleanup hold, maintenance dates. %LocalAppData%\Spruce.</summary>
+    /// <summary>Per-user data: history, the user's own journal, the 7-day cleanup hold, maintenance dates. %LocalAppData%\Clean My Windows.</summary>
     public string DataDirectory { get; init; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Spruce");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), Spruce.Core.ProductNames.DataFolderName);
 
     /// <summary>Sent in the helper hello.</summary>
     public string ClientVersion { get; init; } = typeof(ClientOptions).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
@@ -30,6 +30,10 @@ public sealed record ClientOptions
     /// <summary>Folders searched for similar photos.</summary>
     public IReadOnlyList<string> PhotoRoots { get; init; } =
         [@"%USERPROFILE%\Pictures", @"%USERPROFILE%\Desktop", @"%USERPROFILE%\Downloads"];
+
+    /// <summary>The update feed (GitHub "latest release" API URL). Overridden per machine by the policy value
+    /// HKLM\SOFTWARE\Policies\Spruce\Update FeedUrl, or per user by %LocalAppData%\Clean My Windows\update.json (Update.UpdateOptions).</summary>
+    public string UpdateFeedUrl { get; init; } = Update.UpdateOptions.DefaultFeedUrl;
 
     public string SettingsPath => Path.Combine(DataDirectory, "settings.json");
     public string HistoryPath => Path.Combine(DataDirectory, "history.json");

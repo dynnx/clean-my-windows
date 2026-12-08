@@ -1,5 +1,6 @@
 using Spruce.Client.Helper;
 using Spruce.Core.Abstractions;
+using Spruce.Core.Cleanup;
 using Spruce.Core.IO;
 using Spruce.Core.SpaceLens;
 using Spruce.Presentation.Infrastructure;
@@ -47,56 +48,47 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
         });
         var tree = new DirectoryTreeBuilder(watched).Build(norm, new SpaceLensOptions { TopN = 12, MaxDepth = 8 }, null, ct);
         progress?.Report(new M.ScanProgress(1, ""));
-        return ToSpaceNode(tree, rt.LensListed);
+        return ToSpaceNode(tree, rt.LensListed, rt.DeleteGuard());
     }, ct);
 
-    internal static M.SpaceNode ToSpaceNode(DirectoryNode n, ListedPaths? listed)
+    /// <summary>The map for the UI. With a <paramref name="guard"/>, nodes it refuses carry the reason (shown as not
+    /// removable); "other items" buckets always do, since they aren't one item.</summary>
+    internal static M.SpaceNode ToSpaceNode(DirectoryNode n, ListedPaths? listed, UserDeleteGuard? guard = null)
     {
         if (n.IsOther)
-            return new M.SpaceNode(n.Name, WinPath.Combine(n.Path, OtherMarker), n.SizeBytes, true, []);
+            return new M.SpaceNode(n.Name, WinPath.Combine(n.Path, OtherMarker), n.SizeBytes, true, [], GroupReason);
         listed?.Add(n.Path, n.SizeBytes);
-        if (!n.IsDirectory) return M.SpaceNode.File(n.Name, n.Path, n.SizeBytes);
+        var why = guard?.Refusal(n.Path);
+        if (!n.IsDirectory) return M.SpaceNode.File(n.Name, n.Path, n.SizeBytes, why);
         return new M.SpaceNode(n.Name, n.Path, n.SizeBytes, true,
-            n.Children.OrderByDescending(c => c.SizeBytes).Select(c => ToSpaceNode(c, listed)).ToList());
+            n.Children.OrderByDescending(c => c.SizeBytes).Select(c => ToSpaceNode(c, listed, guard)).ToList(), why);
     }
+
+    private const string GroupReason = "It is a group of items, not one.";
 
     public Task<long> RemoveAsync(IReadOnlyCollection<string> paths, CancellationToken ct) => Task.Run(() =>
     {
-        var fs = rt.System.Core.Files;
+        var guard = rt.DeleteGuard();
         var refused = new List<string>();
         var ids = new List<string>();
         foreach (var p in paths)
         {
             var n = WinPath.Normalize(p);
-            var why = n is null ? "it isn't a plain path" : Refusal(fs, n);
+            var why = p.Contains('*') || p.Contains('?') ? GroupReason : n is null ? "It isn't a plain path." : guard.Refusal(n);
             if (why is not null) { refused.Add(why); continue; }
             ids.Add(ListedPaths.Prefix + n);
         }
         if (ids.Count == 0)
-            throw new InvalidOperationException(refused.Count > 0 ? $"Clean My Windows won't remove that: {refused[0]}." : "Nothing to remove.");
-        return ClientClutterService.Recycle(rt, rt.LensListed, ids, ct);
+            throw new InvalidOperationException(refused.Count > 0 ? $"Clean My Windows won't remove that. {refused[0]}" : "Nothing to remove.");
+        return ClientClutterService.Recycle(rt, rt.LensListed, ids, ct).Bytes;
     }, ct);
 
-    /// <summary>Why a path must not be removed from Space Lens, or null when it may go to the Recycle Bin.
-    /// Drive roots, Windows, Program Files, ProgramData, the Users folder and each profile folder itself, AppData itself,
-    /// and Spruce's own data are refused. Files inside a profile are the user's choice.</summary>
-    public static string? Refusal(IFileSystem fs, string normalized)
-    {
-        if (normalized.Contains('*') || normalized.Contains('?')) return "it is a group of items, not one";
-        if (WinPath.IsRoot(normalized)) return "it is a whole drive";
-        string? E(string v) => WinPath.Normalize(fs.ExpandEnvironment(v)) is { } x && !x.Contains('%') ? x : null;
-        foreach (var sys in new[] { "%WINDIR%", "%ProgramFiles%", "%ProgramFiles(x86)%", "%ProgramW6432%", "%ProgramData%" }.Select(E).OfType<string>())
-            if (WinPath.IsSameOrUnder(normalized, sys)) return "it belongs to Windows or installed programs";
-        if (E("%USERPROFILE%") is { } profile && WinPath.Parent(profile) is { } users)
-        {
-            if (WinPath.IsSameOrUnder(users, normalized)) return "it holds every account's files";
-            if (WinPath.Parent(normalized) is { } parent && WinPath.AreSame(parent, users)) return "it is an account's home folder";
-        }
-        foreach (var keep in new[] { "%APPDATA%", "%LOCALAPPDATA%" }.Select(E).OfType<string>())
-            if (WinPath.AreSame(normalized, keep) || WinPath.IsStrictlyUnder(keep, normalized)) return "apps keep their settings there";
-        if (E(@"%LOCALAPPDATA%\Spruce") is { } own && WinPath.IsSameOrUnder(normalized, own)) return "Clean My Windows keeps its own data there";
-        return null;
-    }
+    /// <summary>Why a path must not be removed from Space Lens, or null when it may go to the Recycle Bin. The shared
+    /// <see cref="UserDeleteGuard"/> (drives, Windows, programs, Users and profiles, AppData, Known Folder roots, system
+    /// files, Clean My Windows' own folders, and anything holding them); files and folders inside a profile's folders
+    /// are the user's choice.</summary>
+    public static string? Refusal(IFileSystem fs, string normalized) =>
+        normalized.Contains('*') || normalized.Contains('?') ? GroupReason : new UserDeleteGuard(fs).Refusal(normalized);
 }
 
 /// <summary>Passes every call through and reports files as the tree builder enumerates them (every 256th, with the

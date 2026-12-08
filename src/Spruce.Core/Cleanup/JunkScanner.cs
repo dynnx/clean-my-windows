@@ -7,7 +7,8 @@ namespace Spruce.Core.Cleanup;
 /// <summary>
 /// Finds junk per JunkRule. Files rules: expand roots, refuse any root on the denylist or behind a reparse point,
 /// enumerate, drop files newer than MinAgeHours, and skip the rule while its AppProcess runs. Other handlers estimate
-/// through their strategy. A file matched by two rules is counted once (first rule wins). Reads only; deletes nothing.
+/// through their strategy, in the background alongside the file rules (<see cref="MaxHandlerConcurrency"/>). A file
+/// matched by two rules is counted once (first rule wins). Findings come back in rule order. Reads only; deletes nothing.
 /// </summary>
 public sealed class JunkScanner
 {
@@ -40,33 +41,77 @@ public sealed class JunkScanner
     /// <summary>Why Windows is waiting for a restart, or null. Rules marked WaitsForRestart are not scanned while it says so.</summary>
     public Func<string?>? PendingRestart { get; init; }
 
+    /// <summary>How many handler estimates (DISM analyse, Windows.old, Delivery Optimization, the Recycle Bin) run at
+    /// once, alongside the file rules. DISM's analyse can take up to 15 minutes; it no longer holds up everything after it.</summary>
+    public int MaxHandlerConcurrency { get; init; } = 2;
+
     public async Task<JunkScanReport> ScanAsync(IReadOnlyList<JunkRule> rules, IProgress<JunkScanProgress>? progress = null, CancellationToken ct = default)
     {
-        var findings = new List<JunkFinding>();
+        var findings = new JunkFinding?[rules.Count];
         var seen = new HashSet<string>(WinPath.Comparer);
         long found = 0;
+
+        // Handler rules start first and run in the background (a few at a time); file rules run here, in order, so
+        // "first rule wins" for a file matched twice is unchanged. Handlers never touch `seen`.
+        var gate = new SemaphoreSlim(Math.Max(1, MaxHandlerConcurrency)); // not disposed: estimates may outlive a stopped scan
+        var pending = new List<(int Index, Task<JunkFinding> Task)>();
         for (var i = 0; i < rules.Count; i++)
+            if (rules[i].Handler != JunkHandler.Files)
+                pending.Add((i, RunHandlerAsync(rules[i], gate, ct)));
+
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            var rule = rules[i];
-            progress?.Report(new JunkScanProgress(i, rules.Count, rule.Name, null, found));
-            JunkFinding finding;
-            try
+            for (var i = 0; i < rules.Count; i++)
             {
-                finding = rule.Handler == JunkHandler.Files
-                    ? ScanFiles(rule, seen, i, rules.Count, progress, ref found, ct)
-                    : await ScanHandlerAsync(rule, ct).ConfigureAwait(false);
+                var rule = rules[i];
+                if (rule.Handler != JunkHandler.Files) continue;
+                ct.ThrowIfCancellationRequested();
+                progress?.Report(new JunkScanProgress(i, rules.Count, rule.Name, null, found));
+                try
+                {
+                    findings[i] = ScanFiles(rule, seen, i, rules.Count, progress, ref found, ct);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception e)
+                {
+                    findings[i] = new JunkFinding { Rule = rule, Status = JunkStatus.Failed, Note = e.Message };
+                }
             }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception e)
+            foreach (var (i, task) in pending)
             {
-                finding = new JunkFinding { Rule = rule, Status = JunkStatus.Failed, Note = e.Message };
+                progress?.Report(new JunkScanProgress(i, rules.Count, rules[i].Name, null, found));
+                var finding = await task.ConfigureAwait(false);
+                if (finding.Status == JunkStatus.Ready) found += finding.SizeBytes;
+                findings[i] = finding;
             }
-            if (rule.Handler != JunkHandler.Files && finding.Status == JunkStatus.Ready) found += finding.SizeBytes;
-            findings.Add(finding);
+        }
+        catch
+        {
+            // Stopped: let the handler estimates still running see the cancellation and finish, unobserved.
+            foreach (var (_, task) in pending) _ = task.ContinueWith(static t => _ = t.Exception, TaskScheduler.Default);
+            throw;
         }
         progress?.Report(new JunkScanProgress(rules.Count, rules.Count, "", null, found));
-        return new JunkScanReport(findings);
+        return new JunkScanReport(findings.Select(f => f!).ToList());
+    }
+
+    private async Task<JunkFinding> RunHandlerAsync(JunkRule rule, SemaphoreSlim gate, CancellationToken ct)
+    {
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            // Off the caller's thread: some estimates (folder measures) are synchronous work.
+            return await Task.Run(() => ScanHandlerAsync(rule, ct), ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception e)
+        {
+            return new JunkFinding { Rule = rule, Status = JunkStatus.Failed, Note = e.Message };
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     private async Task<JunkFinding> ScanHandlerAsync(JunkRule rule, CancellationToken ct)
@@ -74,7 +119,7 @@ public sealed class JunkScanner
         if (!_handlers.TryGetValue(rule.Handler, out var h))
             return new JunkFinding { Rule = rule, Status = JunkStatus.Unavailable, Note = "Not available in this edition." };
         var est = await h.EstimateAsync(rule, ct).ConfigureAwait(false);
-        return new JunkFinding { Rule = rule, Status = est.Status, SizeBytes = est.SizeBytes, ItemCount = est.ItemCount, Note = est.Note };
+        return new JunkFinding { Rule = rule, Status = est.Status, SizeBytes = est.SizeBytes, ItemCount = est.ItemCount, Note = est.Note, BinEntries = est.BinEntries };
     }
 
     private JunkFinding ScanFiles(JunkRule rule, HashSet<string> seen, int index, int count, IProgress<JunkScanProgress>? progress,

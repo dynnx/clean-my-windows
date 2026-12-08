@@ -6,7 +6,7 @@ using Spruce.Ipc;
 namespace Spruce.Helper;
 
 /// <summary>
-/// Listens on \\.\pipe\Spruce.Helper.v1 with a fixed access list, checks every caller with <see cref="ClientVerifier"/>,
+/// Listens on \\.\pipe\CleanMyWindows.Helper.v1 with a fixed access list, checks every caller with <see cref="ClientVerifier"/>,
 /// and runs one <see cref="HelperSession"/> per accepted connection.
 /// Access list: SYSTEM and Administrators full control; INTERACTIVE (people signed in at the console or over Remote
 /// Desktop) read/write only, which excludes creating more instances of the pipe; NETWORK denied outright, so nothing

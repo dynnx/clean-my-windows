@@ -4,7 +4,7 @@ using System.Security.Principal;
 
 namespace Spruce.Ipc;
 
-/// <summary>Client side of the named-pipe transport (\\.\pipe\Spruce.Helper.v1). The server side, with its
+/// <summary>Client side of the named-pipe transport (\\.\pipe\CleanMyWindows.Helper.v1). The server side, with its
 /// access list and caller checks, lives in Spruce.Helper.</summary>
 public static partial class NamedPipeTransport
 {
@@ -35,7 +35,7 @@ public static partial class NamedPipeTransport
             if (requirePrivilegedServer && OperatingSystem.IsWindows() && !IsOwnedBySystemOrAdmins(pipe))
                 throw new HelperException(IpcErrorCode.Unauthorized, "The helper pipe is not owned by the system. Refusing to use it.");
             // Owner alone isn't enough: any administrator's process could create the pipe while the service is stopped.
-            // The process serving it must be the running SpruceHelper service itself.
+            // The process serving it must be the running CleanMyWindowsHelper service itself.
             if (requirePrivilegedServer && OperatingSystem.IsWindows() && !IsServedByHelperService(pipe))
                 throw new HelperException(IpcErrorCode.Unauthorized, "The helper pipe is not served by the Clean My Windows helper service. Refusing to use it.");
             return pipe;

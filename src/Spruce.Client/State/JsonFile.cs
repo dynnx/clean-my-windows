@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Spruce.Client.State;
 
-/// <summary>Small JSON files under %LocalAppData%\Spruce. Writes are atomic (temp file, then rename); a missing or
+/// <summary>Small JSON files under %LocalAppData%\Clean My Windows. Writes are atomic (temp file, then rename); a missing or
 /// corrupt file reads as the default.</summary>
 internal static class JsonFile
 {

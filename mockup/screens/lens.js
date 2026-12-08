@@ -101,19 +101,24 @@ const DRIVES = [
   { id: 'C', label: 'Local Disk (C:)', kind: 'System', media: '1 TB SSD', cap: 931.5 * GB, tree: TREE_C },
   { id: 'D', label: 'Data (D:)', kind: 'Data', media: '2 TB HDD', cap: 1863 * GB, tree: TREE_D }
 ];
-/* warm palette, matched to the amber Space Lens background */
-const PALETTE = {
-  'Users': '#62B6FF', 'Games': '#FF7B8A', 'Windows': '#43D1B0', 'Program Files': '#B58CFF', 'Program Files (x86)': '#D6B8FF', 'ProgramData': '#FFD45E',
-  'pagefile.sys': '#F1E9DC', 'hiberfil.sys': '#E2D7C6', 'swapfile.sys': '#F1E9DC', '$Recycle.Bin': '#93E6A8', '$RECYCLE.BIN': '#93E6A8',
-  'Media': '#FF7B8A', 'Backups': '#93E6A8', 'Photos': '#62B6FF', 'SteamLibrary': '#43D1B0', 'VMs': '#B58CFF', 'Projects': '#FFD45E', 'ISOs': '#FF9E6B', 'System Volume Information': '#F1E9DC'
-};
-const EXTRA = ['#FF9E6B', '#93E6A8', '#F7A8C8', '#7FE0F0', '#C9E37A'];
+/* One colour family, like CleanMyMac's tonal Space Lens: every segment is a step of the module's own orange (its glow
+   colour sets the hue, as in the App's Sunburst.ColorFor). Neighbouring top-level folders alternate light and dark and
+   drift a few degrees either side of the base hue; deeper rings get lighter and a little less saturated. */
+const LENS_HUE = 26, LENS_SAT = 62;
+const TOP_LIGHT = [66, 50, 73, 57, 45, 62, 54, 69], TOP_HUE = [0, -9, 7, -4, 12, -13, 4, -7];
+const tone = i => `hsl(${(LENS_HUE + TOP_HUE[i % TOP_HUE.length] + 360) % 360} ${LENS_SAT}% ${TOP_LIGHT[i % TOP_LIGHT.length]}%)`;
+/* Tones are relative to the folder in view (the App recolours from the current folder too): its children take the
+   alternating steps, and every ring below keeps its branch's tone, lighter and greyer with depth. */
+function retone(f) {
+  f.kids.forEach((k, i) => { k.color = tone(i); });
+  (function color(node, base, rd) { node.kids.forEach((k, i) => { const b = base || k.color; if (rd >= 1) k.color = shift(toHex(b), ((i % 3) - 1) * 3, rd * 4 + ((i % 2) ? -8 : 0), -rd * 9); color(k, b, rd + 1); }); })(f, null, 0);
+}
 
 /* ------------------------------------------------------------ build + partition */
 const removed = new Set();
 function hexMix(a, b, t) { a = toHex(a); b = toHex(b); const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
 function build(drive) {
-  let n = 0, ex = 0;
+  let n = 0;
   const all = [];
   function walk(src, parent, depth, path) {
     const node = { id: path, name: src.name, dir: src.dir, lock: src.lock || (parent && parent.lock && parent.depth > 0 ? parent.lock : null), parent, depth, kids: [], size: 0, n: n++ };
@@ -125,9 +130,7 @@ function build(drive) {
   }
   const root = walk(drive.tree, null, 0, drive.tree.name);
   root.lock = null;
-  root.kids.forEach(k => { k.color = PALETTE[k.name] || EXTRA[ex++ % EXTRA.length]; });
-  /* every ring keeps its top-level folder's hue: deeper rings get lighter, siblings alternate a little */
-  (function color(node, base) { node.kids.forEach((k, i) => { const b = base || k.color; if (node.depth >= 1) k.color = shift(toHex(b), ((i % 3) - 1) * 5, node.depth * 3.5 + ((i % 2) ? -5 : 2), -node.depth * 5); color(k, b); }); })(root, null);
+  retone(root);
   (function part(node, x0) { node.x0 = x0; node.x1 = x0 + (root.size ? node.size / root.size : 0); let x = x0; node.kids.forEach(k => { part(k, x); x = k.x1; }); })(root, 0);
   return { root, all, byId: Object.fromEntries(all.map(a => [a.id, a])) };
 }
@@ -183,8 +186,9 @@ function style() {
 .lens-crumbs svg{width:12px;height:12px;flex:none;fill:none;stroke:var(--t3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .lens-crumbs .drv{display:flex;align-items:center;gap:6px}
 .lens-crumbs .drv svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.7}
-.lens-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center}
-.lens-sb{width:536px;height:536px;overflow:visible;display:block}
+.lens-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;container-type:size}
+/* The chart fits its stage (a 960 x 640 window has no room for 536 px beside the list, and it ran under the list). */
+.lens-sb{width:min(536px,100cqw,100cqh);height:min(536px,100cqw,100cqh);overflow:visible;display:block}
 .lens-sb .disc{fill:rgba(24,8,0,.26);stroke:rgba(255,255,255,.08)}
 .lens-sb path.arc{stroke:rgba(40,16,4,.55);stroke-width:1;cursor:default;transition:opacity .18s,filter .18s}
 .lens-sb path.arc.file{stroke-dasharray:none}
@@ -196,14 +200,14 @@ function style() {
 .lens-sb .lab{font-size:11px;font-weight:600;fill:#2A1405;pointer-events:none;letter-spacing:-.005em}
 .lens-sb .lab tspan.s{font-weight:500;fill:rgba(42,20,5,.7)}
 .lens-sb.anim .lab{opacity:0}
-.lens-hub{position:absolute;left:50%;top:50%;width:136px;height:136px;margin:-68px 0 0 -68px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 12px;
+.lens-hub{position:absolute;left:50%;top:50%;--hub:calc(min(536px,100cqw,100cqh) * .2537);width:var(--hub);height:var(--hub);margin:calc(var(--hub) / -2) 0 0 calc(var(--hub) / -2);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 12px;
   background:radial-gradient(100% 100% at 50% 0%,rgba(255,255,255,.3),rgba(255,255,255,.08) 70%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),inset 0 2px 1px rgba(255,255,255,.35),0 12px 30px -12px rgba(0,0,0,.5);
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .3s var(--spring),background .2s}
 .lens-hub:hover{transform:scale(1.03)}
 .lens-hub:active{transform:scale(.97)}
-.lens-hub b{font-family:var(--font-d);font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
-.lens-hub span{font-size:12px;font-weight:600;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.lens-hub em{font-style:normal;font-size:10.5px;color:var(--t2);margin-top:5px;display:flex;align-items:center;gap:3px}
+.lens-hub b{font-family:var(--font-d);font-size:clamp(18px,calc(var(--hub) * .18),24px);white-space:nowrap;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.lens-hub span{font-size:12px;font-weight:600;max-width:calc(var(--hub) - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.lens-hub em{white-space:nowrap;font-style:normal;font-size:10.5px;color:var(--t2);margin-top:5px;display:flex;align-items:center;gap:3px}
 .lens-hub em svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .lens-tip{position:absolute;z-index:5;pointer-events:none;min-width:180px;max-width:280px;padding:9px 12px 10px;border-radius:10px;color:#fff;
   background:var(--dk2);backdrop-filter:blur(30px) saturate(1.5);-webkit-backdrop-filter:blur(30px) saturate(1.5);box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.1),0 12px 30px -8px rgba(0,0,0,.6);
@@ -345,7 +349,9 @@ function mount(root) {
     top.appendChild(S.ui.button('Other drive', { kind: 'secondary', size: 's', icon: 'disk', onClick: () => { flow.reset(); } }));
 
     const legend = res.querySelector('.lens-legend');
-    s.data.root.kids.filter(k => k.size / s.data.root.size > .004).slice(0, 9).forEach(k => legend.appendChild(S.h(`<span><i style="background:${k.color}"></i>${S.esc(k.name)}</span>`)));
+    /* the legend names the folder in view's children, in the same tones as the chart and the list */
+    const paintLegend = f => { legend.innerHTML = ''; f.kids.filter(k => k.size / (f.size || 1) > .004).slice(0, 9).forEach(k => legend.appendChild(S.h(`<span><i style="background:${k.color}"></i>${S.esc(k.name)}</span>`))); };
+    paintLegend(s.focus || s.data.root);
 
     // one path per node, created once
     const R0 = 76, W = 46, RMAX = 76 + 4 * 46;
@@ -406,6 +412,7 @@ function mount(root) {
       if (!n || n === s.focus && !instant) return;
       s.focus = n; hover(null);
       if (!instant) S.sfx.tock();
+      retone(n); els.forEach((p, node) => p.setAttribute('fill', node.color)); paintLegend(n);
       paintSide(); paintCrumbs(); paintHub();
       const from = Object.assign({}, win), to = { x0: n.x0, x1: n.x1, d: n.depth };
       cancelAnimationFrame(s.raf);

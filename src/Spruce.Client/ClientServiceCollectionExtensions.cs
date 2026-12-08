@@ -18,7 +18,7 @@ public static class ClientServiceCollectionExtensions
     /// <summary>Registers the real implementation of every Spruce.Presentation service contract, plus
     /// <see cref="SpruceServices"/> built from them. Register your own <see cref="ISoundService"/> (XAudio2),
     /// <see cref="ISettingsStore"/> or <see cref="IClock"/> before calling this to replace the defaults
-    /// (silent sound, %LocalAppData%\Spruce\settings.json, the system clock).</summary>
+    /// (silent sound, %LocalAppData%\Clean My Windows\settings.json, the system clock).</summary>
     public static IServiceCollection AddSpruceClient(this IServiceCollection services) => services.AddSpruceClient(new ClientOptions());
 
     /// <summary>Same, with explicit paths (catalog folder, data folder, pipe name).</summary>
@@ -58,6 +58,8 @@ public static class ClientServiceCollectionExtensions
         services.TryAddSingleton<IPerformanceService>(sp => new ClientPerformanceService(sp.GetRequiredService<ClientRuntime>()));
         services.TryAddSingleton<ISystemStatusService>(sp => new ClientSystemStatusService(sp.GetRequiredService<ClientRuntime>()));
         services.TryAddSingleton<IHistoryService>(sp => new ClientHistoryService(sp.GetRequiredService<ClientRuntime>()));
+        // Settings › About "Check for updates" (docs/RELEASE.md). Not part of SpruceServices: the UI resolves it directly.
+        services.TryAddSingleton<IUpdateService>(sp => Update.GitHubUpdateService.Create(sp.GetRequiredService<ClientOptions>()));
 
         services.TryAddSingleton(sp => new SpruceServices(
             Scan: sp.GetRequiredService<IScanService>(),

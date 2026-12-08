@@ -1,0 +1,23 @@
+# Weekly dependency updates. Actions are pinned by commit SHA in every workflow; Dependabot keeps the SHA and the
+# "# vX.Y.Z" comment in step. The vulnerable-package check in windows.yml fails the build on High/Critical advisories.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - "/src/*"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      microsoft-extensions:
+        patterns: ["Microsoft.Extensions.*"]
+      test-tooling:
+        patterns: ["xunit*", "Microsoft.NET.Test.Sdk", "coverlet.*"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

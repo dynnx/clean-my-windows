@@ -78,6 +78,14 @@ public sealed class ClientRuntime
         return null;
     }
 
+    /// <summary>Where the shell says the Known Folders are (redirected Documents, OneDrive roots). Tests replace it.</summary>
+    internal Func<IReadOnlyList<string>> KnownFolderSource { get; set; } = KnownFolders.Current;
+
+    /// <summary>The check before anything the user picked goes to the Recycle Bin (Space Lens, My Clutter, app
+    /// leftovers). Built fresh for each scan or removal, so moved profiles and redirected folders are current.</summary>
+    internal Spruce.Core.Cleanup.UserDeleteGuard DeleteGuard() =>
+        new(System.Core.Files, KnownFolderSource(), [Options.DataDirectory, Options.CatalogDirectory, AppContext.BaseDirectory]);
+
     /// <summary>Expert mode from Settings, read at the moment of each change (the helper checks it again).</summary>
     public bool ExpertMode => Settings.Load().ExpertMode;
 

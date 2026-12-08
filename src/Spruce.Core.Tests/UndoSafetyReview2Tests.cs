@@ -124,6 +124,8 @@ public sealed class UndoSafetyReview2Tests : IDisposable
         _sys.Processes.Handler = (_, a) => a[0] == "detect" ? new ProcessResult(-1, "", "DISM is busy") : new ProcessResult(0, "", "");
 
         Assert.Equal(TweakState.Unknown, await _engine.DetectAsync(t));
+        _sys.RestorePoints.Last = _sys.Clock.Now;
+        await _engine.ApplyAsync([new(t, true)]); // Clean My Windows enabled it (turning off needs that record: polish plan 0.9)
         var off = await _engine.ApplyAsync([new(t, false)]);
 
         Assert.True(Ran(_sys, "disable", "Containers-DisposableClientVM"));
@@ -132,6 +134,7 @@ public sealed class UndoSafetyReview2Tests : IDisposable
         _sys.Processes.Calls.Clear();
         _sys.Processes.Handler = (_, a) => a[0] == "detect" ? new ProcessResult(1, "", "", TimedOut: true) : new ProcessResult(0, "", "");
         Assert.Equal(TweakState.Unknown, await _engine.DetectAsync(t));
+        await _engine.ApplyAsync([new(t, true)]);
         await _engine.ApplyAsync([new(t, false)]);
         Assert.True(Ran(_sys, "disable", "Containers-DisposableClientVM"));
     }

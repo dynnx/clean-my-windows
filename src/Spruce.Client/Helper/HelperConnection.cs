@@ -28,8 +28,8 @@ public sealed class HelperConnection : IHelperConnection
 
     public HelperConnection(Func<CancellationToken, Task<(HelperClient Client, HelloResult Hello)>> connect) => _connect = connect;
 
-    /// <summary>The real named pipe (\\.\pipe\Spruce.Helper.v1), checked on Windows: owned by SYSTEM or Administrators
-    /// and served by the SpruceHelper service's process. Debug builds only: SPRUCE_DEV_HELPER=1 drops the second check
+    /// <summary>The real named pipe (\\.\pipe\CleanMyWindows.Helper.v1), checked on Windows: owned by SYSTEM or Administrators
+    /// and served by the CleanMyWindowsHelper service's process. Debug builds only: SPRUCE_DEV_HELPER=1 drops the second check
     /// for a helper run by hand (Helper/DevHelper.cs); Release builds have no such switch.</summary>
     public static HelperConnection ForPipe(ClientOptions options) =>
         new(ct =>

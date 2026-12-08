@@ -22,5 +22,7 @@
   <!-- Windows-only integration tests reach the native code (SafeFileOps) directly. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Spruce.Windows.IntegrationTests" />
+    <!-- The helper's HeldFileMover shares the handle helpers (NativeFileHandles). -->
+    <InternalsVisibleTo Include="CleanMyWindows.Helper" />
   </ItemGroup>
 </Project>

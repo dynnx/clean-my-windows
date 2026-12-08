@@ -299,7 +299,7 @@ public sealed partial class ToastHost : UserControl
         if (string.IsNullOrWhiteSpace(text)) return;
         var gen = ++_generation;
         _text.Text = text;
-        _dot.Background = kind switch { "ok" => Ui.Safe, "warn" => Ui.Warn, _ => Ui.White(0.8) };
+        _dot.Background = kind switch { "ok" => Ui.Safe, "warn" => Ui.Warn, "error" => Ui.Danger, _ => Ui.White(0.8) };
         Visibility = Visibility.Visible;
         Motion.SlideIn(_card, 16, 320);
         Motion.After(ms, () =>
@@ -308,5 +308,81 @@ public sealed partial class ToastHost : UserControl
             Motion.Fade(_card, 1, 0, 220);
             Motion.After(240, () => { if (gen == _generation) Visibility = Visibility.Collapsed; });
         });
+    }
+}
+
+/// <summary>
+/// The error bar (POLISH_PLAN 1.9): a failure in a plain sentence that stays until the user closes it, at the top of
+/// the content area. Dark glass like the toast, a small red tile with the warning glyph, the text, a close button.
+/// A new error replaces the text (and briefly slides in again); nothing else times it out.
+/// </summary>
+public sealed partial class ErrorBar : UserControl
+{
+    private readonly Border _card;
+    private readonly TextBlock _text = new() { FontSize = 13.5, Foreground = Ui.White(1), TextWrapping = TextWrapping.WrapWholeWords, VerticalAlignment = VerticalAlignment.Center };
+
+    public ErrorBar()
+    {
+        var tile = new Border
+        {
+            Width = 26,
+            Height = 26,
+            CornerRadius = new CornerRadius(8),
+            Background = Ui.Brush("#E5484D", 0.85),
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = Icons.Create("warn", 15, Ui.White(1), 1.8),
+        };
+        if (tile.Child is FrameworkElement glyph)
+        {
+            glyph.HorizontalAlignment = HorizontalAlignment.Center;
+            glyph.VerticalAlignment = VerticalAlignment.Center;
+        }
+        var close = Ui.IconButton("x", Spruce.App.Infrastructure.Loc.T("Dismiss"), size: 28, iconSize: 14);
+        close.VerticalAlignment = VerticalAlignment.Top;
+        close.Click += (_, _) => Dismiss();
+        var row = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto);
+        row.ColumnSpacing = 12;
+        row.Children.Add(tile.At(0, 0));
+        _text.Margin = new Thickness(0, 3, 0, 0);
+        row.Children.Add(_text.At(0, 1));
+        row.Children.Add(close.At(0, 2));
+        _card = new Border
+        {
+            Child = row,
+            Background = Ui.Brush("#1C1B22", 0.94),
+            BorderBrush = Ui.White(0.14),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(12, 10, 8, 10),
+            MaxWidth = 600,
+        };
+        Content = _card;
+        Visibility = Visibility.Collapsed;
+        AutomationProperties.SetLiveSetting(_text, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == global::Windows.System.VirtualKey.Escape && IsOpen) { Dismiss(); e.Handled = true; }
+        };
+    }
+
+    public bool IsOpen => Visibility == Visibility.Visible;
+
+    public string Text => _text.Text;
+
+    public void Show(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        _text.Text = text;
+        AutomationProperties.SetName(this, text);
+        Visibility = Visibility.Visible;
+        Motion.SlideIn(_card, -10, 260);
+    }
+
+    public void Dismiss()
+    {
+        if (!IsOpen) return;
+        Motion.Fade(_card, 1, 0, 180);
+        var text = _text.Text;
+        Motion.After(200, () => { if (_text.Text == text) Visibility = Visibility.Collapsed; Motion.StopOpacity(_card); });
     }
 }

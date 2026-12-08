@@ -126,7 +126,7 @@ public sealed class DemoScanService(DemoTiming t, IHistoryService history, int s
                     new("protection", "Protection", null, null, "No threats", "Microsoft Defender is on", 1, HasReview: false),
                     new("performance", "Performance", 4, "tasks", null, "maintenance tasks to run"),
                     new("applications", "Applications", DemoData.Updates.Count, "updates", null, "app updates waiting"),
-                    new("clutter", "My Clutter", 61_400 * MB, "bytes", null, "of large and duplicate files to review", 0.38, HasReview: false),
+                    new("clutter", "My Clutter", 61_400 * MB, "bytes", null, "of large and duplicate files", 0.38, HasReview: false),
                 ], cats);
             }
             case ModuleId.Protection:
@@ -147,7 +147,7 @@ public sealed class DemoScanService(DemoTiming t, IHistoryService history, int s
                 return new(module, "A few things can speed up your PC", "Run the tasks below, or review them first.",
                 [
                     new("maintenance", "Maintenance", tasks.Count, "tasks", null, "recommended tasks to run"),
-                    new("startup", "Startup items", heavy.Count, "items", null, $"of {DemoData.StartupItems.Count(s => s.Enabled)} apps that start with Windows slow it down most"),
+                    new("startup", "Startup items", heavy.Count, "items", null, $"of {DemoData.StartupItems.Count(s => s.Enabled)} startup apps slow sign-in most"),
                 ],
                 [
                     new("maint", "Maintenance tasks", "maintenance", tasks.Select(m => new ReviewItem(m.Id, m.Name, m.Description)).ToList()),
@@ -163,7 +163,7 @@ public sealed class DemoScanService(DemoTiming t, IHistoryService history, int s
                 [
                     new("updater", "Updates", DemoData.Updates.Count, "updates", null, "apps have a newer version"),
                     new("uninstaller", "Unused apps", unused.Count, "apps", null, $"not opened in 3 months ({Format.Bytes(unused.Sum(a => a.SizeBytes))})"),
-                    new("builtin", "Built-in apps", builtin.Count, "apps", null, "Windows extras you can remove and reinstall later"),
+                    new("builtin", "Built-in apps", builtin.Count, "apps", null, "extras you can remove, and reinstall later"),
                 ],
                 [
                     new("updates", "Updates", "updater", DemoData.Updates.Select(u => new ReviewItem(u.Id, u.Name, $"{u.FromVersion} → {u.ToVersion}", u.DownloadBytes)).ToList()),

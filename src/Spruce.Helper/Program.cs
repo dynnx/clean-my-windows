@@ -4,7 +4,11 @@ using Spruce.Helper;
 using Spruce.Ipc;
 
 // Spruce.Helper: LocalSystem service that performs the admin work for the non-elevated Spruce UI.
-// Install: docs/HELPER.md. It accepts only catalog ids and fixed operations over \\.\pipe\Spruce.Helper.v1.
+// Install: docs/HELPER.md. It accepts only catalog ids and fixed operations over \\.\pipe\CleanMyWindows.Helper.v1.
+
+// Uninstaller only: "Undo all changes Clean My Windows made" and what happens to held files (UndoAllCommand). Never
+// reached when the service manager starts the helper (it passes no arguments).
+if (UndoAllCommand.Requested(args)) return await UndoAllCommand.RunAsync(args);
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(o => o.ServiceName = HelperPaths.ServiceName);
@@ -42,9 +46,16 @@ builder.Services.AddSingleton(sp =>
         throw new InvalidOperationException($"{weak}, above the install folder, can be renamed or replaced by ordinary users. Reinstall Clean My Windows under Program Files.");
 #endif
     }
-    return new HelperState(HelperState.LoadCatalog(HelperPaths.CatalogRoot, log), new UndoJournal(HelperPaths.JournalDir), version);
+    var journal = new UndoJournal(HelperPaths.JournalDir);
+    // Runs a crash, a killed service or a power loss cut short have no end record: mark them interrupted, so listRuns
+    // flags them and the UI offers Undo (polish plan 0.8). Nothing is running yet at this point.
+    var interrupted = journal.MarkInterruptedRuns();
+    if (interrupted.Count > 0) log.LogWarning("{Count} tweak runs were cut short before they finished: {Runs}", interrupted.Count, string.Join(", ", interrupted));
+    return new HelperState(HelperState.LoadCatalog(HelperPaths.CatalogRoot, log), journal, version);
 });
 builder.Services.AddSingleton<ClientVerifier>();
+builder.Services.AddHostedService<HoldPurgeService>(); // expired holds go at start and daily, not only at the next clean
 builder.Services.AddHostedService<PipeServerHost>();
 
-builder.Build().Run();
+await builder.Build().RunAsync();
+return 0;

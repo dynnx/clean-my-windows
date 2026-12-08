@@ -15,7 +15,7 @@ namespace Spruce.App.Controls;
 /// The full-window colour (DESIGN.md §1.1, §3), built like the CleanMyMac 2024 Smart Care backdrop: one continuous
 /// field behind the sidebar and the content (the sidebar has no panel of its own), bright and saturated at the top
 /// centre, a slightly bluer base down the left, a darker top-left corner, falling off fast to a very deep tone at the
-/// bottom right, and a few tiny white stars. Same recipe and numbers as mockup/core.js bgCss:
+/// bottom right, and a few tiny white stars along the empty title bar. Same recipe and numbers as mockup/core.js bgCss:
 /// <list type="bullet">
 /// <item>base: a 135° gradient in pixel space, s = (x + y) / (width + height); Left up to s = .30, then
 /// Left→Deep mixes .06 @ .46, .22 @ .53, .45 @ .59, .70 @ .66, .90 @ .73, Deep from .80;</item>
@@ -35,10 +35,14 @@ public sealed partial class Backdrop : Grid
     private LinearGradientBrush? _base;
     private ModulePalette? _palette;
 
-    /// <summary>The stars of the reference: (x, y) as fractions of the window, size in px, opacity.</summary>
+    /// <summary>
+    /// The stars of the reference: x as a fraction of the window, y in px, size in px, opacity. They live only in the
+    /// empty middle of the 48 px title bar (right of the sidebar, left of the title-bar tools at the smallest window),
+    /// so no star ever lands on a heading, a tab or a list row; behind the content, quieter than before.
+    /// </summary>
     private static readonly (double X, double Y, double Size, double Opacity)[] Stars =
     [
-        (0.455, 0.084, 5, 0.85), (0.66, 0.14, 3, 0.9), (0.83, 0.045, 2, 0.55), (0.57, 0.30, 2, 0.4), (0.93, 0.36, 2.5, 0.5), (0.38, 0.03, 2, 0.45),
+        (0.455, 20, 3.5, 0.6), (0.60, 31, 2, 0.5), (0.31, 13, 2, 0.4), (0.52, 38, 1.5, 0.35), (0.37, 33, 1.5, 0.3),
     ];
 
     public Backdrop()
@@ -99,7 +103,7 @@ public sealed partial class Backdrop : Grid
         foreach (var (dot, x, y, s) in _starDots)
         {
             Canvas.SetLeft(dot, x * w - s / 2);
-            Canvas.SetTop(dot, y * h - s / 2);
+            Canvas.SetTop(dot, y - s / 2);
         }
     }
 
