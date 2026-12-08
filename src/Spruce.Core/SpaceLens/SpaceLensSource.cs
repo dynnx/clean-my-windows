@@ -12,8 +12,8 @@ public readonly record struct LensFile(string Path, long SizeBytes, long? Alloca
 }
 
 /// <summary>
-/// Where Space Lens gets its files. This is the seam for a faster reader: an MFT reader in the helper (polish plan
-/// phase 5) would implement it and hand back the same files without walking folders. Not built yet.
+/// Where Space Lens gets its files: the folder walk, or the NTFS file table reader (Spruce.Windows WinMftLensSource,
+/// run by the helper for a whole drive, polish plan phase 5), which hands back the same files without walking folders.
 /// Rules for every source: every file at or below the root, never through a reparse point below the root (a junction,
 /// symlink or mount point is not walked, so nothing loops and no other volume is counted), hard links listed once per
 /// name (the builder counts each file id once), and the same order for the same disk.

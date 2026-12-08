@@ -229,10 +229,10 @@ public sealed class MftReaderTests
     }
 
     [Fact]
-    public void Compressed_streams_count_their_compressed_total_and_later_pieces_carry_no_size()
+    public void Compressed_streams_count_their_allocated_length_as_the_listing_does_and_later_pieces_carry_no_size()
     {
         var info = Parse(new Rec { Number = 41 }.Std().Name(24, "c.log").NonResidentData(1_000_000, 1_048_576, [0x11, 0x10, 0x20], compressedTotal: 65_536));
-        Assert.Equal(65_536, info.DataAllocated);
+        Assert.Equal(1_048_576, info.DataAllocated);                      // not the compressed total: the listing reports this
         Assert.Equal(1_000_000, info.DataSize);
 
         var ext = Parse(new Rec { Number = 42, Base = 41 }.NonResidentData(0, 0, [0x11, 0x10, 0x40], startVcn: 16, lastVcn: 31));
