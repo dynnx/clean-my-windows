@@ -143,8 +143,8 @@ public sealed class NtfsRecordInfo
     public bool DataResident { get; internal set; }
     /// <summary>The stream's size in bytes.</summary>
     public long DataSize { get; internal set; }
-    /// <summary>Space on the disk: clusters allocated (the compressed total for compressed or sparse streams), 0 when
-    /// the data lives inside the record.</summary>
+    /// <summary>Space on the disk: clusters allocated (the compressed total for compressed or sparse streams); for data
+    /// kept inside the record, its size rounded up to 8 bytes, as Windows reports it.</summary>
     public long DataAllocated { get; internal set; }
     public long DataStartVcn { get; internal set; }
     public long DataLastVcn { get; internal set; }
@@ -281,7 +281,7 @@ public static class NtfsRecord
                     into.HasData = true;
                     into.DataResident = true;
                     into.DataSize = value.Length;
-                    into.DataAllocated = 0;
+                    into.DataAllocated = (value.Length + 7) & ~7; // what Windows reports for data kept in the record
                     break;
                 }
                 var startVcn = BinaryPrimitives.ReadInt64LittleEndian(attr[16..]);

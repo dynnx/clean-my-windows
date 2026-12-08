@@ -141,7 +141,7 @@ public sealed class MftReaderTests
         NtfsRecord.Parse(bytes, 30, info);
         Assert.True(info.HasData && info.DataResident);
         Assert.Equal(600, info.DataSize);
-        Assert.Equal(0, info.DataAllocated);
+        Assert.Equal(600, info.DataAllocated);                            // resident: the size rounded up to 8, as Windows reports it
     }
 
     [Fact]
@@ -338,7 +338,7 @@ public sealed class MftReaderTests
         var links = files.Where(f => f.Path.EndsWith("a.bin", StringComparison.Ordinal) || f.Path.EndsWith("a-link.bin", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, links.Count);
         Assert.Single(links.Select(f => f.FileId).Distinct());
-        Assert.All(links, f => Assert.Equal(0, f.AllocatedBytes));     // resident data takes no clusters
+        Assert.All(links, f => Assert.Equal(304, f.AllocatedBytes));   // resident data: 300 rounded up to 8
 
         var spread = files.Single(f => f.Path.EndsWith("spread.bin", StringComparison.Ordinal));
         Assert.Equal(70_000, spread.SizeBytes);
@@ -347,7 +347,7 @@ public sealed class MftReaderTests
         // The tree builder counts the hard-linked file once.
         var tree = new DirectoryTreeBuilder(new FakeFileSystem().Also(fs => fs.AddDirectory(@"C:\")), new ListSource(files)).Build(@"C:\");
         Assert.Equal(4, tree.FileCount);
-        Assert.Equal(12_288 + 0 + 73_728 + 0, tree.SizeBytes);
+        Assert.Equal(12_288 + 304 + 73_728 + 0, tree.SizeBytes);
     }
 
     [Fact]

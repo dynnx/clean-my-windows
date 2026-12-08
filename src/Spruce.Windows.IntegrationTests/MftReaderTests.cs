@@ -90,6 +90,14 @@ public sealed partial class MftReaderTests(ITestOutputHelper output)
         var tableMs = w.ElapsedMilliseconds;
         output.WriteLine($"System32 walk: {walkTree.FileCount} files, {walkTree.SizeBytes:N0} bytes, {walkMs} ms");
         output.WriteLine($"System32 MFT:  {tableTree.FileCount} files, {tableTree.SizeBytes:N0} bytes, {tableMs} ms (whole table read)");
+        // Where they differ most, file by file (for the log).
+        var walkFiles = WinDirectoryReader.Walk(sys32, default).GroupBy(f => f.Path.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First());
+        var diffs = WinMftReader.Walk(sys32, null, default)
+            .Select(f => (f, walkFiles.TryGetValue(f.Path.ToUpperInvariant(), out var g) ? g : (LensFile?)null))
+            .Select(p => (p.f, p.Item2, Delta: (p.Item2?.DiskBytes ?? 0) - p.f.DiskBytes))
+            .OrderByDescending(p => Math.Abs(p.Delta)).Take(15);
+        foreach (var (f, g, delta) in diffs)
+            output.WriteLine($"diff {delta:N0}: {f.Path} table {f.SizeBytes}/{f.AllocatedBytes} walk {g?.SizeBytes}/{g?.AllocatedBytes}");
         Assert.True(walkTree.FileCount > 1000);
         // The walk can't open a few folders (SYSTEM-only); the table sees them. Within 3% either way.
         Assert.InRange(tableTree.FileCount, walkTree.FileCount * 0.97, walkTree.FileCount * 1.03);
