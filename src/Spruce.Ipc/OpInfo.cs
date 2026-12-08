@@ -35,6 +35,8 @@ public static class OpInfo
     {
         ListRunsRequest or UndoRunRequest or UndoTweakRequest or ListHoldingsRequest or RestoreHoldingRequest => OpAccess.OwnOrAdmin,
         RunMaintenanceRequest => OpAccess.AdminOnly,
+        // The audit log names every account's requests and programs.
+        ExportDiagnosticsRequest => OpAccess.AdminOnly,
         // Removes files from every account's profile as SYSTEM (polish plan 0.7).
         RemoveThreatsRequest => OpAccess.ElevatedAdminOnly,
         _ => OpAccess.AnyCaller,

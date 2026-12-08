@@ -146,7 +146,7 @@ public sealed partial class MainWindow : Window
             if (!_shell.Preferences.TrayNoticeSeen)
             {
                 _shell.Preferences.TrayNoticeSeen = true;
-                App.Tray?.ShowBalloon(Loc.T("StillRunningTitle"), Loc.T("StillRunningBody"));
+                App.Tray?.Notify(Loc.T("StillRunningTitle"), Loc.T("StillRunningBody"));
             }
         };
         Closed += (_, _) => _binder.Dispose();

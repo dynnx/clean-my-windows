@@ -31,8 +31,15 @@ internal sealed record JunkSnapshot(IReadOnlyList<JunkEntry> Entries, string? He
     public JunkEntry? Find(string itemId) => Entries.FirstOrDefault(e => e.ItemId == itemId);
 }
 
+/// <summary>FreedBytes: space freed now (deleted files, handler results). HeldBytes: moved to a 7-day hold (this user's,
+/// the helper's or both), still on the disk until <see cref="HeldUntil"/>; never part of FreedBytes. An older helper
+/// (no <c>heldBytes</c> capability) counts its held files in its own freed bytes: they land in FreedBytes then.</summary>
 internal sealed record CleanOutcome(long FreedBytes, int FilesRemoved, int FilesSkipped, int ItemsCleaned, IReadOnlyList<string> FailedItemIds,
-    M.HeldCleanup? Held, string? HistoryId, IReadOnlyList<string> Notes);
+    M.HeldCleanup? Held, string? HistoryId, IReadOnlyList<string> Notes, long HeldBytes = 0, DateTimeOffset? HeldUntil = null)
+{
+    /// <summary>"1.2 GB freed now, 300 MB frees on Dec 14" (or "1.2 GB freed").</summary>
+    public string FreedText => Format.FreedAndHeld(FreedBytes, HeldBytes, HeldUntil);
+}
 
 /// <summary>
 /// Junk scan and clean (Cleanup and Smart Care). Rules that live in the user's own folders (catalog
@@ -56,7 +63,12 @@ internal sealed class CleanupEngine(ClientRuntime rt)
         : string.Equals(rule.Group, "Browser caches", StringComparison.OrdinalIgnoreCase) ? CardBrowsers
         : CardJunk;
 
-    /// <summary>Caches rebuild themselves, so they are deleted straight away; anything else is held for 7 days.</summary>
+    /// <summary>Hello capability: <c>cleanJunk</c> reports held bytes apart (<c>heldBytes</c>, <c>holdExpiresUtc</c>) and
+    /// leaves them out of <c>freedBytes</c>.</summary>
+    public const string HeldBytesCapability = "heldBytes";
+
+    /// <summary>Whether a rule's files go to the 7-day hold: the rule's own <c>hold</c> field in the catalog (the
+    /// Spotify cache, logs, temp files: yes; browser caches, thumbnails, the Recycle Bin: no).</summary>
     public static bool ShouldHold(JunkRule rule) => JunkHolding.ShouldHold(rule);
 
     /// <summary>How long scan results may be acted on: the same window the helper gives its scan tokens.</summary>
@@ -192,6 +204,13 @@ internal sealed class CleanupEngine(ClientRuntime rt)
     public static IReadOnlyList<string> AppNotes(JunkSnapshot snap) =>
         snap.Entries.Where(e => e.Status == JunkStatus.AppRunning && e.Note is not null).Select(e => e.Note!).Distinct().ToList();
 
+    /// <summary>Whether the connected helper reports held bytes apart from freed ones (<see cref="HeldBytesCapability"/>).</summary>
+    private async Task<bool> HelperSplitsHeldAsync(CancellationToken ct)
+    {
+        try { return (await rt.Helper.HelloAsync(ct).ConfigureAwait(false)).Capabilities.Contains(HeldBytesCapability, StringComparer.Ordinal); }
+        catch (InvalidOperationException) { return false; }
+    }
+
     /// <summary>Cleans the given rows of <paramref name="snap"/>. Unknown or not-ready ids are ignored.</summary>
     public async Task<CleanOutcome> CleanAsync(JunkSnapshot snap, IReadOnlyCollection<string> itemIds, Func<JunkEntry, string> cardOf,
         IProgress<M.RunProgress>? progress, M.ModuleId module, CancellationToken ct)
@@ -202,7 +221,8 @@ internal sealed class CleanupEngine(ClientRuntime rt)
         var picked = snap.Entries.Where(e => e.Ready && wanted.Contains(e.ItemId)).ToList();
         var notes = new List<string>();
         var failed = new List<string>();
-        long freed = 0;
+        long freed = 0, helperHeld = 0;
+        DateTimeOffset? helperHeldUntil = null;
         int removed = 0, skipped = 0;
 
         var cards = picked.GroupBy(cardOf).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
@@ -229,6 +249,12 @@ internal sealed class CleanupEngine(ClientRuntime rt)
                     foreach (var card in helperCards) progress?.Report(new M.RunProgress(card, f * shares[card], d is null ? null : Format.MiddleTrim(d)));
                 }), t), ct).ConfigureAwait(false);
             freed += r.FreedBytes;
+            // Held bytes are reported apart only by helpers that say so; an older one counted them in FreedBytes.
+            if (await HelperSplitsHeldAsync(ct).ConfigureAwait(false) && r.HeldBytes > 0)
+            {
+                helperHeld = r.HeldBytes;
+                helperHeldUntil = r.HoldExpiresUtc;
+            }
             removed += r.FilesRemoved;
             skipped += r.FilesSkipped;
             failed.AddRange(r.FailedItemIds.Select(id => "h:" + id));
@@ -270,7 +296,7 @@ internal sealed class CleanupEngine(ClientRuntime rt)
                     var res = await Task.Run(() => cleaner.CleanAsync(toHold.Select(e => e.Local!),
                         new SyncProgress<JunkCleanProgress>(p => Report(p.Fraction * holdWeight, p.CurrentPath ?? p.RuleName)), ct), ct).ConfigureAwait(false);
                     Collect(res, toHold);
-                    heldBytes += res.FreedBytes;
+                    heldBytes += res.HeldBytes;
                     heldFiles += res.HeldPaths.Count;
                     foreach (var h in res.HeldItems ?? [])
                         heldItems.Add(new HoldingStore.HeldFile(h.OriginalPath, Path.GetRelativePath(holdDir, h.HeldPath)));
@@ -287,7 +313,8 @@ internal sealed class CleanupEngine(ClientRuntime rt)
 
             void Collect(JunkCleanResult res, List<JunkEntry> entries)
             {
-                freed += res.FreedBytes;
+                // Held files are still on the disk until the hold expires: not freed yet.
+                freed += res.DeletedBytes;
                 removed += res.RemovedFiles;
                 skipped += res.Skipped.Count();
                 foreach (var rr in res.Rules.Where(x => x.Error is not null))
@@ -313,16 +340,26 @@ internal sealed class CleanupEngine(ClientRuntime rt)
         if (helperHold is not null)
             held = held is null ? CleanupHolds.FromHelper(helperHold) : CleanupHolds.Join(held, helperHold);
 
+        // What went to the holds: freed on the day the later of the two expires.
+        var totalHeld = heldBytes + helperHeld;
+        DateTimeOffset? heldUntil = null;
+        if (heldBytes > 0 && holdDir is not null) heldUntil = rt.Time.GetUtcNow().AddDays(rt.Options.HoldDays);
+        if (helperHeld > 0)
+            heldUntil = helperHeldUntil is { } h && (heldUntil is null || h > heldUntil) ? h
+                : heldUntil ?? rt.Time.GetUtcNow().AddDays(rt.Options.HoldDays);
+
         var cleaned = picked.Count(e => !failed.Contains(e.ItemId));
         string? historyId = null;
-        if (freed > 0 || cleaned > 0)
+        var outcome = new CleanOutcome(freed, removed, skipped, cleaned, failed.Distinct().ToList(), held, null, notes,
+            totalHeld, totalHeld > 0 ? heldUntil : null);
+        if (freed > 0 || totalHeld > 0 || cleaned > 0)
         {
             var names = string.Join(", ", picked.Where(e => !failed.Contains(e.ItemId)).Select(e => e.Rule.Name).Take(6));
             if (cleaned > 6) names += ", …";
-            historyId = rt.Record(module, $"Cleanup: {Format.Bytes(freed)}", names,
+            historyId = rt.Record(module, $"Cleanup: {outcome.FreedText}", names,
                 held is not null ? UndoKind.HeldCleanup : UndoKind.None, held?.Id).Id;
         }
         if (skipped > 0) notes.Add($"{Format.Plural(skipped, "file")} in use stayed where they were.");
-        return new CleanOutcome(freed, removed, skipped, cleaned, failed.Distinct().ToList(), held, historyId, notes.Distinct().ToList());
+        return outcome with { HistoryId = historyId, Notes = notes.Distinct().ToList() };
     }
 }

@@ -3,6 +3,7 @@ using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
@@ -31,6 +32,7 @@ public sealed partial class Sidebar : UserControl
 
     private readonly ShellViewModel _shell;
     private readonly Binder _binder = new();
+    private readonly List<SelectItemButton> _rows = [];
 
     public Sidebar(ShellViewModel shell)
     {
@@ -44,8 +46,18 @@ public sealed partial class Sidebar : UserControl
         foreach (var m in shell.Modules)
         {
             var row = Row(m, ++index);
+            _rows.Add(row);
             (m.Id == ModuleId.Tweaks ? bottom : main).Children.Add(row);
         }
+        // The module rows are one list for Narrator ("Cleanup, list item, 2 of 8, selected") and one Tab stop: the
+        // arrows move between them, Space or Enter opens the focused one.
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            AutomationProperties.SetPositionInSet(_rows[i], i + 1);
+            AutomationProperties.SetSizeOfSet(_rows[i], _rows.Count);
+        }
+        Roving.Attach(root, () => _rows, vertical: true);
+        Roving.Reset(_rows);
         bottom.Children.Add(RecommendationsRow());
         root.Children.Add(Ui.Scroll(main).At(0));
         root.Children.Add(bottom.At(2));
@@ -58,7 +70,10 @@ public sealed partial class Sidebar : UserControl
             Child = root,
         };
         Width = 232;
+        AutomationProperties.SetName(this, Loc.T("A11yModules"));
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new SelectGroupPeer(this, AutomationControlType.List, () => _rows);
 
     /// <summary>The row's icon: the rendered white image for <paramref name="key"/> when the art set has it, else the glyph.</summary>
     private static FrameworkElement SideIcon(string key, string glyphKey)
@@ -126,12 +141,26 @@ public sealed partial class Sidebar : UserControl
         },
     };
 
-    private Button Row(ModuleItemViewModel m, int number)
+    private SelectItemButton Row(ModuleItemViewModel m, int number)
     {
         var meta = Ui.Text("", 11.5, 0.5);
         meta.FontWeight = FontWeights.Medium;
         meta.VerticalAlignment = VerticalAlignment.Center;
-        var b = Ui.Plain(RowContent(m.IconKey, m.IconKey, Label(m.Name), meta), _shell.SelectModuleCommand, m.Id, 12);
+        var label = Label(m.Name);
+        // Ui.Plain's look on a selectable button (the same brushes, set by Ui.Style below).
+        var b = new SelectItemButton(AutomationControlType.ListItem)
+        {
+            Content = RowContent(m.IconKey, m.IconKey, label, meta),
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(12),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            Command = _shell.SelectModuleCommand,
+            CommandParameter = m.Id,
+            Group = this,
+        };
+        b.SelectAction = () => { if (_shell.SelectModuleCommand.CanExecute(m.Id)) _shell.SelectModuleCommand.Execute(m.Id); };
         b.BorderThickness = new Thickness(1);
         AutomationProperties.SetName(b, m.Name);
         AutomationProperties.SetAcceleratorKey(b, "Control+" + number);
@@ -139,10 +168,26 @@ public sealed partial class Sidebar : UserControl
         _binder.On(m, [nameof(ModuleItemViewModel.IsSelected), nameof(ModuleItemViewModel.Badge)], () =>
         {
             var on = m.IsSelected;
-            if (on) Ui.Style(b, PillFill(), PillFill(), PillFill(), Ui.White(1), Ui.White(0.15));
+            if (HighContrast.IsOn)
+            {
+                // System selection colours instead of the white pill.
+                var bg = on ? HighContrast.Highlight : HighContrast.Window;
+                var fg = on ? HighContrast.HighlightText : HighContrast.WindowText;
+                Ui.Style(b, bg, bg, bg, fg, bg);
+                foreach (var state in new[] { "", "PointerOver", "Pressed" })
+                {
+                    b.Resources["ButtonBackground" + state] = bg;
+                    b.Resources["ButtonForeground" + state] = fg;
+                }
+                b.Background = bg;
+                label.Foreground = fg;
+                meta.Foreground = fg;
+            }
+            else if (on) Ui.Style(b, PillFill(), PillFill(), PillFill(), Ui.White(1), Ui.White(0.15));
             else Ui.Style(b, Ui.Transparent, Ui.White(0.05), Ui.White(0.04), Ui.White(1), Ui.Transparent);
             meta.Text = m.Badge > 0 ? m.Badge.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
-            AutomationProperties.SetItemStatus(b, on ? "Selected" : "");
+            b.IsSelected = on;
+            if (b.FocusState == FocusState.Unfocused && !_rows.Exists(r => r.FocusState != FocusState.Unfocused)) Roving.Reset(_rows);
         });
         return b;
     }
@@ -226,10 +271,11 @@ public sealed partial class TitleBarTools : StackPanel
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         Children.Add(tools);
 
-        var snow = Round("snow", Loc.T("FallingSnow"));
-        snow.Click += (_, _) => shell.SnowEnabled = !shell.SnowEnabled;
-        var sound = Round("speaker", Loc.T("Sound"));
-        sound.Click += (_, _) => shell.SoundEnabled = !shell.SoundEnabled;
+        // Sound and snow are on/off switches: ToggleButtons, so Narrator reads "Sound, toggle button, on".
+        var snow = RoundToggle("snow", Loc.T("FallingSnow"));
+        snow.Click += (_, _) => shell.SnowEnabled = snow.IsChecked == true;
+        var sound = RoundToggle("speaker", Loc.T("Sound"));
+        sound.Click += (_, _) => shell.SoundEnabled = sound.IsChecked == true;
         var settings = Round("gear", Loc.T("Settings"), shell.OpenSettingsCommand);
         tools.Children.Add(snow);
         tools.Children.Add(sound);
@@ -238,22 +284,43 @@ public sealed partial class TitleBarTools : StackPanel
         _binder.On(shell, nameof(ShellViewModel.SoundEnabled), () =>
         {
             sound.Content = Glyph(shell.SoundEnabled ? "speaker" : "mute", shell.SoundEnabled ? 0.86 : 0.5);
-            AutomationProperties.SetName(sound, shell.SoundEnabled ? Loc.T("TurnSoundOff") : Loc.T("TurnSoundOn"));
+            sound.IsChecked = shell.SoundEnabled;
+            ToolTipService.SetToolTip(sound, shell.SoundEnabled ? Loc.T("TurnSoundOff") : Loc.T("TurnSoundOn"));
         });
         _binder.On(shell, [nameof(ShellViewModel.IsHoliday), nameof(ShellViewModel.SnowEnabled)], () =>
         {
             snow.Visibility = Ui.Show(shell.IsHoliday);
             snow.Content = Glyph("snow", shell.SnowEnabled ? 0.86 : 0.5);
-            AutomationProperties.SetName(snow, shell.SnowEnabled ? Loc.T("TurnSnowOff") : Loc.T("TurnSnowOn"));
+            snow.IsChecked = shell.SnowEnabled;
+            ToolTipService.SetToolTip(snow, shell.SnowEnabled ? Loc.T("TurnSnowOff") : Loc.T("TurnSnowOn"));
         });
     }
 
     private static FrameworkElement Glyph(string key, double opacity)
     {
-        var g = Icons.Create(key, 15, Ui.White(opacity), 1.6);
+        // The "off" glyph is dimmer; in high contrast both use the button text colour (the toggle state says which).
+        var g = Icons.Create(key, 15, HighContrast.IsOn ? HighContrast.ButtonText : Ui.White(opacity), 1.6);
         g.HorizontalAlignment = HorizontalAlignment.Center;
         g.VerticalAlignment = VerticalAlignment.Center;
         return g;
+    }
+
+    /// <summary><see cref="Round"/>'s look on a ToggleButton (the same brushes whether on or off: the glyph shows it).</summary>
+    private static ToggleButton RoundToggle(string icon, string label)
+    {
+        var b = new ToggleButton
+        {
+            Content = Glyph(icon, 0.86),
+            Width = 30,
+            Height = 30,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(15),
+            BorderThickness = new Thickness(1),
+        };
+        Ui.StyleToggle(b, Ui.White(0.10), Ui.White(0.16), Ui.White(0.08), Ui.White(1), Ui.White(0.12));
+        AutomationProperties.SetName(b, label);
+        ToolTipService.SetToolTip(b, label);
+        return b;
     }
 
     private static Button Round(string icon, string label, System.Windows.Input.ICommand? command = null)
@@ -272,40 +339,5 @@ public sealed partial class TitleBarTools : StackPanel
         AutomationProperties.SetName(b, label);
         ToolTipService.SetToolTip(b, label);
         return b;
-    }
-}
-
-/// <summary>The app mark: a green rounded tile with a white spruce (and a Santa hat in holiday mode).</summary>
-public sealed partial class MarkView : UserControl
-{
-    private readonly Path _hat;
-
-    public MarkView(double size)
-    {
-        var g = new Grid { Width = size, Height = size };
-        g.Children.Add(new Border
-        {
-            CornerRadius = new CornerRadius(size * 0.27),
-            Background = Ui.Gradient(Ui.Hex("#3ED38D"), Ui.Hex("#0B6E47"), diagonal: false),
-            BorderBrush = Ui.White(0.28),
-            BorderThickness = new Thickness(1),
-        });
-        var c = new Canvas { Width = 32, Height = 32 };
-        c.Children.Add(new Path { Data = Icons.Parse("M16 5.6l4.4 5.6h-2.1l4.2 5.4h-2.6l4.3 5.6H7.8l4.3-5.6H9.5l4.2-5.4h-2.1z"), Fill = Ui.White(1), Stroke = Ui.White(1), StrokeThickness = 1.2, StrokeLineJoin = PenLineJoin.Round });
-        c.Children.Add(new Rectangle { Width = 2.8, Height = 4, RadiusX = 0.8, RadiusY = 0.8, Fill = Ui.White(0.9), Margin = new Thickness(14.6, 22.2, 0, 0) });
-        _hat = new Path
-        {
-            Data = Icons.Parse("M10.7 6.2C11.5 1 15.1-2.4 20.5-2c2.6.2 4.4 1.6 5.4 4.2-1.8-1.2-3.4-1.4-4.8-.6-1.6 1.2-1.2 3-.2 4.6z"),
-            Fill = Ui.Brush("#E0384C"),
-            Visibility = Visibility.Collapsed,
-        };
-        c.Children.Add(_hat);
-        g.Children.Add(new Viewbox { Child = c, Width = size, Height = size });
-        Content = g;
-        if (App.Shell is { } shell)
-        {
-            var b = new Binder();
-            b.On(shell, nameof(ShellViewModel.ShowSantaHat), () => _hat.Visibility = Ui.Show(shell.ShowSantaHat));
-        }
     }
 }

@@ -82,7 +82,11 @@ chain-trusted branch applies (replace the two secrets; the helper pins whatever 
 ## Auto-update
 
 `IUpdateService` (contract in Spruce.Presentation, implementation `Spruce.Client.Update.GitHubUpdateService`,
-registered by `AddSpruceClient`):
+registered by `App.cs` in both demo and real mode, and by `AddSpruceClient`). In the app it is driven by
+`UpdateViewModel`: Settings › About › Updates (Check for updates → version and release notes → Download and install,
+with progress and Cancel → the installer starts and the app quits), and a quiet check 2 minutes after start and then
+hourly that reaches the feed at most once a day and announces each new version once with a notification (View update,
+Later). A feed that can't be reached isn't counted as that day's check.
 
 1. **Check.** GET the feed: GitHub's "latest release" API,
    `https://api.github.com/repos/dynnx/clean-my-windows/releases/latest` by default. Drafts and prereleases are ignored.
@@ -120,7 +124,19 @@ Either make `dynnx/clean-my-windows` public, or publish releases to a public rel
 * per user: `%LocalAppData%\Clean My Windows\update.json`, `{"feedUrl": "https://api.github.com/repos/<owner>/<repo>/releases/latest"}`.
 
 Only `https` feeds are used. A GitHub API call without a token is limited to 60 an hour per IP address, plenty for a
-manual "Check for updates".
+manual "Check for updates" plus the daily check.
+
+## Crash reports and diagnostics (free, no service)
+
+* Crash reports: the app's crash window has **Report**, which first shows exactly what will be included and asks, then
+  opens `https://github.com/dynnx/clean-my-windows/issues/new` prefilled (version, Windows build, error type and
+  message with paths, e-mail addresses, account and PC names removed). Nothing is sent unless the user submits the
+  issue. Like the update feed, this needs the repository (or a public issues repository) to be reachable.
+* Diagnostics: Settings › About › Export diagnostics saves a zip to the user's Downloads (app log; for administrators
+  also the helper's log, audit log and manifest from its `exportDiagnostics` job; versions; catalog hash) for the user
+  to attach themselves.
+* The installer gives the Start-menu shortcut the AppUserModelID `dynnx.CleanMyWindows` (Windows notifications), and
+  the uninstaller removes the per-user "start when I sign in" Run values and Scheduled care tasks.
 
 ## Keys
 

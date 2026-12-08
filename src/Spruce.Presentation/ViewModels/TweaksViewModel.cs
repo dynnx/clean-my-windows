@@ -311,8 +311,12 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         });
         var result = await ApplyCoreAsync(pending, apply, ct);
         var changed = Format.Plural(result.Applied, "setting") + " changed";
+        var outside = result.SetOutside ?? [];
+        var otherFailed = result.Failed - outside.Count;
         var sub = result.Failed > 0
-            ? $"{changed}. {Format.Plural(result.Failed, "setting")} couldn't be changed and stayed as they were."
+            ? $"{changed}."
+              + (otherFailed > 0 ? $" {Format.Plural(otherFailed, "setting")} couldn't be changed and stayed as {(otherFailed == 1 ? "it was" : "they were")}." : "")
+              + (outside.Count > 0 ? " " + UserMessages.SetOutside(outside) : "")
             : RestartNeeded ? $"{changed}. Restart your PC to finish." : $"{changed}. Each one is in Undo history.";
         var stats = new List<DoneStat> { new(Format.Num(result.Applied), result.Applied == 1 ? "Setting changed" : "Settings changed") };
         if (result.Failed > 0) stats.Add(new(Format.Num(result.Failed), "Not changed"));
@@ -489,14 +493,18 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         try
         {
             var result = await ApplyCoreAsync(pending, new UiProgress<double>(p => Progress = p), CancellationToken.None);
+            var outside = result.SetOutside ?? [];
             Message = result.Failed == 0
                 ? UserMessages.Success($"Applied {Format.Plural(result.Applied, "change")}." + (RestartNeeded ? " Restart to finish." : ""))
-                : UserMessages.Failure($"Applied {result.Applied}, {result.Failed} could not be changed.");
+                : outside.Count == result.Failed
+                    ? UserMessages.Failure($"Applied {result.Applied}. " + UserMessages.SetOutside(outside))
+                    : UserMessages.Failure($"Applied {result.Applied}, {result.Failed} could not be changed."
+                        + (outside.Count > 0 ? " " + UserMessages.SetOutside(outside) : ""));
             Sound.Play(result.Failed == 0 ? SoundEvent.Done : SoundEvent.Error);
         }
         catch (Exception e)
         {
-            Message = UserMessages.Error(e);
+            Message = HelperNoticeViewModel.Fail(Context.Helper, e, Id);
             Sound.Play(SoundEvent.Error);
         }
     }

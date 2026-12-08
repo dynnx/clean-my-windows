@@ -6,7 +6,7 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="AboutBody" xml:space="preserve"><value>Clean My Windows keeps your PC clean, safe and quick. It shows you everything before it changes anything, makes a restore point before each run, and keeps a record of every change.</value></data>
   <data name="AboutCredits" xml:space="preserve"><value>Tweak and preset data is adapted from Windows11-Optimizer-Debloater by vukilis, used under the MIT License.</value></data>
-  <data name="AboutPrivacy" xml:space="preserve"><value>Clean My Windows sends nothing about you or your PC anywhere. Crash details stay in %LocalAppData%\Spruce\logs.</value></data>
+  <data name="AboutPrivacy" xml:space="preserve"><value>Clean My Windows sends nothing about you or your PC anywhere. It only asks GitHub once a day whether a newer version is out. Crash details stay in %LocalAppData%\Clean My Windows\logs.</value></data>
   <data name="ApplyAnyway" xml:space="preserve"><value>Apply anyway</value></data>
   <data name="ApplyChanges" xml:space="preserve"><value>Apply changes</value></data>
   <data name="ApplyPreset" xml:space="preserve"><value>Apply preset</value></data>
@@ -126,7 +126,7 @@
   <data name="ScheduleOnBatteryDetail" xml:space="preserve"><value>Off by default so a laptop is not slowed down unplugged.</value></data>
   <data name="ScheduleRun" xml:space="preserve"><value>Run Smart Care</value></data>
   <data name="ScheduleRunDetail" xml:space="preserve"><value>A reminder to run Smart Care. Clean My Windows does not scan or clean on its own yet.</value></data>
-  <data name="ScheduleStartupNote" xml:space="preserve"><value>For now Clean My Windows checks when it starts and tells you if a scheduled check was missed. Nothing is cleaned until you open Clean My Windows and review it.</value></data>
+  <data name="ScheduleStartupNote" xml:space="preserve"><value>At the scheduled time Windows starts Clean My Windows in the notification area and it tells you the check is due. A check missed while the PC was off is shown the next time you sign in. Nothing is cleaned until you open Clean My Windows and review it.</value></data>
   <data name="ScheduleTime" xml:space="preserve"><value>Time</value></data>
   <data name="ScheduledCare" xml:space="preserve"><value>Scheduled care</value></data>
   <data name="Search" xml:space="preserve"><value>Search</value></data>
@@ -149,7 +149,7 @@
   <data name="Sound" xml:space="preserve"><value>Sound</value></data>
   <data name="SoundDetail" xml:space="preserve"><value>Short, quiet sounds on each step.</value></data>
   <data name="StartOver" xml:space="preserve"><value>Start over</value></data>
-  <data name="StartupFailed" xml:space="preserve"><value>Clean My Windows could not start. Details were saved to %LocalAppData%\Spruce\logs\app.log.</value></data>
+  <data name="StartupFailed" xml:space="preserve"><value>Clean My Windows could not start. Details were saved to %LocalAppData%\Clean My Windows\logs\app.log.</value></data>
   <data name="StillRunningBody" xml:space="preserve"><value>Clean My Windows keeps watching from the notification area. Right-click its icon to quit.</value></data>
   <data name="StillRunningTitle" xml:space="preserve"><value>Clean My Windows is still running</value></data>
   <data name="Stop" xml:space="preserve"><value>Stop</value></data>
@@ -237,12 +237,53 @@
   <data name="MitLicenceText" xml:space="preserve"><value>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</value></data>
   <data name="ViewLicences" xml:space="preserve"><value>View licences</value></data>
   <data name="LogsTitle" xml:space="preserve"><value>Logs</value></data>
-  <data name="LogsDetail" xml:space="preserve"><value>Crash details stay on this PC, in %LocalAppData%\Spruce\logs. Nothing is sent anywhere.</value></data>
+  <data name="LogsDetail" xml:space="preserve"><value>Crash details stay on this PC, in %LocalAppData%\Clean My Windows\logs. Nothing is sent anywhere.</value></data>
   <data name="OpenLogsFolder" xml:space="preserve"><value>Open logs folder</value></data>
-  <data name="OpenLogsFailed" xml:space="preserve"><value>Clean My Windows couldn't open the logs folder. It's in %LocalAppData%\Spruce\logs.</value></data>
+  <data name="OpenLogsFailed" xml:space="preserve"><value>Clean My Windows couldn't open the logs folder. It's in %LocalAppData%\Clean My Windows\logs.</value></data>
   <data name="HelperStartDeclined" xml:space="preserve"><value>The helper wasn't started because Windows didn't get permission. Try again and choose Yes when Windows asks.</value></data>
   <data name="HelperStartFailed" xml:space="preserve"><value>Windows couldn't start the helper service. Restarting your PC or running the Clean My Windows installer again usually fixes this.</value></data>
   <data name="HelperStillMissing" xml:space="preserve"><value>The helper still isn't installed. Run the Clean My Windows installer again to add it.</value></data>
   <data name="HelperStillNotRunning" xml:space="preserve"><value>The helper still isn't answering. Wait a moment and check again, or restart your PC.</value></data>
   <data name="RestartFailed" xml:space="preserve"><value>Clean My Windows couldn't restart itself. Quit it from the tray and open it again.</value></data>
+  <data name="A11yModules" xml:space="preserve"><value>Modules</value></data>
+  <data name="A11yCategories" xml:space="preserve"><value>Categories</value></data>
+  <data name="A11yItems" xml:space="preserve"><value>Items</value></data>
+  <data name="A11ySettings" xml:space="preserve"><value>Settings in this group</value></data>
+  <data name="A11yScanStarted" xml:space="preserve"><value>{0}: scanning started</value></data>
+  <data name="A11yRunStarted" xml:space="preserve"><value>Working. This takes a moment.</value></data>
+  <data name="A11yProgress" xml:space="preserve"><value>{0}% done</value></data>
+  <data name="A11yDone" xml:space="preserve"><value>Done. {0}</value></data>
+  <data name="StartWithWindows" xml:space="preserve"><value>Start Clean My Windows when I sign in (in the tray)</value></data>
+  <data name="StartWithWindowsDetail" xml:space="preserve"><value>It waits in the notification area, ready for Scheduled care reminders. No window opens.</value></data>
+  <data name="NotifyOpen" xml:space="preserve"><value>Open</value></data>
+  <data name="NotifyScanNow" xml:space="preserve"><value>Scan now</value></data>
+  <data name="NotifyLater" xml:space="preserve"><value>Later</value></data>
+  <data name="NotifyViewUpdate" xml:space="preserve"><value>View update</value></data>
+  <data name="UpdateNotifyTitle" xml:space="preserve"><value>Clean My Windows {0} is available</value></data>
+  <data name="UpdateNotifyBody" xml:space="preserve"><value>Open Settings › About to see what's new and install it.</value></data>
+  <data name="UpdatesTitle" xml:space="preserve"><value>Updates</value></data>
+  <data name="CheckForUpdates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="InstallUpdate" xml:space="preserve"><value>Download and install</value></data>
+  <data name="InstallUpdateVersion" xml:space="preserve"><value>Download and install {0}</value></data>
+  <data name="DiagnosticsTitle" xml:space="preserve"><value>Export diagnostics</value></data>
+  <data name="ExportDiagnostics" xml:space="preserve"><value>Export diagnostics</value></data>
+  <data name="ExportingDiagnostics" xml:space="preserve"><value>Exporting…</value></data>
+  <data name="ExportDiagnosticsDetail" xml:space="preserve"><value>Saves a zip of the app's and the helper's logs, versions and the catalog fingerprint to your Downloads folder, for a bug report. The helper's part needs an administrator. Nothing is sent anywhere.</value></data>
+  <data name="DiagnosticsSaved" xml:space="preserve"><value>Saved {0} in your Downloads folder.</value></data>
+  <data name="DiagnosticsFailed" xml:space="preserve"><value>Clean My Windows couldn't save the diagnostics file. Check that your Downloads folder exists and try again.</value></data>
+  <data name="CatalogRepairBanner" xml:space="preserve"><value>Clean My Windows needs repairing: the app and its helper loaded different catalogs. Reinstall Clean My Windows to fix this. Until then this is example data.</value></data>
+  <data name="RecoverableError" xml:space="preserve"><value>Something didn't work, but Clean My Windows is still fine. Details are in the log (Settings › About).</value></data>
+  <data name="CrashTitle" xml:space="preserve"><value>Clean My Windows hit a problem</value></data>
+  <data name="CrashBody" xml:space="preserve"><value>Something went wrong that Clean My Windows can't recover from, so it needs to restart. Nothing was cleaned or changed because of this. The details below are saved in the log.</value></data>
+  <data name="CrashBodyPrevious" xml:space="preserve"><value>Clean My Windows closed unexpectedly last time. The details below are saved in the log. You can carry on as normal.</value></data>
+  <data name="CrashCopy" xml:space="preserve"><value>Copy details</value></data>
+  <data name="CrashCopied" xml:space="preserve"><value>Details copied.</value></data>
+  <data name="CrashOpenLog" xml:space="preserve"><value>Open log</value></data>
+  <data name="CrashRestart" xml:space="preserve"><value>Restart</value></data>
+  <data name="CrashQuit" xml:space="preserve"><value>Quit</value></data>
+  <data name="CrashReport" xml:space="preserve"><value>Report…</value></data>
+  <data name="CrashReportConsent" xml:space="preserve"><value>Report opens a new issue on GitHub in your browser, filled in with only what's shown below: the version, the Windows build and the error with file paths and names removed. Nothing is sent until you submit it on GitHub (you need a free GitHub account).</value></data>
+  <data name="CrashOpenGitHub" xml:space="preserve"><value>Open GitHub</value></data>
+  <data name="CrashReportOpened" xml:space="preserve"><value>The report opened in your browser. Thank you.</value></data>
+  <data name="CrashReportFailed" xml:space="preserve"><value>Clean My Windows couldn't open your browser. Copy the details instead.</value></data>
 </root>

@@ -127,6 +127,16 @@ public static class Format
 
     public static string Plural(long n, string word) => Num(n) + " " + (n == 1 ? word : word + "s");
 
+    /// <summary>A day in the user's local calendar, short: "Dec 14".</summary>
+    public static string Day(DateTimeOffset when) => when.ToLocalTime().ToString("MMM d", Inv);
+
+    /// <summary>What a cleanup did to the disk: "1.2 GB freed now, 300 MB frees on Dec 14" when files went to the 7-day
+    /// hold (still on the disk until it expires), otherwise "1.2 GB freed". Held bytes are never counted as freed.</summary>
+    public static string FreedAndHeld(long freedNow, long heldBytes, DateTimeOffset? freesOn) =>
+        heldBytes > 0 && freesOn is { } d
+            ? $"{Bytes(freedNow)} freed now, {Bytes(heldBytes)} frees on {Day(d)}"
+            : $"{Bytes(freedNow)} freed";
+
     /// <summary>Trims a long path in the middle, as the scan ticker does.</summary>
     public static string MiddleTrim(string text, int max = 64)
     {

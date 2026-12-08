@@ -16,6 +16,16 @@ public interface IReparsePointProbe
     bool IsReparsePoint(string path);
 }
 
+/// <summary>The file system's identity for a file (volume serial number and file id): every hard link to one file has the
+/// same identity, so two paths with it are one file, not two copies.</summary>
+public readonly record struct FileIdentity(ulong Volume, UInt128 Id);
+
+/// <summary>Reads a file's identity (Windows: GetFileInformationByHandleEx FileIdInfo). Null when it can't be read.</summary>
+public interface IFileIdProbe
+{
+    FileIdentity? IdentityOf(string path);
+}
+
 public sealed class PhysicalFileReader : IFileReader
 {
     public static readonly PhysicalFileReader Instance = new();

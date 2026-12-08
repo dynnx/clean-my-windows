@@ -293,6 +293,8 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         var detail = string.Join(", ", changes.Select(c => $"{Mapping.StripVerb(rt.Catalog.Tweak(c.Key)?.Name ?? c.Key)} {(c.Value ? "on" : "off")}"));
         var r = await rt.Tweaks.ApplyAsync(changes.Select(c => (c.Key, c.Value)).ToList(), M.ModuleId.Applications,
             $"Windows features: {Format.Plural(changes.Count, "change")}", detail, progress, ct).ConfigureAwait(false);
-        return new M.OperationResult(r.Ok, r.Failed, r.Restart, r.HistoryId, r.Failed > 0 ? $"{Format.Plural(r.Failed, "feature")} couldn't be changed." : null);
+        var failedNote = r.Failed - r.SetOutside.Count > 0 ? $"{Format.Plural(r.Failed - r.SetOutside.Count, "feature")} couldn't be changed." : null;
+        var message = string.Join(" ", new[] { failedNote, r.SetOutsideMessage }.OfType<string>());
+        return new M.OperationResult(r.Ok, r.Failed, r.Restart, r.HistoryId, message.Length > 0 ? message : null);
     }
 }

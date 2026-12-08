@@ -3,16 +3,28 @@ using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Spruce.Core.Abstractions;
+using Spruce.Core.IO;
+using Spruce.Core.SpaceLens;
 
 namespace Spruce.Windows;
 
 /// <summary>
 /// File walking and deletion. Enumeration never follows reparse points (junctions, symlinks, OneDrive placeholders),
 /// includes hidden and system files (temp folders are full of them), and silently skips anything it cannot read.
+/// Also Space Lens' source (allocated sizes and file ids from the directory listing; WinDirectoryReader) and file
+/// identities for collapsing hard links in Duplicates.
 /// </summary>
 [SupportedOSPlatform("windows10.0.19041.0")]
-public sealed class WinFileSystem : IFileSystem
+public sealed class WinFileSystem : IFileSystem, ISpaceLensSource, IFileIdProbe
 {
+    public IEnumerable<LensFile> Walk(string root, CancellationToken ct) => WinDirectoryReader.Walk(Path.GetFullPath(ExpandEnvironment(root)), ct);
+
+    public FileIdentity? IdentityOf(string path)
+    {
+        try { return WinDirectoryReader.IdentityOf(Path.GetFullPath(Literal(path))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+    }
+
     public string ExpandEnvironment(string path) => Environment.ExpandEnvironmentVariables(path ?? "");
 
     /// <summary>Paths of files that were found on disk (scan results) are used exactly as they are: never expanded. A user

@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Spruce.Ipc;
+using Spruce.Presentation.Services;
 
 namespace Spruce.Client.Helper;
 
@@ -128,7 +130,7 @@ public sealed class HelperConnection : IHelperConnection
 
 /// <summary>Turns helper error codes into sentences for the UI. The helper's own message is kept when it is already
 /// written for people (NotAllowed, NotFound, Failed).</summary>
-public static class HelperErrors
+public static partial class HelperErrors
 {
     public const string UnavailableText =
         "The Clean My Windows helper isn't running, so Clean My Windows can't make changes right now. Reinstall Clean My Windows or start the \"Clean My Windows Helper\" service.";
@@ -146,8 +148,28 @@ public static class HelperErrors
         IpcErrorCode.Unauthorized or IpcErrorCode.Disconnected or IpcErrorCode.HelloRequired => Unavailable(e),
         IpcErrorCode.Unsupported => new InvalidOperationException("This version of the Clean My Windows helper can't do that yet.", e),
         IpcErrorCode.Internal => new InvalidOperationException("Something went wrong in the Clean My Windows helper. Nothing more was changed.", e),
+        IpcErrorCode.NotAllowed when ElevationReason(e.Message) is { } why => new ElevationRequiredException(why, e),
         _ => new InvalidOperationException(string.IsNullOrWhiteSpace(e.Message) ? "That didn't work." : e.Message, e),
     };
+}
+
+public static partial class HelperErrors
+{
+    /// <summary>The helper's "needs elevation" refusals (HelperPolicy.NeedsElevation*: machine-wide tweaks and their
+    /// undo, maintenance, junk that is deleted rather than held, removing threats) all end in "Run Clean My Windows as
+    /// administrator and try again." Returns the sentence before that (why it's needed), or null for any other refusal
+    /// (a standard account's "only an administrator can change this" stays a plain NotAllowed).</summary>
+    public static string? ElevationReason(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return null;
+        var m = RunAsAdministrator().Match(message);
+        if (!m.Success) return null;
+        var why = message[..m.Index].Trim();
+        return why.Length > 0 ? why : "This change needs you to confirm as an administrator.";
+    }
+
+    [GeneratedRegex(@"\s*Run (Clean My Windows|Spruce) as administrator(,)? and try again\.?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RunAsAdministrator();
 }
 
 /// <summary>A change needed a restore point and Windows couldn't make one. Nothing was changed.</summary>

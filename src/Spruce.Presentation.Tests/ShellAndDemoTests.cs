@@ -24,7 +24,7 @@ public class ShellAndDemoTests
         shell.SelectModuleCommand.Execute(ModuleId.Cleanup);
         Assert.Equal(ModuleId.Cleanup, shell.SelectedModuleId);
         Assert.IsType<CleanupViewModel>(shell.CurrentModule);
-        Assert.Equal("#238E5C", shell.GradientFrom);
+        Assert.Equal("#186340", shell.GradientFrom);
         Assert.True(shell.Modules[1].IsSelected);
         Assert.False(shell.Modules[0].IsSelected);
         shell.SelectModuleCommand.Execute(ModuleId.Cleanup); // same module: nothing

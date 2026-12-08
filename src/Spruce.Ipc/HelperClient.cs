@@ -8,7 +8,7 @@ namespace Spruce.Ipc;
 /// <see cref="OperationCanceledException"/>.</summary>
 public sealed class HelperClient : IAsyncDisposable
 {
-    private sealed record Pending(TaskCompletionSource<HelperResult> Reply, IProgress<ProgressMessage>? Progress);
+    private sealed record Pending(TaskCompletionSource<HelperResult> Reply, IProgress<ProgressMessage>? Progress, string? TraceId);
 
     private readonly Stream _stream;
     private readonly bool _ownsStream;
@@ -34,8 +34,29 @@ public sealed class HelperClient : IAsyncDisposable
 
     // ---- Typed calls ----
 
-    public Task<HelloResult> HelloAsync(string clientVersion, CancellationToken ct = default) =>
-        SendAsync<HelloResult>(new HelloRequest(IpcConstants.ProtocolVersion, clientVersion), null, ct);
+    /// <summary>Hello, with this process's catalog hash (<see cref="CatalogHandshake.LocalHash"/>). A helper that loaded a
+    /// different catalog is refused here (HelperException VersionMismatch, <see cref="CatalogHandshake.RepairMessage"/>),
+    /// whichever side noticed first.</summary>
+    public async Task<HelloResult> HelloAsync(string clientVersion, CancellationToken ct = default)
+    {
+        var local = CatalogHandshake.LocalHash;
+        HelloResult hello;
+        try
+        {
+            hello = await SendAsync<HelloResult>(new HelloRequest(IpcConstants.ProtocolVersion, clientVersion, local), null, ct).ConfigureAwait(false);
+        }
+        catch (HelperException e) when (CatalogHandshake.IsMismatch(e))
+        {
+            CatalogHandshake.MismatchSeen = true;
+            throw;
+        }
+        if (CatalogHash.Differ(local, hello.CatalogHash))
+        {
+            CatalogHandshake.MismatchSeen = true;
+            throw new HelperException(IpcErrorCode.VersionMismatch, CatalogHandshake.RepairMessage);
+        }
+        return hello;
+    }
 
     public Task<TweakStatesResult> DetectTweaksAsync(IReadOnlyList<string> tweakIds, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
         SendAsync<TweakStatesResult>(new DetectTweaksRequest(tweakIds), progress, ct);
@@ -92,6 +113,10 @@ public sealed class HelperClient : IAsyncDisposable
         IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
         SendAsync<HoldingRestoreResult>(new RestoreHoldingRequest(runId, itemIds), progress, ct);
 
+    /// <summary>Administrators only: the helper's logs, audit log, version and catalog hash as a zip.</summary>
+    public Task<DiagnosticsResult> ExportDiagnosticsAsync(CancellationToken ct = default) =>
+        SendAsync<DiagnosticsResult>(new ExportDiagnosticsRequest(), null, ct);
+
     // ---- Core ----
 
     /// <summary>Sends a request (its Id is assigned here) and waits for its result.
@@ -104,7 +129,9 @@ public sealed class HelperClient : IAsyncDisposable
         ct.ThrowIfCancellationRequested();
 
         var id = Interlocked.Increment(ref _nextId);
-        var pending = new Pending(new TaskCompletionSource<HelperResult>(TaskCreationOptions.RunContinuationsAsynchronously), progress);
+        // Every request carries a trace id: the caller's (IpcTrace.Current or one set on the request), else a new one.
+        var traceId = request.TraceId ?? IpcTrace.Current ?? IpcTrace.NewId();
+        var pending = new Pending(new TaskCompletionSource<HelperResult>(TaskCreationOptions.RunContinuationsAsynchronously), progress, traceId);
         _pending[id] = pending;
         if (_readLoop.IsCompleted) FailPending(id, Disconnected());
 
@@ -114,7 +141,7 @@ public sealed class HelperClient : IAsyncDisposable
 
         try
         {
-            await WriteAsync(request with { Id = id }).ConfigureAwait(false);
+            await WriteAsync(request with { Id = id, TraceId = traceId }).ConfigureAwait(false);
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException)
         {
@@ -211,7 +238,7 @@ public sealed class HelperClient : IAsyncDisposable
                 if (_pending.TryRemove(e.Id, out var bad))
                 {
                     if (e.Code == IpcErrorCode.Cancelled) bad.Reply.TrySetCanceled();
-                    else bad.Reply.TrySetException(new HelperException(e.Code, e.Message));
+                    else bad.Reply.TrySetException(new HelperException(e.Code, e.Message) { TraceId = bad.TraceId });
                 }
                 break;
             default:
@@ -221,7 +248,9 @@ public sealed class HelperClient : IAsyncDisposable
 
     private void FailPending(long id, Exception error)
     {
-        if (_pending.TryRemove(id, out var p)) p.Reply.TrySetException(error);
+        if (!_pending.TryRemove(id, out var p)) return;
+        if (error is HelperException { TraceId: null } h && !ReferenceEquals(h, Fault)) h.TraceId = p.TraceId;
+        p.Reply.TrySetException(error);
     }
 
     private HelperException Disconnected() =>

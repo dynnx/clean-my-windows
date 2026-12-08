@@ -287,6 +287,20 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
             case "recommendations":
                 await RecommendationsAsync(area, state);
                 break;
+            case "helper":
+                // The tour runs on demo data on purpose and hides the "Showing example data" strip; one shot shows it.
+                shell.HelperNotice.IsHidden = false;
+                try
+                {
+                    await Settle(500);
+                    await ShotAsync(area, state);
+                }
+                finally
+                {
+                    shell.HelperNotice.IsHidden = true;
+                    await Settle(300);
+                }
+                break;
             default:
                 throw new InvalidOperationException($"no tour step for shell shot {area}-{state}");
         }

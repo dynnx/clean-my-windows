@@ -19,7 +19,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
 
     public Task<HelperResult> HandleAsync(HelperRequest request, RequestContext ctx) => request switch
     {
-        HelloRequest => Task.FromResult<HelperResult>(Hello()),
+        HelloRequest r => Task.FromResult<HelperResult>(Hello(r)),
         DetectTweaksRequest r => Wrap(engine.DetectAsync(ResolveForDetect(r.TweakIds), ctx)),
         ApplyTweaksRequest r => Wrap(engine.ApplyAsync(ResolveForApply(r), r.ExpertMode, r.ContinueWithoutRestorePoint, ctx)),
         UndoRunRequest r => Wrap(engine.UndoAsync(r.RunId, null, ctx)),
@@ -39,6 +39,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         // Held files: the caller's own holds, or every hold for an administrator (OpAccess.OwnOrAdmin, as undo).
         ListHoldingsRequest => Task.Run<HelperResult>(() => _holdings.List(ctx.Client), ctx.CancellationToken),
         RestoreHoldingRequest r => RestoreHoldingAsync(r, ctx),
+        ExportDiagnosticsRequest => ExportDiagnosticsAsync(ctx),
         _ => throw new HelperException(IpcErrorCode.Unsupported, "This helper cannot do that."),
     };
 
@@ -58,14 +59,33 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
 
     private static async Task<HelperResult> Wrap<T>(Task<T> task) where T : HelperResult => await task.ConfigureAwait(false);
 
-    private HelloResult Hello()
+    private HelloResult Hello(HelloRequest r)
     {
+        // The app and the helper each load catalog\; if they loaded different files they would disagree on what an id
+        // means. Refused here (and again by the client from the reply), with the one repair sentence.
+        if (CatalogHash.Differ(r.CatalogHash, state.CatalogHash))
+            throw new HelperException(IpcErrorCode.VersionMismatch, CatalogHandshake.RepairMessage);
         // heldBytes: cleanJunk reports held bytes apart (CleanResult.HeldBytes) and FreedBytes leaves them out.
         // runEnds: listRuns flags interrupted runs. setOutside: tweak outcomes may carry a TweakOutcomeCode.
         var caps = new List<string> { "tweaks", "runs", "junk", "holdings", "maintenance", "restorePoint", "defender", "appx",
-            "heldBytes", "runEnds", "setOutside" };
+            "heldBytes", "runEnds", "setOutside", "diagnostics" };
         if (sys.Machine is not null) caps.Add("trimStandby");
-        return new HelloResult(IpcConstants.ProtocolVersion, state.Version, caps, sys.Access.Info.IsElevated);
+        return new HelloResult(IpcConstants.ProtocolVersion, state.Version, caps, sys.Access.Info.IsElevated, state.CatalogHash);
+    }
+
+    // ---- diagnostics ----
+
+    /// <summary>Where exportDiagnostics reads the logs from (Program.cs sets them; tests leave them null).</summary>
+    internal static string? HelperLogPath { get; set; }
+    internal static string? AuditLogPath { get; set; }
+
+    private Task<HelperResult> ExportDiagnosticsAsync(RequestContext ctx)
+    {
+        // The audit log names every account's requests and programs: administrators only (OpInfo AdminOnly).
+        if (!ctx.Client.IsAdmin) throw new HelperException(IpcErrorCode.NotAllowed, HelperPolicy.NeedsAdmin);
+        var audit = AuditLogPath ?? Path.Combine(HelperPaths.AuditDir, "audit.log");
+        return Task.Run<HelperResult>(() => new DiagnosticsResult(DiagnosticsExport.Build(state, HelperLogPath, audit, state.Time.GetUtcNow())),
+            ctx.CancellationToken);
     }
 
     // ---- catalog lookups ----

@@ -51,6 +51,7 @@ public sealed partial class SnowLayer : UserControl, ISnapshotPaint
 
     public SnowLayer(float density = 1f)
     {
+        Loaded += (_, _) => HookContrast();
         Density = density;
         IsHitTestVisible = false;
         IsTabStop = false;
@@ -71,16 +72,29 @@ public sealed partial class SnowLayer : UserControl, ISnapshotPaint
     private bool _wanted = true; // a new canvas runs (CanvasAnimatedControl starts unpaused)
     private bool _suspended;
 
-    /// <summary>Snow is wanted (holiday look, snow on, motion allowed). Shows the layer and runs it unless suspended.</summary>
+    /// <summary>Snow is wanted (holiday look, snow on, motion allowed). Shows the layer and runs it unless suspended.
+    /// Never in Windows high contrast (no particles there).</summary>
     public bool Running
     {
         get => _wanted;
         set
         {
-            _wanted = value;
-            Visibility = Ui.Show(value);
+            _asked = value;
+            _wanted = value && !HighContrast.IsOn;
+            Visibility = Ui.Show(_wanted);
             Apply();
         }
+    }
+
+    private bool _asked = true;
+    private bool _contrastHooked;
+
+    /// <summary>Follows high contrast turning on or off while the window is open.</summary>
+    private void HookContrast()
+    {
+        if (_contrastHooked) return;
+        _contrastHooked = true;
+        HighContrast.Changed += (_, _) => Running = _asked;
     }
 
     /// <summary>The window is hidden (in the tray) or minimised: stop the animation loop so it costs nothing, without
@@ -203,7 +217,7 @@ public sealed partial class Confetti : UserControl, ISnapshotPaint
     /// </summary>
     public void Burst(global::Windows.Foundation.Point? origin = null)
     {
-        if (Motion.Reduced) return;
+        if (Motion.Reduced || HighContrast.IsOn) return;
         var host = Parent as FrameworkElement;
         float w = _w > 0 ? _w : (float)(host?.ActualWidth > 0 ? host.ActualWidth : XamlRoot?.Size.Width ?? 1100);
         lock (_bits)
@@ -340,7 +354,7 @@ public sealed partial class LightsStrip : UserControl
     {
         _canvas.Children.Clear();
         _bulbs.Clear();
-        if (width < 10) return;
+        if (width < 10 || HighContrast.IsOn) return; // decoration only: none in high contrast
         const double span = 176, sag = 14, top = 8;
         var wire = new PathGeometry();
         var fig = new PathFigure { StartPoint = new Point(0, top), IsClosed = false, IsFilled = false };
@@ -420,6 +434,7 @@ public sealed partial class SnowCap : UserControl
     /// <summary>Holiday on: show and start growing. Off: hide.</summary>
     public void SetActive(bool active)
     {
+        active &= !HighContrast.IsOn; // decoration only
         if (_active == active) return;
         _active = active;
         Visibility = Ui.Show(active);

@@ -59,7 +59,9 @@ Rules:
 
 ## Journal: `Spruce.Core.Journal.UndoJournal`
 
-One JSON-lines file per run, `run-<yyyyMMdd-HHmmss-xxxxxx>.jsonl`. It is append-only, and every write is atomic: temp file, then rename (`Spruce.Core.IO.DurableFile`: on Windows `MoveFileEx` with `MOVEFILE_WRITE_THROUGH`, so the rename that records a step's prior state is on disk before the step is applied). Line types: `run`, `step` (with the prior `StepState`), `result`, `undone`. `StepState` kinds: `registryValue` (value or absence, plus `missingKeyFrom`, the top-most key that didn't exist), `registryKey`, `service`, `scheduledTask`, `appx`, `command`.
+One JSON-lines file per run, `run-<yyyyMMdd-HHmmss-xxxxxx>.jsonl`. It is append-only: each record is appended to the end of its run file, written through and flushed (`FileOptions.WriteThrough`, `Flush(true)`) before the call returns, so a step's prior state is on disk before the step is applied. Until phase 5 every record rewrote the whole file (temp file, then a written-through rename), which grew with the square of the run's length. A crash part-way through a write leaves at most a torn last line: reading skips it, and the next record written to that file starts on a new line. Lookups by tweak step and by target (`FindPriorForTurningOff`, `HeldByOtherTweak`, `SpruceChanged`, `LatestCommandOn`) go through an index of which runs touch what, and each run's read model is cached until a record is added to it. Line types: `run`, `step` (with the prior `StepState`), `result`, `undone`. `StepState` kinds: `registryValue` (value or absence, plus `missingKeyFrom`, the top-most key that didn't exist), `registryKey`, `service`, `scheduledTask`, `appx`, `command`.
+
+Retention (`JournalRetention`, applied by `Prune()` whenever a run begins): a run older than a year is removed whatever it holds; a run that isn't one of the newest 200 is removed once it has nothing left to undo (every step undone, or no steps); every other run is kept, so a run with a step that isn't undone stays until it is a year old (undo, turning a toggle off and "another tweak holds this" all read it); a run still running is never removed. Age is read from the wall clock.
 
 `ListRuns()` returns runs newest first. `GetRun(id)` returns `JournalRun` with its `JournalEntry` list (`Ok`, `Undone`, `UndoError`). `UndoRunAsync` / `UndoTweakAsync(runId, …, SystemAccess)` work from any instance, for example after the helper restarts.
 
@@ -88,12 +90,17 @@ JunkCleanResult res = await cleaner.CleanAsync(rep.Findings.Where(f => f.Selecte
 // to clean part of a finding: finding.WithOnly(paths). res.FreedBytes, res.Skipped (path + reason), res.HeldPaths
 ```
 
+Handler estimates (DISM's analyse can take up to 15 minutes) run in the background beside the file rules, two at a
+time (`JunkScanner.MaxHandlerConcurrency`); findings still come back in rule order and "first rule wins" for a file two
+file rules match is unchanged. A successful DISM analysis is reused for 10 minutes by every handler on the same process
+runner (`ComponentStoreHandler.AnalysisLifetime`); a component cleanup forgets it.
+
 The cleaner deletes a file only when all of these hold:
 - the scanner returned that path for that rule (a finding built elsewhere deletes nothing);
 - the path normalizes (no `..` above the root, no `\\?\`, streams or wildcards);
 - it is strictly inside one of the rule's roots, which are expanded again at clean time;
 - neither the root nor the file is on the `PathGuard` denylist (drive roots, the Users folder and every profile root, Documents, Desktop, Pictures, Videos, Music, Downloads and OneDrive* in every profile, `%OneDrive%`, System32, SysWOW64, WinSxS, Program Files, the holding folder, 8.3 short-name roots; `%WINDIR%`, ProgramData and AppData only as a non-recursive literal file name);
-- no part of the path is a reparse point;
+- no part of the path is a reparse point (the file is asked every time; the folders above it once per rule, since the delete itself refuses a file whose final path changed, see `SafeFileOps`);
 - the rule's app isn't running.
 
 Emptied folders are removed bottom-up. The rule root itself is never removed.
@@ -116,10 +123,10 @@ Emptied folders are removed bottom-up. The rule root itself is never removed.
 ## Clutter, Space Lens
 
 - `LargeOldFinder(fs, clock).Find(roots, new LargeOldOptions())`: 100 MB or more, or not used in a year and 10 MB or more.
-- `DuplicateFinder(fs, reader).Find(roots)`: groups by size, then XxHash3 of the first and last 64 KB, then XxHash3 of the whole file. Folders that look like projects or repositories (`.git`, `node_modules` and the like) are skipped. Suggests keeping the newest copy outside Downloads and Temp.
+- `DuplicateFinder(fs, reader).Find(roots)`: groups by size, then XxHash3 of the first and last 64 KB, then XxHash3 of the whole file, then confirms each group byte by byte. Hard links (same `FileIdentity` from an `IFileIdProbe`, which `WinFileSystem` is) count as one file, never as copies. Folders that look like projects or repositories (`.git`, `node_modules` and the like) are skipped. Suggests keeping the newest copy outside Downloads and Temp.
 - `SimilarImages(fs, decoder).Find(roots, maxDistance: 5)`: dHash from `DecodeGray9x8`, grouped by complete linkage (every pair in a group within the distance, so dark shots or screenshots can't chain into one big group), at most 12 photos a group. Suggests keeping the largest; the client ticks nothing by default. `SimilarImages.DHash` and `Distance` are public.
 - `DownloadsAnalyzer(fs, clock).Analyze()`: totals, categories, files older than 90 days, installers, archives. Installers offered for removal are only `.exe`/`.msi` files at the top level of Downloads, at least 14 days old, with no `.dll` beside them (a portable app's folder is not an installer).
-- `DirectoryTreeBuilder(fs).Build(root, new SpaceLensOptions { TopN = 12, MaxDepth = 8 })` returns a `DirectoryNode` tree with sizes rolled up and an `IsOther` bucket ("N other items").
+- `DirectoryTreeBuilder(fs).Build(root, new SpaceLensOptions { TopN = 12, MaxDepth = 8 })` returns a `DirectoryNode` tree with sizes rolled up and an `IsOther` bucket ("N other items"). Files come from an `ISpaceLensSource` (the seam for a future MFT reader): `WinFileSystem` reads each folder with `GetFileInformationByHandleEx` (allocated size and file id per entry, no per-file open), walks the root's top-level folders in parallel and never enters a reparse point; elsewhere `FileSystemLensSource` over IFileSystem. Sizes are allocation sizes when known, and each file id is counted once (WinSxS and System32 share most files through hard links).
 
 ## Recommendations, Smart Care, formatting
 

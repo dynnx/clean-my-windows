@@ -58,6 +58,9 @@ internal sealed class FakeHelper : IHelperHandler, IAsyncDisposable
     public bool Down { get; set; }
     public int Connects { get; private set; }
 
+    /// <summary>What hello lists. Tests of the newer reply fields add "heldBytes", "runEnds" or "setOutside".</summary>
+    public List<string> Capabilities { get; } = ["tweaks", "junk", "defender", "trimStandby"];
+
     public HelperConnection Connection() => new(async ct =>
     {
         if (Down) throw new IOException("pipe not found");
@@ -74,7 +77,7 @@ internal sealed class FakeHelper : IHelperHandler, IAsyncDisposable
     public Task<HelperResult> HandleAsync(HelperRequest request, RequestContext context)
     {
         if (request is HelloRequest)
-            return Task.FromResult<HelperResult>(new HelloResult(IpcConstants.ProtocolVersion, "9.9.9", ["tweaks", "junk", "defender", "trimStandby"], true));
+            return Task.FromResult<HelperResult>(new HelloResult(IpcConstants.ProtocolVersion, "9.9.9", Capabilities.ToList(), true));
         Requests.Enqueue(request);
         return Handle(request, context);
     }

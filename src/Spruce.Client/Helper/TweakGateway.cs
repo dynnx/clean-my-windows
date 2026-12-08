@@ -36,7 +36,17 @@ internal sealed class TweakGateway(ClientRuntime rt)
         return states;
     }
 
-    public sealed record Applied(int Ok, int Failed, IReadOnlyList<string> FailedIds, bool Restart, string? HistoryId);
+    /// <summary>SetOutsideIds: failures that were command settings made outside Clean My Windows, so it didn't run the
+    /// command that turns them off (helper outcome code <c>setOutside</c>, or the local engine's
+    /// <see cref="Spruce.Core.Engine.ChangeStatus.SetOutside"/>). <see cref="SetOutsideNames"/> names them for the UI.</summary>
+    public sealed record Applied(int Ok, int Failed, IReadOnlyList<string> FailedIds, bool Restart, string? HistoryId,
+        IReadOnlyList<string>? SetOutsideIds = null, IReadOnlyList<string>? SetOutsideNames = null)
+    {
+        public IReadOnlyList<string> SetOutside => SetOutsideNames ?? [];
+
+        /// <summary>The plain sentence about the settings set outside Clean My Windows, or null when there are none.</summary>
+        public string? SetOutsideMessage => SetOutside.Count > 0 ? Spruce.Presentation.Infrastructure.UserMessages.SetOutside(SetOutside) : null;
+    }
 
     private sealed record Planned(string Id, bool On, TweakDefinition? Def, TweakRoute Route);
 
@@ -60,6 +70,7 @@ internal sealed class TweakGateway(ClientRuntime rt)
             throw new InvalidOperationException($"Expert mode is off. Turn it on in Settings to change: {string.Join(", ", blocked)}.");
 
         var failures = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var setOutside = new HashSet<string>(StringComparer.Ordinal);
         var toHelper = plan.Where(p => p.Route != TweakRoute.Local).ToList();
         var helperShare = toHelper.Count / (double)plan.Count;
 
@@ -83,13 +94,18 @@ internal sealed class TweakGateway(ClientRuntime rt)
             {
                 case TweakRoute.Helper:
                     // Ids the helper didn't mention were already in the asked state: they count as done.
-                    if (o is { Ok: false }) failures[p.Id] = o.Error;
+                    if (o is { Ok: false })
+                    {
+                        failures[p.Id] = o.Error;
+                        if (o.Code == TweakOutcomeCode.SetOutside) setOutside.Add(p.Id);
+                    }
                     break;
                 case TweakRoute.Split when run is { Cancelled: true }:
                     failures[p.Id] = o is { Ok: false } ? o.Error : "Stopped";
                     break;
                 case TweakRoute.Split when o is { Ok: false } && !TweakRouting.OnlyAppxRefused(o.Error):
                     failures[p.Id] = o.Error;
+                    if (o.Code == TweakOutcomeCode.SetOutside) setOutside.Add(p.Id);
                     break;
                 default:
                     local.Add(p);
@@ -117,7 +133,11 @@ internal sealed class TweakGateway(ClientRuntime rt)
                     foreach (var p in local) failures[p.Id] = e is OperationCanceledException ? "Stopped" : e.Message;
                 }
                 foreach (var c in localRun?.Changes ?? [])
-                    if (!LocalTweaks.Succeeded(c)) failures[c.TweakId] = LocalTweaks.Error(c);
+                {
+                    if (LocalTweaks.Succeeded(c)) continue;
+                    failures[c.TweakId] = LocalTweaks.Error(c);
+                    if (LocalTweaks.IsSetOutside(c)) setOutside.Add(c.TweakId);
+                }
             }
         }
         progress?.Report(1);
@@ -137,7 +157,9 @@ internal sealed class TweakGateway(ClientRuntime rt)
             };
         }
         var restart = (run is not null && Mapping.NeedsRestart(run.Restart)) || localRun is { Restarts.Count: > 0 };
-        return new Applied(ok, failed.Count, failed, restart, historyId);
+        var outside = failed.Where(setOutside.Contains).ToList();
+        return new Applied(ok, failed.Count, failed, restart, historyId, outside,
+            outside.Select(id => rt.Catalog.Tweak(id)?.Name ?? id).ToList());
     }
 
     public static bool IsOn(TweakStatus s) => s == TweakStatus.On;

@@ -54,12 +54,25 @@ else
 - Connect failures, `Disconnected` and `Unauthorized` become `HelperUnavailableException`, with text from `HelperErrors.UnavailableText`.
 - `RestorePointFailed` becomes `RestorePointFailedException`. Nothing was changed.
 - Other codes become an `InvalidOperationException` with a sentence for people (Busy, Expired, RateLimited, Unsupported, Internal). The helper's own message is kept for NotAllowed, NotFound and Failed.
+- `NotAllowed` whose message ends "Run Clean My Windows as administrator and try again." (the helper's "needs elevation" answers: machine-wide tweaks and their undo, maintenance, junk that is deleted rather than held, `removeThreats`; docs/HELPER.md §3) becomes `ElevationRequiredException` (Spruce.Presentation.Services) carrying only the reason (`HelperErrors.ElevationReason`). A standard account's "only an administrator can change this" stays a plain NotAllowed. `ClientProtectionService.RemoveThreatsAsync` checks `OpInfo.Access` (`ElevatedAdminOnly`) against its own token first and throws the same exception without asking the helper.
+- The view-models turn `ElevationRequiredException` into the "needs administrator rights" sheet (`HelperNoticeViewModel.OfferElevation` / `Fail`): the reason plus "Restart Clean My Windows as administrator", which calls `ElevatedRestartHandler(page)`. The app supplies that handler: release the single-instance key, `ElevatedRelaunch.Start(page)` (UAC `runas` with `--page <module>`, false when the prompt is declined), then quit. Without a handler the sheet explains how to run as administrator.
+- Messages the client builds for people (`UserMessageException`, e.g. a partly undone run) are shown as they are by `UserMessages.Describe`.
+
+### Newer reply fields (hello capabilities)
+
+| Capability | Field | Client |
+|---|---|---|
+| `heldBytes` | `cleanJunk`: `heldBytes`, `holdExpiresUtc`; `freedBytes` leaves held bytes out | `CleanOutcome.FreedBytes` = freed now, `HeldBytes`/`HeldUntil` = the hold. Without the capability the helper's `freedBytes` is taken whole. The client's own cleaning splits the same way (`JunkCleanResult.DeletedBytes` / `HeldBytes`). Done screens and the history title say "X freed now, Y frees on <date>" (`Format.FreedAndHeld`) |
+| `runEnds` | `listRuns`: `interrupted` | `HistoryEntry.Interrupted`; Settings › Undo history shows an "Interrupted" chip and keeps Undo. Without the capability the flag is ignored. The user's own journal is marked at open (`MarkInterruptedRuns`) and flags its runs too; an interrupted local run with no history line is listed as `lrun:<id>` |
+| `setOutside` | tweak outcomes: `code` `setOutside` / `notRestoredUnfinished` | `TweakGateway.Applied.SetOutside` (helper code, or the local engine's `ChangeStatus.SetOutside`) → `ApplyResult.SetOutside` → `UserMessages.SetOutside`. Undo failures with `notRestoredUnfinished` (or the local journal's `Unfinished`) → `UserMessages.UndoIncomplete` |
+
+Defender threats: for a standard account the helper keeps only resources in the caller's own profile or hive, so a threat may come back with none. `MapThreats` marks it `LocationHidden`; the Protection page shows "Outside your account. Only an administrator can see where." instead of an empty row.
 
 ## Routing
 
 | Area | Read | Change |
 |---|---|---|
-| Junk, `needsAdmin: false` (%TEMP%, browser/app caches, Recycle Bin, user crash dumps) | in-process `JunkScanner` | in-process `JunkCleaner`; non-cache files held 7 days |
+| Junk, `needsAdmin: false` (%TEMP%, browser/app caches, Recycle Bin, user crash dumps) | in-process `JunkScanner` | in-process `JunkCleaner`; rules with `hold: true` (temp files, logs, the Spotify cache) held 7 days, the rest deleted |
 | Junk, `needsAdmin: true` (Windows temp, update downloads, component store, system logs) | helper `scanJunk` (token) | helper `cleanJunk`, one call per run (the token is single-use, 30 min) |
 | Tweaks, privacy, presets, features, built-in app removal | helper `detectTweaks` | helper `applyTweaks`: journaled run, undo with `undoRun`. Store-app steps and `needsAdmin: false` tweaks on the user's own account run in-process (`TweakRouting`). Toggles that change the same setting always run on the same side, so one journal sees both (explorer.open-to-this-pc runs in the helper like explorer.remove-home; LaunchTo) |
 | Built-in app reinstall | | helper `reinstallAppx` |
@@ -104,7 +117,7 @@ Card keys:
 
 History entries record how they are undone (`UndoKind`):
 
-- `JournalRun`: entry id `run:<runId>`; the helper's `undoRun`. Runs that are in the journal but have no local line are merged into the list.
+- `JournalRun`: entry id `run:<runId>`; the helper's `undoRun`. Runs that are in the journal but have no local line are merged into the list. Interrupted runs (no end record) are flagged and can be undone like any run.
 - `HeldCleanup`: files go back from `%LocalAppData%\Clean My Windows\Holding\<id>`. The full original path is kept in the held path (`C\Users\…`). A file whose place is taken stays held. Holds expire after 7 days (held back by `PurgeClock` when the clock jumps forward). The hold is in the user's own folder, so nothing in it is trusted: the manifest may only rename a file within the folder its held path mirrors, and `ClientRuntime.HoldRestoreRefusal` puts a file back only into a folder a client cleanup rule cleans (`JunkRoots.Covers`), outside `PathGuard`'s protected places, with no link on the way, and never while Spruce runs elevated. A run folder is deleted as empty only when its files were listed successfully and there were none.
   System junk the helper cleaned is held by the helper (`listHoldings` / `restoreHolding`, docs/HELPER.md §3.1). `cleanJunk` names its hold (`holdRunId`), and the history entry links exactly that hold (`h:<runId>`, or `l:<id>|h:<runId>` when both sides held files); the client never guesses the hold from the list, which for an administrator includes other accounts' holds.
 - `Startup`: re-enables or disables the entry.

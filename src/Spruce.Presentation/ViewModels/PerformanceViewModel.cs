@@ -12,8 +12,8 @@ public sealed partial class PerformanceViewModel : ModuleViewModelBase
     public PerformanceViewModel(ModuleContext context) : base(ModuleId.Performance, context)
     {
         Optimization = new OptimizationViewModel(context.Services.Performance, context.Sound);
-        Maintenance = new MaintenanceViewModel(context.Services.Performance, context.Sound, context.Clock);
-        Presets = new PresetsViewModel(context.Services.Performance, context.Sound);
+        Maintenance = new MaintenanceViewModel(context.Services.Performance, context.Sound, context.Clock, context.Helper);
+        Presets = new PresetsViewModel(context.Services.Performance, context.Sound, context.Helper);
     }
 
     public override IReadOnlyList<TabItem> Tabs { get; } =
@@ -140,7 +140,8 @@ public sealed partial class OptimizationViewModel(IPerformanceService service, I
     }
 }
 
-public sealed partial class MaintenanceViewModel(IPerformanceService service, ISoundService sound, IClock clock) : ObservableObject
+/// <summary><paramref name="helper"/>: where a "needs administrator" refusal offers to restart as administrator.</summary>
+public sealed partial class MaintenanceViewModel(IPerformanceService service, ISoundService sound, IClock clock, HelperNoticeViewModel? helper = null) : ObservableObject
 {
     public ObservableCollection<Selectable<MaintenanceTask>> Tasks { get; } = [];
 
@@ -196,12 +197,17 @@ public sealed partial class MaintenanceViewModel(IPerformanceService service, IS
             Message = UserMessages.Success($"Ran {Format.Plural(r.Succeeded, "task")}." + (r.RestartNeeded ? " Restart to finish." : ""));
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
+        catch (Exception e)
+        {
+            foreach (var t in picked) if (t.Status != "Done") t.Status = null;
+            Message = HelperNoticeViewModel.Fail(helper, e, ModuleId.Performance);
+            sound.Play(SoundEvent.Error);
+        }
         finally { IsRunning = false; }
     }
 }
 
-public sealed partial class PresetsViewModel(IPerformanceService service, ISoundService sound) : ObservableObject
+public sealed partial class PresetsViewModel(IPerformanceService service, ISoundService sound, HelperNoticeViewModel? helper = null) : ObservableObject
 {
     public ObservableCollection<PerformancePreset> Presets { get; } = [];
 
@@ -247,7 +253,7 @@ public sealed partial class PresetsViewModel(IPerformanceService service, ISound
             Message = UserMessages.Success($"{SelectedPreset.Name} applied: {Format.Plural(r.Succeeded, "change")}." + (RestartNeeded ? " Restart to finish." : ""));
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = HelperNoticeViewModel.Fail(helper, e, ModuleId.Performance); sound.Play(SoundEvent.Error); }
         finally { IsApplying = false; Progress = 0; }
     }
 

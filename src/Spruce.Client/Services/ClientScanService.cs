@@ -239,7 +239,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             unused.Count > 0
                 ? new("uninstaller", "Unused apps", unused.Count, "apps", null, $"not opened in 3 months ({Format.Bytes(unused.Sum(a => a.SizeBytes))})")
                 : new("uninstaller", "Installed apps", installed.Count, "apps", null, $"{Format.Bytes(installed.Sum(a => a.SizeBytes))} in total", HasReview: false),
-            new("builtin", "Built-in apps", suggested.Count, "apps", null, "Windows extras you can remove and reinstall later"),
+            new("builtin", "Built-in apps", suggested.Count, "apps", null, "extras you can remove, and reinstall later"),
         ], cats);
     }
 
@@ -294,17 +294,31 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         var r = await rt.Cleanup.CleanAsync(snap, ids, e => CleanupEngine.CardFor(e.Rule), progress, M.ModuleId.Cleanup, ct).ConfigureAwait(false);
         if (r.ItemsCleaned == 0 && r.FailedItemIds.Count > 0)
             throw new InvalidOperationException(r.Notes.FirstOrDefault() ?? "Nothing could be cleaned.");
-        var sub = $"{Format.Bytes(r.FreedBytes)} of junk cleaned."
-            + (r.Held is not null ? $" Files you might want back stay in the holding folder for {rt.Options.HoldDays} days." : "")
+        var sub = $"{r.FreedText}." + HeldSentence(r, rt.Options.HoldDays)
             + (r.Notes.Count > 0 ? " " + string.Join(" ", r.Notes) : "");
-        List<M.DoneStat> stats = [new(Format.Bytes(r.FreedBytes), "cleaned"), new(Format.Num(r.FilesRemoved), "files")];
-        if (r.Held is not null) stats.Add(new($"{rt.Options.HoldDays} days", "to undo"));
-        return new M.RunSummary(sub, stats, r.FreedBytes, r.HistoryId);
+        return new M.RunSummary(sub, CleanupStats(r, rt.Options.HoldDays), r.FreedBytes, r.HistoryId, r.HeldBytes, r.HeldUntil);
+    }
+
+    /// <summary>What a cleanup's done screen says about its hold: until when the held files can be put back.</summary>
+    internal static string HeldSentence(CleanOutcome r, int holdDays) =>
+        r.HeldBytes > 0 && r.HeldUntil is { } until ? $" Until {Format.Day(until)}, Undo cleanup puts those files back."
+        : r.Held is not null ? $" Files you might want back stay in the holding folder for {holdDays} days."
+        : "";
+
+    /// <summary>The done screen's numbers: freed now, what frees on the hold's last day, files.</summary>
+    internal static List<M.DoneStat> CleanupStats(CleanOutcome r, int holdDays)
+    {
+        List<M.DoneStat> stats = [new(Format.Bytes(r.FreedBytes), r.HeldBytes > 0 ? "freed now" : "freed")];
+        if (r.HeldBytes > 0 && r.HeldUntil is { } until) stats.Add(new(Format.Bytes(r.HeldBytes), $"frees on {Format.Day(until)}"));
+        stats.Add(new(Format.Num(r.FilesRemoved), "files"));
+        if (r.Held is not null && r.HeldBytes == 0) stats.Add(new($"{holdDays} days", "to undo"));
+        return stats;
     }
 
     private async Task<M.RunSummary> RunSmartAsync(IReadOnlyList<string> ids, IProgress<M.RunProgress> progress, CancellationToken ct)
     {
-        long freed = 0;
+        long freed = 0, held = 0;
+        DateTimeOffset? heldUntil = null;
         string? historyId = null;
         var notes = new List<string>();
         var junkIds = ids.Where(i => i.StartsWith("u:", StringComparison.Ordinal) || i.StartsWith("h:", StringComparison.Ordinal)).ToList();
@@ -314,10 +328,15 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             {
                 var r = await rt.Cleanup.CleanAsync(snap, junkIds, _ => CardCleanup, progress, M.ModuleId.Cleanup, ct).ConfigureAwait(false);
                 freed = r.FreedBytes;
+                held = r.HeldBytes;
+                heldUntil = r.HeldUntil;
                 historyId = r.HistoryId;
+                if (held > 0) notes.Add($"Junk: {r.FreedText}.");
                 notes.AddRange(r.Notes);
             }
-            catch (InvalidOperationException e) { notes.Add("Cleanup: " + e.Message); }
+            // Needs administrator rights: nothing else has run yet, so the run stops here and the UI offers to restart
+            // as administrator (the other parts would only half-finish Smart Care).
+            catch (InvalidOperationException e) when (e is not ElevationRequiredException) { notes.Add("Cleanup: " + e.Message); }
         }
         progress.Report(new M.RunProgress(CardCleanup, 1));
 
@@ -339,10 +358,10 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         var sub = notes.Count == 0 ? "Your PC is clean, protected and up to date." : "Done. " + string.Join(" ", notes.Distinct());
         return new M.RunSummary(sub,
         [
-            new(Format.Bytes(freed), "junk cleaned"),
+            new(Format.Bytes(freed), held > 0 ? "junk freed now" : "junk cleaned"),
             new(Format.Num(taskResult?.Succeeded ?? 0), "tasks run"),
             new(Format.Num(upResult?.Succeeded ?? 0), "apps updated"),
-        ], freed, historyId);
+        ], freed, historyId, held, heldUntil);
     }
 
     private async Task<M.RunSummary> RunProtectionAsync(IReadOnlyList<string> ids, IProgress<M.RunProgress> progress, CancellationToken ct)

@@ -29,7 +29,7 @@ public static class DemoServices
         var history = new DemoHistoryService(clock);
         var clean = new DemoCleanService(timing, clock, history);
         return new SpruceServices(
-            Scan: new DemoScanService(timing, history, seed),
+            Scan: new DemoScanService(timing, history, seed, clock),
             Tweaks: new DemoTweakService(timing, history),
             Clean: clean,
             Apps: new DemoAppsService(timing, history),
@@ -78,7 +78,7 @@ internal static class DemoSteps
     }
 }
 
-public sealed class DemoScanService(DemoTiming t, IHistoryService history, int seed = 2026) : IScanService
+public sealed class DemoScanService(DemoTiming t, IHistoryService history, int seed = 2026, IClock? clock = null) : IScanService
 {
     private readonly Random _r = new(seed);
     private readonly Dictionary<ModuleId, ModuleScanResult> _last = [];
@@ -199,7 +199,7 @@ public sealed class DemoScanService(DemoTiming t, IHistoryService history, int s
         var ids = selectedItemIds.Count > 0
             ? selectedItemIds.ToHashSet()
             : last.Categories.SelectMany(c => c.Items).Where(i => i.Selected && i.Risk == Risk.Safe).Select(i => i.Id).ToHashSet();
-        var picked = last.Categories.SelectMany(c => c.Items.Select(i => (c.CardKey, Item: i))).Where(x => ids.Contains(x.Item.Id)).ToList();
+        var picked = last.Categories.SelectMany(c => c.Items.Select(i => (c.CardKey, Item: i, Category: c.Id))).Where(x => ids.Contains(x.Item.Id)).ToList();
 
         foreach (var card in last.Cards)
         {
@@ -215,21 +215,32 @@ public sealed class DemoScanService(DemoTiming t, IHistoryService history, int s
         }
 
         var freed = picked.Sum(p => p.Item.SizeBytes ?? 0);
+        // As in the real app: temp files and logs go to the 7-day hold (still on the disk until it ends), the rest is
+        // freed now.
+        var junkHeld = picked.Where(p => HeldCategories.Contains(p.Category)).Sum(p => p.Item.SizeBytes ?? 0);
+        var junkFreed = picked.Where(p => p.CardKey is "junk" or "browsers" or "recycle" or "cleanup").Sum(p => p.Item.SizeBytes ?? 0) - junkHeld;
+        var heldUntil = (clock?.Now ?? DateTimeOffset.Now).AddDays(7);
         string sub;
         List<DoneStat> stats;
         switch (module)
         {
             case ModuleId.Cleanup:
                 _cleaned = true;
-                sub = $"{Format.Bytes(freed)} of junk cleaned. Files you might want back stay in the holding folder for 7 days.";
-                stats = [new(Format.Bytes(freed), "cleaned"), new(Format.Num(picked.Count), "items"), new("7 days", "to undo")];
+                sub = $"{Format.FreedAndHeld(freed - junkHeld, junkHeld, heldUntil)}."
+                      + (junkHeld > 0 ? $" Until {Format.Day(heldUntil)}, Undo cleanup puts those files back." : "");
+                stats = junkHeld > 0
+                    ? [new(Format.Bytes(freed - junkHeld), "freed now"), new(Format.Bytes(junkHeld), $"frees on {Format.Day(heldUntil)}"), new(Format.Num(picked.Count), "items")]
+                    : [new(Format.Bytes(freed), "freed"), new(Format.Num(picked.Count), "items")];
+                freed -= junkHeld;
                 break;
             case ModuleId.Smart:
                 _cleaned = true;
-                sub = "Your PC is clean, protected and up to date.";
+                sub = junkHeld > 0
+                    ? $"Done. Junk: {Format.FreedAndHeld(junkFreed, junkHeld, heldUntil)}."
+                    : "Your PC is clean, protected and up to date.";
                 stats =
                 [
-                    new(Format.Bytes(picked.Where(p => p.CardKey == "cleanup").Sum(p => p.Item.SizeBytes ?? 0)), "junk cleaned"),
+                    new(Format.Bytes(junkFreed), junkHeld > 0 ? "junk freed now" : "junk cleaned"),
                     new(Format.Num(picked.Count(p => p.CardKey == "performance")), "tasks run"),
                     new(Format.Num(picked.Count(p => p.CardKey == "applications")), "apps updated"),
                 ];
@@ -247,9 +258,16 @@ public sealed class DemoScanService(DemoTiming t, IHistoryService history, int s
                 stats = [new(Format.Num(picked.Count), "items"), new(Format.Bytes(freed), "freed")];
                 break;
         }
-        var entry = await history.RecordAsync(module, $"{ModuleCatalog.Get(module).Name}: {Format.Plural(picked.Count, "item")}", sub, canUndo: true, ct);
-        return new RunSummary(sub, stats, freed, entry.Id);
+        var title = module == ModuleId.Cleanup
+            ? $"Cleanup: {Format.FreedAndHeld(freed, junkHeld, heldUntil)}"
+            : $"{ModuleCatalog.Get(module).Name}: {Format.Plural(picked.Count, "item")}";
+        var entry = await history.RecordAsync(module, title, sub, canUndo: true, ct);
+        if (module == ModuleId.Smart) freed = junkFreed;
+        return new RunSummary(sub, stats, freed, entry.Id, junkHeld, junkHeld > 0 ? heldUntil : null);
     }
+
+    /// <summary>Demo cleanup categories whose files the real app holds for 7 days (catalog <c>hold: true</c>).</summary>
+    private static readonly HashSet<string> HeldCategories = new(StringComparer.Ordinal) { "usertemp", "wintemp", "logs" };
 
     public async Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync(CancellationToken ct)
     {
@@ -277,7 +295,9 @@ public sealed class DemoHistoryService : IHistoryService
         _entries =
         [
             new("h-3", now.AddDays(-1).AddHours(-2), ModuleId.Tweaks, "Tweaks: 3 changes", "File name extensions on, Widgets off, Open to This PC on", true),
-            new("h-2", now.AddDays(-4), ModuleId.Cleanup, "Cleanup: 3.12 GB", "System junk and browser caches", true),
+            new("h-4", now.AddHours(-3), ModuleId.Tweaks, "Tweaks: 2 changes", "Hibernation off, Game Mode on", true, Interrupted: true),
+            new("h-2", now.AddDays(-4), ModuleId.Cleanup, $"Cleanup: {Format.FreedAndHeld(2_480_000_000, 3_120_000_000, now.AddDays(3))}",
+                "System junk and browser caches", true),
             new("h-1", now.AddDays(-12), ModuleId.Protection, "Privacy: 5 settings", "Diagnostic data minimum, activity history off, …", true, Undone: true),
         ];
     }
@@ -368,9 +388,11 @@ public sealed class DemoCleanService(DemoTiming t, IClock clock, IHistoryService
             progress?.Report(new RunProgress("junk", (i + 1.0) / all.Count, all[i].Name));
         }
         var bytes = all.Sum(i => i.SizeBytes ?? 0);
-        var entry = await history.RecordAsync(ModuleId.Cleanup, $"Cleanup: {Format.Bytes(bytes)}", Format.Plural(all.Count, "item"), true, ct);
-        _held.Insert(0, new HeldCleanup($"held-{entry.Id}", clock.Now, bytes, all.Count, clock.Now.AddDays(7)));
-        return new CleanResult(bytes, all.Count, 7, entry.Id);
+        var until = clock.Now.AddDays(7);
+        // Example data: everything goes to the hold, so nothing is freed until it ends.
+        var entry = await history.RecordAsync(ModuleId.Cleanup, $"Cleanup: {Format.FreedAndHeld(0, bytes, until)}", Format.Plural(all.Count, "item"), true, ct);
+        _held.Insert(0, new HeldCleanup($"held-{entry.Id}", clock.Now, bytes, all.Count, until));
+        return new CleanResult(0, all.Count, 7, entry.Id, bytes, until);
     }
 
     public async Task<IReadOnlyList<HeldCleanup>> GetHeldAsync(CancellationToken ct)

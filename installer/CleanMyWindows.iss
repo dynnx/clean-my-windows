@@ -8,16 +8,21 @@
 ;  * installs everything to C:\Program Files\Clean My Windows (not user-writable; the helper refuses to run otherwise);
 ;  * registers CleanMyWindowsHelper as LocalSystem, delayed automatic start, restart on failure, unrestricted service SID, and
 ;    starts it; creates %ProgramData%\Clean My Windows with SYSTEM/Administrators-only access when it doesn't exist yet;
-;  * Start menu and desktop shortcuts with the app icon;
+;  * Start menu and desktop shortcuts with the app icon; the Start-menu one carries the app's AppUserModelID
+;    (dynnx.CleanMyWindows, Tray/AppNotifier.cs), so Windows notifications show under Clean My Windows;
 ;  * upgrades in place (same AppId): stops the service and closes the app first, replaces the files, starts both again;
 ;  * uninstall stops and removes the service and offers "Undo all changes Clean My Windows made" plus a choice for
 ;    files still in the 7-day hold (CleanMyWindows.Helper.exe --undo-all --holds=restore|purge|keep).
 ;    Silent uninstall: unins000.exe /VERYSILENT [/UNDOALL] [/HOLDS=restore|purge|keep] (default: no undo, keep).
+;    It also removes what the app made per user: the "start when I sign in" Run value and the Scheduled care task of
+;    every account (RemovePerUserEntries).
 
 #define AppName "Clean My Windows"
 #define AppExe "CleanMyWindows.exe"
 #define HelperExe "CleanMyWindows.Helper.exe"
 #define ServiceName "CleanMyWindowsHelper"
+; Keep in step with AppNotifier.Aumid in src/Spruce.App/Tray/AppNotifier.cs.
+#define AppUserModelId "dynnx.CleanMyWindows"
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -93,7 +98,7 @@ Type: filesandordirs; Name: "{app}\catalog"
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,appsettings.Development.json,Spruce.SmokeClient*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\Assets\Spruce.ico"; Comment: "Clean up and tune up this PC"
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\Assets\Spruce.ico"; Comment: "Clean up and tune up this PC"; AppUserModelID: "{#AppUserModelId}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\Assets\Spruce.ico"; Tasks: desktopicon
 
 [Run]
@@ -338,6 +343,18 @@ begin
   Result := Code;
 end;
 
+{ The app's per-user entries: the Run value written by "Start Clean My Windows when I sign in" (in every loaded user
+  hive) and the Scheduled care tasks ("Clean My Windows Scheduled Care <SID>", one per account). Both would only
+  point at a missing exe, but they shouldn't outlive the app. }
+procedure RemovePerUserEntries();
+begin
+  PowerShell('Get-ScheduledTask -TaskName ''Clean My Windows Scheduled Care *'' -ErrorAction SilentlyContinue | ' +
+    'Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue; ' +
+    'Get-ChildItem Registry::HKEY_USERS -ErrorAction SilentlyContinue | ForEach-Object { ' +
+    'Remove-ItemProperty -Path (''Registry::'' + $_.Name + ''\Software\Microsoft\Windows\CurrentVersion\Run'') ' +
+    '-Name ''{#AppName}'' -ErrorAction SilentlyContinue }');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   LogFile, DataDir: String;
@@ -347,6 +364,7 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     CloseApp();
+    RemovePerUserEntries();
     StopService();
     LogFile := AddBackslash(GetTempDir()) + 'CleanMyWindows-uninstall.log';
     Code := RunHelperCleanup(LogFile);

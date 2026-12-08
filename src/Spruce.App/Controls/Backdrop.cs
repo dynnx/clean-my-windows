@@ -24,7 +24,8 @@ namespace Spruce.App.Controls;
 /// <item>the lift: an ellipse 34% × 44% at (47%, 3%), Top 95% → 55% @ .45 → 0.</item>
 /// </list>
 /// Plain XAML brushes, so the screenshot tour's RenderTargetBitmap sees exactly what the screen shows. A module or
-/// holiday change cross-fades a new layer over the old one in 400 ms.
+/// holiday change cross-fades a new layer over the old one in 400 ms. With Windows high contrast on, the field is the
+/// system window colour, flat, with no stars (and it follows high contrast turning on or off).
 /// </summary>
 public sealed partial class Backdrop : Grid
 {
@@ -58,6 +59,19 @@ public sealed partial class Backdrop : Grid
         Children.Add(_stars);
         SizeChanged += (_, e) => Resize(e.NewSize);
         SetPalette(ModuleCatalog.Get(ModuleId.Smart).Normal, animate: false);
+        EventHandler onContrast = (_, _) => Repaint();
+        Loaded += (_, _) => { HighContrast.Changed -= onContrast; HighContrast.Changed += onContrast; };
+        Unloaded += (_, _) => HighContrast.Changed -= onContrast;
+    }
+
+    /// <summary>High contrast turned on or off: paint the current palette again in the right style.</summary>
+    private void Repaint()
+    {
+        if (_palette is not { } p) return;
+        _palette = null;
+        _layers.Children.Clear();
+        _top = null;
+        SetPalette(p, animate: false);
     }
 
     /// <summary>Holiday: the stars step back behind the snow.</summary>
@@ -107,16 +121,25 @@ public sealed partial class Backdrop : Grid
         }
     }
 
-    private static Grid Field(ModulePalette p, out LinearGradientBrush baseBrush)
+    private Grid Field(ModulePalette p, out LinearGradientBrush? baseBrush)
     {
+        _stars.Visibility = Ui.Show(!HighContrast.IsOn);
+        if (HighContrast.IsOn)
+        {
+            baseBrush = null;
+            var flat = new Grid { IsHitTestVisible = false };
+            flat.Children.Add(new Rectangle { Fill = HighContrast.Window });
+            return flat;
+        }
         Color left = Ui.Hex(p.Left), deep = Ui.Hex(p.Deep), corner = Ui.Hex(p.Corner), top = Ui.Hex(p.Top);
         Color M(double t) => Ui.Mix(left, deep, t);
-        baseBrush = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute };
+        var gradient = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute };
         foreach (var (c, o) in new[] { (left, 0.0), (left, 0.30), (M(0.06), 0.46), (M(0.22), 0.53), (M(0.45), 0.59), (M(0.70), 0.66), (M(0.90), 0.73), (deep, 0.80), (deep, 1.0) })
-            baseBrush.GradientStops.Add(new GradientStop { Color = c, Offset = o });
+            gradient.GradientStops.Add(new GradientStop { Color = c, Offset = o });
+        baseBrush = gradient;
 
         var g = new Grid { IsHitTestVisible = false };
-        g.Children.Add(new Rectangle { Fill = baseBrush });
+        g.Children.Add(new Rectangle { Fill = gradient });
         g.Children.Add(new Rectangle
         {
             Fill = new LinearGradientBrush

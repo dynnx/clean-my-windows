@@ -61,13 +61,18 @@ public sealed record RunProgress(string CardKey, double Fraction, string? Ticker
 
 public sealed record DoneStat(string Value, string Label);
 
-public sealed record RunSummary(string Sub, IReadOnlyList<DoneStat> Stats, long FreedBytes = 0, string? HistoryEntryId = null);
+/// <summary>FreedBytes: space freed now. HeldBytes: what went to the 7-day hold, still on the disk until HeldUntil
+/// ("frees on &lt;date&gt;"); never part of FreedBytes.</summary>
+public sealed record RunSummary(string Sub, IReadOnlyList<DoneStat> Stats, long FreedBytes = 0, string? HistoryEntryId = null,
+    long HeldBytes = 0, DateTimeOffset? HeldUntil = null);
 
 public sealed record Recommendation(string Id, string Title, string Detail, ModuleId Target, string? Sub = null);
 
 // ---------- Cleanup ----------
 
-public sealed record CleanResult(long FreedBytes, int ItemCount, int HeldForDays, string? HistoryEntryId);
+/// <summary>FreedBytes: space freed now. HeldBytes: moved to the 7-day hold and freed on HeldUntil.</summary>
+public sealed record CleanResult(long FreedBytes, int ItemCount, int HeldForDays, string? HistoryEntryId,
+    long HeldBytes = 0, DateTimeOffset? HeldUntil = null);
 
 public sealed record HeldCleanup(string Id, DateTimeOffset CleanedAt, long Bytes, int ItemCount, DateTimeOffset ExpiresAt);
 
@@ -89,7 +94,10 @@ public sealed record TweakInfo(
 
 public sealed record TweakChange(string Id, bool TurnOn);
 
-public sealed record ApplyResult(int Applied, int Failed, bool RestartNeeded, string? HistoryEntryId, IReadOnlyList<string> FailedIds);
+/// <summary>SetOutside: names of the settings among the failures that were set outside Clean My Windows, so it didn't
+/// run the command that turns them off (UserMessages.SetOutside).</summary>
+public sealed record ApplyResult(int Applied, int Failed, bool RestartNeeded, string? HistoryEntryId, IReadOnlyList<string> FailedIds,
+    IReadOnlyList<string>? SetOutside = null);
 
 // ---------- Applications ----------
 
@@ -141,7 +149,9 @@ public sealed record DefenderStatus(bool RealTimeOn, DateTimeOffset DefinitionsD
 
 public enum DefenderScanKind { Quick, Full }
 
-public sealed record Threat(string Id, string Name, string Path, string Severity, DateTimeOffset Detected);
+/// <summary>LocationHidden: the helper left out where the threat is, because it is outside the caller's own account and
+/// only an administrator may see other accounts' paths (Path is then empty).</summary>
+public sealed record Threat(string Id, string Name, string Path, string Severity, DateTimeOffset Detected, bool LocationHidden = false);
 
 public sealed record DefenderScanResult(int ItemsScanned, IReadOnlyList<Threat> Threats);
 
@@ -177,6 +187,9 @@ public sealed record SystemMetrics(
 
 // ---------- History (undo journal) ----------
 
+/// <summary>Interrupted: the run never finished (the PC or Clean My Windows stopped while it ran). What it changed can
+/// still be undone; Settings › Undo history marks it with a chip.</summary>
+
 public sealed record HistoryEntry(
     string Id,
     DateTimeOffset Timestamp,
@@ -184,7 +197,8 @@ public sealed record HistoryEntry(
     string Title,
     string Detail,
     bool CanUndo,
-    bool Undone = false);
+    bool Undone = false,
+    bool Interrupted = false);
 
 // ---------- Settings ----------
 
@@ -204,7 +218,10 @@ public sealed record AppSettings(
     DateTimeOffset? ScheduleLastChecked = null,
     bool CloseToTray = true,
     bool TrayNoticeSeen = false,
-    WindowPlacement? Window = null);
+    WindowPlacement? Window = null,
+    bool? StartWithWindows = null,
+    DateTimeOffset? UpdateLastChecked = null,
+    string? UpdateNotifiedVersion = null);
 
 /// <summary>The main window's last restored rectangle in physical pixels (virtual-screen coordinates) and whether it
 /// was maximised. The app clamps it to the current work area when it opens.</summary>

@@ -190,6 +190,9 @@ public sealed partial class ScanButton : UserControl
 
     public void RefreshMotion() => UpdateRing();
 
+    /// <summary>Keyboard focus on the round button (the flow's main control in most states).</summary>
+    public bool FocusButton() => _button.Focus(FocusState.Programmatic);
+
     private void UpdateRing()
     {
         _track.Visibility = Ui.Show(_busy);

@@ -11,8 +11,8 @@ public sealed partial class ProtectionViewModel : ModuleViewModelBase
 {
     public ProtectionViewModel(ModuleContext context) : base(ModuleId.Protection, context)
     {
-        Malware = new MalwareViewModel(context.Services.Protection, context.Sound, context.Clock);
-        Privacy = new PrivacyViewModel(context.Services.Protection, context.Preferences, context.Sound);
+        Malware = new MalwareViewModel(context.Services.Protection, context.Sound, context.Clock, context.Helper);
+        Privacy = new PrivacyViewModel(context.Services.Protection, context.Preferences, context.Sound, context.Helper);
     }
 
     public override IReadOnlyList<TabItem> Tabs { get; } = [new("", "Overview"), new("malware", "Malware"), new("privacy", "Privacy")];
@@ -30,8 +30,9 @@ public sealed partial class ProtectionViewModel : ModuleViewModelBase
     };
 }
 
-/// <summary>Microsoft Defender, dressed in our Protection screen.</summary>
-public sealed partial class MalwareViewModel(IProtectionService service, ISoundService sound, IClock clock) : ObservableObject
+/// <summary>Microsoft Defender, dressed in our Protection screen. <paramref name="helper"/>: where removing threats
+/// without administrator rights offers to restart as administrator.</summary>
+public sealed partial class MalwareViewModel(IProtectionService service, ISoundService sound, IClock clock, HelperNoticeViewModel? helper = null) : ObservableObject
 {
     private CancellationTokenSource? _cts;
 
@@ -92,10 +93,9 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
                 Progress = p.Fraction;
                 Ticker = Format.MiddleTrim(p.Ticker);
             }), cts.Token);
-            foreach (var t in r.Threats) Threats.Add(new Selectable<Threat>(t, true));
-            ResultText = r.Threats.Count == 0
-                ? $"No threats found in {Format.Num(r.ItemsScanned)} items."
-                : $"{Format.Plural(r.Threats.Count, "threat")} found in {Format.Num(r.ItemsScanned)} items.";
+            foreach (var t in r.Threats)
+                Threats.Add(new Selectable<Threat>(t, true) { Status = t.LocationHidden ? HiddenLocationText : null });
+            ResultText = ScanResultText(r);
             sound.Play(SoundEvent.Found);
             Status = await service.GetDefenderStatusAsync(CancellationToken.None);
         }
@@ -107,6 +107,27 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
             Ticker = "";
             OnPropertyChanged(nameof(HasThreats));
         }
+    }
+
+    /// <summary>The line under a threat whose location the helper left out: it is outside this account, and only an
+    /// administrator may see other accounts' paths (docs/HELPER.md §3).</summary>
+    public const string HiddenLocationText = "Outside your account. Only an administrator can see where.";
+
+    /// <summary>What a scan found, saying so when some (or all) threats are outside this account.</summary>
+    public static string ScanResultText(DefenderScanResult r)
+    {
+        // Defender doesn't report how many items it checked through the helper (0): leave the count out then.
+        var scanned = r.ItemsScanned > 0 ? $" in {Format.Num(r.ItemsScanned)} items" : "";
+        if (r.Threats.Count == 0) return $"No threats found{scanned}.";
+        var text = $"{Format.Plural(r.Threats.Count, "threat")} found{scanned}.";
+        var hidden = r.Threats.Count(t => t.LocationHidden);
+        if (hidden == r.Threats.Count)
+            text += hidden == 1
+                ? " It is outside your account, so only an administrator can see where it is or remove it."
+                : " They are outside your account, so only an administrator can see where they are or remove them.";
+        else if (hidden > 0)
+            text += $" {Format.Num(hidden)} {(hidden == 1 ? "is" : "are")} outside your account, so only an administrator can see where.";
+        return text;
     }
 
     [RelayCommand(CanExecute = nameof(IsScanning))]
@@ -131,7 +152,7 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
             Message = UserMessages.Success($"Removed {Format.Plural(r.Succeeded, "threat")}.");
             sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = HelperNoticeViewModel.Fail(helper, e, ModuleId.Protection); sound.Play(SoundEvent.Error); }
         OnPropertyChanged(nameof(HasThreats));
     }
 
@@ -173,8 +194,11 @@ public sealed partial class PrivacyViewModel : ObservableObject
     private List<PrivacyItemViewModel> _all = [];
     private bool _loaded;
 
-    public PrivacyViewModel(IProtectionService service, PreferencesViewModel prefs, ISoundService sound)
+    private readonly HelperNoticeViewModel? _helper;
+
+    public PrivacyViewModel(IProtectionService service, PreferencesViewModel prefs, ISoundService sound, HelperNoticeViewModel? helper = null)
     {
+        _helper = helper;
         _service = service;
         _prefs = prefs;
         _sound = sound;
@@ -235,7 +259,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
             Message = UserMessages.Success($"Applied {Format.Plural(r.Succeeded, "privacy setting")}." + (r.RestartNeeded ? " Restart to finish." : ""));
             _sound.Play(SoundEvent.Done);
         }
-        catch (Exception e) { Message = UserMessages.Error(e); _sound.Play(SoundEvent.Error); }
+        catch (Exception e) { Message = HelperNoticeViewModel.Fail(_helper, e, ModuleId.Protection); _sound.Play(SoundEvent.Error); }
         finally { IsBusy = false; Progress = 0; }
     }
 

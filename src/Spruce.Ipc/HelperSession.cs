@@ -175,7 +175,7 @@ public sealed class HelperSession
         {
             var found = _inFlight.TryGetValue(cancel.TargetId, out var target);
             if (found) TryCancel(target!.Cts);
-            Audit(request.Id, op, "ok", $"target={cancel.TargetId} found={found}");
+            Audit(request.Id, op, "ok", $"target={cancel.TargetId} found={found}", request.TraceId);
             Reply(new ResultMessage(new OkResult(found, found ? null : "No such request in flight.")) { Id = request.Id });
             return;
         }
@@ -217,7 +217,9 @@ public sealed class HelperSession
     private async Task<bool> ExecuteAsync(HelperRequest request, string op, bool mutating, CancellationTokenSource cts)
     {
         var progress = new SessionProgress(this, request.Id);
-        Audit(request.Id, op, "start", SafeJson(request));
+        Audit(request.Id, op, "start", SafeJson(request), request.TraceId);
+        // The handler (and the helper's log lines it causes) run under the client's trace id.
+        IpcTrace.Current = request.TraceId;
         HelperMessage reply;
         string outcome;
         try
@@ -248,7 +250,7 @@ public sealed class HelperSession
             if (mutating) _server.MutationGate.Release();
             cts.Dispose();
         }
-        Audit(request.Id, op, "end", outcome);
+        Audit(request.Id, op, "end", outcome, request.TraceId);
         Reply(reply);
         KeepAlive(); // a long run that just ended counts as activity: the idle clock starts now
         return reply is ResultMessage;
@@ -279,7 +281,7 @@ public sealed class HelperSession
 
     private void Fail(HelperRequest request, string op, IpcErrorCode code, string message)
     {
-        Audit(request.Id, op, "rejected", code + ": " + message);
+        Audit(request.Id, op, "rejected", code + ": " + message, request.TraceId);
         Reply(new ErrorMessage(code, message) { Id = request.Id });
     }
 
@@ -303,8 +305,8 @@ public sealed class HelperSession
         if (!_outbound.Writer.TryWrite(message)) Interlocked.Decrement(ref _queuedReplies); // writer already finished
     }
 
-    private void Audit(long id, string op, string phase, string? detail) =>
-        _server.Audit.Record(new AuditEntry(_server.Time.GetUtcNow(), _client, id, op, phase, detail));
+    private void Audit(long id, string op, string phase, string? detail, string? traceId = null) =>
+        _server.Audit.Record(new AuditEntry(_server.Time.GetUtcNow(), _client, id, op, phase, detail, traceId));
 
     private static string SafeJson(HelperRequest r)
     {

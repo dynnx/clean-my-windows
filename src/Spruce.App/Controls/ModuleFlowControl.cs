@@ -65,6 +65,8 @@ public sealed partial class ModuleFlowControl : UserControl
     private ReviewPane? _review;
     private FlowState _last = (FlowState)(-1);
     private bool _artSmall;
+    private readonly Button _done;
+    private int _milestone; // last progress quarter announced (1..3) in this scan or run
 
     public ModuleFlowControl(ModuleFlowViewModel flow, ShellViewModel shell, FlowOptions options)
     {
@@ -106,6 +108,7 @@ public sealed partial class ModuleFlowControl : UserControl
         undo.Click += (_, _) => App.Window?.OpenSettings("undo");
         var done = Ui.Pill(Loc.T("Done"), PillKind.White, flow.DoneCommand, height: 40);
         done.Padding = new Thickness(36, 0, 36, 0);
+        _done = done;
         _donePills.Children.Add(undo);
         _donePills.Children.Add(done);
 
@@ -118,7 +121,11 @@ public sealed partial class ModuleFlowControl : UserControl
         Content = root;
 
         _binder.On(flow, nameof(ModuleFlowViewModel.State), ApplyState);
-        _binder.On(flow, nameof(ModuleFlowViewModel.Progress), () => _button.SetProgress(flow.Progress));
+        _binder.On(flow, nameof(ModuleFlowViewModel.Progress), () =>
+        {
+            _button.SetProgress(flow.Progress);
+            AnnounceProgress();
+        });
         _binder.On(flow, nameof(ModuleFlowViewModel.Ticker), () => _ticker.Text = flow.Ticker);
         _binder.On(flow, [nameof(ModuleFlowViewModel.Sub), nameof(ModuleFlowViewModel.ResultTitle), nameof(ModuleFlowViewModel.ResultSub), nameof(ModuleFlowViewModel.DoneTitle), nameof(ModuleFlowViewModel.DoneSub), nameof(ModuleFlowViewModel.ErrorMessage)], ApplyTexts);
         _binder.On(flow, nameof(ModuleFlowViewModel.Review), WatchReview);
@@ -324,6 +331,86 @@ public sealed partial class ModuleFlowControl : UserControl
         }
         if (landing && previous is FlowState.Done or FlowState.Results or FlowState.Error)
             Motion.SlideIn(_landing.Root, 8, 300);
+
+        if (previous != (FlowState)(-1) && previous != s)
+        {
+            AnnounceState(s);
+            // After this pass's layout, so the new state's controls exist and are visible.
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => FocusFor(s));
+        }
+    }
+
+    // ---------------- screen readers and keyboard (POLISH_PLAN Phase 2) ----------------
+
+    /// <summary>Says what just happened: the scan started, what it found, that the run is done, or the error.</summary>
+    private void AnnounceState(FlowState s)
+    {
+        _milestone = 0;
+        switch (s)
+        {
+            case FlowState.Scanning:
+                Announce.Say(this, Loc.F("A11yScanStarted", _flow.Title));
+                break;
+            case FlowState.Running:
+                Announce.Say(this, Loc.T("A11yRunStarted"));
+                break;
+            case FlowState.Results:
+                Announce.Say(this, Join(_flow.ResultTitle, _flow.ResultSub), important: true);
+                break;
+            case FlowState.Done:
+                Announce.Say(this, Loc.F("A11yDone", Join(_flow.DoneTitle, _flow.DoneSub)), important: true);
+                break;
+            case FlowState.Error:
+                Announce.Say(this, _flow.ErrorMessage, important: true);
+                break;
+        }
+    }
+
+    private static string Join(string a, string b) =>
+        string.IsNullOrWhiteSpace(b) ? a : string.IsNullOrWhiteSpace(a) ? b : a.TrimEnd('.', '!') + ". " + b;
+
+    /// <summary>A quarter, a half and three quarters of the way through a scan or run, once each.</summary>
+    private void AnnounceProgress()
+    {
+        if (_flow.State is not (FlowState.Scanning or FlowState.Running)) return;
+        int quarter = (int)Math.Floor(Math.Clamp(_flow.Progress, 0, 1) * 4);
+        if (quarter <= _milestone || quarter is < 1 or > 3) return;
+        _milestone = quarter;
+        Announce.Say(this, Loc.F("A11yProgress", quarter * 25));
+    }
+
+    /// <summary>
+    /// Keyboard focus follows the flow: the round button while scanning and on the results (Stop, Clean), the items
+    /// list in the review, Done on the done screen. Only when focus was in this flow or has been lost (the control
+    /// that had it went away); a user working elsewhere keeps their place.
+    /// </summary>
+    private void FocusFor(FlowState s)
+    {
+        if (_flow.State != s || XamlRoot is null || Visibility != Visibility.Visible) return;
+        if (!FocusIsOursOrLost()) return;
+        switch (s)
+        {
+            case FlowState.Review:
+                if (_review?.FocusList() != true) _button.FocusButton();
+                break;
+            case FlowState.Done:
+                _done.Focus(FocusState.Programmatic);
+                break;
+            default:
+                _button.FocusButton();
+                break;
+        }
+    }
+
+    private bool FocusIsOursOrLost()
+    {
+        if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is not DependencyObject focused) return true;
+        for (var p = focused; p is not null; p = VisualTreeHelper.GetParent(p))
+        {
+            if (p == this) return true;
+            if (p is UIElement { Visibility: Visibility.Collapsed }) return true; // focus sits in something now hidden
+        }
+        return false;
     }
 
     /// <summary>Glow behind the art (mockup .glow 620 × 520; half size behind the small art). On the landing FlowLayout

@@ -125,6 +125,17 @@ running on the machine; never on CI).
 Not covered anywhere yet: the helper as an installed LocalSystem service, a standard-user client (INTERACTIVE only),
 and a client signed with Spruce's real certificate.
 
+### `Phase5Tests` (polish plan phase 5: shared handle helpers, Space Lens reader, file identities)
+
+| Test | Proves | Can't prove |
+|---|---|---|
+| `Final_path_grows_its_buffer_for_long_paths` | `NativeFileHandles.FinalPath` (520-char stack buffer) returns a 700+ character path whole, also starting from a 4-char buffer, and the cleaner still deletes by handle there | paths near the 32,767 limit |
+| `Final_path_through_a_junction_is_the_target` | a file opened through a junction reports the target's path, so `SameObjectAs` refuses the junction path (what SafeFileOps and HeldFileMover rely on) | |
+| `Holding_refuses_a_folder_and_a_junction` | `TryMoveToHolding` moves files only: a folder or a junction is refused and left in place | |
+| `Space_lens_counts_hard_links_once_shows_allocated_size_and_skips_junctions` | the directory reader gives both names of a hard link the same file id, sizes and allocated sizes from the listing, nothing behind a junction; the tree counts the file once | ReFS, FAT (the FileIdBothDirectoryInfo fallback) |
+| `The_parallel_directory_walk_finds_what_the_dotnet_listing_finds` | the parallel walk lists exactly what `EnumerateFiles` lists (600 files, 9 folders), and a folder of 2,500 names (several 64 KB reads) whole | |
+| `Duplicates_collapse_hard_links_and_report_real_copies` | `IdentityOf` is equal for hard links and null for a missing file; Duplicates offers no group for a hard-link pair and a group of two once a real copy exists | |
+
 ### `SafetyReview3Tests` (fixes from the third 2026-12-07 review)
 
 Changes nothing outside its temp folders: services are only read, and the registry refusal is tried on keys that don't

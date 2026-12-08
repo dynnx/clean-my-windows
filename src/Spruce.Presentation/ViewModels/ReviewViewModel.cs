@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Spruce.Presentation.Infrastructure;
@@ -16,7 +18,7 @@ public sealed partial class ReviewItemViewModel : ObservableObject
     {
         Model = model;
         _owner = owner;
-        IsSelected = model.Selected;
+        IsSelected = model.Selected && model.NotRemovableReason is null;
         DateText = model.Date is { } d ? Format.Ago(d, now) : null;
     }
 
@@ -32,9 +34,24 @@ public sealed partial class ReviewItemViewModel : ObservableObject
     public string? IconKey => Model.IconKey;
     public ReviewCategoryViewModel Category => _owner;
 
-    [ObservableProperty] public partial bool IsSelected { get; set; }
+    /// <summary>Why the delete guard refuses this item (shown greyed with the reason), or null.</summary>
+    public string? NotRemovableReason => Model.NotRemovableReason;
 
-    partial void OnIsSelectedChanged(bool value) => _owner.OnItemChanged();
+    /// <summary>False for an item the delete guard refuses: it can't be selected.</summary>
+    public bool CanRemove => Model.NotRemovableReason is null;
+
+    /// <summary>Ticked for the run. An item that can't be removed stays unticked, whoever asks.</summary>
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (value && !CanRemove) value = false;
+            if (SetProperty(ref _isSelected, value)) _owner.OnItemChanged();
+        }
+    }
+
+    private bool _isSelected;
 }
 
 public sealed partial class ReviewCategoryViewModel : ObservableObject
@@ -72,9 +89,11 @@ public sealed partial class ReviewCategoryViewModel : ObservableObject
     {
         get
         {
-            if (Items.Count == 0) return false;
+            // Items that can't be removed never count: "all" means every item that can be ticked.
+            int removable = Items.Count(i => i.CanRemove);
+            if (removable == 0) return false;
             int n = SelectedCount;
-            return n == 0 ? false : n == Items.Count ? true : null;
+            return n == 0 ? false : n == removable ? true : null;
         }
         set => SetAll(value ?? true);
     }
@@ -123,7 +142,9 @@ public sealed partial class ReviewViewModel : ObservableObject
     /// <summary>Replaces the whole footer text (e.g. "Install helper" while the app shows example data).</summary>
     public string? FooterOverride { get; init; }
     public ObservableCollection<ReviewCategoryViewModel> Categories { get; }
-    public ObservableCollection<ReviewItemViewModel> VisibleItems { get; } = [];
+    /// <summary>The shown category's items after search and sort. Rebuilt with one Reset per change, so a list of
+    /// thousands redraws once instead of once per row.</summary>
+    public ResettableCollection<ReviewItemViewModel> VisibleItems { get; } = new();
     public IReadOnlyList<ReviewSort> SortOptions { get; } = [ReviewSort.Size, ReviewSort.Name, ReviewSort.Date];
 
     /// <summary>Raised whenever any item's selection changes (once per bulk change).</summary>
@@ -138,8 +159,58 @@ public sealed partial class ReviewViewModel : ObservableObject
     [ObservableProperty] public partial ReviewSort Sort { get; set; } = ReviewSort.Size;
 
     partial void OnSelectedCategoryChanged(ReviewCategoryViewModel? value) => RebuildVisible();
-    partial void OnSearchTextChanged(string value) => RebuildVisible();
+    partial void OnSearchTextChanged(string value) => ScheduleSearch();
     partial void OnSortChanged(ReviewSort value) => RebuildVisible();
+
+    /// <summary>How long search waits after the last keystroke before it filters (POLISH_PLAN Phase 2). Zero filters
+    /// on every change.</summary>
+    public TimeSpan SearchDelay { get; set; } = TimeSpan.FromMilliseconds(150);
+
+    /// <summary>The wait itself; tests swap in one they release by hand.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
+    private CancellationTokenSource? _pendingSearch;
+
+    /// <summary>True while a search is waiting for typing to stop.</summary>
+    public bool IsSearchPending => _pendingSearch is not null;
+
+    private async void ScheduleSearch()
+    {
+        CancelPendingSearch();
+        if (SearchDelay <= TimeSpan.Zero)
+        {
+            RebuildVisible();
+            return;
+        }
+        var cts = new CancellationTokenSource();
+        _pendingSearch = cts;
+        try
+        {
+            await Delay(SearchDelay, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (cts.IsCancellationRequested || !ReferenceEquals(_pendingSearch, cts)) return;
+        RebuildVisible();
+    }
+
+    /// <summary>Filters now if a search is waiting (Enter in the search box).</summary>
+    public void FlushSearch()
+    {
+        if (_pendingSearch is null) return;
+        RebuildVisible();
+    }
+
+    private void CancelPendingSearch()
+    {
+        var cts = _pendingSearch;
+        _pendingSearch = null;
+        if (cts is null) return;
+        cts.Cancel();
+        cts.Dispose();
+    }
 
     public IEnumerable<ReviewItemViewModel> AllItems => Categories.SelectMany(c => c.Items);
     public int SelectedCount => AllItems.Count(i => i.IsSelected);
@@ -156,7 +227,7 @@ public sealed partial class ReviewViewModel : ObservableObject
     {
         get
         {
-            int total = AllItems.Count();
+            int total = AllItems.Count(i => i.CanRemove);
             if (total == 0) return false;
             int n = SelectedCount;
             return n == 0 ? false : n == total ? true : null;
@@ -234,8 +305,13 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     private void RebuildVisible()
     {
-        VisibleItems.Clear();
-        if (SelectedCategory is null) return;
+        // Whatever triggered this, it uses the current search text: a waiting search has nothing left to do.
+        CancelPendingSearch();
+        if (SelectedCategory is null)
+        {
+            VisibleItems.ReplaceAll(Array.Empty<ReviewItemViewModel>());
+            return;
+        }
         IEnumerable<ReviewItemViewModel> q = SelectedCategory.Items;
         var s = SearchText.Trim();
         if (s.Length > 0)
@@ -247,6 +323,22 @@ public sealed partial class ReviewViewModel : ObservableObject
             ReviewSort.Date => q.OrderByDescending(i => i.Model.Date ?? DateTimeOffset.MinValue),
             _ => q.OrderByDescending(i => i.SizeBytes).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase),
         };
-        foreach (var i in q) VisibleItems.Add(i);
+        VisibleItems.ReplaceAll(q);
+    }
+}
+
+/// <summary>An ObservableCollection that can swap all of its items with a single Reset notification.</summary>
+public sealed class ResettableCollection<T> : ObservableCollection<T>
+{
+    /// <summary>Replaces the contents with <paramref name="items"/>: one Count change and one Reset.</summary>
+    public void ReplaceAll(IEnumerable<T> items)
+    {
+        CheckReentrancy();
+        var list = items.ToList();
+        Items.Clear();
+        foreach (var i in list) Items.Add(i);
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
     }
 }

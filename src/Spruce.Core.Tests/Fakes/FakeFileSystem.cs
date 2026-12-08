@@ -9,8 +9,17 @@ namespace Spruce.Core.Tests.Fakes;
 /// reparse points (links are never descended into, as the IFileSystem contract says), locked files and a holding
 /// folder. Also serves file bytes (IFileReader) and answers reparse questions (IReparsePointProbe). Thread-safe.
 /// </summary>
-public sealed class FakeFileSystem : IFileSystem, IFileReader, IReparsePointProbe
+public sealed class FakeFileSystem : IFileSystem, IFileReader, IReparsePointProbe, IFileIdProbe
 {
+    /// <summary>File ids by path (IFileIdProbe): give two paths the same id to make them hard links to one file.
+    /// A path with none has no identity (null), as on a file system that can't say.</summary>
+    public Dictionary<string, UInt128> FileIds { get; } = new(WinPath.Comparer);
+
+    public FileIdentity? IdentityOf(string path)
+    {
+        lock (_gate) return WinPath.TryNormalize(path, out var n) && FileIds.TryGetValue(n, out var id) ? new FileIdentity(1, id) : null;
+    }
+
     /// <summary>What ProfileList would say (every account's profile folder).</summary>
     public List<string> Profiles { get; } = [];
 

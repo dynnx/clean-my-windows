@@ -16,13 +16,14 @@ namespace Spruce.App.Controls;
 /// Tweaks' review (the same two-column glass panel as <see cref="ReviewPane"/>): Back, the title, Expert mode and the
 /// Recommended / All / Changed filter on top; the settings groups on the left (colour tile, name, subtitle, "n of m"
 /// changes); the selected group's switches on the right with search; and a footer with the pending changes, Discard
-/// and "Apply n". Both lists are virtualizing ItemsRepeaters.
+/// and "Apply n". Both lists are virtualizing ItemsViews: Up/Down move through a list, Space flips the focused
+/// setting, Ctrl+F goes to the search box.
 /// </summary>
 public sealed partial class TweakReviewPane : UserControl
 {
     private readonly TweaksViewModel _vm;
     private readonly Binder _binder = new();
-    private readonly ObservableCollection<object> _rows = [];
+    private readonly ResettableCollection<object> _rows = new();
 
     public TweakReviewPane(TweaksViewModel vm)
     {
@@ -39,8 +40,8 @@ public sealed partial class TweakReviewPane : UserControl
         var panel = new Border
         {
             Child = body,
-            Background = Ui.White(0.10),
-            BorderBrush = Ui.White(0.14),
+            Background = HighContrast.IsOn ? HighContrast.Window : Ui.White(0.10),
+            BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : Ui.White(0.14),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(18),
         };
@@ -112,6 +113,13 @@ public sealed partial class TweakReviewPane : UserControl
     {
         var factory = RowFactory.For<CategoryRow, TweakCategoryViewModel>(() => new CategoryRow(_vm), (row, cat, b) => row.Bind(cat, b));
         var (scroller, _) = RowFactory.List(factory, _vm.Categories, 2, new Thickness(8, 8, 8, 8));
+        AutomationProperties.SetName(scroller, Loc.T("A11yCategories"));
+        factory.SelectAll = () => { }; // nothing to tick in this list
+        // The picked group is the list's selection (none while searching).
+        ReviewPane.SyncSelection(scroller, _vm.Categories,
+            () => _vm.SearchText.Trim().Length == 0 ? _vm.Categories.FirstOrDefault(c => c.Name == _vm.SelectedGroup) : null,
+            c => { _vm.SearchText = ""; _vm.SelectedGroup = c.Name; },
+            _vm, nameof(TweaksViewModel.SelectedGroup), _binder);
 
         // "3 Expert settings are hidden": a quiet row under the list that turns Expert mode on (it asks first).
         var hiddenText = Ui.Text("", 12.5, 0.72);
@@ -166,7 +174,10 @@ public sealed partial class TweakReviewPane : UserControl
         g.Children.Add(head.At(0));
 
         var factory = new RowFactory(() => new TweakRow(), (el, data, b) => ((TweakRow)el).Bind(data, b));
+        factory.SearchBox = search;
+        factory.SelectAll = () => { }; // switches are changed one by one
         var (scroller, _) = RowFactory.List(factory, _rows, 2, new Thickness(8, 0, 8, 12));
+        AutomationProperties.SetName(scroller, Loc.T("A11ySettings"));
         var empty = Ui.Text(Loc.T("NoTweaksMatch"), 14, 0.6);
         empty.HorizontalAlignment = HorizontalAlignment.Center;
         empty.VerticalAlignment = VerticalAlignment.Center;
@@ -184,15 +195,17 @@ public sealed partial class TweakReviewPane : UserControl
         _binder.OnCollection(_vm.Groups, () =>
         {
             // One group: just its rows. Several (search, or no group picked): a small heading over each.
-            _rows.Clear();
+            // One Reset for the whole list (not a Clear and an Add per row).
+            var rows = new List<object>();
             bool headings = _vm.Groups.Count > 1;
             foreach (var grp in _vm.Groups)
             {
-                if (headings) _rows.Add(grp.Name);
-                foreach (var t in grp.Items) _rows.Add(t);
+                if (headings) rows.Add(grp.Name);
+                foreach (var t in grp.Items) rows.Add(t);
             }
+            _rows.ReplaceAll(rows);
             empty.Visibility = Ui.Show(_rows.Count == 0);
-            scroller.ChangeView(null, 0, null, disableAnimation: true);
+            scroller.ScrollView?.ScrollTo(0, 0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
         });
         return g;
     }
@@ -202,7 +215,7 @@ public sealed partial class TweakReviewPane : UserControl
     private Grid BuildFooter()
     {
         var summary = new TextBlock { FontSize = 13.5, Foreground = Ui.White(0.92), TextTrimming = TextTrimming.CharacterEllipsis };
-        var detail = new TextBlock { FontSize = 12, Foreground = Ui.White(0.62), TextTrimming = TextTrimming.CharacterEllipsis };
+        var detail = new TextBlock { FontSize = 12, Foreground = Ui.White(Ui.SmallTextMinOpacity), TextTrimming = TextTrimming.CharacterEllipsis };
         var info = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         info.Children.Add(summary);
         info.Children.Add(detail);
@@ -310,7 +323,6 @@ public sealed partial class TweakReviewPane : UserControl
             {
                 var on = _owner.SelectedGroup == cat.Name && _owner.SearchText.Trim().Length == 0;
                 Ui.Style(_button, on ? Ui.White(0.16) : Ui.Transparent, on ? Ui.White(0.2) : Ui.White(0.08), Ui.White(0.06), Ui.White(1), Ui.Transparent);
-                AutomationProperties.SetItemStatus(_button, on ? "Selected" : "");
             });
         }
     }
@@ -318,7 +330,7 @@ public sealed partial class TweakReviewPane : UserControl
     /// <summary>Right column row: a group heading (search results), or a setting: glass tile, name + description
     /// (+ the red Expert warning), chips (Moderate / Expert, Restart, Pending) and the switch. A pending row is
     /// lifted and marked on its left edge.</summary>
-    private sealed partial class TweakRow : UserControl
+    private sealed partial class TweakRow : UserControl, IListRow
     {
         private readonly TextBlock _heading = Ui.Text("", 12.5, 0.7, semibold: true);
         private readonly Grid _row;
@@ -364,6 +376,22 @@ public sealed partial class TweakReviewPane : UserControl
             Content = _root;
         }
 
+        public string AccessibleName => _item is null ? _heading.Text
+            : string.Join(", ", new[] { _item.Name, _item.IsPending ? Loc.T("Pending") : null, _item.Description }.Where(t => !string.IsNullOrEmpty(t)));
+
+        public ToggleState? CheckState => _item is null ? null : _switch.IsOn ? ToggleState.On : ToggleState.Off;
+
+        public string? BlockedReason => null;
+
+        public bool Toggle()
+        {
+            if (_item is null) return false;
+            if (_switch.IsEnabled) _switch.IsOn = !_switch.IsOn;
+            return true;
+        }
+
+        public bool Invoke() => Toggle();
+
         private void Paint()
         {
             var pending = _item?.IsPending == true;
@@ -406,6 +434,7 @@ public sealed partial class TweakReviewPane : UserControl
                 _mark.Visibility = Ui.Show(t.IsPending);
                 _switch.IsEnabled = t.CanChange;
                 AutomationProperties.SetItemStatus(_switch, t.IsPending ? Loc.T("Pending") : "");
+                if (Parent is RowContainer c) AutomationProperties.SetName(c, AccessibleName);
                 Paint();
             });
         }

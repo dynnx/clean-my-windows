@@ -92,9 +92,22 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
 }
 
 /// <summary>Passes every call through and reports files as the tree builder enumerates them (every 256th, with the
-/// running byte total), so Space Lens can show a ticker and a progress estimate.</summary>
-internal sealed class ObservingFileSystem(IFileSystem inner, Action<string, long, long> onFiles) : IFileSystem
+/// running byte total), so Space Lens can show a ticker and a progress estimate. As a Space Lens source it walks with
+/// the inner file system's own source (Windows: allocated sizes, file ids, top-level folders in parallel).</summary>
+internal sealed class ObservingFileSystem(IFileSystem inner, Action<string, long, long> onFiles) : IFileSystem, ISpaceLensSource
 {
+    public IEnumerable<LensFile> Walk(string root, CancellationToken ct)
+    {
+        var source = inner as ISpaceLensSource ?? new FileSystemLensSource(inner, inner as IReparsePointProbe);
+        long bytes = 0, count = 0;
+        foreach (var f in source.Walk(root, ct))
+        {
+            bytes += f.DiskBytes;
+            if ((++count & 255) == 0) onFiles(f.Path, bytes, count);
+            yield return f;
+        }
+    }
+
     public string ExpandEnvironment(string path) => inner.ExpandEnvironment(path);
     public bool DirectoryExists(string path) => inner.DirectoryExists(path);
     public bool FileExists(string path) => inner.FileExists(path);

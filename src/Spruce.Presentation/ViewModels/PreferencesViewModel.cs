@@ -58,11 +58,33 @@ public sealed class PreferencesViewModel : ObservableObject
     /// <summary>The main window's size, position and maximised state (saved when it hides or closes).</summary>
     public WindowPlacement? Window { get => _s.Window; set => Set(_s with { Window = value }, _s.Window != value); }
 
+    /// <summary>"Start Clean My Windows when I sign in (in the tray)". Null until onboarding first finishes; then
+    /// <see cref="AdoptStartWithWindowsDefault"/> turns it on (the default) and from there on it is the user's choice.
+    /// The app keeps the Windows sign-in entry in step with it.</summary>
+    public bool? StartWithWindows { get => _s.StartWithWindows; set => Set(_s with { StartWithWindows = value }, _s.StartWithWindows != value); }
+    /// <summary>Whether Clean My Windows starts at sign-in.</summary>
+    public bool StartsWithWindows => _s.StartWithWindows == true;
+
+    /// <summary>Once onboarding has finished and nobody chose yet, start with Windows is switched on (the default).
+    /// Returns true when it did.</summary>
+    public bool AdoptStartWithWindowsDefault()
+    {
+        if (_s.StartWithWindows is not null || !_s.OnboardingSeen) return false;
+        StartWithWindows = true;
+        return true;
+    }
+
+    /// <summary>When the quiet daily update check last reached the feed.</summary>
+    public DateTimeOffset? UpdateLastChecked { get => _s.UpdateLastChecked; set => Set(_s with { UpdateLastChecked = value }, _s.UpdateLastChecked != value); }
+    /// <summary>The newest version the daily check already told the user about (each version is announced once).</summary>
+    public string? UpdateNotifiedVersion { get => _s.UpdateNotifiedVersion; set => Set(_s with { UpdateNotifiedVersion = value }, _s.UpdateNotifiedVersion != value); }
+
     private void Set(AppSettings next, bool changed, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
         if (!changed) return;
         _s = next;
         _store.Save(_s);
         OnPropertyChanged(name);
+        if (name is nameof(StartWithWindows)) OnPropertyChanged(nameof(StartsWithWindows));
     }
 }

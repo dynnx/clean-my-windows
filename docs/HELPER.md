@@ -42,11 +42,16 @@ or `null` required value is `malformedJson`.
 
 ### Requests (client → helper)
 
-`id` is chosen by the client: positive, unique on the connection while the request is in flight.
+`id` is chosen by the client: positive, unique on the connection while the request is in flight. Every request may
+also carry `traceId` (optional, 1-64 letters, digits and hyphens; left out when absent). `HelperClient` stamps each
+request with one (the caller's `IpcTrace.Current`, else a new 12-character id); the helper writes it on the request's
+audit lines (`trace`) and on its own log lines while the request runs, and the client attaches it to the
+`HelperException` it throws (shown in `app.log`, never to people). One failure can be followed from the app's log into
+the helper's.
 
 | op | Body | Reply `result.kind` | Changes the PC |
 |---|---|---|---|
-| `hello` | `protocolVersion` (1), `clientVersion` | `hello`: `protocolVersion`, `helperVersion`, `capabilities[]`, `elevated` | no |
+| `hello` | `protocolVersion` (1), `clientVersion`, `catalogHash` (optional) | `hello`: `protocolVersion`, `helperVersion`, `capabilities[]`, `elevated`, `catalogHash` (optional). `catalogHash` is `CatalogHash.TryCompute(catalog\)` (SHA-256 over every `*.json`'s relative path and bytes, first 16 bytes as hex). When both sides know theirs and they differ, the helper answers `versionMismatch` with "Clean My Windows needs repairing … Reinstall Clean My Windows to fix this." (and the client refuses a reply whose hash differs the same way), because the two would disagree on catalog ids | no |
 | `detectTweaks` | `tweakIds[]` (empty = every toggle in the catalog) | `tweakStates`: `states[]` of `{id, status: on/off/partial/notApplicable/unknown, note}` | no |
 | `applyTweaks` | `changes[]` of `{id, on}`, `expertMode`, `continueWithoutRestorePoint` (optional, default false) | `run`: `runId`, `outcomes[]` of `{id, ok, error, code}`, `restart`, `restorePointCreated`, `cancelled`. `code` is optional: `setOutside` when turning off a command step Clean My Windows didn't run itself (the setting was made outside Clean My Windows, so its undo command is not run) | yes |
 | `undoRun` | `runId` | `undo`: `runId`, `restored`, `skipped`, `failures[]` of `{id, ok, error, code}`; `code` `notRestoredUnfinished` = the step was cut off mid-change and its target no longer holds the value the step was setting, so it was left alone | yes |
@@ -64,6 +69,7 @@ or `null` required value is `malformedJson`.
 | `trimStandbyMemory` | (none) | `ok` | yes |
 | `listHoldings` | (none) | `holdingList`: `holdings[]` of `{runId, heldUtc, expiresUtc, itemCount, totalBytes, items[], itemsTruncated}`; `items[]` of `{itemId, originalPath, sizeBytes}` (at most 200 per hold; `originalPath` is `null` for callers who are not administrators) | no |
 | `restoreHolding` | `runId`, `itemIds[]` (optional; absent, `null` or empty = the whole hold) | `holdingRestore`: `runId`, `restored`, `occupied`, `failed`, `remaining`, `problems[]` of `{itemId, error}` | yes |
+| `exportDiagnostics` | (none) | `diagnostics`: `zip` (base64; at most about 2.5 MB): `manifest.txt` (helper version, protocol, catalog hash and counts, Windows, .NET), `helper/helper*.log` and `audit/audit*.log`, the newest part of each. Administrators only. The helper never writes the zip anywhere; the app saves it in the user's Downloads as the user | no |
 | `cancel` | `targetId` | `ok` (`ok:false` when no such request is in flight) | no |
 
 Example:
@@ -90,7 +96,7 @@ Error codes: `badRequest`, `unknownOp`, `malformedJson`, `frameTooLarge`, `malfo
 `hello` lists the capability `holdings` when the helper answers `listHoldings` and `restoreHolding`. Older helpers answer
 them with `unknownOp`. It also lists `heldBytes` (`clean.freedBytes` excludes held bytes and `heldBytes`/`holdExpiresUtc`
 are sent; older helpers counted held bytes in `freedBytes`), `runEnds` (`listRuns` sends `interrupted`) and `setOutside`
-(`outcomes[].code` is sent).
+(`outcomes[].code` is sent), and `diagnostics` (`exportDiagnostics` is answered).
 
 ### 2.2 Who may call what (`OpInfo.Access`)
 
@@ -98,7 +104,7 @@ are sent; older helpers counted held bytes in `freedBytes`), `runEnds` (`listRun
 |---|---|
 | Any verified caller | everything not listed below (per-item rules still apply: tweak risk and HKCU-only steps, scan tokens bound to the scanning account) |
 | Own or admin | `listRuns`, `undoRun`, `undoTweak`, `listHoldings`, `restoreHolding`: a caller reaches what their own account made; an administrator reaches everyone's. Someone else's run or hold answers `notFound`, exactly like a missing one |
-| Admin only | `runMaintenance` (most jobs also need an elevated client, §3) |
+| Admin only | `runMaintenance` (most jobs also need an elevated client, §3); `exportDiagnostics` (the audit log names every account's requests and programs) |
 | Elevated admin only | `removeThreats`: removal acts on every account's files, so an unelevated administrator's Spruce (drivable by any program at its integrity level) gets `notAllowed` |
 
 ### 2.3 Maintenance ids
@@ -366,7 +372,8 @@ Each connection gets its own `SystemAccess` built for the caller's account SID (
   link, is moved aside and never trusted (stops a user pre-creating it). `journal`, `holding` and `helper` also have
   their contents checked at every start.
 * Every connection, refusal, request (its JSON: ids only), and outcome goes to `%ProgramData%\Clean My Windows\helper\audit.log`,
-  one JSON object per line, rolled to `audit.1.log` at 10 MB.
+  one JSON object per line with the client's `trace` id, rolled at 10 MB with five backups (`audit.1.log` newest …
+  `audit.5.log`).
 * Every registry, service, task and Store-app change made by `applyTweaks` is journaled with its old value by
   `Spruce.Core`'s `UndoJournal` before it is made.
 * Held files and their `spruce-hold.json` manifests live under `holding` (§3.1), with the same access list.
@@ -482,7 +489,11 @@ and publish output (`dotnet publish src/Spruce.Helper -c Release -r win-x64 --se
 from `assets\`.
 
 The helper logs to the Windows Event Log (Application log, source `CleanMyWindows.Helper`: `AddWindowsService` uses the
-application name) and to the audit log above.
+application name, Warning and up), to its own rolling file `%ProgramData%\Clean My Windows\logs\helper.log` (Information
+and up, `[trace …]` on lines written during a request, rolled at 5 MB with five backups; SYSTEM and Administrators only,
+secured like the other data folders before the first line is written, earlier lines wait in a short buffer), and to the
+audit log above. The first line of each start names the helper version, protocol, catalog hash, Windows and
+architecture. `exportDiagnostics` packs these files for an administrator (§2).
 
 ## 7. Tests
 

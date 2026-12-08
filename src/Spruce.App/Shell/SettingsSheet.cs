@@ -237,6 +237,11 @@ public sealed partial class SettingsSheet : UserControl
         close.SelectionChanged += (_, key) => _shell.CloseToTray = key == "tray";
         _binder.On(_shell, nameof(ShellViewModel.CloseToTray), () => close.Select(_shell.CloseToTray ? "tray" : "quit"));
 
+        // "Start Clean My Windows when I sign in (in the tray)": App keeps the Windows sign-in entry in step.
+        var startup = GlassSwitch(Loc.T("StartWithWindows"));
+        var setStartup = Ui.TwoWay(startup, v => _vm.StartWithWindows = v);
+        _binder.On(_vm, nameof(SettingsViewModel.StartWithWindows), () => setStartup(_vm.StartWithWindows));
+
         var welcome = Ui.Pill(Loc.T("ShowWelcome"), PillKind.Secondary);
         welcome.Click += (_, _) =>
         {
@@ -246,6 +251,7 @@ public sealed partial class SettingsSheet : UserControl
 
         s.Children.Add(Group(
             SettingRow(Loc.T("ExpertMode"), Loc.T("ExpertModeDetail"), expert),
+            SettingRow(Loc.T("StartWithWindows"), Loc.T("StartWithWindowsDetail"), startup),
             SettingRow(Loc.T("CloseWindowTitle"), Loc.T("CloseWindowDetail"), close, stacked: true),
             SettingRow(Loc.T("WelcomeTitle"), Loc.T("WelcomeDetail"), welcome)));
 
@@ -441,7 +447,12 @@ public sealed partial class SettingsSheet : UserControl
         g.CornerRadius = new CornerRadius(12);
         g.Background = Ui.White(0.07);
         var texts = new StackPanel { Spacing = 2 };
-        texts.Children.Add(Ui.Text("", 14, 1, semibold: true));
+        // Title, then the "Interrupted" chip (HistoryEntryViewModel.ChipText) when the run stopped part-way.
+        var titleRow = Ui.Columns(Ui.Star(), Ui.Auto);
+        titleRow.ColumnSpacing = 8;
+        titleRow.Children.Add(Ui.Text("", 14, 1, semibold: true).At(0, 0));
+        titleRow.Children.Add(Ui.Badge("", "warn").At(0, 1));
+        texts.Children.Add(titleRow);
         texts.Children.Add(Ui.Text("", 12.5, 0.72));
         texts.Children.Add(Ui.Text("", 12, 0.55));
         g.Children.Add(texts.At(0, 0));
@@ -454,7 +465,11 @@ public sealed partial class SettingsSheet : UserControl
     private static void BindHistoryRow(Grid row, HistoryEntryViewModel e, Binder b)
     {
         var texts = (StackPanel)row.Children[0];
-        ((TextBlock)texts.Children[0]).Text = e.Title;
+        var titleRow = (Grid)texts.Children[0];
+        ((TextBlock)titleRow.Children[0]).Text = e.Title;
+        var chip = (Border)titleRow.Children[1];
+        ((TextBlock)chip.Child).Text = e.ChipText ?? "";
+        chip.Visibility = Ui.Show(e.ChipText is not null);
         ((TextBlock)texts.Children[1]).Text = e.Detail;
         ((TextBlock)texts.Children[2]).Text = $"{e.ModuleName} · {e.WhenText}";
         var undo = (Button)row.Children[1];
@@ -471,13 +486,11 @@ public sealed partial class SettingsSheet : UserControl
     {
         var s = Section(Loc.T("SettingsAbout"));
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-        head.Children.Add(new MarkView(48));
+        head.Children.Add(new Spruce.App.Tray.BrandMark(48));
         var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         name.Children.Add(Ui.Text(Loc.T("AppName"), 18, 1, semibold: true));
-        var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.1.0";
-        var plus = version.IndexOf('+', StringComparison.Ordinal);
-        if (plus > 0) version = version[..plus];
-        name.Children.Add(Ui.Text(Loc.F("VersionText", version), 13, 0.7));
+        // The build's own version (release builds take it from the tag: tools/release/stage.ps1 -p:Version).
+        name.Children.Add(Ui.Text(Loc.F("VersionText", Spruce.App.Diagnostics.AppInfo.Version), 13, 0.7));
         head.Children.Add(name);
         s.Children.Add(head);
         foreach (var text in new[] { Loc.T("AboutBody"), Loc.T("AboutPrivacy") })
@@ -492,13 +505,93 @@ public sealed partial class SettingsSheet : UserControl
         logs.Click += (_, _) => OpenLogsFolder();
         var licences = Ui.Pill(Loc.T("ViewLicences"), PillKind.Secondary, height: 32);
         licences.Click += (_, _) => ShowSection("licences");
+        if (_vm.Updates is { } updates) s.Children.Add(UpdatesGroup(updates));
+
+        var diagnostics = Ui.Pill(Loc.T("ExportDiagnostics"), PillKind.Secondary, height: 32);
+        var diagnosticsNote = Ui.Text(Loc.T("ExportDiagnosticsDetail"), 12.5, 0.7);
+        diagnosticsNote.TextWrapping = TextWrapping.WrapWholeWords;
+        diagnosticsNote.TextTrimming = TextTrimming.None;
+        diagnostics.Click += async (_, _) =>
+        {
+            diagnostics.IsEnabled = false;
+            Ui.SetPillLabel(diagnostics, Loc.T("ExportingDiagnostics"));
+            try
+            {
+                var path = await App.ExportDiagnosticsAsync(CancellationToken.None);
+                diagnosticsNote.Text = Loc.F("DiagnosticsSaved", Path.GetFileName(path));
+                Spruce.App.Diagnostics.DiagnosticsExporter.Reveal(path);
+            }
+            catch (Exception e)
+            {
+                CrashLog.Write("export-diagnostics", e);
+                App.Window?.ShowError(Loc.T("DiagnosticsFailed"));
+            }
+            finally
+            {
+                diagnostics.IsEnabled = true;
+                Ui.SetPillLabel(diagnostics, Loc.T("ExportDiagnostics"));
+            }
+        };
+        var diagnosticsRow = new StackPanel { Spacing = 6 };
+        diagnosticsRow.Children.Add(SettingRow(Loc.T("DiagnosticsTitle"), null, diagnostics));
+        diagnosticsRow.Children.Add(diagnosticsNote);
+
         s.Children.Add(Group(
             SettingRow(Loc.T("LogsTitle"), Loc.T("LogsDetail"), logs),
+            diagnosticsRow,
             SettingRow(Loc.T("SettingsLicences"), Loc.T("AboutCredits"), licences)));
         return Ui.Scroll(s);
     }
 
-    /// <summary>Opens %LocalAppData%\Spruce\logs in Explorer (created first, so it always opens).</summary>
+    /// <summary>
+    /// About › Updates: "Check for updates"; when a newer release is out, its version and notes and "Download and
+    /// install" (with progress and Cancel while downloading). The verified installer then starts and the app quits
+    /// (UpdateViewModel.InstallerStarted, App).
+    /// </summary>
+    private Border UpdatesGroup(UpdateViewModel vm)
+    {
+        var check = Ui.Pill(Loc.T("CheckForUpdates"), PillKind.Secondary, vm.CheckCommand, height: 32);
+        var install = Ui.Pill(Loc.T("InstallUpdate"), PillKind.White, vm.InstallCommand, height: 32);
+        var cancel = Ui.Pill(Loc.T("Cancel"), PillKind.Secondary, vm.CancelDownloadCommand, height: 32);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        buttons.Children.Add(check);
+        buttons.Children.Add(install);
+        buttons.Children.Add(cancel);
+
+        var status = Ui.Text("", 12.5, 0.75);
+        status.TextWrapping = TextWrapping.WrapWholeWords;
+        status.TextTrimming = TextTrimming.None;
+        var progress = new ProgressBar { Minimum = 0, Maximum = 1, Height = 4 };
+        var notes = Ui.Text("", 12.5, 0.72);
+        notes.TextWrapping = TextWrapping.WrapWholeWords;
+        notes.TextTrimming = TextTrimming.None;
+        notes.IsTextSelectionEnabled = true;
+        notes.MaxLines = 12;
+
+        var col = new StackPanel { Spacing = 8 };
+        col.Children.Add(SettingRow(Loc.T("UpdatesTitle"), null, buttons, stacked: true));
+        col.Children.Add(status);
+        col.Children.Add(progress);
+        col.Children.Add(notes);
+
+        _binder.On(vm, [nameof(UpdateViewModel.Stage), nameof(UpdateViewModel.StatusText), nameof(UpdateViewModel.Progress),
+            nameof(UpdateViewModel.Notes), nameof(UpdateViewModel.AvailableVersion)], () =>
+        {
+            status.Text = vm.StatusText;
+            progress.Value = vm.Progress;
+            progress.IsIndeterminate = vm.Stage is UpdateStage.Checking or UpdateStage.Installing;
+            progress.Visibility = Ui.Show(vm.IsBusy);
+            install.Visibility = Ui.Show(vm.CanInstall);
+            cancel.Visibility = Ui.Show(vm.IsDownloading);
+            check.Visibility = Ui.Show(!vm.CanInstall && !vm.IsDownloading);
+            if (vm.AvailableVersion is { } v) Ui.SetPillLabel(install, Loc.F("InstallUpdateVersion", v));
+            notes.Text = vm.Notes ?? "";
+            notes.Visibility = Ui.Show(vm.Notes is not null && vm.Stage is UpdateStage.Available or UpdateStage.Downloading);
+        });
+        return Group(col);
+    }
+
+    /// <summary>Opens %LocalAppData%\Clean My Windows\logs in Explorer (created first, so it always opens).</summary>
     private static void OpenLogsFolder()
     {
         try

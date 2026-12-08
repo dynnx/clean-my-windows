@@ -31,6 +31,11 @@ public sealed record HelperRepairResult(bool Fixed, string? Message = null);
 /// explains what is needed (POLISH_PLAN 0.13). While the helper is missing, the module flows' Clean / Run buttons say
 /// what is needed (<see cref="ActionLabel"/>) and open this repair instead of pretending to clean.
 /// The app supplies <see cref="RepairHandler"/> (start the service, re-check) and <see cref="RestartHandler"/>.
+///
+/// The same sheet also answers "needs elevation" (<see cref="OfferElevation"/>): when the helper refuses a change because
+/// this copy isn't running as administrator, it explains why and offers "Restart Clean My Windows as administrator"
+/// (<see cref="ElevatedRestartHandler"/>: relaunch elevated on the same page, then quit this process). Without that
+/// handler it only explains what to do.
 /// </summary>
 public sealed partial class HelperNoticeViewModel : ObservableObject
 {
@@ -70,8 +75,9 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
         ? "Showing example data: Clean My Windows was started in demo mode"
         : "Showing example data: the Clean My Windows helper isn't running";
 
-    /// <summary>The strip's button, and what the Clean / Run buttons say while <see cref="BlocksActions"/>.</summary>
-    public string ActionLabel => Issue switch
+    /// <summary>The strip's button, and what the Clean / Run buttons say while <see cref="BlocksActions"/>. While an
+    /// elevation offer is open: the sheet's restart button.</summary>
+    public string ActionLabel => IsElevationOffer ? RestartAsAdminLabel : Issue switch
     {
         HelperIssue.NotInstalled => "Install helper",
         HelperIssue.Stopped => "Start helper",
@@ -80,7 +86,9 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
         _ => "Repair helper",
     };
 
-    public string ExplainTitle => Fixed ? "The helper is running" : Issue switch
+    public const string RestartAsAdminLabel = "Restart Clean My Windows as administrator";
+
+    public string ExplainTitle => IsElevationOffer ? "This needs administrator rights" : Fixed ? "The helper is running" : Issue switch
     {
         HelperIssue.NotInstalled => "The helper isn't installed",
         HelperIssue.Stopped => "The helper is stopped",
@@ -90,7 +98,11 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
         _ => "Clean My Windows can't reach its helper",
     };
 
-    public string ExplainBody => Fixed
+    public string ExplainBody => IsElevationOffer
+        ? ElevationReason + (ElevatedRestartHandler is not null
+            ? " Restart Clean My Windows as administrator to do it: Windows asks you to confirm, and Clean My Windows opens again on this page."
+            : " To do it, close Clean My Windows, then right-click it and choose Run as administrator.")
+        : Fixed
         ? "Restart Clean My Windows to scan this PC with real data."
         : Issue switch
         {
@@ -120,8 +132,63 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
     /// <summary>Restarts the app (after a repair, the next start uses the real services).</summary>
     public Action? RestartHandler { get; set; }
 
-    /// <summary>The app can try something for this issue (start the service, check again).</summary>
-    public bool CanRepair => RepairHandler is not null && Issue is HelperIssue.Stopped or HelperIssue.Starting or HelperIssue.Unreachable;
+    /// <summary>The app can try something for this issue (start the service, check again; for an elevation offer,
+    /// restart as administrator).</summary>
+    public bool CanRepair => IsElevationOffer
+        ? ElevatedRestartHandler is not null
+        : RepairHandler is not null && Issue is HelperIssue.Stopped or HelperIssue.Starting or HelperIssue.Unreachable;
+
+    // ---------- needs elevation ----------
+
+    /// <summary>Starts Clean My Windows again as administrator on the given page and, when Windows started it, closes this
+    /// process. Returns false when it didn't start (the UAC prompt was cancelled): this one keeps running.</summary>
+    public Func<ModuleId?, bool>? ElevatedRestartHandler { get; set; }
+
+    /// <summary>Why the change that was refused needs administrator rights; null = no elevation offer open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsElevationOffer), nameof(ExplainTitle), nameof(ExplainBody), nameof(ActionLabel), nameof(CanRepair))]
+    public partial string? ElevationReason { get; set; }
+
+    /// <summary>The page to reopen on after restarting as administrator.</summary>
+    public ModuleId? ElevationPage { get; private set; }
+
+    public bool IsElevationOffer => ElevationReason is not null;
+
+    /// <summary>When <paramref name="error"/> is the helper's "needs elevation" answer, opens the sheet that explains it and
+    /// offers to restart as administrator on <paramref name="page"/>, and returns true. Anything else: false, nothing
+    /// shown (the caller shows its own message).</summary>
+    public bool OfferElevation(Exception? error, ModuleId? page)
+    {
+        var elevation = Unwrap(error);
+        if (elevation is null) return false;
+        ElevationPage = page;
+        ElevationReason = elevation.Reason;
+        Outcome = null;
+        if (!IsExplainOpen)
+        {
+            IsExplainOpen = true;
+            _sound?.Play(SoundEvent.Open);
+        }
+        return true;
+    }
+
+    /// <summary><see cref="UserMessages.Error"/> plus the elevation offer: the message to show for
+    /// <paramref name="error"/>, after opening the restart-as-administrator sheet when that is what it needs.</summary>
+    public static string Fail(HelperNoticeViewModel? notice, Exception error, ModuleId? page)
+    {
+        notice?.OfferElevation(error, page);
+        return UserMessages.Error(error);
+    }
+
+    private static ElevationRequiredException? Unwrap(Exception? e)
+    {
+        for (var x = e; x is not null; x = x.InnerException)
+        {
+            if (x is ElevationRequiredException found) return found;
+            if (x is AggregateException { InnerExceptions.Count: 1 } agg) return Unwrap(agg.InnerExceptions[0]);
+        }
+        return null;
+    }
 
     /// <summary>The explanation sheet is open.</summary>
     [ObservableProperty] public partial bool IsExplainOpen { get; set; }
@@ -142,6 +209,7 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
     private void Explain()
     {
         if (IsExplainOpen) return;
+        ElevationReason = null;
         IsExplainOpen = true;
         _sound?.Play(SoundEvent.Open);
     }
@@ -158,6 +226,7 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
     {
         if (!IsExplainOpen) return;
         IsExplainOpen = false;
+        ElevationReason = null;
         _sound?.Play(SoundEvent.Close);
     }
 
@@ -165,6 +234,11 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
     [RelayCommand]
     private async Task RepairAsync()
     {
+        if (IsElevationOffer)
+        {
+            RestartAsAdministrator();
+            return;
+        }
         if (RepairHandler is null || IsRepairing) return;
         IsRepairing = true;
         Outcome = null;
@@ -188,4 +262,22 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
 
     [RelayCommand]
     private void Restart() => RestartHandler?.Invoke();
+
+    private void RestartAsAdministrator()
+    {
+        if (ElevatedRestartHandler is null) return;
+        bool started;
+        try { started = ElevatedRestartHandler(ElevationPage); }
+        catch (Exception e)
+        {
+            Outcome = UserMessages.Error(e);
+            _sound?.Play(SoundEvent.Error);
+            return;
+        }
+        if (!started)
+        {
+            Outcome = "Clean My Windows didn't restart as administrator, so nothing was changed. Try again, and choose Yes when Windows asks.";
+            _sound?.Play(SoundEvent.Error);
+        }
+    }
 }

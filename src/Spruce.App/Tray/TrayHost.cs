@@ -14,8 +14,10 @@ namespace Spruce.App.Tray;
 /// The notification-area icon (DESIGN.md §2.8, mockup 49 / 61): left click opens the live flyout, right click a short
 /// menu (Open Spruce, Smart Care, Quit). The icon is the Clean My Windows glyph (Assets\tray*.ico, made by
 /// tools/render-art.sh --brand); it wears a Santa hat in the holiday season and follows the taskbar's light or dark
-/// theme live (<see cref="UISettings.ColorValuesChanged"/>). At start-up it also tells the user when a scheduled Smart Care was missed
-/// (<see cref="CheckScheduleSoon"/>; the real Windows scheduled task is a later item).
+/// theme live (<see cref="UISettings.ColorValuesChanged"/>). It tells the user when Scheduled care is due: at the scheduled
+/// time (the Windows scheduled task starts the app with --scheduled-care, <see cref="CheckScheduleNow"/>) and at start-up
+/// for runs missed while the PC was off (<see cref="CheckScheduleSoon"/>). Notifications are Windows App SDK ones with
+/// buttons (<see cref="AppNotifier"/>); the legacy balloon is only the fallback where those aren't available.
 /// </summary>
 public sealed partial class TrayHost : IDisposable
 {
@@ -116,14 +118,12 @@ public sealed partial class TrayHost : IDisposable
     /// whether a run was missed since the last check and, if so, shows a notification. Nothing is scanned or cleaned
     /// here, whatever the "only notify" switch says: the user opens Spruce and reviews.
     /// </summary>
-    public async void CheckScheduleSoon()
+    public async void CheckScheduleSoon(TimeSpan? delay = null)
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(4));
-            if (_icon is null) return;
-            var schedule = _shell.Settings.Schedule;
-            if (schedule.CheckDue()) ShowBalloon(schedule.DueTitle, schedule.DueMessage);
+            await Task.Delay(delay ?? TimeSpan.FromSeconds(4));
+            CheckScheduleNow();
         }
         catch (Exception e)
         {
@@ -131,8 +131,20 @@ public sealed partial class TrayHost : IDisposable
         }
     }
 
-    public void ShowBalloon(string title, string message)
+    /// <summary>The scheduled time came (the Windows task started or woke the app): remind if a run is due. Only a
+    /// notification: Open, Scan now (scans, never cleans) or Later.</summary>
+    public void CheckScheduleNow()
     {
+        if (_icon is null) return;
+        var schedule = _shell.Settings.Schedule;
+        if (schedule.CheckDue()) Notify(schedule.DueTitle, schedule.DueMessage, NotificationKind.ScheduledCare);
+    }
+
+    /// <summary>A Windows notification (with the buttons <paramref name="kind"/> calls for), or the tray balloon where
+    /// Windows App SDK notifications aren't available.</summary>
+    public void Notify(string title, string message, NotificationKind kind = NotificationKind.Info)
+    {
+        if (App.Notifier?.Show(title, message, kind) == true) return;
         try { _icon?.ShowNotification(title, message, NotificationIcon.None); }
         catch (Exception e) { CrashLog.Write("tray-balloon", e); }
     }

@@ -8,6 +8,9 @@ namespace Spruce.Helper;
 internal sealed class HelperState
 {
     public string Version { get; }
+    /// <summary><see cref="Spruce.Ipc.CatalogHash"/> of the catalog folder this helper loaded (null when it had none).
+    /// Sent in the hello; a client with another hash is refused.</summary>
+    public string? CatalogHash { get; init; }
     public CatalogBundle Catalog { get; }
     public FrozenDictionary<string, TweakDefinition> Tweaks { get; }
     public FrozenDictionary<string, JunkRule> JunkRules { get; }

@@ -24,12 +24,20 @@ internal sealed class LocalTweaks
     public LocalTweaks(ClientRuntime rt)
     {
         _rt = rt;
-        _journal = new Lazy<UndoJournal>(() => new UndoJournal(rt.Options.JournalDirectory, rt.Time)
+        _journal = new Lazy<UndoJournal>(() =>
         {
-            // The journal is in the user's own folder: a record is only acted on when it is exactly the catalogue step
-            // this side runs (HKCU, a Store app, a catalogue command), so a planted record can't make an elevated
-            // Spruce write HKLM or run another program.
-            EntryRefusal = JournalTrust.MatchCatalog(LocalDefinition, perUserOnly: true),
+            var journal = new UndoJournal(rt.Options.JournalDirectory, rt.Time)
+            {
+                // The journal is in the user's own folder: a record is only acted on when it is exactly the catalogue step
+                // this side runs (HKCU, a Store app, a catalogue command), so a planted record can't make an elevated
+                // Spruce write HKLM or run another program.
+                EntryRefusal = JournalTrust.MatchCatalog(LocalDefinition, perUserOnly: true),
+            };
+            // Nothing of this process has run yet: a run with no end record was cut off (the app or the PC stopped).
+            // Mark it so, like the helper does at its start (docs/HELPER.md §3.2); Undo history flags it.
+            try { journal.MarkInterruptedRuns(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* still read as interrupted */ }
+            return journal;
         }, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
@@ -99,8 +107,14 @@ internal sealed class LocalTweaks
 
     public static bool Succeeded(ChangeResult c) => c.Status is ChangeStatus.Applied or ChangeStatus.NotApplicable;
 
+    /// <summary>Turning a command setting off was refused because this journal shows no successful run of it by Clean
+    /// My Windows: it was set outside Clean My Windows, so its undo command didn't run (docs/HELPER.md §3.2).</summary>
+    public static bool IsSetOutside(ChangeResult c) =>
+        c.Status == ChangeStatus.SetOutside || (c.Status != ChangeStatus.Applied && c.Failures.Count > 0 && c.Failures.All(f => f.SetOutside));
+
     public static string Error(ChangeResult c) =>
-        c.Failures.Count > 0 ? string.Join("; ", c.Failures.Select(f => f.Error)) : c.Status.ToString();
+        IsSetOutside(c) ? "Set outside Clean My Windows, so it wasn't turned off."
+        : c.Failures.Count > 0 ? string.Join("; ", c.Failures.Select(f => f.Error)) : c.Status.ToString();
 
     private static TweakStatus Map(CoreState s) => s switch
     {

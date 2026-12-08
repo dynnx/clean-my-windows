@@ -91,6 +91,8 @@ public sealed partial class ApplicationsPage(ShellViewModel shell, ApplicationsV
             (g, l, b) =>
             {
                 BindCheck((RoundCheck)g.Children[0], b, l, nameof(Selectable<AppLeftover>.IsSelected), () => l.IsSelected, v => l.IsSelected = v, l.Model.Path);
+                // A leftover the delete guard refuses: greyed, no check, the reason as tooltip and description.
+                RowState.Block(g, (RoundCheck)g.Children[0], l.Model.NotRemovableReason);
                 SetLines((StackPanel)g.Children[1], l.Model.Kind, l.Model.Path);
                 var size = (TextBlock)g.Children[2];
                 size.Text = Format.Bytes(l.Model.SizeBytes);

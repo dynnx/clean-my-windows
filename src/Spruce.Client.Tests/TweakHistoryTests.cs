@@ -68,7 +68,11 @@ public class TweakHistoryTests
         });
         env.Rt.Record(M.ModuleId.Tweaks, "t", "d", UndoKind.JournalRun, "r1", "run:r1");
         var e = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => new ClientHistoryService(env.Rt).UndoAsync("run:r1", default));
-        Assert.Contains("restore point", e.Message);
+        Assert.Contains("Put back 1 change", e.Message);
+        Assert.Contains("nope", e.Message);
+        Assert.Contains("System Restore", e.Message);
+        // A plain sentence the UI shows as it is, not the generic "something went wrong".
+        Assert.Equal(e.Message, Spruce.Presentation.Infrastructure.UserMessages.Describe(e));
     }
 
     [Fact]

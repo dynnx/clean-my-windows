@@ -64,7 +64,14 @@ public class CleanupTests
         var clean = env.Helper.Single<CleanJunkRequest>();
         Assert.Equal("tok-0123456789abcdef", clean.ScanToken);
         Assert.Equal(["i1"], clean.ItemIds);
-        Assert.Equal(7_000_000, sum.FreedBytes);
+        // The helper's 5 MB were deleted; the user's 2 MB of temp files went to the 7-day hold: not freed yet.
+        Assert.Equal(5_000_000, sum.FreedBytes);
+        Assert.Equal(2_000_000, sum.HeldBytes);
+        Assert.Equal(env.Sys.Clock.GetUtcNow().AddDays(7), sum.HeldUntil);
+        Assert.Contains("5 MB freed now, 2 MB frees on", sum.Sub);
+        Assert.Equal(["5 MB", "2 MB", "11"], sum.Stats.Select(s => s.Value).Take(3));
+        Assert.Equal("freed now", sum.Stats[0].Label);
+        Assert.StartsWith("frees on ", sum.Stats[1].Label);
         Assert.False(env.Sys.Files.FileExists(Temp + @"\old.tmp"));
         Assert.Contains(env.Sys.Files.AllFiles(), f => f.StartsWith(@"C:\Hold\", StringComparison.OrdinalIgnoreCase));
         Assert.NotNull(sum.HistoryEntryId);
@@ -128,5 +135,8 @@ public class CleanupTests
         Assert.False(CleanupEngine.ShouldHold(rules["junk.edge-cache"]));
         Assert.False(CleanupEngine.ShouldHold(rules["junk.thumbnail-cache"]));
         Assert.False(CleanupEngine.ShouldHold(rules["junk.recycle-bin"]));
+        // The Spotify cache can hold downloaded songs: it is held for 7 days like temp files (catalog "hold": true).
+        Assert.True(CleanupEngine.ShouldHold(rules["junk.spotify-cache"]));
+        Assert.False(rules["junk.spotify-cache"].NeedsAdmin);
     }
 }

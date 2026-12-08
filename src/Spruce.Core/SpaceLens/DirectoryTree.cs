@@ -28,10 +28,14 @@ public sealed record SpaceLensOptions
 }
 
 /// <summary>
-/// Builds the Space Lens tree from IFileSystem's recursive file listing (which skips reparse points, so no loops and
-/// no double counting through junctions). Sizes roll up to every ancestor.
+/// Builds the Space Lens tree from an <see cref="ISpaceLensSource"/>: the one given, else the file system's own when it
+/// has one (Windows: directory reads that give each file's allocated size and id, top-level folders in parallel), else
+/// <see cref="FileSystemLensSource"/> over IFileSystem's listing. Reparse points are never walked, so no loops and no
+/// double counting through junctions. Sizes are the space files take on the disk (allocation size) when the source
+/// knows it, and a file with several hard links (WinSxS and System32 share most of theirs) is counted once, under
+/// the first name the walk meets. Sizes roll up to every ancestor.
 /// </summary>
-public sealed class DirectoryTreeBuilder(IFileSystem fs)
+public sealed class DirectoryTreeBuilder(IFileSystem fs, ISpaceLensSource? source = null)
 {
     public DirectoryNode Build(string root, SpaceLensOptions? options = null, IProgress<long>? filesCounted = null, CancellationToken ct = default)
     {
@@ -42,13 +46,17 @@ public sealed class DirectoryTreeBuilder(IFileSystem fs)
         long count = 0;
         if (fs.DirectoryExists(rootPath))
         {
-            foreach (var f in fs.EnumerateFiles(rootPath, "*", recursive: true))
+            var src = source ?? fs as ISpaceLensSource ?? new FileSystemLensSource(fs, fs as IReparsePointProbe);
+            var seenIds = new HashSet<UInt128>();
+            foreach (var f in src.Walk(rootPath, ct))
             {
                 ct.ThrowIfCancellationRequested();
-                if (f.IsDirectory || !WinPath.TryNormalize(f.Path, out var n) || !WinPath.IsStrictlyUnder(n, rootPath)) continue;
+                if (!WinPath.TryNormalize(f.Path, out var n) || !WinPath.IsStrictlyUnder(n, rootPath)) continue;
+                if (f.FileId is { } id && id != UInt128.Zero && !seenIds.Add(id)) continue; // another name for a file already counted
+                var bytes = f.DiskBytes;
                 var segs = WinPath.RelativeSegments(n, rootPath);
                 var node = top;
-                node.SizeBytes += f.SizeBytes;
+                node.SizeBytes += bytes;
                 node.FileCount++;
                 var path = rootPath;
                 for (var i = 0; i < segs.Length; i++)
@@ -59,7 +67,7 @@ public sealed class DirectoryTreeBuilder(IFileSystem fs)
                     node.Building ??= new(WinPath.Comparer);
                     if (!node.Building.TryGetValue(segs[i], out var child))
                         node.Building[segs[i]] = child = new DirectoryNode { Name = segs[i], Path = path, IsDirectory = !isFile };
-                    child.SizeBytes += f.SizeBytes;
+                    child.SizeBytes += bytes;
                     child.FileCount++;
                     node = child;
                 }

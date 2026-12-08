@@ -4,7 +4,9 @@ using Spruce.Ipc;
 namespace Spruce.Helper;
 
 /// <summary>Append-only journal of every connection and request: one JSON object per line in
-/// %ProgramData%\Clean My Windows\helper\audit.log (rolled to audit.1.log at 10 MB). Only SYSTEM and Administrators can read or write it.</summary>
+/// %ProgramData%\Clean My Windows\helper\audit.log, rolled at 10 MB with five backups (audit.1.log newest … audit.5.log,
+/// <see cref="RollingFiles"/>). Each line carries the client's trace id when it sent one. Only SYSTEM and Administrators
+/// can read or write it.</summary>
 internal sealed class FileAuditLog : IHelperAuditLog, IDisposable
 {
     private const long MaxBytes = 10 * 1024 * 1024;
@@ -32,6 +34,7 @@ internal sealed class FileAuditLog : IHelperAuditLog, IDisposable
             exe = entry.Client.ImagePath,
             id = entry.RequestId,
             op = entry.Op,
+            trace = entry.TraceId,
             phase = entry.Phase,
             detail = entry.Detail is { Length: > 4096 } d ? d[..4096] + "…" : entry.Detail,
         }, Json);
@@ -44,7 +47,8 @@ internal sealed class FileAuditLog : IHelperAuditLog, IDisposable
                 if (_writer.BaseStream.Length > MaxBytes)
                 {
                     _writer.Dispose();
-                    File.Move(_path, Path.Combine(Path.GetDirectoryName(_path)!, "audit.1.log"), overwrite: true);
+                    _writer = null;
+                    RollingFiles.Roll(_path);
                     _writer = Open();
                 }
                 _writer.WriteLine(line);
@@ -58,8 +62,11 @@ internal sealed class FileAuditLog : IHelperAuditLog, IDisposable
             }
         }
         if (entry.Phase is "rejected" or "end" && entry.Detail?.StartsWith("fault:", StringComparison.Ordinal) == true)
-            _log.LogError("Request {Op} #{Id} faulted: {Detail}", entry.Op, entry.RequestId, entry.Detail);
+            _log.LogError("Request {Op} #{Id} (trace {Trace}) faulted: {Detail}", entry.Op, entry.RequestId, entry.TraceId, entry.Detail);
     }
+
+    /// <summary>The current audit file (Export diagnostics reads it and its backups).</summary>
+    public string FilePath => _path;
 
     private StreamWriter Open() =>
         new(new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = false };

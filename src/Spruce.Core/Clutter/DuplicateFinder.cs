@@ -18,8 +18,11 @@ public sealed record DuplicateReport(IReadOnlyList<DuplicateGroup> Groups)
 }
 
 /// <summary>
-/// Exact duplicates in three passes, so most files are never fully read:
-/// size → XxHash3 of the first and last 64 KB → XxHash3 of the whole file.
+/// Exact duplicates in four passes, so most files are never fully read:
+/// size → XxHash3 of the first and last 64 KB → XxHash3 of the whole file → a byte-by-byte compare, so a hash
+/// collision can never offer a different file for removal. Hard links (several names for one file, same file
+/// identity) are collapsed to one entry before any of that: removing a name frees nothing, so they aren't duplicates.
+/// File identities come from the file system or the reader when either is an <see cref="IFileIdProbe"/>.
 /// Each group suggests keeping a copy outside Downloads and Temp folders, newest first (latest write time).
 /// Files inside project folders (a source checkout with .git, node_modules, build output, virtual environments) are
 /// left out: identical files there are on purpose, and removing one breaks the project.
@@ -72,17 +75,19 @@ public sealed class DuplicateFinder(IFileSystem fs, IFileReader reader)
             }
         }
 
+        var ids = fs as IFileIdProbe ?? reader as IFileIdProbe;
         var groups = new List<DuplicateGroup>();
         foreach (var bySize in all.Values.GroupBy(f => f.SizeBytes).Where(g => g.Count() > 1))
         {
             var size = bySize.Key;
-            var candidates = bySize.ToList();
+            var candidates = CollapseHardLinks(bySize.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase), ids, ct);
+            if (candidates.Count < 2) continue;
             // Files up to 128 KB are fully covered by the edge hash, so it is already the full hash.
             var edgeIsFull = size <= 2L * EdgeBytes;
             foreach (var byEdge in GroupByHash(candidates, EdgeHash, progress, ct))
             {
-                var finals = edgeIsFull ? [byEdge] : GroupByHash(byEdge.Files, FullHash, progress, ct);
-                foreach (var g in finals)
+                var hashed = edgeIsFull ? [byEdge] : GroupByHash(byEdge.Files, FullHash, progress, ct);
+                foreach (var g in hashed.SelectMany(h => ConfirmBytes(h, ct)))
                 {
                     var keep = g.Files.OrderBy(f => IsTransientCopy(f.Path) ? 1 : 0).ThenByDescending(f => f.LastWriteUtc)
                         .ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).First();
@@ -94,6 +99,62 @@ public sealed class DuplicateFinder(IFileSystem fs, IFileReader reader)
     }
 
     private sealed record HashGroup(ulong Hash, List<FileEntry> Files);
+
+    /// <summary>One entry per file: names that share a file identity are hard links to one file. The first name (by
+    /// path) stands for it. Without an identity probe every name is its own file.</summary>
+    private static List<FileEntry> CollapseHardLinks(IEnumerable<FileEntry> files, IFileIdProbe? ids, CancellationToken ct)
+    {
+        if (ids is null) return files.ToList();
+        var seen = new HashSet<FileIdentity>();
+        var kept = new List<FileEntry>();
+        foreach (var f in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (ids.IdentityOf(f.Path) is { } id && !seen.Add(id)) continue;
+            kept.Add(f);
+        }
+        return kept;
+    }
+
+    /// <summary>Splits a same-hash group into sets of files whose bytes really are equal (each compared with its set's
+    /// first file), keeping only sets of two or more. A file that can't be read now is left out.</summary>
+    private IEnumerable<HashGroup> ConfirmBytes(HashGroup group, CancellationToken ct)
+    {
+        var sets = new List<List<FileEntry>>();
+        foreach (var f in group.Files)
+        {
+            ct.ThrowIfCancellationRequested();
+            var placed = false;
+            foreach (var set in sets)
+            {
+                var same = SameBytes(set[0].Path, f.Path, ct);
+                if (same is null) { placed = true; break; } // unreadable: leave it out
+                if (same == true) { set.Add(f); placed = true; break; }
+            }
+            if (!placed) sets.Add([f]);
+        }
+        return sets.Where(s => s.Count > 1).Select(s => new HashGroup(group.Hash, s));
+    }
+
+    /// <summary>True when both files hold exactly the same bytes; null when either can't be read.</summary>
+    private bool? SameBytes(string a, string b, CancellationToken ct)
+    {
+        using var sa = reader.OpenRead(a);
+        using var sb = reader.OpenRead(b);
+        if (sa is null || sb is null) return null;
+        var ba = new byte[CompareBuffer];
+        var bb = new byte[CompareBuffer];
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            var na = sa.ReadAtLeast(ba, ba.Length, throwOnEndOfStream: false);
+            var nb = sb.ReadAtLeast(bb, bb.Length, throwOnEndOfStream: false);
+            if (na != nb || !ba.AsSpan(0, na).SequenceEqual(bb.AsSpan(0, nb))) return false;
+            if (na < ba.Length) return true;
+        }
+    }
+
+    private const int CompareBuffer = 256 * 1024;
 
     private static List<HashGroup> GroupByHash(IReadOnlyList<FileEntry> files, Func<FileEntry, ulong?> hasher, IProgress<string>? progress, CancellationToken ct)
     {

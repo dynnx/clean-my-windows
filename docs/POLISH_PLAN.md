@@ -69,6 +69,13 @@ Order: safety first, then what users see, then what pros expect, then shipping.
 - **Rename before 1.0:** the service, pipe and Company name become Clean My Windows (they are protocol constants, so it must happen now).
 - **Version handshake:** the hello carries a catalog hash, so the app and the helper never disagree on catalog ids.
 
+Status (2026-12-07): built and type-checked, unit-tested on the Mac, not yet run on Windows: start with Windows
+(Run value, `--tray`), the per-user Scheduled care task (`--scheduled-care`, reminder only), Windows App SDK
+notifications (Open / Scan now / Later, View update), the three exception sources and the crash window (Report = a
+prefilled GitHub issue after consent; no crash service), the helper's rolling log, trace ids, Export diagnostics, the
+catalog hash in the hello, and updates in Settings › About plus a daily check. Localisation and the rename are not
+part of that work.
+
 ## Phase 4: shipping
 
 *Built 2026-12-07 on the free path (owner: no paid signing): see docs/RELEASE.md. Self-signed certificate with the

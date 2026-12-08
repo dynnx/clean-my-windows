@@ -21,7 +21,17 @@ public sealed partial class HistoryEntryViewModel : ObservableObject
 
     public HistoryEntry Model { get; }
     public string Title => Model.Title;
-    public string Detail => Model.Detail;
+
+    /// <summary>The entry's detail; for an interrupted run, the note that it stopped part-way comes first.</summary>
+    public string Detail => IsInterrupted
+        ? (string.IsNullOrWhiteSpace(Model.Detail) ? UserMessages.InterruptedNote : $"{UserMessages.InterruptedNote} {Model.Detail}")
+        : Model.Detail;
+
+    /// <summary>The run never finished (the PC or Clean My Windows stopped while it ran); it can still be undone.</summary>
+    public bool IsInterrupted => Model.Interrupted;
+
+    /// <summary>The chip beside the title ("Interrupted"), or null for none.</summary>
+    public string? ChipText => IsInterrupted ? UserMessages.InterruptedChip : null;
     public string ModuleName => ModuleCatalog.Get(Model.Module).Name;
     public string WhenText { get; }
 
@@ -56,6 +66,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         _clock = clock;
         _sound = sound;
         Schedule = new ScheduleSettingsViewModel(shell.Preferences, clock);
+        shell.Preferences.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PreferencesViewModel.StartsWithWindows)) OnPropertyChanged(nameof(StartWithWindows));
+        };
         _history.Changed += (_, _) => _ = LoadAsync();
     }
 
@@ -64,6 +78,17 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Settings › Scheduled care.</summary>
     public ScheduleSettingsViewModel Schedule { get; }
+
+    /// <summary>Settings › About › Check for updates. Set by the app once it has an update service (null in tests and
+    /// wherever there is none: the row is then hidden).</summary>
+    public UpdateViewModel? Updates { get; set; }
+
+    /// <summary>Settings › General: "Start Clean My Windows when I sign in (in the tray)".</summary>
+    public bool StartWithWindows
+    {
+        get => Appearance.Preferences.StartsWithWindows;
+        set => Appearance.Preferences.StartWithWindows = value;
+    }
 
     public IReadOnlyList<HolidayMode> HolidayModes { get; } = [HolidayMode.Auto, HolidayMode.On, HolidayMode.Off];
 
@@ -112,7 +137,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Message = UserMessages.Error(e);
+            // Undoing a machine-wide change needs an administrator, like making it did: offer to restart as one.
+            Message = HelperNoticeViewModel.Fail(Appearance.HelperNotice, e, Appearance.Current);
             _sound.Play(SoundEvent.Error);
         }
         finally

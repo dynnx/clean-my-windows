@@ -12,15 +12,23 @@ if (UndoAllCommand.Requested(args)) return await UndoAllCommand.RunAsync(args);
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(o => o.ServiceName = HelperPaths.ServiceName);
+// Its own rolling file (%ProgramData%\Clean My Windows\logs\helper.log, Information and up, five backups) beside the
+// Event Log. It starts writing once the folder is secured below; earlier lines wait in a short buffer.
+builder.Logging.AddProvider(FileLoggerProvider.Instance);
+builder.Logging.AddFilter<FileLoggerProvider>(null, LogLevel.Information);
 
 builder.Services.AddSingleton<FileAuditLog>(sp =>
 {
     var log = sp.GetRequiredService<ILogger<FileAuditLog>>();
-    foreach (var dir in new[] { HelperPaths.DataRoot, HelperPaths.JournalDir, HelperPaths.HoldingDir, HelperPaths.AuditDir, HelperPaths.TempDir })
+    foreach (var dir in new[] { HelperPaths.DataRoot, HelperPaths.JournalDir, HelperPaths.HoldingDir, HelperPaths.AuditDir, HelperPaths.LogsDir, HelperPaths.TempDir })
         // Everything the helper reads back (journal runs, hold folders, its own audit files) is checked, not only the
         // folders: anything inside that someone else owns or can write is renamed out of the way and never loaded.
         SecureDirectory.Ensure(dir, log, checkContents: dir != HelperPaths.DataRoot && dir != HelperPaths.TempDir);
-    return new FileAuditLog(HelperPaths.AuditDir, log);
+    FileLoggerProvider.Instance.Enable(HelperPaths.LogsDir);
+    var audit = new FileAuditLog(HelperPaths.AuditDir, log);
+    HelperOperations.HelperLogPath = FileLoggerProvider.Instance.FilePath;
+    HelperOperations.AuditLogPath = audit.FilePath;
+    return audit;
 });
 builder.Services.AddSingleton<IHelperAuditLog>(sp => sp.GetRequiredService<FileAuditLog>());
 builder.Services.AddSingleton(sp => new HelperServerContext(sp.GetRequiredService<IHelperAuditLog>()));
@@ -51,7 +59,11 @@ builder.Services.AddSingleton(sp =>
     // flags them and the UI offers Undo (polish plan 0.8). Nothing is running yet at this point.
     var interrupted = journal.MarkInterruptedRuns();
     if (interrupted.Count > 0) log.LogWarning("{Count} tweak runs were cut short before they finished: {Runs}", interrupted.Count, string.Join(", ", interrupted));
-    return new HelperState(HelperState.LoadCatalog(HelperPaths.CatalogRoot, log), journal, version);
+    var catalogHash = CatalogHash.TryCompute(HelperPaths.CatalogRoot);
+    log.LogInformation("Clean My Windows Helper {Version} starting: protocol {Protocol}, catalog {Hash}, {Os}, {Arch}",
+        version, IpcConstants.ProtocolVersion, catalogHash ?? "(none)", Environment.OSVersion.VersionString,
+        System.Runtime.InteropServices.RuntimeInformation.OSArchitecture);
+    return new HelperState(HelperState.LoadCatalog(HelperPaths.CatalogRoot, log), journal, version) { CatalogHash = catalogHash };
 });
 builder.Services.AddSingleton<ClientVerifier>();
 builder.Services.AddHostedService<HoldPurgeService>(); // expired holds go at start and daily, not only at the next clean

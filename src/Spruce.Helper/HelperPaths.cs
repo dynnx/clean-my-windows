@@ -17,6 +17,8 @@ internal static class HelperPaths
     public static string JournalDir => Path.Combine(DataRoot, "journal");
     public static string HoldingDir => Path.Combine(DataRoot, "holding");
     public static string AuditDir => Path.Combine(DataRoot, "helper");
+    /// <summary>The helper's own rolling log (helper.log and its backups), SYSTEM/Administrators only.</summary>
+    public static string LogsDir => Path.Combine(DataRoot, "logs");
     /// <summary>TEMP and TMP for every program the helper starts (SYSTEM/Administrators-only, unlike C:\Windows\Temp).</summary>
     public static string TempDir => Path.Combine(DataRoot, "temp");
 

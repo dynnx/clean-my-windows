@@ -30,6 +30,8 @@ public static partial class Program
         WinRT.ComWrappersSupport.InitializeComWrappers();
         // The tour is a separate, short-lived run: it never hands itself to (or registers as) the running Spruce.
         bool tour = Spruce.Presentation.Infrastructure.LaunchOptions.Parse(args).IsTour;
+        // The app's AppUserModelID (also on the Start-menu shortcut): notifications, taskbar button and shortcut are one app.
+        if (!tour) Tray.AppNotifier.SetProcessAumid();
         if (!tour && RedirectedToRunningInstance()) return 0;
         Application.Start(p =>
         {
@@ -91,8 +93,29 @@ public static partial class Program
         return true;
     }
 
-    /// <summary>Another launch was redirected here: show the window (from the tray if hidden) and bring it to the front.
-    /// Runs on a thread-pool thread: everything that touches the window is queued to the UI thread, and nothing here may
+    /// <summary>Lets a new copy start as the main one (a restart): this process gives up the single-instance key.</summary>
+    internal static void ReleaseInstanceKey()
+    {
+        try { AppInstance.GetCurrent().UnregisterKey(); }
+        catch (Exception e) { CrashLog.Write("single-instance-release", e); }
+    }
+
+    /// <summary>The restart didn't happen (UAC declined): register the key again so later launches still come here.</summary>
+    internal static void ReclaimInstanceKey()
+    {
+        try
+        {
+            var key = AppInstance.FindOrRegisterForKey(InstanceKey);
+            if (!key.IsCurrent) return; // another copy took it meanwhile; this one keeps running without it
+            key.Activated -= OnActivated;
+            key.Activated += OnActivated;
+        }
+        catch (Exception e) { CrashLog.Write("single-instance-reclaim", e); }
+    }
+
+    /// <summary>Another launch was redirected here: a notification click, the Scheduled care task (--scheduled-care: remind
+    /// only), the sign-in entry (--tray: nothing) or a normal launch (show the window and bring it to the front), see
+    /// App.HandleActivation. Runs on a thread-pool thread: everything that touches the window is queued to the UI thread, and nothing here may
     /// throw (an exception on this thread would end the running Spruce).</summary>
     private static void OnActivated(object? sender, AppActivationArguments e)
     {
@@ -100,7 +123,7 @@ public static partial class Program
         {
             _uiQueue?.TryEnqueue(() =>
             {
-                try { App.Window?.BringToFront(); }
+                try { App.HandleActivation(e); }
                 catch (Exception ex) { CrashLog.Write("single-instance-activate", ex); }
             });
         }

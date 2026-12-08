@@ -385,7 +385,9 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
 
     private void Fail(Exception e)
     {
-        ErrorMessage = UserMessages.Error(e);
+        // A change the helper takes only from an administrator (machine-wide junk, maintenance, tweaks) offers to
+        // restart as administrator on this page instead of stopping at a bare error.
+        ErrorMessage = HelperNoticeViewModel.Fail(_helper, e, Module.Id);
         Ticker = "";
         State = FlowState.Error;
         _sound.Play(SoundEvent.Error);

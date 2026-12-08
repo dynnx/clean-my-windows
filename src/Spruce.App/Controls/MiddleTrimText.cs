@@ -25,7 +25,7 @@ public sealed partial class MiddleTrimText : Panel
             t.FontFamily = Infrastructure.Ui.Body;
             t.FontWeight = semibold ? FontWeights.SemiBold : FontWeights.Normal;
         }
-        _shown.Foreground = Infrastructure.Ui.White(opacity);
+        _shown.Foreground = Infrastructure.Ui.White(Infrastructure.Ui.TextOpacity(size, opacity));
         Children.Add(_shown);
     }
 

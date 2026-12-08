@@ -27,9 +27,12 @@ public static partial class RequestValidator
     public static string? Validate(HelperRequest request)
     {
         if (request.Id <= 0) return "Request id must be a positive number.";
+        if (request.TraceId is not null && !IpcTrace.IsValid(request.TraceId)) return "Invalid traceId.";
         return request switch
         {
-            HelloRequest r => r.ClientVersion is { Length: > 0 and <= 64 } ? null : "Client version must be 1-64 characters.",
+            HelloRequest r => r.ClientVersion is not { Length: > 0 and <= 64 } ? "Client version must be 1-64 characters."
+                : r.CatalogHash is not null && !IsHex(r.CatalogHash) ? "Invalid catalogHash."
+                : null,
             DetectTweaksRequest r => Ids(r.TweakIds, "tweakIds", allowEmpty: true),
             ApplyTweaksRequest r => r.Changes.Count == 0 ? "changes is empty."
                 : r.Changes.Count > MaxListCount ? "Too many changes."
@@ -46,7 +49,7 @@ public static partial class RequestValidator
             DefenderScanRequest r => Enum.IsDefined(r.Kind) ? null : "Invalid scan kind.",
             RemoveAppxRequest r => Packages(r.Names),
             ReinstallAppxRequest r => Packages(r.Names),
-            ListHoldingsRequest => null,
+            ListHoldingsRequest or ExportDiagnosticsRequest => null,
             RestoreHoldingRequest r => !IsValidId(r.RunId) ? "Invalid runId."
                 : r.ItemIds is null ? null
                 : Ids(r.ItemIds, "itemIds", allowEmpty: true),
@@ -54,6 +57,8 @@ public static partial class RequestValidator
             _ => "Unsupported request type.",
         };
     }
+
+    private static bool IsHex(string s) => s.Length is > 0 and <= 128 && s.All(char.IsAsciiHexDigit);
 
     private static string? Ids(IReadOnlyList<string> ids, string field, bool allowEmpty)
     {

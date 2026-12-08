@@ -2,6 +2,7 @@ using Path = Microsoft.UI.Xaml.Shapes.Path;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -14,12 +15,16 @@ namespace Spruce.App.Controls;
 /// <summary>
 /// "Review details" (DESIGN.md §1.6, docs/PRESENTATION.md ReviewViewModel): categories on the left, the selected
 /// category's items on the right, a footer with the selection total and the run button ("Clean 4.21 GB").
-/// Both lists are virtualizing ItemsRepeaters, so a category with thousands of files stays smooth.
+/// Both lists are virtualizing ItemsViews, so a category with thousands of files stays smooth. Keyboard: Up/Down
+/// move through a list, Space ticks the focused row, Enter opens a category, Ctrl+A ticks every item of the category,
+/// Ctrl+F goes to the search box.
 /// </summary>
 public sealed partial class ReviewPane : UserControl
 {
     private readonly ReviewViewModel _vm;
     private readonly Binder _binder = new();
+    private ItemsView? _categoryList, _itemList;
+    private TextBox? _search;
 
     /// <param name="tabStrip">The module's tab switch, top right of the page over this pane's header row (null when the
     /// module has no tabs). When Back + title would run into it, the header steps down under the strip.</param>
@@ -48,8 +53,8 @@ public sealed partial class ReviewPane : UserControl
         var panel = new Border
         {
             Child = body,
-            Background = Ui.White(0.10),
-            BorderBrush = Ui.White(0.14),
+            Background = HighContrast.IsOn ? HighContrast.Window : Ui.White(0.10),
+            BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : Ui.White(0.14),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(18),
         };
@@ -90,14 +95,44 @@ public sealed partial class ReviewPane : UserControl
         // UserControl has no padding of its own: the margin goes on the content.
         root.Margin = new Thickness(28, 4, 28, 16);
         Content = root;
+
+        // Ctrl+F and Ctrl+A anywhere in the pane (the lists handle them too when they have focus).
+        root.KeyDown += (_, e) =>
+        {
+            var ctrl = (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(global::Windows.System.VirtualKey.Control) & global::Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
+            if (!ctrl || e.Handled) return;
+            if (e.Key == global::Windows.System.VirtualKey.F && _search is not null)
+            {
+                _search.Focus(FocusState.Keyboard);
+                e.Handled = true;
+            }
+            else if (e.Key == global::Windows.System.VirtualKey.A && e.OriginalSource is not TextBox)
+            {
+                SelectAllInCategory();
+                e.Handled = true;
+            }
+        };
     }
 
     public ReviewViewModel ViewModel => _vm;
 
+    private void SelectAllInCategory() => _vm.SelectedCategory?.SetAll(true);
+
+    /// <summary>Keyboard focus to the items list (first row), else the categories; for the flow's state change.</summary>
+    public bool FocusList()
+    {
+        if (_itemList is not null && RowLists.FocusFirst(_itemList)) return true;
+        return _categoryList is not null && RowLists.FocusFirst(_categoryList);
+    }
+
     private Grid BuildCategories()
     {
         var factory = RowFactory.For<CategoryRow, ReviewCategoryViewModel>(() => new CategoryRow(_vm), (row, cat, b) => row.Bind(cat, b));
+        factory.SelectAll = SelectAllInCategory;
         var (scroller, _) = RowFactory.List(factory, _vm.Categories, 2, new Thickness(8, 8, 8, 16));
+        _categoryList = scroller;
+        AutomationProperties.SetName(scroller, Loc.T("A11yCategories"));
+        SyncSelection(scroller, _vm.Categories, () => _vm.SelectedCategory, c => _vm.SelectedCategory = c, _vm, nameof(ReviewViewModel.SelectedCategory), _binder);
         var g = new Grid();
         g.Children.Add(scroller);
         // More rows below: a soft shade at the bottom says the list scrolls (it is cut by the panel otherwise).
@@ -118,8 +153,12 @@ public sealed partial class ReviewPane : UserControl
                 },
             },
         };
-        void Hint() => more.Visibility = Ui.Show(scroller.ScrollableHeight > 1 && scroller.VerticalOffset < scroller.ScrollableHeight - 1);
-        scroller.ViewChanged += (_, _) => Hint();
+        void Hint()
+        {
+            if (scroller.ScrollView is not { } sv) return;
+            more.Visibility = Ui.Show(sv.ScrollableHeight > 1 && sv.VerticalOffset < sv.ScrollableHeight - 1);
+        }
+        scroller.Loaded += (_, _) => { if (scroller.ScrollView is { } sv) sv.ViewChanged += (_, _) => Hint(); Hint(); };
         scroller.SizeChanged += (_, _) => Hint();
         scroller.LayoutUpdated += (_, _) => Hint();
         g.Children.Add(more);
@@ -148,7 +187,10 @@ public sealed partial class ReviewPane : UserControl
             if (sort.SelectedIndex >= 0) _vm.Sort = (ReviewSort)sort.SelectedIndex;
         };
         var search = Ui.SearchBox(Loc.T("Search"), SearchWidth);
+        _search = search;
         var setSearch = Ui.TwoWay(search, v => _vm.SearchText = v);
+        // Enter in the box: no need to wait for the search pause.
+        search.KeyDown += (_, e) => { if (e.Key == global::Windows.System.VirtualKey.Enter) _vm.FlushSearch(); };
         var tools = Ui.Columns(Ui.Auto, Ui.Auto);
         tools.ColumnSpacing = 10;
         tools.VerticalAlignment = VerticalAlignment.Top;
@@ -187,7 +229,11 @@ public sealed partial class ReviewPane : UserControl
         g.Children.Add(allRow.At(1));
 
         var factory = RowFactory.For<ItemRow, ReviewItemViewModel>(() => new ItemRow(), (row, item, b) => row.Bind(item, b));
+        factory.SelectAll = SelectAllInCategory;
+        factory.SearchBox = search;
         var (scroller, _) = RowFactory.List(factory, _vm.VisibleItems, 0, new Thickness(8, 0, 8, 10));
+        _itemList = scroller;
+        AutomationProperties.SetName(scroller, Loc.T("A11yItems"));
         var empty = Ui.Text(Loc.T("NothingHere"), 14, 0.6);
         empty.HorizontalAlignment = HorizontalAlignment.Center;
         empty.VerticalAlignment = VerticalAlignment.Center;
@@ -227,6 +273,36 @@ public sealed partial class ReviewPane : UserControl
     }
 
     private const double SearchWidth = 200;
+
+    /// <summary>
+    /// Real list selection for a master list (the categories): the ItemsView selects the view-model's current item, so
+    /// Narrator reads "selected" and the arrows move the selection; picking a row (click, arrows) sets it back. The
+    /// container's own selection fills are cleared (<see cref="RowContainer"/>): the row draws the selected look.
+    /// </summary>
+    internal static void SyncSelection<T>(ItemsView view, IList<T> items, Func<T?> get, Action<T> set, System.ComponentModel.INotifyPropertyChanged vm, string property, Binder binder)
+        where T : class
+    {
+        view.SelectionMode = ItemsViewSelectionMode.Single;
+        bool sync = false;
+        void Push()
+        {
+            var current = get();
+            int index = current is null ? -1 : items.IndexOf(current);
+            if (index < 0 || ReferenceEquals(view.SelectedItem, current)) return;
+            sync = true;
+            try { view.Select(index); }
+            catch (Exception) { /* not realised yet: Loaded pushes again */ }
+            finally { sync = false; }
+        }
+        view.SelectionChanged += (_, _) =>
+        {
+            if (sync || view.SelectedItem is not T picked || ReferenceEquals(picked, get())) return;
+            set(picked);
+        };
+        view.Loaded += (_, _) => Push();
+        binder.On(vm, property, Push);
+        if (items is System.Collections.Specialized.INotifyCollectionChanged ncc) binder.OnCollection(ncc, Push);
+    }
 
     /// <summary>Width a single line of <paramref name="like"/>'s text would take (an off-screen probe, so the real
     /// block's own measure is untouched).</summary>
@@ -303,7 +379,7 @@ public sealed partial class ReviewPane : UserControl
     }
 
     /// <summary>Left column row: tri-state check, icon tile, name + note, size (selected, else total) or "n of m".</summary>
-    private sealed partial class CategoryRow : UserControl
+    private sealed partial class CategoryRow : UserControl, IListRow
     {
         private readonly ReviewViewModel _owner;
         private readonly RoundCheck _check = new();
@@ -358,8 +434,25 @@ public sealed partial class ReviewPane : UserControl
             {
                 var on = _owner.SelectedCategory == cat;
                 Ui.Style(_button, on ? Ui.White(0.16) : Ui.Transparent, on ? Ui.White(0.2) : Ui.White(0.08), Ui.White(0.06), Ui.White(1), Ui.Transparent);
-                AutomationProperties.SetItemStatus(_button, on ? "Selected" : "");
             });
+        }
+
+        public string AccessibleName => _cat is null ? "" : $"{_cat.Name}, {_size.Text}";
+
+        public ToggleState? CheckState => _cat?.IsChecked switch { true => ToggleState.On, false => ToggleState.Off, _ => ToggleState.Indeterminate };
+
+        public string? BlockedReason => null;
+
+        public bool Toggle()
+        {
+            _check.Toggle.RequestToggle();
+            return true;
+        }
+
+        public bool Invoke()
+        {
+            if (_cat is not null) _owner.SelectedCategory = _cat;
+            return true;
         }
 
         /// <summary>Mockup: the selected size when some are chosen, the category's total when none; "n of m" without sizes.</summary>
@@ -371,7 +464,7 @@ public sealed partial class ReviewPane : UserControl
 
     /// <summary>Right column row: check, icon or photo thumbnail, name + detail (paths trimmed in the middle), Expert
     /// badge, size, date. The size and date columns close for a category that has none.</summary>
-    private sealed partial class ItemRow : UserControl
+    private sealed partial class ItemRow : UserControl, IListRow
     {
         internal const double SizeWidth = 84, DateWidth = 104;
         private readonly RoundCheck _check = new();
@@ -382,6 +475,7 @@ public sealed partial class ReviewPane : UserControl
         private readonly TextBlock _date = Ui.Text("", 12.5, 0.7);
         private readonly Border _expert = Ui.Badge(Loc.T("Expert"), "expert");
         private readonly Grid _row;
+        private readonly Button _button;
         private ReviewItemViewModel? _item;
 
         public ItemRow()
@@ -404,8 +498,9 @@ public sealed partial class ReviewPane : UserControl
             _row.Children.Add(_size.At(0, 4));
             _row.Children.Add(_date.At(0, 5));
             var button = Ui.Plain(_row, radius: 10);
-            button.Click += (_, _) => Toggle();
-            _check.Click += (_, _) => Toggle();
+            button.Click += (_, _) => Flip();
+            _check.Click += (_, _) => Flip();
+            _button = button;
             Content = button;
         }
 
@@ -413,10 +508,25 @@ public sealed partial class ReviewPane : UserControl
         internal static (bool Sizes, bool Dates) ColumnsFor(ReviewCategoryViewModel? cat) =>
             cat is null ? (true, true) : (cat.TotalBytes > 0, cat.Items.Any(i => i.DateText is not null));
 
-        private void Toggle()
+        private void Flip()
         {
-            if (_item is not null) _item.IsSelected = !_item.IsSelected;
+            if (_item is { CanRemove: true }) _item.IsSelected = !_item.IsSelected;
         }
+
+        public string AccessibleName => _item is null ? ""
+            : string.Join(", ", new[] { _item.Name, _item.Detail, _item.SizeText, _item.DateText }.Where(t => !string.IsNullOrEmpty(t)));
+
+        public ToggleState? CheckState => _item is null ? null : _item.IsSelected ? ToggleState.On : ToggleState.Off;
+
+        public string? BlockedReason => _item?.NotRemovableReason;
+
+        public bool Toggle()
+        {
+            Flip();
+            return true;
+        }
+
+        public bool Invoke() => Toggle();
 
         public void Bind(ReviewItemViewModel item, Binder b)
         {
@@ -437,10 +547,14 @@ public sealed partial class ReviewPane : UserControl
                 ? PhotoThumb.Create(k[6..], 30)
                 : Ui.IconTile(ReviewIcons.ForItem(item), 30, 16, 0.12, 8));
             _check.SetName(item.Name);
+            AutomationProperties.SetName(_button, item.Name);
+            // An item the delete guard refuses: greyed, no check, the reason as tooltip and description.
+            RowState.Block(_row, _check, item.NotRemovableReason);
             b.On(item, nameof(ReviewItemViewModel.IsSelected), () =>
             {
                 _check.State = item.IsSelected;
-                _name.Opacity = item.IsSelected ? 1 : 0.7;
+                // Unticked names step back a little, never below the small-text floor (POLISH_PLAN Phase 2).
+                _name.Opacity = item.IsSelected ? 1 : 0.78;
             });
         }
     }

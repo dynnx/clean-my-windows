@@ -13,6 +13,11 @@ namespace Spruce.Client.Services;
 /// Tweaks entries. Runs made here as the user (per-user tweaks, Store apps) are undone from the user's own journal; a
 /// change made on both sides is undone on both, this side first. Held cleanups are undone by moving the files back
 /// (from the user's own hold, the helper's, or both); startup changes by switching the item back.
+///
+/// Interrupted runs (docs/HELPER.md §3.2: the helper or the PC stopped part-way, so the run has no end record) are
+/// flagged on their entry (<see cref="HistoryEntry.Interrupted"/>) and keep their Undo. The helper sends the flag only
+/// when its hello lists <c>runEnds</c>; the user's own journal flags its runs itself. A run cut off before its history
+/// line was written is listed from its journal.
 /// </summary>
 public sealed class ClientHistoryService : IHistoryService
 {
@@ -26,37 +31,86 @@ public sealed class ClientHistoryService : IHistoryService
 
     public event EventHandler? Changed;
 
+    /// <summary>Hello capability: the helper's <c>listRuns</c> sends <c>interrupted</c>.</summary>
+    public const string RunEndsCapability = "runEnds";
+
     public async Task<IReadOnlyList<HistoryEntry>> GetEntriesAsync(CancellationToken ct)
     {
         var local = _rt.History.All();
         IReadOnlyList<Ipc.RunSummary> runs = [];
-        try { runs = (await _rt.Helper.CallAsync((c, t) => c.ListRunsAsync(t), ct).ConfigureAwait(false)).Runs; }
+        try
+        {
+            runs = (await _rt.Helper.CallAsync((c, t) => c.ListRunsAsync(t), ct).ConfigureAwait(false)).Runs;
+            var hello = await _rt.Helper.HelloAsync(ct).ConfigureAwait(false);
+            // An older helper never sends the flag; don't trust a stray one.
+            if (!hello.Capabilities.Contains(RunEndsCapability, StringComparer.Ordinal))
+                runs = runs.Select(r => r.Interrupted ? r with { Interrupted = false } : r).ToList();
+        }
         catch (InvalidOperationException) { /* helper down: the file alone */ }
-        return Merge(local, runs);
+        return Merge(local, runs, LocalRuns());
     }
 
-    /// <summary>Local entries with journal "undone" state applied, plus journal runs with no local entry. Newest first.</summary>
-    public static IReadOnlyList<HistoryEntry> Merge(IReadOnlyList<LocalHistoryRecord> local, IReadOnlyList<Ipc.RunSummary> runs)
+    /// <summary>Runs in the user's own journal (per-user tweaks, Store apps), as summaries. Never throws: a journal that
+    /// can't be read just adds nothing.</summary>
+    private IReadOnlyList<Ipc.RunSummary> LocalRuns()
     {
-        var byRun = runs.ToDictionary(r => r.RunId, StringComparer.Ordinal);
+        try
+        {
+            return _rt.LocalTweaks.Journal.ListRuns()
+                .Select(r => new Ipc.RunSummary(r.RunId, r.TimeUtc, r.Title, r.TweakIds.Count(), r.FullyUndone, r.Interrupted))
+                .ToList();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Local entries with journal "undone" and "interrupted" state applied, plus helper journal runs with no
+    /// local entry, plus interrupted runs of the user's own journal with no local entry (cut off before the entry was
+    /// written). Newest first.</summary>
+    public static IReadOnlyList<HistoryEntry> Merge(IReadOnlyList<LocalHistoryRecord> local, IReadOnlyList<Ipc.RunSummary> runs,
+        IReadOnlyList<Ipc.RunSummary>? localRuns = null)
+    {
+        localRuns ??= [];
+        var byRun = runs.GroupBy(r => r.RunId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var byLocalRun = localRuns.GroupBy(r => r.RunId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        bool HelperInterrupted(string id) => byRun.TryGetValue(id, out var run) && run.Interrupted;
+        bool LocalInterrupted(string id) => byLocalRun.TryGetValue(id, out var run) && run.Interrupted;
+
         var list = new List<HistoryEntry>(local.Count + runs.Count);
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        var seenLocal = new HashSet<string>(StringComparer.Ordinal);
         foreach (var r in local)
         {
             var e = r.ToEntry();
-            if (r.UndoKind == UndoKind.JournalRun && r.UndoArg is { } runId)
+            switch (r.UndoKind)
             {
-                seen.Add(runId);
-                if (byRun.TryGetValue(runId, out var run) && run.Undone) e = e with { Undone = true };
+                case UndoKind.JournalRun when r.UndoArg is { } runId:
+                    seen.Add(runId);
+                    if (byRun.TryGetValue(runId, out var run))
+                        e = e with { Undone = e.Undone || run.Undone, Interrupted = run.Interrupted };
+                    break;
+                // Its helper half is this entry's too (its "undone" state stays the entry's own: the local half may not be).
+                case UndoKind.SplitRun when r.UndoArg is { } split && split.IndexOf('|', StringComparison.Ordinal) is > 0 and var bar:
+                    seen.Add(split[..bar]);
+                    seenLocal.Add(split[(bar + 1)..]);
+                    if (HelperInterrupted(split[..bar]) || LocalInterrupted(split[(bar + 1)..])) e = e with { Interrupted = true };
+                    break;
+                case UndoKind.LocalRun when r.UndoArg is { } localRunId:
+                    seenLocal.Add(localRunId);
+                    if (LocalInterrupted(localRunId)) e = e with { Interrupted = true };
+                    break;
             }
-            // Its helper half is this entry's too (its "undone" state stays the entry's own: the local half may not be).
-            else if (r.UndoKind == UndoKind.SplitRun && r.UndoArg is { } split && split.IndexOf('|', StringComparison.Ordinal) is > 0 and var bar)
-                seen.Add(split[..bar]);
             list.Add(e);
         }
         foreach (var run in runs.Where(r => !seen.Contains(r.RunId)))
             list.Add(new HistoryEntry(LocalHistory.RunEntryId(run.RunId), run.StartedUtc.ToLocalTime(), ModuleId.Tweaks,
-                $"{run.Kind}: {Format.Plural(run.ItemCount, "change")}", "Made by Spruce on this PC", true, run.Undone));
+                $"{run.Kind}: {Format.Plural(run.ItemCount, "change")}", "Made by Clean My Windows on this PC", true, run.Undone, run.Interrupted));
+        // A run of the user's own journal normally has its entry; one cut off before the entry was written is listed here.
+        foreach (var run in localRuns.Where(r => r.Interrupted && r.ItemCount > 0 && !seenLocal.Contains(r.RunId)))
+            list.Add(new HistoryEntry(LocalHistory.LocalRunEntryId(run.RunId), run.StartedUtc.ToLocalTime(), ModuleId.Tweaks,
+                $"{run.Kind}: {Format.Plural(run.ItemCount, "change")}", "Made by Clean My Windows on this PC", true, run.Undone, true));
         return list.OrderByDescending(e => e.Timestamp).ToList();
     }
 
@@ -69,6 +123,8 @@ public sealed class ClientHistoryService : IHistoryService
         var rec = _rt.History.Find(entryId);
         if (rec is null && entryId.StartsWith("run:", StringComparison.Ordinal))
             rec = new LocalHistoryRecord(entryId, _rt.Now, ModuleId.Tweaks, "", "", UndoKind.JournalRun, entryId["run:".Length..]);
+        if (rec is null && entryId.StartsWith("lrun:", StringComparison.Ordinal))
+            rec = new LocalHistoryRecord(entryId, _rt.Now, ModuleId.Tweaks, "", "", UndoKind.LocalRun, entryId["lrun:".Length..]);
         if (rec is null) throw new InvalidOperationException("That change is no longer in the history.");
         if (rec.Undone || !rec.CanUndo || rec.UndoArg is null) throw new InvalidOperationException("That change can't be undone.");
 
@@ -77,13 +133,13 @@ public sealed class ClientHistoryService : IHistoryService
             case UndoKind.JournalRun:
             {
                 var r = await _rt.Helper.CallAsync((c, t) => c.UndoRunAsync(rec.UndoArg, null, t), ct).ConfigureAwait(false);
-                ThrowIfIncomplete(r.Restored, r.Failures.Select(f => f.Error ?? "").ToList());
+                ThrowIfIncomplete(r.Restored, Failures(r.Failures));
                 break;
             }
             case UndoKind.LocalRun:
             {
                 var r = await _rt.LocalTweaks.UndoAsync(rec.UndoArg, ct).ConfigureAwait(false);
-                ThrowIfIncomplete(r.Restored, r.Failures.Select(f => f.Error).ToList());
+                ThrowIfIncomplete(r.Restored, Failures(r.Failures));
                 break;
             }
             case UndoKind.SplitRun:
@@ -91,18 +147,18 @@ public sealed class ClientHistoryService : IHistoryService
                 // Applied helper first, then here: undone the other way round.
                 var (helperRun, localRun) = SplitRun.Parse(rec.UndoArg);
                 var mine = await _rt.LocalTweaks.UndoAsync(localRun, ct).ConfigureAwait(false);
-                var errors = mine.Failures.Select(f => f.Error).ToList();
+                var failures = Failures(mine.Failures).ToList();
                 var restored = mine.Restored;
                 var theirs = await _rt.Helper.CallAsync((c, t) => c.UndoRunAsync(helperRun, null, t), ct).ConfigureAwait(false);
-                errors.AddRange(theirs.Failures.Select(f => f.Error ?? ""));
-                ThrowIfIncomplete(restored + theirs.Restored, errors);
+                failures.AddRange(Failures(theirs.Failures));
+                ThrowIfIncomplete(restored + theirs.Restored, failures);
                 break;
             }
             case UndoKind.HeldCleanup:
             {
                 var r = await _rt.Holds.RestoreAsync(rec.UndoArg, ct).ConfigureAwait(false);
                 if (r.Stuck > 0)
-                    throw new InvalidOperationException($"Put back {Format.Plural(r.Restored, "file")}; {Format.Plural(r.Stuck, "file")} couldn't go back and stay held.");
+                    throw new UserMessageException($"Put back {Format.Plural(r.Restored, "file")}; {Format.Plural(r.Stuck, "file")} couldn't go back and stay held.");
                 break;
             }
             case UndoKind.Startup:
@@ -120,12 +176,26 @@ public sealed class ClientHistoryService : IHistoryService
         _rt.RaiseHistoryChanged();
     }
 
-    private void ThrowIfIncomplete(int restored, IReadOnlyList<string> errors)
+    /// <summary>One step undo couldn't put back. Unfinished: its run was cut off and the setting has changed since
+    /// (helper code <c>notRestoredUnfinished</c>, or the local journal's <c>Unfinished</c>), so it was left alone.</summary>
+    internal sealed record UndoFailure(string Error, bool Unfinished);
+
+    internal static IReadOnlyList<UndoFailure> Failures(IEnumerable<Ipc.TweakOutcome> failures) =>
+        failures.Select(f => new UndoFailure(f.Error ?? "", f.Code == Ipc.TweakOutcomeCode.NotRestoredUnfinished)).ToList();
+
+    internal static IReadOnlyList<UndoFailure> Failures(IEnumerable<Spruce.Core.Journal.UndoFailure> failures) =>
+        failures.Select(f => new UndoFailure(f.Error, f.Unfinished)).ToList();
+
+    /// <summary>The sentence for an undo that put back only part of a change (UserMessages.UndoIncomplete).</summary>
+    internal static string IncompleteMessage(int restored, IReadOnlyList<UndoFailure> failures) =>
+        UserMessages.UndoIncomplete(restored, failures.Count, failures.Count(f => f.Unfinished),
+            failures.FirstOrDefault(f => !f.Unfinished)?.Error);
+
+    private void ThrowIfIncomplete(int restored, IReadOnlyList<UndoFailure> failures)
     {
-        if (errors.Count == 0) return;
+        if (failures.Count == 0) return;
         _rt.RaiseHistoryChanged();
-        throw new InvalidOperationException(
-            $"Put back {Format.Plural(restored, "change")}; {Format.Plural(errors.Count, "change")} couldn't be undone: {errors[0]} To go back fully, use System Restore (Spruce makes or reuses a restore point before bigger changes; small registry-only changes may not have one).");
+        throw new UserMessageException(IncompleteMessage(restored, failures));
     }
 }
 

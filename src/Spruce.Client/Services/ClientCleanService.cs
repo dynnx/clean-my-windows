@@ -11,7 +11,7 @@ public sealed class ClientCleanService(ClientRuntime rt) : ICleanService
     {
         var snap = rt.Cleanup.Last ?? throw new InvalidOperationException("Scan first, then clean.");
         var r = await rt.Cleanup.CleanAsync(snap, itemIds, e => CleanupEngine.CardFor(e.Rule), progress, ModuleId.Cleanup, ct).ConfigureAwait(false);
-        return new CleanResult(r.FreedBytes, r.ItemsCleaned, r.Held is null ? 0 : rt.Options.HoldDays, r.HistoryId);
+        return new CleanResult(r.FreedBytes, r.ItemsCleaned, r.Held is null ? 0 : rt.Options.HoldDays, r.HistoryId, r.HeldBytes, r.HeldUntil);
     }
 
     /// <summary>Held cleanups on both sides (the user's own hold and the helper's), one row per cleanup.</summary>

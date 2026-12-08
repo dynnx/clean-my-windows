@@ -5,6 +5,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Spruce.Presentation.Infrastructure;
 using Windows.Foundation;
@@ -38,8 +39,14 @@ public static class Ui
 
     public static SolidColorBrush Brush(string hex, double opacity = 1) => new(Hex(hex, opacity));
     public static SolidColorBrush Brush(Color c) => new(c);
-    public static SolidColorBrush White(double opacity) => new(WithAlpha(Colors.White, opacity));
-    public static SolidColorBrush Black(double opacity) => new(WithAlpha(Colors.Black, opacity));
+    /// <summary>White at <paramref name="opacity"/>. In high contrast: text-strength white (0.5 and up) becomes the
+    /// system's window text colour and the faint washes, rims and hovers (below 0.5) drop out.</summary>
+    public static SolidColorBrush White(double opacity) => HighContrast.IsOn
+        ? opacity >= 0.5 ? HighContrast.WindowText : new SolidColorBrush(Colors.Transparent)
+        : new(WithAlpha(Colors.White, opacity));
+
+    /// <summary>Black at <paramref name="opacity"/> (shades); nothing in high contrast.</summary>
+    public static SolidColorBrush Black(double opacity) => HighContrast.IsOn ? new SolidColorBrush(Colors.Transparent) : new(WithAlpha(Colors.Black, opacity));
     public static readonly SolidColorBrush Transparent = new(Colors.Transparent);
 
     /// <summary>Status colours (warn / expert / safe), tuned to read on every module gradient.</summary>
@@ -49,8 +56,15 @@ public static class Ui
 
     // ---------- text ----------
 
+    /// <summary>The faintest white small text may use (POLISH_PLAN Phase 2): under 14 px, at least 0.72.</summary>
+    public const double SmallTextMinOpacity = 0.72;
+
+    /// <summary><paramref name="opacity"/> raised to <see cref="SmallTextMinOpacity"/> for text under 14 px.</summary>
+    public static double TextOpacity(double size, double opacity) => size < 14 ? Math.Max(opacity, SmallTextMinOpacity) : opacity;
+
     public static TextBlock Text(string text, double size = 13, double opacity = 1, bool semibold = false, bool display = false)
     {
+        opacity = TextOpacity(size, opacity);
         return new TextBlock
         {
             Text = text,
@@ -100,6 +114,7 @@ public static class Ui
             PillKind.White => (White(0.96), White(1), White(0.85), Brush("#1E1B2E")),
             _ => (White(0.14), White(0.2), White(0.1), White(0.95)),
         };
+        if (HighContrast.IsOn) fg = HighContrast.ButtonText;
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         if (icon is not null) content.Children.Add(Icons.Create(icon, 16, fg));
         content.Children.Add(new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = fg, VerticalAlignment = VerticalAlignment.Center });
@@ -170,6 +185,15 @@ public static class Ui
 
     public static void Style(Button b, Brush bg, Brush hover, Brush press, Brush fg, Brush border)
     {
+        if (HighContrast.IsOn)
+        {
+            // System colours: a face with a rim, the highlight colour on hover and press.
+            bg = HighContrast.ButtonFace;
+            hover = bg;
+            press = bg;
+            fg = HighContrast.ButtonText;
+            border = HighContrast.ButtonText;
+        }
         var r = b.Resources;
         r["ButtonBackground"] = bg;
         r["ButtonBackgroundPointerOver"] = hover;
@@ -180,9 +204,46 @@ public static class Ui
         r["ButtonForegroundPressed"] = fg;
         r["ButtonForegroundDisabled"] = Faded(fg);
         r["ButtonBorderBrush"] = border;
-        r["ButtonBorderBrushPointerOver"] = border;
-        r["ButtonBorderBrushPressed"] = border;
-        r["ButtonBorderBrushDisabled"] = Faded(border);
+        r["ButtonBorderBrushPointerOver"] = HighContrast.IsOn ? HighContrast.Highlight : border;
+        r["ButtonBorderBrushPressed"] = HighContrast.IsOn ? HighContrast.Highlight : border;
+        r["ButtonBorderBrushDisabled"] = HighContrast.IsOn ? HighContrast.GrayText : Faded(border);
+        if (HighContrast.IsOn) r["ButtonForegroundDisabled"] = HighContrast.GrayText;
+        b.Background = bg;
+        b.Foreground = fg;
+        b.BorderBrush = border;
+    }
+
+    /// <summary>
+    /// <see cref="Style(Button, Brush, Brush, Brush, Brush, Brush)"/> for a ToggleButton: the same five brushes in
+    /// every state, checked and mixed included, because the content draws the state (round checks, the title bar's
+    /// sound and snow glyphs).
+    /// </summary>
+    public static void StyleToggle(ToggleButton b, Brush bg, Brush hover, Brush press, Brush fg, Brush border)
+    {
+        if (HighContrast.IsOn)
+        {
+            bg = HighContrast.ButtonFace;
+            hover = bg;
+            press = bg;
+            fg = HighContrast.ButtonText;
+            border = HighContrast.ButtonText;
+        }
+        var r = b.Resources;
+        foreach (var state in new[] { "", "Checked", "Indeterminate" })
+        {
+            r["ToggleButtonBackground" + state] = bg;
+            r["ToggleButtonBackground" + state + "PointerOver"] = hover;
+            r["ToggleButtonBackground" + state + "Pressed"] = press;
+            r["ToggleButtonBackground" + state + "Disabled"] = Faded(bg);
+            r["ToggleButtonForeground" + state] = fg;
+            r["ToggleButtonForeground" + state + "PointerOver"] = fg;
+            r["ToggleButtonForeground" + state + "Pressed"] = fg;
+            r["ToggleButtonForeground" + state + "Disabled"] = HighContrast.IsOn ? HighContrast.GrayText : Faded(fg);
+            r["ToggleButtonBorderBrush" + state] = border;
+            r["ToggleButtonBorderBrush" + state + "PointerOver"] = HighContrast.IsOn ? HighContrast.Highlight : border;
+            r["ToggleButtonBorderBrush" + state + "Pressed"] = HighContrast.IsOn ? HighContrast.Highlight : border;
+            r["ToggleButtonBorderBrush" + state + "Disabled"] = HighContrast.IsOn ? HighContrast.GrayText : Faded(border);
+        }
         b.Background = bg;
         b.Foreground = fg;
         b.BorderBrush = border;
@@ -211,12 +272,23 @@ public static class Ui
     public static Border Card(UIElement? child = null, double radius = 18, double fill = 0.12, Thickness? padding = null) => new()
     {
         Child = child,
-        Background = White(fill),
-        BorderBrush = White(0.14),
+        Background = HighContrast.IsOn ? HighContrast.Window : White(fill),
+        BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : White(0.14),
         BorderThickness = new Thickness(1),
         CornerRadius = new CornerRadius(radius),
         Padding = padding ?? new Thickness(16),
     };
+
+    /// <summary>High contrast: a tile or badge loses its gradient and wash and gets a window-text rim instead.</summary>
+    private static Border Flat(Border b)
+    {
+        if (!HighContrast.IsOn) return b;
+        b.Background = HighContrast.Window;
+        b.BorderBrush = HighContrast.WindowText;
+        b.BorderThickness = new Thickness(1);
+        if (b.Child is TextBlock t) t.Foreground = HighContrast.WindowText;
+        return b;
+    }
 
     /// <summary>Small rounded label: Safe / Moderate / Expert / Recommended…</summary>
     public static Border Badge(string text, string kind = "info")
@@ -229,14 +301,14 @@ public static class Ui
             "warn" => (Brush("#F5A524", 0.28), Brush("#FFE2A8")),
             _ => (White(0.16), White(0.9)),
         };
-        return new Border
+        return Flat(new Border
         {
             Background = fill,
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(8, 2, 8, 3),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = text, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = fg },
-        };
+        });
     }
 
     /// <summary>
@@ -268,7 +340,7 @@ public static class Ui
         mark.HorizontalAlignment = HorizontalAlignment.Center;
         mark.VerticalAlignment = VerticalAlignment.Center;
         g.Children.Add(mark);
-        return new Border
+        return Flat(new Border
         {
             Width = size,
             Height = size,
@@ -282,7 +354,7 @@ public static class Ui
             BorderBrush = White(0.28),
             BorderThickness = new Thickness(1),
             Child = g,
-        };
+        });
     }
 
     /// <summary>
@@ -298,7 +370,7 @@ public static class Ui
         g.Children.Add(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(radius * 0.6, 0, radius * 0.6, 0), Background = White(0.35) });
         g.Children.Add(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(radius * 0.6, 0, radius * 0.6, 0), Background = new SolidColorBrush(WithAlpha(Colors.Black, 0.12)) });
         g.Children.Add(mark);
-        return new Border
+        return Flat(new Border
         {
             Width = size,
             Height = size,
@@ -310,7 +382,7 @@ public static class Ui
                 GradientStops = { new GradientStop { Color = Hex(palette.Tile1), Offset = 0 }, new GradientStop { Color = Hex(palette.Tile2), Offset = 1 } },
             },
             Child = g,
-        };
+        });
     }
 
     /// <summary>A plain glass tile with a white line glyph (review categories and items, mockup .rv-cat .ci / .ri).</summary>
@@ -319,7 +391,7 @@ public static class Ui
         var mark = Icons.Create(icon, glyph, White(0.95), 1.7);
         mark.HorizontalAlignment = HorizontalAlignment.Center;
         mark.VerticalAlignment = VerticalAlignment.Center;
-        return new Border
+        return Flat(new Border
         {
             Width = size,
             Height = size,
@@ -337,7 +409,7 @@ public static class Ui
             BorderBrush = White(0.14),
             BorderThickness = new Thickness(1),
             Child = mark,
-        };
+        });
     }
 
     /// <summary>A 32 px rounded tile with a line icon, or the first letter of <paramref name="name"/> when no icon fits.</summary>
@@ -364,7 +436,7 @@ public static class Ui
             fe.HorizontalAlignment = HorizontalAlignment.Center;
             fe.VerticalAlignment = VerticalAlignment.Center;
         }
-        return new Border
+        return Flat(new Border
         {
             Width = size,
             Height = size,
@@ -373,7 +445,7 @@ public static class Ui
             BorderBrush = White(0.16),
             BorderThickness = new Thickness(1),
             Child = inner,
-        };
+        });
     }
 
     /// <summary>FNV-1a: the same tile colour for the same name on every run (string.GetHashCode is randomised).</summary>
@@ -384,8 +456,10 @@ public static class Ui
         return h;
     }
 
-    public static LinearGradientBrush Gradient(Color from, Color to, bool diagonal = true)
+    /// <summary>Two-stop gradient; in high contrast a flat brush in the window colour (no gradients there).</summary>
+    public static Brush Gradient(Color from, Color to, bool diagonal = true)
     {
+        if (HighContrast.IsOn) return HighContrast.Window;
         var g = new LinearGradientBrush
         {
             StartPoint = new global::Windows.Foundation.Point(0, 0),
@@ -476,6 +550,15 @@ public static class Ui
             Foreground = White(1),
             VerticalContentAlignment = VerticalAlignment.Center,
         };
+        AutomationProperties.SetName(tb, placeholder);
+        if (HighContrast.IsOn)
+        {
+            // The system's own text box colours.
+            tb.ClearValue(Control.BackgroundProperty);
+            tb.ClearValue(Control.BorderBrushProperty);
+            tb.ClearValue(Control.ForegroundProperty);
+            return tb;
+        }
         tb.Resources["TextControlBackground"] = White(0.12);
         tb.Resources["TextControlBackgroundPointerOver"] = White(0.16);
         tb.Resources["TextControlBackgroundFocused"] = Black(0.25);

@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -41,10 +42,14 @@ public sealed partial class RingDial : UserControl
     }
 }
 
-/// <summary>Round check box, CleanMyMac style: ring when off, filled white with a dark tick when on, a dash when mixed.</summary>
+/// <summary>
+/// Round check box, CleanMyMac style: ring when off, filled white with a dark tick when on, a dash when mixed. Built
+/// on <see cref="CheckToggle"/> (a three-state ToggleButton), so Narrator reads "check box, checked / not checked /
+/// partially checked" and Space toggles it.
+/// </summary>
 public sealed partial class RoundCheck : UserControl
 {
-    private readonly Button _button = new();
+    private readonly CheckToggle _button = new();
     private readonly Ellipse _ring = new() { Width = 22, Height = 22, StrokeThickness = 1.6 };
     private readonly Path _mark = new() { StrokeThickness = 2.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 22, Height = 22 };
     private bool? _state = false;
@@ -62,8 +67,9 @@ public sealed partial class RoundCheck : UserControl
         _button.BorderThickness = new Thickness(0);
         _button.MinWidth = 0;
         _button.MinHeight = 0;
-        Ui.Style(_button, Ui.Transparent, Ui.White(0.08), Ui.White(0.04), Ui.White(1), Ui.Transparent);
-        _button.Click += (_, _) =>
+        _button.IsChecked = false;
+        Ui.StyleToggle(_button, Ui.Transparent, Ui.White(0.08), Ui.White(0.04), Ui.White(1), Ui.Transparent);
+        _button.ToggleRequested += (_, _) =>
         {
             App.PlaySelect();
             Click?.Invoke(this, EventArgs.Empty);
@@ -74,8 +80,12 @@ public sealed partial class RoundCheck : UserControl
         Apply();
     }
 
-    /// <summary>Raised on click. The owner decides the new state (tri-state rules live in the view-models).</summary>
+    /// <summary>Raised on click, Space or Narrator's Toggle. The owner decides the new state (tri-state rules live in
+    /// the view-models).</summary>
     public event EventHandler? Click;
+
+    /// <summary>The toggle itself (list rows hand Space to it and keep it out of the Tab order).</summary>
+    public CheckToggle Toggle => _button;
 
     public bool? State
     {
@@ -88,20 +98,21 @@ public sealed partial class RoundCheck : UserControl
     private void Apply()
     {
         _button.IsEnabled = IsEnabled;
+        _button.IsChecked = _state;
+        bool hc = HighContrast.IsOn;
         if (_state == false)
         {
             _ring.Fill = Ui.Transparent;
-            _ring.Stroke = Ui.White(IsEnabled ? 0.7 : 0.3);
+            _ring.Stroke = hc ? (IsEnabled ? HighContrast.ButtonText : HighContrast.GrayText) : Ui.White(IsEnabled ? 0.7 : 0.3);
             _mark.Data = null;
         }
         else
         {
-            _ring.Fill = Ui.White(IsEnabled ? 0.96 : 0.45);
-            _ring.Stroke = Ui.White(0.96);
-            _mark.Stroke = Ui.Brush("#1D1A2C");
+            _ring.Fill = hc ? (IsEnabled ? HighContrast.Highlight : HighContrast.GrayText) : Ui.White(IsEnabled ? 0.96 : 0.45);
+            _ring.Stroke = hc ? _ring.Fill : Ui.White(0.96);
+            _mark.Stroke = hc ? HighContrast.HighlightText : Ui.Brush("#1D1A2C");
             _mark.Data = Icons.Parse(_state == true ? "M6.5 11.5l3 3 6-6.5" : "M7 11h8");
         }
-        AutomationProperties.SetItemStatus(_button, _state == true ? "Checked" : _state == null ? "Mixed" : "Not checked");
     }
 
     public void SetEnabled(bool enabled)
@@ -111,26 +122,35 @@ public sealed partial class RoundCheck : UserControl
     }
 }
 
-/// <summary>Segmented control (module tabs, sort, holiday mode): a pill row, the picked one on a white 18% pill.</summary>
+/// <summary>
+/// Segmented control (module tabs, sort, holiday mode): a pill row, the picked one on a white 18% pill. Narrator reads
+/// it as a tab list ("Recommended, tab item, 1 of 3, selected"); it is one Tab stop, the arrows move between segments
+/// and Space or Enter picks one.
+/// </summary>
 public sealed partial class Segmented : UserControl
 {
     private readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
-    private readonly List<(string Key, Button Button)> _items = [];
+    private readonly List<(string Key, SelectItemButton Button)> _items = [];
     private string _selected = "";
 
     public Segmented()
     {
         Content = new Border
         {
-            Background = Ui.Black(0.16),
-            BorderBrush = Ui.White(0.12),
+            Background = HighContrast.IsOn ? HighContrast.Window : Ui.Black(0.16),
+            BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : Ui.White(0.12),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(3),
             Child = _row,
         };
         HorizontalAlignment = HorizontalAlignment.Left;
+        Roving.Attach(_row, Buttons, vertical: false);
     }
+
+    private List<SelectItemButton> Buttons() => _items.ConvertAll(i => i.Button);
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new SelectGroupPeer(this, AutomationControlType.Tab, Buttons);
 
     public event EventHandler<string>? SelectionChanged;
 
@@ -140,24 +160,32 @@ public sealed partial class Segmented : UserControl
         _items.Clear();
         foreach (var (key, label) in items)
         {
-            var b = new Button
+            var b = new SelectItemButton(AutomationControlType.TabItem)
             {
                 Content = new TextBlock { Text = label, FontSize = 13.5, FontWeight = FontWeights.SemiBold },
                 Padding = new Thickness(14, 6, 14, 7),
                 CornerRadius = new CornerRadius(9),
                 BorderThickness = new Thickness(0),
                 MinHeight = 0,
+                Group = this,
             };
             AutomationProperties.SetName(b, label);
             var k = key;
-            b.Click += (_, _) =>
+            void Pick()
             {
                 if (k == _selected) return;
                 Select(k);
                 SelectionChanged?.Invoke(this, k);
-            };
+            }
+            b.Click += (_, _) => Pick();
+            b.SelectAction = Pick;
             _items.Add((key, b));
             _row.Children.Add(b);
+        }
+        for (int i = 0; i < _items.Count; i++)
+        {
+            AutomationProperties.SetPositionInSet(_items[i].Button, i + 1);
+            AutomationProperties.SetSizeOfSet(_items[i].Button, _items.Count);
         }
         Select(_selected);
     }
@@ -167,12 +195,26 @@ public sealed partial class Segmented : UserControl
     public void Select(string key)
     {
         _selected = key;
+        bool hc = HighContrast.IsOn;
         foreach (var (k, b) in _items)
         {
             var on = k == key;
             Ui.Style(b, on ? Ui.White(0.2) : Ui.Transparent, on ? Ui.White(0.24) : Ui.White(0.08), Ui.White(0.14), Ui.White(on ? 1 : 0.78), Ui.Transparent);
-            AutomationProperties.SetItemStatus(b, on ? "Selected" : "");
+            if (hc && on)
+            {
+                // The picked segment in the system's selection colours (the white pill drops out in high contrast).
+                foreach (var state in new[] { "", "PointerOver", "Pressed" })
+                {
+                    b.Resources["ButtonBackground" + state] = HighContrast.Highlight;
+                    b.Resources["ButtonForeground" + state] = HighContrast.HighlightText;
+                }
+                b.Background = HighContrast.Highlight;
+                b.Foreground = HighContrast.HighlightText;
+            }
+            b.IsSelected = on;
         }
+        // Only the picked segment is a Tab stop (unless focus is moving through the row right now).
+        if (!_items.Exists(i => i.Button.FocusState != FocusState.Unfocused)) Roving.Reset(Buttons());
     }
 }
 
@@ -279,8 +321,8 @@ public sealed partial class ToastHost : UserControl
         _card = new Border
         {
             Child = row,
-            Background = Ui.Brush("#1C1B22", 0.92),
-            BorderBrush = Ui.White(0.14),
+            Background = HighContrast.IsOn ? HighContrast.Window : Ui.Brush("#1C1B22", 0.92),
+            BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : Ui.White(0.14),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(16, 11, 18, 12),
@@ -301,6 +343,8 @@ public sealed partial class ToastHost : UserControl
         _text.Text = text;
         _dot.Background = kind switch { "ok" => Ui.Safe, "warn" => Ui.Warn, "error" => Ui.Danger, _ => Ui.White(0.8) };
         Visibility = Visibility.Visible;
+        // The live region alone is unreliable for text that changes while hidden: say it as well.
+        Announce.Say(_text, text, important: kind is "warn" or "error");
         Motion.SlideIn(_card, 16, 320);
         Motion.After(ms, () =>
         {
@@ -349,8 +393,8 @@ public sealed partial class ErrorBar : UserControl
         _card = new Border
         {
             Child = row,
-            Background = Ui.Brush("#1C1B22", 0.94),
-            BorderBrush = Ui.White(0.14),
+            Background = HighContrast.IsOn ? HighContrast.Window : Ui.Brush("#1C1B22", 0.94),
+            BorderBrush = HighContrast.IsOn ? HighContrast.WindowText : Ui.White(0.14),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(12, 10, 8, 10),
@@ -375,6 +419,7 @@ public sealed partial class ErrorBar : UserControl
         _text.Text = text;
         AutomationProperties.SetName(this, text);
         Visibility = Visibility.Visible;
+        Announce.Say(_text, text, important: true);
         Motion.SlideIn(_card, -10, 260);
     }
 

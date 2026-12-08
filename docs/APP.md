@@ -49,7 +49,11 @@ Shell/                 MainWindow, Sidebar, SheetHost (modal sheets + confirmati
                        OnboardingSheet (welcome + holiday greeting)
 Pages/                 one page per module: Smart Care, Cleanup, Protection, Performance, Applications,
                        My Clutter, Space Lens (Win2D sunburst), Tweaks
-Tray/                  TrayHost (notification-area icon + menu), TrayFlyout (live tiles window)
+Tray/                  TrayHost (notification-area icon + menu), TrayFlyout (live tiles window), AppNotifier (Windows
+                       App SDK notifications with buttons), WindowsStartup (sign-in Run value), ScheduledCareTask
+                       (the per-user Task Scheduler task)
+Diagnostics/           CrashHandler + CrashWindow (the three exception sources, the "hit a problem" window),
+                       DiagnosticsExporter (Settings › About › Export diagnostics), AppInfo (version, Windows build)
 Tour/                  TourRunner (the --tour screenshot walk), TourCapture (RenderTargetBitmap + Win2D layers → PNG)
 Strings/en-US/         Strings.resw (every visible string); check-strings.py
 Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, holiday); tools/render-art.sh --brand rebuilds them
@@ -61,10 +65,17 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
    A second launch calls `AllowSetForegroundWindow` for the running process, hands it the activation with
    `RedirectActivationToAsync` (waited for with `CoWaitForMultipleObjects`, at most 10 s) and exits, so there is
    never a second window or tray icon. The running Spruce gets `AppInstance.Activated` and calls
-   `MainWindow.BringToFront` (shows the window from the tray, restores it, `SetForegroundWindow`). If the instancing
+   `App.HandleActivation`: a notification click runs its action; a launch whose command line has `--scheduled-care`
+   (the Scheduled care task) only runs the reminder check; `--tray` (the sign-in entry) does nothing; any other launch
+   calls `MainWindow.BringToFront` (shows the window from the tray, restores it, `SetForegroundWindow`). Before that,
+   `Program.Main` gives the process its AppUserModelID `dynnx.CleanMyWindows` (the installer puts the same id on the
+   Start-menu shortcut), so notifications, the taskbar button and the shortcut are one app. If the instancing
    API fails, the app starts normally and the error goes to `app.log`. `TrayHost.Create` is also a no-op the second
    time, so one process has one icon.
 1. Command line (`LaunchOptions` in Spruce.Presentation): `--demo`, `--tour <outDir>`, `--holiday on|off|auto`.
+   Read by `App` itself: `--tray` (start in the notification area, no window: the "Start Clean My Windows when I sign
+   in" Run value) and `--scheduled-care` (the Scheduled care task: tray only, then the reminder). The first run (no
+   onboarding yet) always opens the window.
    `--demo`, or no working helper (`HelperAvailability.DetectAsync`), registers
    `DemoServices` and shows the helper's banner text as a toast. Otherwise `services.AddSpruceClient(options)`.
 2. Sound (`MediaSoundService`), the settings store (`ClientOptions.SettingsPath`) and the clock are registered
@@ -72,12 +83,40 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
 3. `ShellViewModel` gets `SystemReduceMotion` from `UISettings.AnimationsEnabled` (and follows changes on 19041+).
 4. The main window opens, then the tray icon. The holiday state is rechecked every 30 minutes and whenever the
    window is activated.
-5. Scheduled care: about 4 s after start-up `TrayHost.CheckScheduleSoon` asks
-   `Settings.Schedule.CheckDue()` whether a scheduled time passed since the last check and, if so, shows a tray
-   notification ("Scheduled care … Open Spruce to scan"). This start-up check never scans or cleans, even with
-   "Only notify" off. **A real Windows scheduled task (running Smart Care at the chosen time, on battery or not,
-   cleaning safe items when "Only notify" is off) is a later item**; until then the Settings page says so.
-6. Startup failures are written to `%LocalAppData%\Clean My Windows\logs\app.log` and shown in a plain window.
+5. Scheduled care: a per-user Task Scheduler task "Clean My Windows Scheduled Care &lt;SID&gt;"
+   (`ScheduledCareTaskDefinition` in Spruce.Presentation, written by `Tray/ScheduledCareTask` with schtasks.exe as
+   the user, no elevation) starts `CleanMyWindows.exe --tray --scheduled-care` at the chosen time: weekly on the day,
+   or the first such day of each month; missed runs start when the PC is next available; "Also run on battery" off
+   means it doesn't start on battery; a run already in progress never blocks the next (Parallel: the second copy hands
+   over and exits). The task is rewritten at each start and 1.5 s after the schedule changes, and removed when
+   Scheduled care is off. The check itself is `TrayHost.CheckScheduleNow` → `Settings.Schedule.CheckDue()` (also run
+   4 s after every start, for runs missed while the PC was off): a notification with **Open**, **Scan now** and
+   **Later**. It never cleans: "Scan now" opens Smart Care and scans, and nothing is cleaned until the user reviews.
+6. Start with Windows: after onboarding the setting turns on by default (once); `Tray/WindowsStartup` keeps
+   `HKCU\…\Run\Clean My Windows = "…\CleanMyWindows.exe" --tray` in step. Turning the entry off in Task Manager ›
+   Startup apps turns the setting off at the next start.
+7. Notifications: `Tray/AppNotifier` registers with `AppNotificationManager` (name and `assets\art\brand\mark.png`)
+   before reading the launch's activation, so a click that started the app is handled too. Clicks while running arrive
+   through `NotificationInvoked`. Where Windows App SDK notifications aren't supported the tray's legacy balloon is
+   the fallback (no buttons). Quit calls `Unregister` (a later click starts a new copy).
+8. Updates: `IUpdateService` (`GitHubUpdateService.Create(options)`) is registered in both modes. Settings › About ›
+   Updates: Check for updates → version and notes → Download and install (progress, Cancel) → the verified installer
+   starts and the app quits. A quiet check runs 2 minutes after start, then hourly, reaching GitHub at most once a day;
+   each new version is announced once with a notification (**View update**, **Later**).
+9. Catalog check: `CatalogHash` of `catalog\` goes in the helper hello. If the helper loaded another catalog the hello
+   is refused and the app shows "Clean My Windows needs repairing … Reinstall" on example data.
+10. Crashes (`Diagnostics/CrashHandler`): `Application.UnhandledException` keeps the app running only for
+    known-recoverable errors (helper, file, network, cancellation, update verification, a program Windows wouldn't
+    start) with a one-line error; anything else hides the window and opens "Clean My Windows hit a problem" (Copy
+    details, Open log, Restart, Report, Quit). `TaskScheduler.UnobservedTaskException` is logged and observed.
+    `AppDomain.UnhandledException` (the runtime ends the process) is logged and leaves `last-crash.txt`, shown at the
+    next start. Report shows what it will include and asks first; then it opens a prefilled GitHub issue
+    (version, Windows build, error type and message with paths, e-mail addresses, account and PC names removed). No
+    crash service: nothing is sent unless the user submits that issue.
+11. Logs: `%LocalAppData%\Clean My Windows\logs\app.log` (rolled to app.1.log at 5 MB). Helper errors carry the
+    request's trace id, which the helper's own log and audit log show too. Settings › About › Export diagnostics saves
+    a zip (app log, helper logs and audit log for administrators, versions, catalog hash) to Downloads and shows it in
+    Explorer. Startup failures are also shown in a plain window.
 
 ### Window
 
@@ -126,8 +165,8 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
   Tweaks has five: `landing`, `scanning` (reading every setting), `results` (the recommended changes, one card per
   area), `review` (its own two-column review with the staged changes) and `done` (those changes applied to the demo
   data). Then the shell shots (`TourPlan.ShellShots`): `recommendations-list`, the sidebar's Recommendations flyout
-  painted over the window. Then Settings (`general`, `appearance`, `schedule`, `undo`, `about`), each onboarding
-  page, and the tray flyout when the session can show it. 45 shots are required; the tray flyout is extra.
+  painted over the window, and `helper-missing`, the "Showing example data" strip the tour otherwise hides. Then Settings (`general`, `appearance`, `schedule`, `undo`, `about`), each onboarding
+  page, and the tray flyout when the session can show it. 46 shots are required; the tray flyout is extra.
 - Files: `<outDir>/<nn>-<module>-<state>.png`, e.g. `07-cleanup-scanning.png`, plus `tour.txt` (the list, any
   failures, the exit code). Each step and failure also goes to `%LocalAppData%\Clean My Windows\logs\app.log`.
 - Capture: `RenderTargetBitmap` of the window's root element. The snow and confetti are Win2D swap chains, which
@@ -164,7 +203,7 @@ CI (`.github/workflows/windows.yml`, on every push and on demand) runs the Core,
 tests, builds the helper, publishes the app for win-x64, checks the publish folder, runs a 15-second `--demo`
 start with a desktop screenshot (`shots/demo-start.png`), then the screenshot tour twice (`--holiday off` into
 `shots/normal`, `--holiday on` into `shots/holiday`, 4 minutes each; the job fails on a non-zero exit or fewer
-than 45 PNGs). `shots/` is uploaded as `Spruce-screenshots`, the publish folder as `Spruce-win-x64`.
+than 46 PNGs). `shots/` is uploaded as `Spruce-screenshots`, the publish folder as `Spruce-win-x64`.
 
 ## Check on the Mac
 
@@ -203,9 +242,14 @@ Not verified (needs Windows):
 Known gaps:
 
 - Sidebar group titles come from `ModuleCatalog` (Cleanup, Protection, Speed, …), not the prototype's Care / Tools.
-- Scheduled care is saved and shown (Settings › Scheduled care), but there is no Windows scheduled task yet: the
-  app only notifies at start-up about a missed run. "Also run on battery" and "Only notify" off are stored for that
-  later task and do nothing today.
+- Scheduled care only ever reminds: "Only notify" off is stored but nothing cleans on its own (by design for now).
+- Phase 3 (start with Windows, the scheduled task, notifications, the crash window, updates, Export diagnostics) is
+  type-checked and unit-tested on the Mac; none of it has run on Windows yet. Unverified there: that
+  `AppNotificationManager.Register(name, icon)` uses the process's explicit AppUserModelID (else Windows App SDK makes
+  its own id and the toasts are still shown, but not grouped with the shortcut); that a redirected launch's
+  `ILaunchActivatedEventArgs.Arguments` carries `--scheduled-care`; schtasks accepting the XML as a standard user.
+- Uninstall removes the Run values and the tasks, but not Windows App SDK's own notification registration under the
+  user's `HKCU\Software\Classes`.
 - Single instance and the quiet check are type-checked only; the redirect and `SetForegroundWindow` need a Windows
   run to confirm.
 - `assets\` is copied next to the app but not next to the helper.

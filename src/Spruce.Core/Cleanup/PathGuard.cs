@@ -47,13 +47,16 @@ public sealed class PathGuard
     private readonly List<string> _profilesRoots = [];
     private readonly List<string> _broadRoots = [];
 
-    // Built once at the end of the constructor (the lists never change after it), so a check costs one lookup per
-    // folder above the path instead of a walk over every protected tree: FileRefusal runs for every file a clean touches.
-    private readonly Dictionary<string, int> _protectedIndex = new(WinPath.Comparer); // tree → its place in _protectedTrees
-    private readonly Dictionary<string, int> _profilesIndex = new(WinPath.Comparer);  // root → its place in _profilesRoots
+    // Built once at the end of the constructor (the lists never change after it), so a check costs a lookup for each
+    // folder above the path whose length some protected tree has, instead of a walk over every tree: FileRefusal runs
+    // for every file a clean touches, and every account outside a shared Users folder adds 24 trees.
+    private PrefixIndex _protectedIndex = PrefixIndex.Empty; // tree → its place in _protectedTrees
+    private PrefixIndex _profilesIndex = PrefixIndex.Empty;  // root → its place in _profilesRoots
     private readonly HashSet<string> _hardRootSet = new(WinPath.Comparer);
     private readonly HashSet<string> _broadRootSet = new(WinPath.Comparer);
     private static readonly HashSet<string> ProtectedProfileFolderSet = new(ProtectedProfileFolders, StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> ProtectedProfileFolderLookup =
+        ProtectedProfileFolderSet.GetAlternateLookup<ReadOnlySpan<char>>();
     private static readonly HashSet<string> AppDataBroadSet = new(AppDataBroad, StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<string> ProtectedTrees => _protectedTrees;
@@ -127,32 +130,46 @@ public sealed class PathGuard
             Add(_broadRoots, WinPath.Combine(profile, @"AppData\Roaming"));
         }
 
-        for (var i = 0; i < _protectedTrees.Count; i++) _protectedIndex.TryAdd(_protectedTrees[i], i);
-        for (var i = 0; i < _profilesRoots.Count; i++) _profilesIndex.TryAdd(_profilesRoots[i], i);
+        _protectedIndex = new PrefixIndex(_protectedTrees);
+        _profilesIndex = new PrefixIndex(_profilesRoots);
         _hardRootSet.UnionWith(_hardRoots);
         _broadRootSet.UnionWith(_broadRoots);
     }
 
-    /// <summary>The place in <paramref name="index"/> of every key the path is at or strictly under, in no order:
-    /// exactly the keys k with WinPath.IsSameOrUnder(p, k) (strictly under, for <paramref name="strict"/>). A key is
-    /// either p itself or p cut at a backslash (with the backslash kept for a key that ends in one, like "C:\").</summary>
-    private static void Containing(string p, Dictionary<string, int> index, bool strict, List<int> found)
+    /// <summary>
+    /// Normalized folder paths, each with its place in a list, found by prefix: <see cref="Containing"/> gives the places
+    /// of exactly the keys k with WinPath.IsSameOrUnder(p, k) (strictly under, for strict). Such a key is p itself or p
+    /// cut at a backslash (backslash kept for a key that ends in one, like "C:\"), so only those prefixes are looked up,
+    /// and only when some key has that length.
+    /// </summary>
+    private sealed class PrefixIndex
     {
-        found.Clear();
-        if (index.Count == 0) return;
-        var lookup = index.GetAlternateLookup<ReadOnlySpan<char>>();
-        var span = p.AsSpan();
-        if (!strict && lookup.TryGetValue(span, out var self)) found.Add(self);
-        for (var i = span.IndexOf('\\'); i >= 0; i = Next(span, i))
+        public static readonly PrefixIndex Empty = new([]);
+        private readonly Dictionary<string, int> _map = new(WinPath.Comparer);
+        private readonly bool[] _hasLength;
+
+        public PrefixIndex(IReadOnlyList<string> keys)
         {
-            if (lookup.TryGetValue(span[..i], out var a) && i < span.Length - 1) found.Add(a);          // "C:\a" for "C:\a\b"
-            if (i + 1 < span.Length && lookup.TryGetValue(span[..(i + 1)], out var b)) found.Add(b);   // "C:\" for "C:\a"
+            for (var i = 0; i < keys.Count; i++) _map.TryAdd(keys[i], i);
+            _hasLength = new bool[_map.Count == 0 ? 0 : _map.Keys.Max(k => k.Length) + 1];
+            foreach (var k in _map.Keys) _hasLength[k.Length] = true;
         }
 
-        static int Next(ReadOnlySpan<char> s, int i)
+        public bool ContainsKey(string key) => _map.ContainsKey(key);
+
+        private bool Has(int length) => length < _hasLength.Length && _hasLength[length];
+
+        public void Containing(string p, bool strict, List<int> found)
         {
-            var j = s[(i + 1)..].IndexOf('\\');
-            return j < 0 ? -1 : i + 1 + j;
+            found.Clear();
+            if (_map.Count == 0) return;
+            var lookup = _map.GetAlternateLookup<ReadOnlySpan<char>>();
+            if (!strict && Has(p.Length) && lookup.TryGetValue(p, out var self)) found.Add(self);
+            for (var i = p.IndexOf('\\'); i >= 0 && i < _hasLength.Length; i = p.IndexOf('\\', i + 1))
+            {
+                if (i < p.Length - 1 && Has(i) && lookup.TryGetValue(p.AsSpan(0, i), out var a)) found.Add(a);             // "C:\a" for "C:\a\b"
+                if (i + 1 < p.Length && Has(i + 1) && lookup.TryGetValue(p.AsSpan(0, i + 1), out var b)) found.Add(b);     // "C:\" for "C:\a"
+            }
         }
     }
 
@@ -176,7 +193,7 @@ public sealed class PathGuard
         if (_broadRootSet.Contains(p)) return true;
         // Every profile's AppData, Local, LocalLow and Roaming, not only the current user's.
         var found = _scratch ??= [];
-        Containing(p, _profilesIndex, strict: true, found);
+        _profilesIndex.Containing(p, strict: true, found);
         foreach (var i in found)
         {
             var rel = string.Join('\\', WinPath.RelativeSegments(p, _profilesRoots[i]).Skip(1));
@@ -193,24 +210,25 @@ public sealed class PathGuard
     public string? ProtectedReason(string p)
     {
         var found = _scratch ??= [];
-        Containing(p, _protectedIndex, strict: false, found);
+        _protectedIndex.Containing(p, strict: false, found);
         if (found.Count > 0) return $"Protected folder ({_protectedTrees[found.Min()]})";
         // <profiles root>\<anyone>\Documents etc., checked for each profiles root above the path in list order.
-        Containing(p, _profilesIndex, strict: true, found);
+        _profilesIndex.Containing(p, strict: true, found);
         if (found.Count > 1) found.Sort();
         foreach (var i in found)
         {
-            var rel = WinPath.RelativeSegments(p, _profilesRoots[i]);
-            if (rel.Length >= 2 && (ProtectedProfileFolderSet.Contains(rel[1])
-                                    || rel[1].StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase)))
-                return $"Personal folder ({rel[1]})";
-            if (rel.Length >= 2)
-            {
-                var inside = string.Join('\\', rel.Skip(1));
-                foreach (var sub in ProtectedProfileSubtrees)
-                    if (inside.Equals(sub, StringComparison.OrdinalIgnoreCase) || inside.StartsWith(sub + "\\", StringComparison.OrdinalIgnoreCase))
-                        return $"Keys, passwords or mail ({sub})";
-            }
+            var r = _profilesRoots[i];
+            var rest = p.AsSpan(r.EndsWith('\\') ? r.Length : r.Length + 1);   // "<anyone>\Documents\..."
+            var cut = rest.IndexOf('\\');
+            if (cut < 0) continue;                                              // the profile folder itself
+            var inside = rest[(cut + 1)..];                                     // "Documents\..." or "AppData\..."
+            var end = inside.IndexOf('\\');
+            var first = end < 0 ? inside : inside[..end];
+            if (ProtectedProfileFolderLookup.Contains(first) || first.StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase))
+                return $"Personal folder ({first})";
+            foreach (var sub in ProtectedProfileSubtrees)
+                if (inside.StartsWith(sub, StringComparison.OrdinalIgnoreCase) && (inside.Length == sub.Length || inside[sub.Length] == '\\'))
+                    return $"Keys, passwords or mail ({sub})";
         }
         return null;
     }

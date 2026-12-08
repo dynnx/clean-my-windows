@@ -46,6 +46,11 @@ public enum IpcErrorCode
 public class HelperException(IpcErrorCode code, string message) : Exception(message)
 {
     public IpcErrorCode Code { get; } = code;
+
+    /// <summary>The trace id of the request this error answered (client side), for the logs. Never shown to people.</summary>
+    public string? TraceId { get; set; }
+
+    public override string ToString() => TraceId is null ? base.ToString() : $"{base.ToString()}{Environment.NewLine}   (helper trace {TraceId})";
 }
 
 /// <summary>Framing or parsing failure. <see cref="RequestId"/> is filled when it could be read from the broken frame.</summary>

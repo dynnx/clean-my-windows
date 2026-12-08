@@ -6,9 +6,11 @@ namespace Spruce.Presentation.Infrastructure;
 /// <summary>
 /// Command-line switches of CleanMyWindows.exe (docs/APP.md):
 /// <c>--demo</c> (example data), <c>--tour &lt;outDir&gt;</c> (the screenshot tour, implies --demo) and
-/// <c>--holiday on|off|auto</c> (force the theme for this run). Unknown arguments are ignored.
+/// <c>--holiday on|off|auto</c> (force the theme for this run) and <c>--page &lt;module&gt;</c> (open on that module:
+/// smart, cleanup, protection, performance, applications, clutter, lens, tweaks; used when Clean My Windows restarts
+/// itself as administrator, <see cref="ElevatedRestartArguments"/>). Unknown arguments are ignored.
 /// </summary>
-public sealed record LaunchOptions(bool Demo, string? TourDir, HolidayMode? Holiday)
+public sealed record LaunchOptions(bool Demo, string? TourDir, HolidayMode? Holiday, ModuleId? Page = null)
 {
     /// <summary>Output folder used when <c>--tour</c> is given without one.</summary>
     public const string DefaultTourDir = "shots";
@@ -20,6 +22,7 @@ public sealed record LaunchOptions(bool Demo, string? TourDir, HolidayMode? Holi
         bool demo = false;
         string? tour = null;
         HolidayMode? holiday = null;
+        ModuleId? page = null;
         for (int i = 0; i < args.Count; i++)
         {
             var (name, inline) = Split(args[i]);
@@ -36,9 +39,32 @@ public sealed record LaunchOptions(bool Demo, string? TourDir, HolidayMode? Holi
                     var value = inline ?? (i + 1 < args.Count && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? args[++i] : null);
                     holiday = ParseHoliday(value) ?? holiday;
                     break;
+                case "--page":
+                    var slug = inline ?? (i + 1 < args.Count && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? args[++i] : null);
+                    page = ParsePage(slug) ?? page;
+                    break;
             }
         }
-        return new LaunchOptions(demo || tour is not null, tour, holiday);
+        return new LaunchOptions(demo || tour is not null, tour, holiday, page);
+    }
+
+    /// <summary>A module from its slug ("cleanup"), or null.</summary>
+    public static ModuleId? ParsePage(string? slug)
+    {
+        if (string.IsNullOrWhiteSpace(slug)) return null;
+        foreach (var id in Enum.GetValues<ModuleId>())
+            if (string.Equals(TourPlan.Slug(id), slug.Trim(), StringComparison.OrdinalIgnoreCase)) return id;
+        return null;
+    }
+
+    /// <summary>Arguments for the copy started by "Restart Clean My Windows as administrator": the same page, and the
+    /// same forced theme. Never --demo or --tour (an elevated restart is always the real app).</summary>
+    public static IReadOnlyList<string> ElevatedRestartArguments(ModuleId? page, HolidayMode? holiday = null)
+    {
+        var args = new List<string>();
+        if (page is { } p) { args.Add("--page"); args.Add(TourPlan.Slug(p)); }
+        if (holiday is { } h) { args.Add("--holiday"); args.Add(h.ToString().ToLowerInvariant()); }
+        return args;
     }
 
     public static HolidayMode? ParseHoliday(string? value) => value?.Trim().ToLowerInvariant() switch
@@ -91,12 +117,13 @@ public static class TourPlan
 
     /// <summary>
     /// Shots of the shell between the modules and Settings, as (area, state): the Recommendations list opened from the
-    /// sidebar. Add a new shell state here and give it a case in <c>TourRunner.ShellShotAsync</c>; the numbering and
-    /// the required count follow. (The "helper missing" strip goes here as ("helper", "missing").)
+    /// sidebar, and the "helper missing" strip (example data). Add a new shell state here and give it a case in
+    /// <c>TourRunner.ShellShotAsync</c>; the numbering and the required count follow.
     /// </summary>
     public static readonly (string Area, string State)[] ShellShots =
     [
         ("recommendations", "list"),
+        ("helper", "missing"),
     ];
 
     /// <summary>Shots per module. "review" is the review pane (My Clutter: its review tab; Space Lens: the

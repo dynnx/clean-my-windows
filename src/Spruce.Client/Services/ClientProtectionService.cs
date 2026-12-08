@@ -42,11 +42,17 @@ public sealed class ClientProtectionService(ClientRuntime rt) : IProtectionServi
     }
 
     /// <summary>Active threats only; the Path is the first file Defender names. Defender doesn't report a detection
-    /// time through this call, so "now" stands in.</summary>
+    /// time through this call, so "now" stands in. For a standard account the helper keeps only resources inside the
+    /// caller's own profile or hive (docs/HELPER.md §3): a threat with none left is elsewhere on the PC, and is marked
+    /// <see cref="M.Threat.LocationHidden"/> so the UI says so instead of showing an empty row.</summary>
     public static IReadOnlyList<M.Threat> MapThreats(IReadOnlyList<ThreatInfo> threats, DateTimeOffset now) =>
         threats.Where(t => t.Active)
-            .Select(t => new M.Threat(t.ThreatId.ToString(System.Globalization.CultureInfo.InvariantCulture), t.Name,
-                StripPrefix(t.Resources.FirstOrDefault() ?? ""), t.Severity, now))
+            .Select(t =>
+            {
+                var path = t.Resources.Select(StripPrefix).FirstOrDefault(r => !string.IsNullOrWhiteSpace(r)) ?? "";
+                return new M.Threat(t.ThreatId.ToString(System.Globalization.CultureInfo.InvariantCulture), t.Name,
+                    path, t.Severity, now, LocationHidden: path.Length == 0);
+            })
             .ToList();
 
     /// <summary>Defender writes resources as "file:_C:\path"; show the path.</summary>
@@ -58,11 +64,18 @@ public sealed class ClientProtectionService(ClientRuntime rt) : IProtectionServi
 
     public async Task<M.OperationResult> RemoveThreatsAsync(IReadOnlyCollection<string> threatIds, CancellationToken ct)
     {
+        // Removal acts on every account's files as SYSTEM, so the helper takes it only from an elevated administrator
+        // (OpAccess.ElevatedAdminOnly). Said here before asking, with the offer to restart as administrator.
+        if (OpInfo.Access(new RemoveThreatsRequest()) == OpAccess.ElevatedAdminOnly && !rt.System.Core.Info.IsElevated)
+            throw new ElevationRequiredException(RemoveThreatsNeedsElevation);
         // Defender acts on every threat it currently lists; it has no per-threat removal here.
         var r = await rt.Helper.CallAsync((c, t) => c.RemoveThreatsAsync(t), ct).ConfigureAwait(false);
         if (r.Ok) rt.Record(M.ModuleId.Protection, $"Removed {Format.Plural(threatIds.Count, "threat")}", "Microsoft Defender removed or quarantined them.");
         return new M.OperationResult(r.Ok ? threatIds.Count : 0, r.Ok ? 0 : threatIds.Count, Message: r.Detail);
     }
+
+    internal const string RemoveThreatsNeedsElevation =
+        "Removing threats acts on every account's files, so it needs you to confirm as an administrator.";
 
     public async Task<M.DefenderStatus> UpdateDefinitionsAsync(CancellationToken ct)
     {

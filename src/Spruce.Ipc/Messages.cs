@@ -26,6 +26,7 @@ namespace Spruce.Ipc;
 [JsonDerivedType(typeof(TrimStandbyMemoryRequest), "trimStandbyMemory")]
 [JsonDerivedType(typeof(ListHoldingsRequest), "listHoldings")]
 [JsonDerivedType(typeof(RestoreHoldingRequest), "restoreHolding")]
+[JsonDerivedType(typeof(ExportDiagnosticsRequest), "exportDiagnostics")]
 [JsonDerivedType(typeof(CancelRequest), "cancel")]
 [JsonDerivedType(typeof(ResultMessage), "result")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
@@ -37,12 +38,21 @@ public abstract record HelperMessage
     public long Id { get; init; }
 }
 
-public abstract record HelperRequest : HelperMessage;
+public abstract record HelperRequest : HelperMessage
+{
+    /// <summary>Optional trace id (1-64 letters, digits and hyphens) chosen by the client. The helper writes it beside the
+    /// request in its audit log and its own log, so one failure can be followed from the app's log into the helper's.
+    /// Left out of the JSON when null; helpers before it simply ignore the field.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TraceId { get; init; }
+}
 
 // ---- Requests ---------------------------------------------------------------------------
 
-/// <summary>Must be the first request on a connection.</summary>
-public sealed record HelloRequest(int ProtocolVersion, string ClientVersion) : HelperRequest;
+/// <summary>Must be the first request on a connection. <paramref name="CatalogHash"/> is the client's
+/// <see cref="Spruce.Ipc.CatalogHash"/> of the catalog it loaded (null = not checked): when the helper loaded a different
+/// catalog it refuses with VersionMismatch, because the two would disagree on catalog ids.</summary>
+public sealed record HelloRequest(int ProtocolVersion, string ClientVersion, string? CatalogHash = null) : HelperRequest;
 
 /// <summary>Reads the current state of catalog toggles. Empty list = every toggle in the catalog.</summary>
 public sealed record DetectTweaksRequest(IReadOnlyList<string> TweakIds) : HelperRequest;
@@ -95,6 +105,11 @@ public sealed record ListHoldingsRequest : HelperRequest;
 /// never through a link. Same owner rule as undo: the caller's own holds, or any hold for an administrator.</summary>
 public sealed record RestoreHoldingRequest(string RunId, IReadOnlyList<string>? ItemIds = null) : HelperRequest;
 
+/// <summary>Administrators only: a zip of the helper's own log, the audit log, its version and its catalog hash
+/// (<see cref="DiagnosticsResult"/>). The client saves it where the user can find it; the helper never writes into a
+/// user's folders.</summary>
+public sealed record ExportDiagnosticsRequest : HelperRequest;
+
 /// <summary>Cancels an in-flight request on the same connection. Always answered with an OkResult;
 /// the target then ends with error "cancelled" (or its normal result if it finished first).</summary>
 public sealed record CancelRequest(long TargetId) : HelperRequest;
@@ -128,14 +143,18 @@ public sealed record ProgressMessage(double? Fraction, string? Stage, string? De
 [JsonDerivedType(typeof(AppxResult), "appx")]
 [JsonDerivedType(typeof(HoldingListResult), "holdingList")]
 [JsonDerivedType(typeof(HoldingRestoreResult), "holdingRestore")]
+[JsonDerivedType(typeof(DiagnosticsResult), "diagnostics")]
 [JsonDerivedType(typeof(OkResult), "ok")]
 public abstract record HelperResult;
 
 public enum RestartKind { None, Explorer, SignOut, Reboot }
 
 /// <summary>Capabilities are short names such as "tweaks", "junk", "defender", "appx", "maintenance", "restorePoint", "trimStandby".
-/// The UI hides what the helper does not list.</summary>
-public sealed record HelloResult(int ProtocolVersion, string HelperVersion, IReadOnlyList<string> Capabilities, bool Elevated) : HelperResult;
+/// The UI hides what the helper does not list.
+/// CatalogHash: the helper's <see cref="Spruce.Ipc.CatalogHash"/> (null from helpers before it, or when its catalog folder
+/// is missing). The client refuses a helper whose hash differs from its own.</summary>
+public sealed record HelloResult(int ProtocolVersion, string HelperVersion, IReadOnlyList<string> Capabilities, bool Elevated,
+    string? CatalogHash = null) : HelperResult;
 
 public enum TweakStatus { On, Off, Partial, NotApplicable, Unknown }
 public sealed record TweakState(string Id, TweakStatus Status, string? Note);
@@ -215,5 +234,9 @@ public sealed record HeldItemOutcome(string ItemId, string Error);
 /// (0 = the hold is gone). Problems lists at most 200 of the items not put back.</summary>
 public sealed record HoldingRestoreResult(string RunId, int Restored, int Occupied, int Failed, int Remaining,
     IReadOnlyList<HeldItemOutcome> Problems) : HelperResult;
+
+/// <summary>exportDiagnostics: a zip (at most about 2.5 MB, so it fits one frame) whose entries are the helper's log
+/// files (the newest part of each), its audit log and a manifest with versions and the catalog hash.</summary>
+public sealed record DiagnosticsResult(byte[] Zip) : HelperResult;
 
 public sealed record OkResult(bool Ok, string? Detail) : HelperResult;

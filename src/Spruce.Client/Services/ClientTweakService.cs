@@ -43,6 +43,6 @@ public sealed class ClientTweakService(ClientRuntime rt) : ITweakService
         var detail = string.Join(", ", changes.Select(c => $"{rt.Catalog.Tweak(c.Id)?.Name ?? c.Id} {(c.TurnOn ? "on" : "off")}"));
         var r = await rt.Tweaks.ApplyAsync(changes.Select(c => (c.Id, c.TurnOn)).ToList(), M.ModuleId.Tweaks,
             $"Tweaks: {Format.Plural(changes.Count, "change")}", detail, progress, ct).ConfigureAwait(false);
-        return new M.ApplyResult(r.Ok, r.Failed, r.Restart, r.HistoryId, r.FailedIds);
+        return new M.ApplyResult(r.Ok, r.Failed, r.Restart, r.HistoryId, r.FailedIds, r.SetOutside);
     }
 }

@@ -55,6 +55,10 @@ public static class UserMessages
         if (e is AggregateException { InnerExceptions.Count: 1 } agg) e = agg.InnerExceptions[0];
         if (e is TargetInvocationException { InnerException: { } inner }) e = inner;
 
+        // Failures the client services already put in plain words (they wrap helper errors, so they come first).
+        if (e is Services.ElevationRequiredException elevation) return NeedsElevation(elevation.Reason);
+        if (e is Services.UserMessageException plain) return plain.Message;
+
         // Helper (Spruce.Ipc / Spruce.Client) failures. Presentation doesn't reference those projects, so they are
         // recognised by name and their IpcErrorCode read from the Code property.
         for (var x = e; x is not null; x = x.InnerException)
@@ -89,6 +93,46 @@ public static class UserMessages
             _ => Generic,
         };
     }
+
+    // ---------- sentences the client services and view-models build ----------
+
+    /// <summary>The helper wants an administrator's confirmation (docs/HELPER.md §3). <paramref name="reason"/> says
+    /// why; the view-models also offer to restart as administrator.</summary>
+    public static string NeedsElevation(string? reason) =>
+        (string.IsNullOrWhiteSpace(reason) ? "This change needs administrator rights." : reason.Trim())
+        + " Restart Clean My Windows as administrator to do it.";
+
+    /// <summary>Turning a command setting off was refused: Clean My Windows has no record of turning it on, so it didn't
+    /// run the command that reverses it (code <c>setOutside</c>).</summary>
+    public static string SetOutside(IReadOnlyList<string> names)
+    {
+        if (names.Count == 0) return "";
+        var list = names.Count <= 3 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(3))} and {Format.Num(names.Count - 3)} more";
+        var one = names.Count == 1;
+        return $"{list} {(one ? "was" : "were")} set outside Clean My Windows (by Windows, you or another app), so Clean My Windows "
+               + $"didn't turn {(one ? "it" : "them")} off. Change {(one ? "it" : "them")} where {(one ? "it was" : "they were")} set, or use a restore point.";
+    }
+
+    /// <summary>An undo that put back only part of a change. <paramref name="unfinished"/> of the
+    /// <paramref name="failed"/> steps were left alone because their run was cut off and the setting has changed since
+    /// (code <c>notRestoredUnfinished</c>); <paramref name="otherReason"/> is the first other step's reason.</summary>
+    public static string UndoIncomplete(int restored, int failed, int unfinished, string? otherReason = null)
+    {
+        var head = restored > 0 ? $"Put back {Format.Plural(restored, "change")}; " : "";
+        var tail = " To go back fully, use System Restore.";
+        if (unfinished > 0 && unfinished == failed)
+            return head + $"{Format.Plural(unfinished, "change")} {(unfinished == 1 ? "was" : "were")} left as {(unfinished == 1 ? "it is" : "they are")}: "
+                   + "the run stopped part-way, and the setting has changed since, so putting the old value back could undo someone else's change." + tail;
+        var reason = string.IsNullOrWhiteSpace(otherReason) ? "" : " " + otherReason.Trim().TrimEnd('.') + ".";
+        var extra = unfinished > 0 ? $" {Format.Num(unfinished)} more stopped part-way and changed since, so {(unfinished == 1 ? "it was" : "they were")} left alone." : "";
+        return head + $"{Format.Plural(failed - unfinished, "change")} couldn't be undone.{reason}{extra}{tail}";
+    }
+
+    /// <summary>The chip on an interrupted run in Settings › Undo history.</summary>
+    public const string InterruptedChip = "Interrupted";
+
+    /// <summary>The line under an interrupted run in Settings › Undo history.</summary>
+    public const string InterruptedNote = "Stopped part-way: the PC or Clean My Windows shut down while it ran. Undo puts back what it changed.";
 
     private static string FromHelperCode(string? code) => code switch
     {

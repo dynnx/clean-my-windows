@@ -272,6 +272,9 @@ public sealed partial class SpaceLensPage(ShellViewModel shell, SpaceLensViewMod
         size.VerticalAlignment = VerticalAlignment.Center;
         _rowBinder.On(n, nameof(SpaceNodeViewModel.SizeBytes), () => size.Text = n.SizeText);
         g.Children.Add(size.At(0, 4));
+        // A node the delete guard refuses (a profile, a Known Folder root): greyed, no check, the reason as tooltip
+        // and description.
+        RowState.Block(g, check, n.Model.NotRemovableReason);
         g.PointerEntered += (_, _) => vm.Hovered = n;
         g.PointerExited += (_, _) => { if (vm.Hovered == n) vm.Hovered = null; };
         return g;

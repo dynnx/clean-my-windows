@@ -27,8 +27,10 @@ public interface IHelperHandler
     Task<HelperResult> HandleAsync(HelperRequest request, RequestContext context);
 }
 
-/// <summary>One line in the helper's journal. Detail holds the request JSON (ids only, never secrets) or the outcome.</summary>
-public sealed record AuditEntry(DateTimeOffset TimeUtc, ClientIdentity Client, long RequestId, string Op, string Phase, string? Detail);
+/// <summary>One line in the helper's journal. Detail holds the request JSON (ids only, never secrets) or the outcome.
+/// TraceId is the client's trace id for the request (<see cref="HelperRequest.TraceId"/>), when it sent one.</summary>
+public sealed record AuditEntry(DateTimeOffset TimeUtc, ClientIdentity Client, long RequestId, string Op, string Phase, string? Detail,
+    string? TraceId = null);
 
 public interface IHelperAuditLog
 {
