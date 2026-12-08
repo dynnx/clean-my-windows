@@ -16,6 +16,10 @@ public interface IHelperConnection : IAsyncDisposable
 
     /// <summary>The helper's hello (capabilities, version). Connects if needed.</summary>
     Task<HelloResult> HelloAsync(CancellationToken ct);
+
+    /// <summary>Forgets the last failed connect, so the next call tries the pipe at once instead of failing until the
+    /// back-off ends. Called when the app has just seen the helper running (it was started, or a re-check found it).</summary>
+    Task ForgetFailureAsync(CancellationToken ct = default);
 }
 
 /// <summary>The helper isn't installed, isn't running, or refused this app.</summary>
@@ -31,6 +35,8 @@ public sealed class OfflineHelperConnection(string message) : IHelperConnection
         Task.FromException<T>(new HelperUnavailableException(message));
 
     public Task<HelloResult> HelloAsync(CancellationToken ct) => Task.FromException<HelloResult>(new HelperUnavailableException(message));
+
+    public Task ForgetFailureAsync(CancellationToken ct = default) => Task.CompletedTask;
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
@@ -125,6 +131,21 @@ public sealed class HelperConnection : IHelperConnection
                 _retryAt = _time.GetUtcNow() + RetryAfter;
                 throw failure;
             }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Waits for a connect in progress (its failure is forgotten too), then clears the back-off.</summary>
+    public async Task ForgetFailureAsync(CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            _lastFailure = null;
+            _retryAt = default;
         }
         finally
         {

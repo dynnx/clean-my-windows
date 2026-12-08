@@ -377,6 +377,8 @@ public sealed partial class App : Application, IXamlMetadataProvider
         try
         {
             var status = await HelperAvailability.DetectAsync(options);
+            // The check used its own connection: the shared one may still be backing off from a failed connect.
+            if (status.IsAvailable) await ForgetHelperFailureAsync();
             void Apply()
             {
                 if (_helperTimer is null) return;
@@ -520,7 +522,11 @@ public sealed partial class App : Application, IXamlMetadataProvider
             try
             {
                 var status = await HelperAvailability.DetectAsync(options, ct);
-                if (status.IsAvailable) return new HelperRepairResult(true, RestartNeeded: _helperOffline);
+                if (status.IsAvailable)
+                {
+                    await ForgetHelperFailureAsync(ct);
+                    return new HelperRepairResult(true, RestartNeeded: _helperOffline);
+                }
                 if (status.State is HelperState.NotInstalled) return new HelperRepairResult(false, Loc.T("HelperStillMissing"));
             }
             catch (OperationCanceledException) { throw; }
@@ -528,6 +534,13 @@ public sealed partial class App : Application, IXamlMetadataProvider
             await Task.Delay(1000, ct);
         }
         return new HelperRepairResult(false, Loc.T("HelperStillNotRunning"));
+    }
+
+    /// <summary>The helper was just seen running: the shared connection tries the pipe on its next call instead of
+    /// failing until its back-off from an earlier failed connect ends.</summary>
+    private static async Task ForgetHelperFailureAsync(CancellationToken ct = default)
+    {
+        if (_services?.GetService<IHelperConnection>() is { } helper) await helper.ForgetFailureAsync(ct);
     }
 
     /// <summary>Starts a fresh copy (which finds the helper and uses real data) and quits this one. The single-instance
