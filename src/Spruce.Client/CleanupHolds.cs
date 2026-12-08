@@ -1,5 +1,6 @@
 using Spruce.Client.State;
 using Spruce.Ipc;
+using Spruce.Presentation.Infrastructure;
 using M = Spruce.Presentation.Models;
 
 namespace Spruce.Client;
@@ -117,7 +118,7 @@ internal sealed class CleanupHolds(ClientRuntime rt)
     }
 
     public static string StuckMessage(Outcome r) =>
-        $"Put back {Presentation.Infrastructure.Format.Plural(r.Restored, "file")}. {Presentation.Infrastructure.Format.Plural(r.Stuck, "file")} couldn't go back because something new is in their place or they are in use; they stay held.";
+        L.T("HoldsStuck", L.Plural("HoldsPutBackFiles", r.Restored), L.Plural("HoldsStuckFiles", r.Stuck));
 
-    private static InvalidOperationException Gone() => new("That cleanup is no longer held.");
+    private static InvalidOperationException Gone() => new(L.T("HoldsGone"));
 }

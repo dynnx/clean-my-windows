@@ -40,9 +40,9 @@ public sealed class ClientTweakService(ClientRuntime rt) : ITweakService
 
     public async Task<M.ApplyResult> ApplyAsync(IReadOnlyList<M.TweakChange> changes, IProgress<double>? progress, CancellationToken ct)
     {
-        var detail = string.Join(", ", changes.Select(c => $"{rt.Catalog.Tweak(c.Id)?.Name ?? c.Id} {(c.TurnOn ? "on" : "off")}"));
+        var detail = string.Join(L.T("ListSeparator"), changes.Select(c => ClientAppsService.OnOff(rt.Catalog.Tweak(c.Id)?.Name ?? c.Id, c.TurnOn)));
         var r = await rt.Tweaks.ApplyAsync(changes.Select(c => (c.Id, c.TurnOn)).ToList(), M.ModuleId.Tweaks,
-            $"Tweaks: {Format.Plural(changes.Count, "change")}", detail, progress, ct).ConfigureAwait(false);
+            L.Plural("HistoryTweaks", changes.Count), detail, progress, ct).ConfigureAwait(false);
         return new M.ApplyResult(r.Ok, r.Failed, r.Restart, r.HistoryId, r.FailedIds, r.SetOutside);
     }
 }

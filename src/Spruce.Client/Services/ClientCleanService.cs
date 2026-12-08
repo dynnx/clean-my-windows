@@ -1,3 +1,4 @@
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
 using Spruce.Presentation.Services;
 
@@ -9,7 +10,7 @@ public sealed class ClientCleanService(ClientRuntime rt) : ICleanService
     /// <summary>Cleans rows of the latest Cleanup scan (item ids from <see cref="ClientScanService"/>).</summary>
     public async Task<CleanResult> CleanAsync(IReadOnlyCollection<string> itemIds, IProgress<RunProgress>? progress, CancellationToken ct)
     {
-        var snap = rt.Cleanup.Last ?? throw new InvalidOperationException("Scan first, then clean.");
+        var snap = rt.Cleanup.Last ?? throw new InvalidOperationException(L.T("ScanFirstClean"));
         var r = await rt.Cleanup.CleanAsync(snap, itemIds, e => CleanupEngine.CardFor(e.Rule), progress, ModuleId.Cleanup, ct).ConfigureAwait(false);
         return new CleanResult(r.FreedBytes, r.ItemsCleaned, r.Held is null ? 0 : rt.Options.HoldDays, r.HistoryId, r.HeldBytes, r.HeldUntil);
     }

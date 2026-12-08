@@ -172,7 +172,7 @@ internal sealed class CleanupEngine(ClientRuntime rt)
     public static IReadOnlyList<M.ReviewCategory> Categories(JunkSnapshot snap, Func<JunkEntry, string> cardOf)
     {
         var cats = new List<M.ReviewCategory>();
-        foreach (var g in snap.Entries.Where(e => e.Ready).GroupBy(e => e.Rule.Handler == JunkHandler.RecycleBin ? "Recycle Bin" : e.Rule.Group))
+        foreach (var g in snap.Entries.Where(e => e.Ready).GroupBy(GroupOf))
         {
             var items = g.Select(e => new M.ReviewItem(
                 e.ItemId,
@@ -184,20 +184,23 @@ internal sealed class CleanupEngine(ClientRuntime rt)
                 e.DefaultSelected)).ToList();
             var notes = snap.Entries.Where(e => e.Status == JunkStatus.AppRunning && GroupOf(e) == g.Key && e.Note is not null)
                 .Select(e => e.Note!).Distinct().ToList();
-            cats.Add(new M.ReviewCategory("junk-" + Mapping.Slug(g.Key), g.Key, cardOf(g.First()), items,
+            cats.Add(new M.ReviewCategory("junk-" + Mapping.Slug(g.Key), g.Key == RecycleGroup ? L.T("ScanCardRecycleBin") : g.Key, cardOf(g.First()), items,
                 notes.Count > 0 ? string.Join(" ", notes) : null, IconKey: CardFor(g.First().Rule)));
         }
         return cats;
 
-        static string GroupOf(JunkEntry e) => e.Rule.Handler == JunkHandler.RecycleBin ? "Recycle Bin" : e.Rule.Group;
+        // The Recycle Bin's group is keyed in English (the category id comes from it) and named in the UI language.
+        static string GroupOf(JunkEntry e) => e.Rule.Handler == JunkHandler.RecycleBin ? RecycleGroup : e.Rule.Group;
     }
+
+    private const string RecycleGroup = "Recycle Bin";
 
     private static string Detail(JunkEntry e)
     {
         var desc = e.Rule.Description;
         if (e.Rule.Handler == JunkHandler.RecycleBin)
-            return e.FileCount > 0 ? Format.Plural(e.FileCount, "item") : desc;
-        return e.FileCount > 0 && e.Rule.Handler == JunkHandler.Files ? $"{Format.Plural(e.FileCount, "file")} · {desc}" : desc;
+            return e.FileCount > 0 ? L.Plural("CleanItems", e.FileCount) : desc;
+        return e.FileCount > 0 && e.Rule.Handler == JunkHandler.Files ? L.Plural("CleanFilesDetail", e.FileCount, desc) : desc;
     }
 
     /// <summary>Apps to close before some caches can be cleaned ("Close Chrome to clean this.").</summary>
@@ -216,7 +219,7 @@ internal sealed class CleanupEngine(ClientRuntime rt)
         IProgress<M.RunProgress>? progress, M.ModuleId module, CancellationToken ct)
     {
         if (snap.ScannedUtc is { } scanned && rt.Time.GetUtcNow() - scanned > ScanValidFor)
-            throw new InvalidOperationException("These results are too old to act on. Scan again first.");
+            throw new InvalidOperationException(L.T("CleanResultsTooOld"));
         var wanted = itemIds.ToHashSet(StringComparer.Ordinal);
         var picked = snap.Entries.Where(e => e.Ready && wanted.Contains(e.ItemId)).ToList();
         var notes = new List<string>();
@@ -240,7 +243,7 @@ internal sealed class CleanupEngine(ClientRuntime rt)
         if (helperPicked.Count > 0)
         {
             if (snap.HelperToken is null || snap.HelperExpiresUtc is { } exp && exp <= rt.Time.GetUtcNow())
-                throw new InvalidOperationException("These results are too old to act on. Scan again first.");
+                throw new InvalidOperationException(L.T("CleanResultsTooOld"));
             var helperCards = helperPicked.Select(cardOf).Distinct().ToList();
             var shares = helperCards.ToDictionary(c => c, HelperShare);
             var r = await rt.Helper.CallAsync((c, t) => c.CleanJunkAsync(snap.HelperToken, helperPicked.Select(e => e.HelperItemId!).ToList(),
@@ -354,12 +357,12 @@ internal sealed class CleanupEngine(ClientRuntime rt)
             totalHeld, totalHeld > 0 ? heldUntil : null);
         if (freed > 0 || totalHeld > 0 || cleaned > 0)
         {
-            var names = string.Join(", ", picked.Where(e => !failed.Contains(e.ItemId)).Select(e => e.Rule.Name).Take(6));
-            if (cleaned > 6) names += ", …";
-            historyId = rt.Record(module, $"Cleanup: {outcome.FreedText}", names,
+            var names = string.Join(L.T("ListSeparator"), picked.Where(e => !failed.Contains(e.ItemId)).Select(e => e.Rule.Name).Take(6));
+            if (cleaned > 6) names += L.T("ListSeparator") + "…";
+            historyId = rt.Record(module, L.T("HistoryCleanup", outcome.FreedText), names,
                 held is not null ? UndoKind.HeldCleanup : UndoKind.None, held?.Id).Id;
         }
-        if (skipped > 0) notes.Add($"{Format.Plural(skipped, "file")} in use stayed where they were.");
+        if (skipped > 0) notes.Add(L.Plural("CleanSkippedInUse", skipped));
         return outcome with { HistoryId = historyId, Notes = notes.Distinct().ToList() };
     }
 }

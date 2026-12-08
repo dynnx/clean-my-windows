@@ -3,6 +3,7 @@ using Spruce.Core.Catalog;
 using Spruce.Core.Engine;
 using Spruce.Core.Journal;
 using Spruce.Ipc;
+using Spruce.Presentation.Infrastructure;
 using CoreChange = Spruce.Core.Engine.TweakChange;
 using CoreState = Spruce.Core.Engine.TweakState;
 using CoreUndo = Spruce.Core.Journal.UndoResult;
@@ -86,11 +87,10 @@ internal sealed class LocalTweaks
         switch (r.Outcome)
         {
             case RunOutcome.Refused:
-                throw new InvalidOperationException(r.Message ?? "Clean My Windows refused that change.");
+                throw new InvalidOperationException(r.Message ?? L.T("TweaksRefused"));
             case RunOutcome.RestorePointFailed:
                 if (rp.Error is HelperUnavailableException unavailable) throw unavailable;
-                throw new RestorePointFailedException(
-                    "Windows couldn't make a restore point, so nothing was changed. Turn on System Protection for your system drive and try again.", rp.Error);
+                throw new RestorePointFailedException(L.T("HelperErrRestorePoint"), rp.Error);
         }
         var runId = r.RunId is { } id && Journal.GetRun(id) is { Entries.Count: > 0 } ? id : null;
         return new Run(runId, r.Changes, r.RestartNeeds, r.Outcome == RunOutcome.Cancelled);
@@ -100,7 +100,7 @@ internal sealed class LocalTweaks
     /// best effort, as in the helper.</summary>
     public async Task<CoreUndo> UndoAsync(string runId, CancellationToken ct)
     {
-        if (Journal.GetRun(runId) is null) throw new InvalidOperationException("That change is no longer in the history.");
+        if (Journal.GetRun(runId) is null) throw new InvalidOperationException(L.T("HistoryGone"));
         var (engine, _) = Engine();
         return await Task.Run(() => engine.UndoRunAsync(runId, null, ct), CancellationToken.None).ConfigureAwait(false);
     }
@@ -113,7 +113,7 @@ internal sealed class LocalTweaks
         c.Status == ChangeStatus.SetOutside || (c.Status != ChangeStatus.Applied && c.Failures.Count > 0 && c.Failures.All(f => f.SetOutside));
 
     public static string Error(ChangeResult c) =>
-        IsSetOutside(c) ? "Set outside Clean My Windows, so it wasn't turned off."
+        IsSetOutside(c) ? L.T("TweaksSetOutside")
         : c.Failures.Count > 0 ? string.Join("; ", c.Failures.Select(f => f.Error)) : c.Status.ToString();
 
     private static TweakStatus Map(CoreState s) => s switch

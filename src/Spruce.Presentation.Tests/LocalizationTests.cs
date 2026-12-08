@@ -4,7 +4,7 @@ using Spruce.Presentation.Infrastructure;
 
 namespace Spruce.Presentation.Tests;
 
-/// <summary>The view-model strings (ILocalizer): every key the code uses is in the App's Strings.resw, the embedded
+/// <summary>The view-model and client-service strings (ILocalizer): every key the code uses is in the App's Strings.resw, the embedded
 /// English copy matches it, plurals pick CLDR categories, and numbers and dates follow the culture.</summary>
 public sealed partial class LocalizationTests
 {
@@ -30,11 +30,11 @@ public sealed partial class LocalizationTests
     [GeneratedRegex(@"\bL\.Plural\(""([A-Za-z0-9_]+)""")]
     private static partial Regex PluralCall();
 
-    private static (HashSet<string> Keys, HashSet<string> Plurals) KeysUsedInPresentation()
+    private static (HashSet<string> Keys, HashSet<string> Plurals) KeysUsed(string project)
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
         var plurals = new HashSet<string>(StringComparer.Ordinal);
-        var root = Path.Combine(SrcDir().FullName, "Spruce.Presentation");
+        var root = Path.Combine(SrcDir().FullName, project);
         foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
             var parts = file.Split(Path.DirectorySeparatorChar);
@@ -46,12 +46,15 @@ public sealed partial class LocalizationTests
         return (keys, plurals);
     }
 
-    [Fact]
-    public void Every_key_used_in_presentation_is_in_the_resw()
+    // The projects whose code reads strings through L: the view-models and the client services.
+    [Theory]
+    [InlineData("Spruce.Presentation", 200)]
+    [InlineData("Spruce.Client", 150)]
+    public void Every_key_used_is_in_the_resw(string project, int atLeast)
     {
         var resw = ReswOnDisk();
-        var (keys, plurals) = KeysUsedInPresentation();
-        Assert.True(keys.Count > 200, $"only {keys.Count} keys found: is the source scan looking in the right place?");
+        var (keys, plurals) = KeysUsed(project);
+        Assert.True(keys.Count + plurals.Count > atLeast, $"only {keys.Count + plurals.Count} keys found in {project}: is the source scan looking in the right place?");
         var missing = keys.Where(k => !resw.ContainsKey(k))
             .Concat(plurals.SelectMany(k => new[] { k + "_one", k + "_other" }).Where(k => !resw.ContainsKey(k)))
             .Order(StringComparer.Ordinal).ToList();

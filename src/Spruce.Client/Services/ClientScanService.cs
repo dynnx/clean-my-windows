@@ -38,7 +38,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             M.ModuleId.Performance => await ScanPerformanceAsync(progress, ct).ConfigureAwait(false),
             M.ModuleId.Applications => await ScanApplicationsAsync(progress, ct).ConfigureAwait(false),
             M.ModuleId.Clutter => await ScanClutterAsync(progress, ct).ConfigureAwait(false),
-            _ => new M.ModuleScanResult(module, "Nothing to scan here", "", [], []),
+            _ => new M.ModuleScanResult(module, L.T("ScanNothingTitle"), "", [], []),
         };
         _last[module] = result;
         return result;
@@ -56,22 +56,22 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         long Sel(string card) => cats.Where(c => c.CardKey == card).SelectMany(c => c.Items).Where(i => i.Selected).Sum(i => i.SizeBytes ?? 0);
         var total = cats.SelectMany(c => c.Items).Where(i => i.Selected).Sum(i => i.SizeBytes ?? 0);
         var appNotes = CleanupEngine.AppNotes(snap);
-        var browserSub = "Edge, Chrome, Firefox and others. Cookies and passwords stay";
+        var browserSub = L.T("ScanCleanupBrowsersSub");
         var closeBrowsers = snap.Entries.Where(e => e.Status == Core.Cleanup.JunkStatus.AppRunning && CleanupEngine.CardFor(e.Rule) == CleanupEngine.CardBrowsers)
             .Select(e => e.Note).OfType<string>().ToList();
-        if (closeBrowsers.Count > 0) browserSub = closeBrowsers[0].TrimEnd('.') + " too";
+        if (closeBrowsers.Count > 0) browserSub = L.T("ScanCleanupBrowsersCloseToo", closeBrowsers[0].TrimEnd('.'));
         var bin = snap.Entries.FirstOrDefault(e => e.Rule.Handler == JunkHandler.RecycleBin);
-        var binSub = bin is { Ready: true } ? $"{Format.Plural(bin.FileCount, "item")} you deleted" : "Already empty";
-        var sub = total > 0 ? "Review what will be cleaned, or clean it now." : "Nothing worth cleaning right now.";
-        if (snap.HelperError is not null) sub += " System files weren't checked: the Clean My Windows helper isn't running.";
-        else if (appNotes.Count > 0 && total > 0) sub += " Close open apps to clean their caches too.";
+        var binSub = bin is { Ready: true } ? L.Plural("ScanCleanupBinSub", bin.FileCount) : L.T("ScanCleanupBinEmpty");
+        var sub = total > 0 ? L.T("ScanCleanupSubReview") : L.T("ScanCleanupSubNothing");
+        if (snap.HelperError is not null) sub += " " + L.T("ScanCleanupSubNoHelper");
+        else if (appNotes.Count > 0 && total > 0) sub += " " + L.T("ScanCleanupSubCloseApps");
         return new M.ModuleScanResult(M.ModuleId.Cleanup,
-            total > 0 ? $"{Format.Bytes(total)} of junk found" : "Your PC is already clean",
+            total > 0 ? L.T("ScanCleanupTitleFound", Format.Bytes(total)) : L.T("ScanCleanupTitleClean"),
             sub,
             [
-                new(CleanupEngine.CardJunk, "System junk", Sel(CleanupEngine.CardJunk), "bytes", null, "Temp files, update leftovers, logs and caches"),
-                new(CleanupEngine.CardBrowsers, "Browser caches", Sel(CleanupEngine.CardBrowsers), "bytes", null, browserSub),
-                new(CleanupEngine.CardRecycle, "Recycle Bin", Sel(CleanupEngine.CardRecycle), "bytes", null, binSub),
+                new(CleanupEngine.CardJunk, L.T("ScanCardSystemJunk"), Sel(CleanupEngine.CardJunk), "bytes", null, L.T("ScanCardSystemJunkSub")),
+                new(CleanupEngine.CardBrowsers, L.T("ScanCardBrowserCaches"), Sel(CleanupEngine.CardBrowsers), "bytes", null, browserSub),
+                new(CleanupEngine.CardRecycle, L.T("ScanCardRecycleBin"), Sel(CleanupEngine.CardRecycle), "bytes", null, binSub),
             ],
             cats);
     }
@@ -88,7 +88,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             var roots = rt.Options.ClutterRoots.Select(rt.System.Core.Files.ExpandEnvironment).Where(rt.System.Core.Files.DirectoryExists);
             return new LargeOldFinder(rt.System.Core.Files, rt.Time).Find(roots, null, p, ct);
         }, ct);
-        mix.Part(2).Report(new M.ScanProgress(0.5, "Maintenance tasks"));
+        mix.Part(2).Report(new M.ScanProgress(0.5, L.T("ScanTickerMaintenance")));
         var tasks = ClientPerformanceService.Tasks(rt).Where(t => t.Recommended).ToList();
         mix.Part(2).Report(new M.ScanProgress(1, ""));
 
@@ -101,23 +101,23 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
 
         var cats = CleanupEngine.Categories(snap, _ => CardCleanup).ToList();
         if (tasks.Count > 0)
-            cats.Add(new M.ReviewCategory("tasks", "Maintenance tasks", CardPerformance,
+            cats.Add(new M.ReviewCategory("tasks", L.T("ScanCatMaintenanceTasks"), CardPerformance,
                 tasks.Select(m => new M.ReviewItem("mt:" + m.Id, m.Name, m.Description, Date: m.LastRun)).ToList()));
         if (updates.Count > 0)
-            cats.Add(new M.ReviewCategory("updates", "App updates", CardApplications,
-                updates.Select(u => new M.ReviewItem("up:" + u.Id, u.Name, $"{u.FromVersion} → {u.ToVersion}")).ToList()));
+            cats.Add(new M.ReviewCategory("updates", L.T("ScanCatAppUpdates"), CardApplications,
+                updates.Select(u => new M.ReviewItem("up:" + u.Id, u.Name, L.T("ScanVersionChange", u.FromVersion, u.ToVersion))).ToList()));
         var junk = cats.Where(c => c.CardKey == CardCleanup).SelectMany(c => c.Items).Where(i => i.Selected).Sum(i => i.SizeBytes ?? 0);
         var largeBytes = large?.TotalBytes ?? 0;
 
-        return new M.ModuleScanResult(M.ModuleId.Smart, "Your scan is complete", "Here's what Clean My Windows found. Press Run to take care of it.",
+        return new M.ModuleScanResult(M.ModuleId.Smart, L.T("ScanSmartTitle"), L.T("ScanSmartSub"),
         [
-            new(CardCleanup, "Cleanup", junk, "bytes", null, "of junk to clean"),
-            DefenderCard(CardProtection, "Protection", defender),
-            new(CardPerformance, "Performance", tasks.Count, tasks.Count == 1 ? "task" : "tasks", null, "maintenance tasks to run"),
-            new(CardApplications, "Applications", updates.Count, updates.Count == 1 ? "update" : "updates", null,
-                rt.System.Winget.IsAvailable ? "app updates waiting" : "App Installer (winget) isn't available"),
-            new(CardClutter, "My Clutter", largeBytes, "bytes", null,
-                large is null ? "Couldn't look through your folders" : $"in {Format.Plural(large.Items.Count, "large or old file")} to review", HasReview: false),
+            new(CardCleanup, L.T("ScanCardCleanup"), junk, "bytes", null, L.T("ScanCardCleanupSub")),
+            DefenderCard(CardProtection, L.T("ScanCardProtection"), defender),
+            new(CardPerformance, L.T("ScanCardPerformance"), tasks.Count, L.Plural("ScanUnitTask", tasks.Count), null, L.T("ScanCardPerformanceSub")),
+            new(CardApplications, L.T("ScanCardApplications"), updates.Count, L.Plural("ScanUnitUpdate", updates.Count), null,
+                rt.System.Winget.IsAvailable ? L.T("ScanCardApplicationsSub") : L.T("ScanWingetMissing")),
+            new(CardClutter, L.T("ScanCardClutter"), largeBytes, "bytes", null,
+                large is null ? L.T("ScanCardClutterFailed") : L.Plural("ScanCardClutterSub", large.Items.Count), HasReview: false),
         ], cats);
     }
 
@@ -130,7 +130,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
 
     private async Task<Ipc.DefenderStatusResult> DefenderAsync(IProgress<M.ScanProgress> p, CancellationToken ct)
     {
-        p.Report(new M.ScanProgress(0.2, "Microsoft Defender"));
+        p.Report(new M.ScanProgress(0.2, L.T("ScanTickerDefender")));
         Ipc.DefenderStatusResult s;
         try { s = await rt.Helper.CallAsync((c, t) => c.DefenderStatusAsync(t), ct).ConfigureAwait(false); }
         catch (HelperUnavailableException)
@@ -144,16 +144,16 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
 
     internal M.ResultCard DefenderCard(string key, string label, Ipc.DefenderStatusResult? s)
     {
-        if (s is null) return new(key, label, null, null, "Unknown", "Couldn't read Microsoft Defender's state", null, HasReview: false);
-        if (!s.Available) return new(key, label, null, null, "Unavailable", "Microsoft Defender isn't running", 0, HasReview: false);
-        if (!s.RealTimeOn) return new(key, label, null, null, "Off", "Real-time protection is off", 0, HasReview: false);
-        var last = s.LastQuickScanUtc is { } l ? $" · last scan {Format.Ago(l, rt.Time.GetUtcNow())}" : "";
-        return new(key, label, null, null, "Protected", "Microsoft Defender is on" + last, 1, HasReview: false);
+        if (s is null) return new(key, label, null, null, L.T("ScanDefenderUnknown"), L.T("ScanDefenderUnknownSub"), null, HasReview: false);
+        if (!s.Available) return new(key, label, null, null, L.T("ScanDefenderUnavailable"), L.T("ScanDefenderUnavailableSub"), 0, HasReview: false);
+        if (!s.RealTimeOn) return new(key, label, null, null, L.T("ScanDefenderOff"), L.T("ScanDefenderOffSub"), 0, HasReview: false);
+        var on = s.LastQuickScanUtc is { } l ? L.T("ScanDefenderOnLastScan", Format.Ago(l, rt.Time.GetUtcNow())) : L.T("ScanDefenderOn");
+        return new(key, label, null, null, L.T("ScanDefenderProtected"), on, 1, HasReview: false);
     }
 
     private async Task<IReadOnlyList<M.AppUpdate>> UpdatesAsync(IProgress<M.ScanProgress> p, CancellationToken ct)
     {
-        p.Report(new M.ScanProgress(0.1, "Checking for app updates"));
+        p.Report(new M.ScanProgress(0.1, L.T("ScanTickerUpdates")));
         var list = await _apps.GetUpdatesAsync(ct).ConfigureAwait(false);
         p.Report(new M.ScanProgress(1, ""));
         return list;
@@ -163,7 +163,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
     {
         var mix = new ProgressMixer(progress, 1, 2);
         var defender = await Safe(DefenderAsync(mix.Part(0), ct)).ConfigureAwait(false);
-        mix.Part(1).Report(new M.ScanProgress(0.2, "Privacy settings"));
+        mix.Part(1).Report(new M.ScanProgress(0.2, L.T("ScanTickerPrivacy")));
         var defs = rt.Catalog.Toggles(Module.Protection);
         var states = await rt.Tweaks.DetectAsync(defs.Select(d => d.Id).ToList(), ct).ConfigureAwait(false);
         mix.Part(1).Report(new M.ScanProgress(1, ""));
@@ -172,19 +172,19 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             g.Select(p => new M.ReviewItem("pv:" + p.Id, p.Name, p.Description, Risk: p.Risk, Selected: p.SelectedByDefault)).ToList())).ToList();
         var protectedNow = defender is { Available: true, RealTimeOn: true };
         return new M.ModuleScanResult(M.ModuleId.Protection,
-            protectedNow ? "Your PC is protected" : "Protection needs a look",
-            items.Count > 0 ? "A few privacy settings can be tightened." : "Your privacy settings are already tight.",
+            protectedNow ? L.T("ScanProtTitleProtected") : L.T("ScanProtTitleLook"),
+            items.Count > 0 ? L.T("ScanProtSubTighten") : L.T("ScanProtSubTight"),
             [
-                DefenderCard("threats", "Threats", defender),
-                new("privacy", "Privacy", items.Count(p => p.SelectedByDefault), "settings", null, "settings that share more than they need to"),
+                DefenderCard("threats", L.T("ScanCardThreats"), defender),
+                new("privacy", L.T("ScanCardPrivacy"), items.Count(p => p.SelectedByDefault), L.T("ScanUnitSettings"), null, L.T("ScanCardPrivacySub")),
             ], cats);
     }
 
     private async Task<M.ModuleScanResult> ScanPerformanceAsync(IProgress<M.ScanProgress> progress, CancellationToken ct)
     {
-        progress.Report(new M.ScanProgress(0.2, "Maintenance tasks"));
+        progress.Report(new M.ScanProgress(0.2, L.T("ScanTickerMaintenance")));
         var tasks = ClientPerformanceService.Tasks(rt).Where(t => t.Recommended).ToList();
-        progress.Report(new M.ScanProgress(0.5, "Startup items"));
+        progress.Report(new M.ScanProgress(0.5, L.T("ScanTickerStartup")));
         var startup = await Task.Run(() => rt.System.Startup.List(), ct).ConfigureAwait(false);
         progress.Report(new M.ScanProgress(1, ""));
         var enabled = startup.Where(s => s.Enabled).ToList();
@@ -192,18 +192,19 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         var heavy = switchable.Where(s => ClientPerformanceService.Impact(s.Impact) == M.StartupImpact.High).Select(s => s.Id).ToHashSet();
         var cats = new List<M.ReviewCategory>
         {
-            new("maint", "Maintenance tasks", "maintenance", tasks.Select(m => new M.ReviewItem("mt:" + m.Id, m.Name, m.Description, Date: m.LastRun)).ToList()),
+            new("maint", L.T("ScanCatMaintenanceTasks"), "maintenance", tasks.Select(m => new M.ReviewItem("mt:" + m.Id, m.Name, m.Description, Date: m.LastRun)).ToList()),
         };
         if (switchable.Count > 0)
-            cats.Add(new M.ReviewCategory("startup", "Apps that start with Windows", "startup",
+            cats.Add(new M.ReviewCategory("startup", L.T("ScanCatStartup"), "startup",
                 switchable.Select(s => new M.ReviewItem("st:" + s.Id, s.Name,
                     $"{(string.IsNullOrEmpty(s.Publisher) ? "" : s.Publisher + " · ")}{ClientPerformanceService.Location(s.Source)}", Selected: heavy.Contains(s.Id))).ToList(),
-                Note: "Ticked items are turned off at startup only. The apps still work when you open them."));
-        return new M.ModuleScanResult(M.ModuleId.Performance, "A few things can speed up your PC", "Run the tasks below, or review them first.",
+                Note: L.T("ScanCatStartupNote")));
+        return new M.ModuleScanResult(M.ModuleId.Performance, L.T("ScanPerfTitle"), L.T("ScanPerfSub"),
         [
-            new("maintenance", "Maintenance", tasks.Count, tasks.Count == 1 ? "task" : "tasks", null, "recommended tasks to run"),
-            new("startup", "Startup items", heavy.Count, "items", null,
-                $"{Format.Plural(enabled.Count, "app")} start with Windows" + (enabled.Count > Core.SmartCare.PerformanceScanner.StartupThreshold ? ". Turning some off speeds up sign-in" : "")),
+            new("maintenance", L.T("ScanCardMaintenance"), tasks.Count, L.Plural("ScanUnitTask", tasks.Count), null, L.T("ScanCardMaintenanceSub")),
+            new("startup", L.T("ScanCardStartup"), heavy.Count, L.T("ScanUnitItems"), null,
+                enabled.Count > Core.SmartCare.PerformanceScanner.StartupThreshold
+                    ? L.Plural("ScanCardStartupSubMany", enabled.Count) : L.Plural("ScanCardStartupSub", enabled.Count)),
         ], cats);
     }
 
@@ -211,10 +212,10 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
     {
         var mix = new ProgressMixer(progress, 2, 1, 1);
         var updatesTask = Safe(UpdatesAsync(mix.Part(0), ct));
-        mix.Part(1).Report(new M.ScanProgress(0.3, "Installed apps"));
+        mix.Part(1).Report(new M.ScanProgress(0.3, L.T("ScanTickerInstalled")));
         var installed = await _apps.GetInstalledAsync(ct).ConfigureAwait(false);
         mix.Part(1).Report(new M.ScanProgress(1, ""));
-        mix.Part(2).Report(new M.ScanProgress(0.3, "Built-in apps"));
+        mix.Part(2).Report(new M.ScanProgress(0.3, L.T("ScanTickerBuiltIn")));
         var builtin = (await _apps.GetBuiltInAppsAsync(ct).ConfigureAwait(false)).Where(b => b.Installed).ToList();
         mix.Part(2).Report(new M.ScanProgress(1, ""));
         var updates = await updatesTask.ConfigureAwait(false) ?? [];
@@ -224,22 +225,22 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
 
         var cats = new List<M.ReviewCategory>();
         if (updates.Count > 0)
-            cats.Add(new("updates", "Updates", "updater", updates.Select(u => new M.ReviewItem("up:" + u.Id, u.Name, $"{u.FromVersion} → {u.ToVersion}")).ToList()));
+            cats.Add(new("updates", L.T("ScanCatUpdates"), "updater", updates.Select(u => new M.ReviewItem("up:" + u.Id, u.Name, L.T("ScanVersionChange", u.FromVersion, u.ToVersion))).ToList()));
         if (unused.Count > 0)
-            cats.Add(new("unused", "Unused apps", "uninstaller", unused.Select(a => new M.ReviewItem("app:" + a.Id, a.Name, a.Publisher, a.SizeBytes, a.LastUsed, Selected: false)).ToList(),
-                Note: "Each app's own uninstaller runs; some ask for permission."));
+            cats.Add(new("unused", L.T("ScanCatUnused"), "uninstaller", unused.Select(a => new M.ReviewItem("app:" + a.Id, a.Name, a.Publisher, a.SizeBytes, a.LastUsed, Selected: false)).ToList(),
+                Note: L.T("ScanCatUnusedNote")));
         var suggested = builtin.Where(b => b.Recommended).ToList();
         if (builtin.Count > 0)
-            cats.Add(new("builtin", "Built-in apps", "builtin", builtin.Select(b => new M.ReviewItem("bi:" + b.Id, b.Name, b.Description, Selected: b.Recommended)).ToList(),
-                Note: "Removed apps can be reinstalled from the Microsoft Store, or with Undo."));
+            cats.Add(new("builtin", L.T("ScanCatBuiltIn"), "builtin", builtin.Select(b => new M.ReviewItem("bi:" + b.Id, b.Name, b.Description, Selected: b.Recommended)).ToList(),
+                Note: L.T("ScanCatBuiltInNote")));
 
-        return new M.ModuleScanResult(M.ModuleId.Applications, "Your apps at a glance", "Update, remove what you don't use, and tidy built-in extras.",
+        return new M.ModuleScanResult(M.ModuleId.Applications, L.T("ScanAppsTitle"), L.T("ScanAppsSub"),
         [
-            new("updater", "Updates", updates.Count, "updates", null, rt.System.Winget.IsAvailable ? "apps have a newer version" : "App Installer (winget) isn't available"),
+            new("updater", L.T("ScanCatUpdates"), updates.Count, L.T("ScanUnitUpdates"), null, rt.System.Winget.IsAvailable ? L.T("ScanCardUpdaterSub") : L.T("ScanWingetMissing")),
             unused.Count > 0
-                ? new("uninstaller", "Unused apps", unused.Count, "apps", null, $"not opened in 3 months ({Format.Bytes(unused.Sum(a => a.SizeBytes))})")
-                : new("uninstaller", "Installed apps", installed.Count, "apps", null, $"{Format.Bytes(installed.Sum(a => a.SizeBytes))} in total", HasReview: false),
-            new("builtin", "Built-in apps", suggested.Count, "apps", null, "extras you can remove, and reinstall later"),
+                ? new("uninstaller", L.T("ScanCatUnused"), unused.Count, L.T("ScanUnitApps"), null, L.T("ScanCardUnusedSub", Format.Bytes(unused.Sum(a => a.SizeBytes))))
+                : new("uninstaller", L.T("ScanTickerInstalled"), installed.Count, L.T("ScanUnitApps"), null, L.T("ScanCardInstalledSub", Format.Bytes(installed.Sum(a => a.SizeBytes))), HasReview: false),
+            new("builtin", L.T("ScanCatBuiltIn"), suggested.Count, L.T("ScanUnitApps"), null, L.T("ScanCardBuiltInSub")),
         ], cats);
     }
 
@@ -251,12 +252,12 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         var cats = parts.SelectMany(p => p).ToList();
         long Sum(string key) => cats.Where(c => c.CardKey == key).SelectMany(c => c.Items).Sum(i => i.SizeBytes ?? 0);
         long Sel(string key) => cats.Where(c => c.CardKey == key).SelectMany(c => c.Items).Where(i => i.Selected).Sum(i => i.SizeBytes ?? 0);
-        return new M.ModuleScanResult(M.ModuleId.Clutter, "Here's your clutter", "Nothing is removed until you choose it. Removed files go to the Recycle Bin.",
+        return new M.ModuleScanResult(M.ModuleId.Clutter, L.T("ScanClutterTitle"), L.T("ScanClutterSub"),
         [
-            new(ClientClutterService.CardLarge, "Large & old files", Sum(ClientClutterService.CardLarge), "bytes", null, "over 100 MB or not opened in a year"),
-            new(ClientClutterService.CardDuplicates, "Duplicates", Sel(ClientClutterService.CardDuplicates), "bytes", null, "identical files in more than one place"),
-            new(ClientClutterService.CardPhotos, "Similar photos", Sel(ClientClutterService.CardPhotos), "bytes", null, "near-identical shots, best one kept"),
-            new(ClientClutterService.CardDownloads, "Downloads", Sum(ClientClutterService.CardDownloads), "bytes", null, "installers and old files in Downloads"),
+            new(ClientClutterService.CardLarge, L.T("ScanCardLarge"), Sum(ClientClutterService.CardLarge), "bytes", null, L.T("ScanCardLargeSub")),
+            new(ClientClutterService.CardDuplicates, L.T("ScanCardDuplicates"), Sel(ClientClutterService.CardDuplicates), "bytes", null, L.T("ScanCardDuplicatesSub")),
+            new(ClientClutterService.CardPhotos, L.T("ScanCardPhotos"), Sel(ClientClutterService.CardPhotos), "bytes", null, L.T("ScanCardPhotosSub")),
+            new(ClientClutterService.CardDownloads, L.T("ScanCardDownloads"), Sum(ClientClutterService.CardDownloads), "bytes", null, L.T("ScanCardDownloadsSub")),
         ], cats);
     }
 
@@ -264,7 +265,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
 
     public async Task<M.RunSummary> RunAsync(M.ModuleId module, IReadOnlyCollection<string> selectedItemIds, IProgress<M.RunProgress> progress, CancellationToken ct)
     {
-        var last = _last.GetValueOrDefault(module) ?? throw new InvalidOperationException("Scan first, then run.");
+        var last = _last.GetValueOrDefault(module) ?? throw new InvalidOperationException(L.T("ScanFirstRun"));
         var ids = selectedItemIds.Count > 0
             ? selectedItemIds.ToList()
             : last.Categories.SelectMany(c => c.Items).Where(i => i.Selected && i.Risk == M.Risk.Safe).Select(i => i.Id).ToList();
@@ -278,7 +279,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             M.ModuleId.Performance => await RunPerformanceAsync(ids, progress, ct).ConfigureAwait(false),
             M.ModuleId.Applications => await RunApplicationsAsync(ids, progress, ct).ConfigureAwait(false),
             M.ModuleId.Clutter => await RunClutterAsync(ids, cardOfItem, progress, ct).ConfigureAwait(false),
-            _ => new M.RunSummary("Nothing to do here.", []),
+            _ => new M.RunSummary(L.T("RunNothingToDo"), []),
         };
         foreach (var card in last.Cards) progress.Report(new M.RunProgress(card.Key, 1));
         _last.TryRemove(module, out _);   // results are stale now; the next Run needs a new scan
@@ -290,10 +291,10 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
 
     private async Task<M.RunSummary> RunCleanupAsync(IReadOnlyList<string> ids, IProgress<M.RunProgress> progress, CancellationToken ct)
     {
-        var snap = rt.Cleanup.Last ?? throw new InvalidOperationException("Scan first, then clean.");
+        var snap = rt.Cleanup.Last ?? throw new InvalidOperationException(L.T("ScanFirstClean"));
         var r = await rt.Cleanup.CleanAsync(snap, ids, e => CleanupEngine.CardFor(e.Rule), progress, M.ModuleId.Cleanup, ct).ConfigureAwait(false);
         if (r.ItemsCleaned == 0 && r.FailedItemIds.Count > 0)
-            throw new InvalidOperationException(r.Notes.FirstOrDefault() ?? "Nothing could be cleaned.");
+            throw new InvalidOperationException(r.Notes.FirstOrDefault() ?? L.T("RunNothingCleaned"));
         var sub = $"{r.FreedText}." + HeldSentence(r, rt.Options.HoldDays)
             + (r.Notes.Count > 0 ? " " + string.Join(" ", r.Notes) : "");
         return new M.RunSummary(sub, CleanupStats(r, rt.Options.HoldDays), r.FreedBytes, r.HistoryId, r.HeldBytes, r.HeldUntil);
@@ -301,17 +302,17 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
 
     /// <summary>What a cleanup's done screen says about its hold: until when the held files can be put back.</summary>
     internal static string HeldSentence(CleanOutcome r, int holdDays) =>
-        r.HeldBytes > 0 && r.HeldUntil is { } until ? $" Until {Format.Day(until)}, Undo cleanup puts those files back."
-        : r.Held is not null ? $" Files you might want back stay in the holding folder for {holdDays} days."
+        r.HeldBytes > 0 && r.HeldUntil is { } until ? " " + L.T("RunHeldUntil", Format.Day(until))
+        : r.Held is not null ? " " + L.Plural("RunHeldDays", holdDays)
         : "";
 
     /// <summary>The done screen's numbers: freed now, what frees on the hold's last day, files.</summary>
     internal static List<M.DoneStat> CleanupStats(CleanOutcome r, int holdDays)
     {
-        List<M.DoneStat> stats = [new(Format.Bytes(r.FreedBytes), r.HeldBytes > 0 ? "freed now" : "freed")];
-        if (r.HeldBytes > 0 && r.HeldUntil is { } until) stats.Add(new(Format.Bytes(r.HeldBytes), $"frees on {Format.Day(until)}"));
-        stats.Add(new(Format.Num(r.FilesRemoved), "files"));
-        if (r.Held is not null && r.HeldBytes == 0) stats.Add(new($"{holdDays} days", "to undo"));
+        List<M.DoneStat> stats = [new(Format.Bytes(r.FreedBytes), r.HeldBytes > 0 ? L.T("RunStatFreedNow") : L.T("RunStatFreed"))];
+        if (r.HeldBytes > 0 && r.HeldUntil is { } until) stats.Add(new(Format.Bytes(r.HeldBytes), L.T("RunStatFreesOn", Format.Day(until))));
+        stats.Add(new(Format.Num(r.FilesRemoved), L.T("RunStatFiles")));
+        if (r.Held is not null && r.HeldBytes == 0) stats.Add(new(L.Plural("RunStatDays", holdDays), L.T("RunStatToUndo")));
         return stats;
     }
 
@@ -331,12 +332,12 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
                 held = r.HeldBytes;
                 heldUntil = r.HeldUntil;
                 historyId = r.HistoryId;
-                if (held > 0) notes.Add($"Junk: {r.FreedText}.");
+                if (held > 0) notes.Add(L.T("RunSmartJunkNote", r.FreedText));
                 notes.AddRange(r.Notes);
             }
             // Needs administrator rights: nothing else has run yet, so the run stops here and the UI offers to restart
             // as administrator (the other parts would only half-finish Smart Care).
-            catch (InvalidOperationException e) when (e is not ElevationRequiredException) { notes.Add("Cleanup: " + e.Message); }
+            catch (InvalidOperationException e) when (e is not ElevationRequiredException) { notes.Add(L.T("RunSmartCleanupNote", e.Message)); }
         }
         progress.Report(new M.RunProgress(CardCleanup, 1));
 
@@ -355,12 +356,12 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         }
         if (upResult?.Message is { } um) notes.Add(um);
 
-        var sub = notes.Count == 0 ? "Your PC is clean, protected and up to date." : "Done. " + string.Join(" ", notes.Distinct());
+        var sub = notes.Count == 0 ? L.T("RunSmartAllDone") : L.T("RunSmartDoneNotes", string.Join(" ", notes.Distinct()));
         return new M.RunSummary(sub,
         [
-            new(Format.Bytes(freed), held > 0 ? "junk freed now" : "junk cleaned"),
-            new(Format.Num(taskResult?.Succeeded ?? 0), "tasks run"),
-            new(Format.Num(upResult?.Succeeded ?? 0), "apps updated"),
+            new(Format.Bytes(freed), held > 0 ? L.T("RunStatJunkFreedNow") : L.T("RunStatJunkCleaned")),
+            new(Format.Num(taskResult?.Succeeded ?? 0), L.T("RunStatTasksRun")),
+            new(Format.Num(upResult?.Succeeded ?? 0), L.T("RunStatAppsUpdated")),
         ], freed, historyId, held, heldUntil);
     }
 
@@ -369,13 +370,13 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         var pv = Strip(ids, "pv:");
         var names = pv.Select(id => rt.Catalog.Tweak(id)?.Name ?? id).ToList();
         var r = await rt.Tweaks.ApplyAsync(pv.Select(id => (id, true)).ToList(), M.ModuleId.Protection,
-            $"Privacy: {Format.Plural(pv.Count, "setting")}", string.Join(", ", names),
+            L.Plural("HistoryPrivacy", pv.Count), string.Join(L.T("ListSeparator"), names),
             new SyncProgress<double>(f => progress.Report(new M.RunProgress("privacy", f))), ct).ConfigureAwait(false);
-        if (r.Ok == 0 && r.Failed > 0) throw new InvalidOperationException("None of those settings could be changed.");
-        var sub = $"{Format.Plural(r.Ok, "privacy setting")} tightened. Each can be undone in Settings."
-            + (r.Failed > 0 ? $" {Format.Plural(r.Failed, "setting")} couldn't be changed." : "")
-            + (r.Restart ? " Restart to finish." : "");
-        return new M.RunSummary(sub, [new(Format.Num(r.Ok), "settings changed")], 0, r.HistoryId);
+        if (r.Ok == 0 && r.Failed > 0) throw new InvalidOperationException(L.T("RunProtNoneChanged"));
+        var sub = L.Plural("RunProtTightened", r.Ok)
+            + (r.Failed > 0 ? " " + L.Plural("RunSettingsNotChanged", r.Failed) : "")
+            + (r.Restart ? " " + L.T("RunRestartToFinish") : "");
+        return new M.RunSummary(sub, [new(Format.Num(r.Ok), L.T("RunStatSettingsChanged"))], 0, r.HistoryId);
     }
 
     private async Task<M.RunSummary> RunPerformanceAsync(IReadOnlyList<string> ids, IProgress<M.RunProgress> progress, CancellationToken ct)
@@ -395,11 +396,11 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             progress.Report(new M.RunProgress("startup", (i + 1) / (double)startup.Count));
         }
         if (tr.Succeeded + off == 0 && tr.Failed + failed > 0)
-            throw new InvalidOperationException(tr.Message ?? notes.FirstOrDefault() ?? "Nothing could be run.");
-        var sub = "Maintenance done." + (off > 0 ? " Startup items you turned off still open normally." : "")
-            + (tr.RestartNeeded ? " Restart to finish." : "")
+            throw new InvalidOperationException(tr.Message ?? notes.FirstOrDefault() ?? L.T("RunNothingRun"));
+        var sub = L.T("RunPerfDone") + (off > 0 ? " " + L.T("RunPerfStartupOff") : "")
+            + (tr.RestartNeeded ? " " + L.T("RunRestartToFinish") : "")
             + (tr.Message is { } m ? " " + m : "") + (notes.Count > 0 ? " " + notes[0] : "");
-        return new M.RunSummary(sub, [new(Format.Num(tr.Succeeded), "tasks run"), new(Format.Num(off), "startup items off")], 0, tr.HistoryEntryId);
+        return new M.RunSummary(sub, [new(Format.Num(tr.Succeeded), L.T("RunStatTasksRun")), new(Format.Num(off), L.T("RunStatStartupOff"))], 0, tr.HistoryEntryId);
     }
 
     private async Task<M.RunSummary> RunApplicationsAsync(IReadOnlyList<string> ids, IProgress<M.RunProgress> progress, CancellationToken ct)
@@ -441,9 +442,9 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             catch (InvalidOperationException e) { notes.Add(e.Message); }
         }
         if (upOk + removed + biOk == 0 && notes.Count > 0) throw new InvalidOperationException(notes[0]);
-        var sub = $"{Format.Plural(upOk, "app")} updated, {Format.Plural(removed, "app")} uninstalled, {Format.Plural(biOk, "built-in app")} removed."
+        var sub = L.T("RunAppsSummary", L.Plural("RunAppsUpdated", upOk), L.Plural("RunAppsUninstalled", removed), L.Plural("RunAppsBuiltInRemoved", biOk))
             + (notes.Count > 0 ? " " + string.Join(" ", notes.Distinct()) : "");
-        return new M.RunSummary(sub, [new(Format.Num(upOk), "updated"), new(Format.Num(removed + biOk), "removed")], 0, historyId);
+        return new M.RunSummary(sub, [new(Format.Num(upOk), L.T("RunStatUpdated")), new(Format.Num(removed + biOk), L.T("RunStatRemoved"))], 0, historyId);
     }
 
     private Task<M.RunSummary> RunClutterAsync(IReadOnlyList<string> ids, IReadOnlyDictionary<string, string> cardOfItem, IProgress<M.RunProgress> progress, CancellationToken ct) =>
@@ -468,9 +469,9 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
                 progress.Report(new M.RunProgress(g.Key, 1));
             }
             if (moved == 0 && ids.Count > 0)
-                throw new InvalidOperationException(firstError ?? "Those files couldn't be moved to the Recycle Bin. They may be open in another app.");
-            return new M.RunSummary($"{Format.Plural(moved, "file")} ({Format.Bytes(bytes)}) moved to the Recycle Bin. Restore them from there if you change your mind.",
-                [new(Format.Bytes(bytes), "moved"), new(Format.Num(moved), "files")], bytes);
+                throw new InvalidOperationException(firstError ?? L.T("ClutterNotMoved"));
+            return new M.RunSummary(L.Plural("RunClutterMoved", moved, Format.Bytes(bytes)),
+                [new(Format.Bytes(bytes), L.T("RunStatMoved")), new(Format.Num(moved), L.T("RunStatFiles"))], bytes);
         }, ct);
 
     // ================= recommendations =================

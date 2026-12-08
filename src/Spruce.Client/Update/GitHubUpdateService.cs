@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Services;
 
 namespace Spruce.Client.Update;
@@ -60,42 +61,42 @@ public sealed class GitHubUpdateService : IUpdateService
             req.Headers.UserAgent.Add(Agent);
             using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             if (resp.StatusCode == HttpStatusCode.NotFound)
-                return Unavailable("No published release was found. The release feed may be private or empty.");
+                return Unavailable(L.T("UpdNoRelease"));
             if (!resp.IsSuccessStatusCode)
-                return Unavailable($"The update server answered {(int)resp.StatusCode}. Try again later.");
+                return Unavailable(L.T("UpdServerAnswered", (int)resp.StatusCode));
             var bytes = await ReadCappedAsync(resp, MaxFeedBytes, ct).ConfigureAwait(false);
             doc = JsonDocument.Parse(bytes);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or IOException or InvalidDataException)
         {
-            return Unavailable("Couldn't reach the update server. Check your connection and try again.");
+            return Unavailable(L.T("UpdUnreachable"));
         }
 
         using (doc)
         {
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return Unavailable("The update feed isn't in the expected format.");
+            if (root.ValueKind != JsonValueKind.Object) return Unavailable(L.T("UpdBadFeed"));
             if (Bool(root, "draft") || Bool(root, "prerelease"))
-                return new UpdateCheckResult(UpdateCheckStatus.UpToDate, null, "You have the latest version.");
+                return new UpdateCheckResult(UpdateCheckStatus.UpToDate, null, L.T("UpdLatest"));
             var version = UpdateVersion.Normalize(Str(root, "tag_name"));
-            if (version is null) return Unavailable("The latest release has no version number Clean My Windows understands.");
+            if (version is null) return Unavailable(L.T("UpdNoVersion"));
             if (!UpdateVersion.IsNewer(version, _options.CurrentVersion))
-                return new UpdateCheckResult(UpdateCheckStatus.UpToDate, null, "You have the latest version.");
+                return new UpdateCheckResult(UpdateCheckStatus.UpToDate, null, L.T("UpdLatest"));
 
             var installerName = UpdateOptions.InstallerName(version, _options.Architecture);
             var installer = Asset(root, installerName);
             var sums = Asset(root, UpdateOptions.ChecksumsAsset);
             var sig = Asset(root, installerName + ".sig");
             if (installer is null || sums is null || sig is null)
-                return Unavailable($"Version {version} is out, but its installer for this PC isn't complete on the server yet.");
+                return Unavailable(L.T("UpdIncomplete", version));
 
             var page = UpdateOptions.Https(Str(root, "html_url")) ?? _options.FeedUrl;
             DateTimeOffset? published = root.TryGetProperty("published_at", out var p) && p.ValueKind == JsonValueKind.String
                 && p.TryGetDateTimeOffset(out var when) ? when : null;
             var info = new UpdateInfo(version, Str(root, "name") is { Length: > 0 } n ? n : $"Clean My Windows {version}",
                 Str(root, "body") ?? "", page, published, installerName, installer.Value.Url, installer.Value.Size, sums.Value.Url, sig.Value.Url);
-            return new UpdateCheckResult(UpdateCheckStatus.Available, info, $"Version {version} is available.");
+            return new UpdateCheckResult(UpdateCheckStatus.Available, info, L.T("UpdAvailable", version));
         }
     }
 
@@ -105,11 +106,11 @@ public sealed class GitHubUpdateService : IUpdateService
         // The version and name come from the feed: they name a folder and a file here, so they are checked again.
         if (UpdateVersion.Normalize(update.Version) != update.Version
             || update.InstallerName != UpdateOptions.InstallerName(update.Version, _options.Architecture))
-            throw new UpdateVerificationException("The update's version or file name isn't valid.");
+            throw new UpdateVerificationException(L.T("UpdBadName"));
 
         var sumsText = Encoding.UTF8.GetString(await GetCappedAsync(update.ChecksumsUrl, MaxSumsBytes, ct).ConfigureAwait(false));
         var expected = UpdateSignature.FindSha256(sumsText, update.InstallerName)
-            ?? throw new UpdateVerificationException("The release's checksum list doesn't include this installer.");
+            ?? throw new UpdateVerificationException(L.T("UpdNoChecksum"));
         var signature = Encoding.ASCII.GetString(await GetCappedAsync(update.SignatureUrl, MaxSignatureBytes, ct).ConfigureAwait(false));
 
         var dir = Path.Combine(_options.DownloadDirectory, update.Version);
@@ -133,9 +134,9 @@ public sealed class GitHubUpdateService : IUpdateService
         {
             var actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(locked, ct).ConfigureAwait(false));
             if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(actual), Encoding.ASCII.GetBytes(expected)))
-                throw new UpdateVerificationException("The downloaded installer doesn't match the release's checksum. It was deleted and not run.");
+                throw new UpdateVerificationException(L.T("UpdChecksumMismatch"));
             if (!UpdateSignature.Verify(update.InstallerName, update.Version, actual, signature, _options.PublicKey))
-                throw new UpdateVerificationException("The downloaded installer isn't signed by the Clean My Windows release key. It was deleted and not run.");
+                throw new UpdateVerificationException(L.T("UpdBadSignature"));
             locked.Position = 0;
             progress?.Report(1);
             return new Verified(update, final, actual, locked);
@@ -182,7 +183,7 @@ public sealed class GitHubUpdateService : IUpdateService
         using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"The installer download answered {(int)resp.StatusCode}.");
         var total = resp.Content.Headers.ContentLength ?? (update.InstallerBytes > 0 ? update.InstallerBytes : (long?)null);
-        if (total > _options.MaxInstallerBytes) throw new UpdateVerificationException("The installer is larger than any Clean My Windows installer should be.");
+        if (total > _options.MaxInstallerBytes) throw new UpdateVerificationException(L.T("UpdTooLarge"));
 
         await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await using var dst = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous);
@@ -192,12 +193,12 @@ public sealed class GitHubUpdateService : IUpdateService
         while ((n = await src.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
         {
             done += n;
-            if (done > _options.MaxInstallerBytes) throw new UpdateVerificationException("The installer is larger than any Clean My Windows installer should be.");
+            if (done > _options.MaxInstallerBytes) throw new UpdateVerificationException(L.T("UpdTooLarge"));
             await dst.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
             if (total is > 0) progress?.Report(Math.Min(0.99, done / (double)total.Value));
         }
         if (update.InstallerBytes > 0 && done != update.InstallerBytes)
-            throw new UpdateVerificationException("The installer download was incomplete.");
+            throw new UpdateVerificationException(L.T("UpdIncompleteDownload"));
     }
 
     private async Task<byte[]> GetCappedAsync(Uri url, long cap, CancellationToken ct)
@@ -206,7 +207,7 @@ public sealed class GitHubUpdateService : IUpdateService
         req.Headers.Accept.ParseAdd("application/octet-stream");
         req.Headers.UserAgent.Add(Agent);
         using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        if (!resp.IsSuccessStatusCode) throw new UpdateVerificationException($"A release file couldn't be downloaded ({(int)resp.StatusCode}).");
+        if (!resp.IsSuccessStatusCode) throw new UpdateVerificationException(L.T("UpdFileFailed", (int)resp.StatusCode));
         return await ReadCappedAsync(resp, cap, ct).ConfigureAwait(false);
     }
 
@@ -227,7 +228,7 @@ public sealed class GitHubUpdateService : IUpdateService
 
     /// <summary>Release files are fetched over https only (the signature would catch a swap; this keeps it private too).</summary>
     private static Uri Https(Uri url) =>
-        url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps ? url : throw new UpdateVerificationException("Release files must be downloaded over https.");
+        url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps ? url : throw new UpdateVerificationException(L.T("UpdNeedsHttps"));
 
     private static UpdateCheckResult Unavailable(string message) => new(UpdateCheckStatus.FeedUnavailable, null, message);
 

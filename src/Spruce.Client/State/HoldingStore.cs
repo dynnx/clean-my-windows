@@ -1,3 +1,4 @@
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
 using Spruce.Core.Cleanup;
 
@@ -20,7 +21,7 @@ namespace Spruce.Client.State;
 /// </summary>
 public sealed class HoldingStore(string root, Func<string, string?>? restoreRefusal = null)
 {
-    private readonly Func<string, string?> _restoreRefusal = restoreRefusal ?? (_ => "Clean My Windows can't check where this file goes.");
+    private readonly Func<string, string?> _restoreRefusal = restoreRefusal ?? (_ => L.T("HoldRestoreUnchecked"));
     private readonly PurgeClock _clock = new(Path.Combine(root, "purge-clock.json"));
 
     public const string ManifestName = "spruce-hold.json";
@@ -118,10 +119,10 @@ public sealed class HoldingStore(string root, Func<string, string?>? restoreRefu
     /// must pass <c>restoreRefusal</c> (a folder Spruce's own cleanup rules clean, no link on the way).</summary>
     public RestoreOutcome Restore(string id)
     {
-        if (id.IndexOfAny(['\\', '/', ':']) >= 0 || id is "." or "..") throw new InvalidOperationException("That cleanup is no longer held.");
+        if (id.IndexOfAny(['\\', '/', ':']) >= 0 || id is "." or "..") throw new InvalidOperationException(L.T("HoldsGone"));
         var dir = Path.Combine(root, id);
-        var files = HeldFiles(dir) ?? throw new InvalidOperationException("Clean My Windows couldn't read that held cleanup just now. Try again in a moment.");
-        if (!File.Exists(Path.Combine(dir, ManifestName)) && files.Count == 0) throw new InvalidOperationException("That cleanup is no longer held.");
+        var files = HeldFiles(dir) ?? throw new InvalidOperationException(L.T("HoldUnreadable"));
+        if (!File.Exists(Path.Combine(dir, ManifestName)) && files.Count == 0) throw new InvalidOperationException(L.T("HoldsGone"));
         var manifest = JsonFile.Read<Manifest?>(Path.Combine(dir, ManifestName), () => null);
         var recorded = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in manifest?.Files ?? []) recorded.TryAdd(Path.GetFullPath(Path.Combine(dir, f.Held)), f.Original);

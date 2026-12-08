@@ -106,11 +106,11 @@ public sealed class ClientHistoryService : IHistoryService
         }
         foreach (var run in runs.Where(r => !seen.Contains(r.RunId)))
             list.Add(new HistoryEntry(LocalHistory.RunEntryId(run.RunId), run.StartedUtc.ToLocalTime(), ModuleId.Tweaks,
-                $"{run.Kind}: {Format.Plural(run.ItemCount, "change")}", "Made by Clean My Windows on this PC", true, run.Undone, run.Interrupted));
+                L.Plural("HistoryRunTitle", run.ItemCount, run.Kind), L.T("HistoryRunDetail"), true, run.Undone, run.Interrupted));
         // A run of the user's own journal normally has its entry; one cut off before the entry was written is listed here.
         foreach (var run in localRuns.Where(r => r.Interrupted && r.ItemCount > 0 && !seenLocal.Contains(r.RunId)))
             list.Add(new HistoryEntry(LocalHistory.LocalRunEntryId(run.RunId), run.StartedUtc.ToLocalTime(), ModuleId.Tweaks,
-                $"{run.Kind}: {Format.Plural(run.ItemCount, "change")}", "Made by Clean My Windows on this PC", true, run.Undone, true));
+                L.Plural("HistoryRunTitle", run.ItemCount, run.Kind), L.T("HistoryRunDetail"), true, run.Undone, true));
         return list.OrderByDescending(e => e.Timestamp).ToList();
     }
 
@@ -125,8 +125,8 @@ public sealed class ClientHistoryService : IHistoryService
             rec = new LocalHistoryRecord(entryId, _rt.Now, ModuleId.Tweaks, "", "", UndoKind.JournalRun, entryId["run:".Length..]);
         if (rec is null && entryId.StartsWith("lrun:", StringComparison.Ordinal))
             rec = new LocalHistoryRecord(entryId, _rt.Now, ModuleId.Tweaks, "", "", UndoKind.LocalRun, entryId["lrun:".Length..]);
-        if (rec is null) throw new InvalidOperationException("That change is no longer in the history.");
-        if (rec.Undone || !rec.CanUndo || rec.UndoArg is null) throw new InvalidOperationException("That change can't be undone.");
+        if (rec is null) throw new InvalidOperationException(L.T("HistoryGone"));
+        if (rec.Undone || !rec.CanUndo || rec.UndoArg is null) throw new InvalidOperationException(L.T("HistoryCantUndo"));
 
         switch (rec.UndoKind)
         {
@@ -158,7 +158,7 @@ public sealed class ClientHistoryService : IHistoryService
             {
                 var r = await _rt.Holds.RestoreAsync(rec.UndoArg, ct).ConfigureAwait(false);
                 if (r.Stuck > 0)
-                    throw new UserMessageException($"Put back {Format.Plural(r.Restored, "file")}; {Format.Plural(r.Stuck, "file")} couldn't go back and stay held.");
+                    throw new UserMessageException(L.T("HistoryHeldStuck", L.Plural("HoldsPutBackFiles", r.Restored), L.Plural("HoldsStuckFiles", r.Stuck)));
                 break;
             }
             case UndoKind.Startup:
@@ -168,7 +168,7 @@ public sealed class ClientHistoryService : IHistoryService
                 break;
             }
             default:
-                throw new InvalidOperationException("That change can't be undone.");
+                throw new InvalidOperationException(L.T("HistoryCantUndo"));
         }
 
         // Journal runs with no local line take their "undone" state from the journal itself.
@@ -205,5 +205,5 @@ internal static class StartupUndo
     public static string Make(string id, bool restoreEnabled) => (restoreEnabled ? "1:" : "0:") + id;
 
     public static (string Id, bool Enabled) Parse(string arg) =>
-        arg.Length > 2 && arg[1] == ':' ? (arg[2..], arg[0] == '1') : throw new InvalidOperationException("That change can't be undone.");
+        arg.Length > 2 && arg[1] == ':' ? (arg[2..], arg[0] == '1') : throw new InvalidOperationException(L.T("HistoryCantUndo"));
 }

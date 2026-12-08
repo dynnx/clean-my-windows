@@ -612,4 +612,386 @@
   <data name="SettingsUndone" xml:space="preserve"><value>Undone: {0}</value></data>
   <data name="LanguageTitle" xml:space="preserve"><value>Language</value></data>
   <data name="LanguageDetail" xml:space="preserve"><value>Clean My Windows uses this language the next time it starts.</value></data>
+  <data name="ScanNothingTitle" xml:space="preserve"><value>Nothing to scan here</value></data>
+  <data name="ScanCleanupBrowsersSub" xml:space="preserve"><value>Edge, Chrome, Firefox and others. Cookies and passwords stay</value></data>
+  <data name="ScanCleanupBrowsersCloseToo" xml:space="preserve"><value>{0} too</value></data>
+  <data name="ScanCleanupBinSub_one" xml:space="preserve"><value>{0} item you deleted</value></data>
+  <data name="ScanCleanupBinSub_other" xml:space="preserve"><value>{0} items you deleted</value></data>
+  <data name="ScanCleanupBinEmpty" xml:space="preserve"><value>Already empty</value></data>
+  <data name="ScanCleanupSubReview" xml:space="preserve"><value>Review what will be cleaned, or clean it now.</value></data>
+  <data name="ScanCleanupSubNothing" xml:space="preserve"><value>Nothing worth cleaning right now.</value></data>
+  <data name="ScanCleanupSubNoHelper" xml:space="preserve"><value>System files weren't checked: the Clean My Windows helper isn't running.</value></data>
+  <data name="ScanCleanupSubCloseApps" xml:space="preserve"><value>Close open apps to clean their caches too.</value></data>
+  <data name="ScanCleanupTitleFound" xml:space="preserve"><value>{0} of junk found</value></data>
+  <data name="ScanCleanupTitleClean" xml:space="preserve"><value>Your PC is already clean</value></data>
+  <data name="ScanCardSystemJunk" xml:space="preserve"><value>System junk</value></data>
+  <data name="ScanCardSystemJunkSub" xml:space="preserve"><value>Temp files, update leftovers, logs and caches</value></data>
+  <data name="ScanCardBrowserCaches" xml:space="preserve"><value>Browser caches</value></data>
+  <data name="ScanCardRecycleBin" xml:space="preserve"><value>Recycle Bin</value></data>
+  <data name="ScanTickerMaintenance" xml:space="preserve"><value>Maintenance tasks</value></data>
+  <data name="ScanCatMaintenanceTasks" xml:space="preserve"><value>Maintenance tasks</value></data>
+  <data name="ScanCatAppUpdates" xml:space="preserve"><value>App updates</value></data>
+  <data name="ScanVersionChange" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="ScanSmartTitle" xml:space="preserve"><value>Your scan is complete</value></data>
+  <data name="ScanSmartSub" xml:space="preserve"><value>Here's what Clean My Windows found. Press Run to take care of it.</value></data>
+  <data name="ScanCardCleanup" xml:space="preserve"><value>Cleanup</value></data>
+  <data name="ScanCardCleanupSub" xml:space="preserve"><value>of junk to clean</value></data>
+  <data name="ScanCardProtection" xml:space="preserve"><value>Protection</value></data>
+  <data name="ScanCardPerformance" xml:space="preserve"><value>Performance</value></data>
+  <data name="ScanUnitTask_one" xml:space="preserve"><value>task</value></data>
+  <data name="ScanUnitTask_other" xml:space="preserve"><value>tasks</value></data>
+  <data name="ScanCardPerformanceSub" xml:space="preserve"><value>maintenance tasks to run</value></data>
+  <data name="ScanCardApplications" xml:space="preserve"><value>Applications</value></data>
+  <data name="ScanUnitUpdate_one" xml:space="preserve"><value>update</value></data>
+  <data name="ScanUnitUpdate_other" xml:space="preserve"><value>updates</value></data>
+  <data name="ScanCardApplicationsSub" xml:space="preserve"><value>app updates waiting</value></data>
+  <data name="ScanWingetMissing" xml:space="preserve"><value>App Installer (winget) isn't available</value></data>
+  <data name="ScanCardClutter" xml:space="preserve"><value>My Clutter</value></data>
+  <data name="ScanCardClutterFailed" xml:space="preserve"><value>Couldn't look through your folders</value></data>
+  <data name="ScanCardClutterSub_one" xml:space="preserve"><value>in {0} large or old file to review</value></data>
+  <data name="ScanCardClutterSub_other" xml:space="preserve"><value>in {0} large or old files to review</value></data>
+  <data name="ScanTickerDefender" xml:space="preserve"><value>Microsoft Defender</value></data>
+  <data name="ScanDefenderUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="ScanDefenderUnknownSub" xml:space="preserve"><value>Couldn't read Microsoft Defender's state</value></data>
+  <data name="ScanDefenderUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="ScanDefenderUnavailableSub" xml:space="preserve"><value>Microsoft Defender isn't running</value></data>
+  <data name="ScanDefenderOff" xml:space="preserve"><value>Off</value></data>
+  <data name="ScanDefenderOffSub" xml:space="preserve"><value>Real-time protection is off</value></data>
+  <data name="ScanDefenderOn" xml:space="preserve"><value>Microsoft Defender is on</value></data>
+  <data name="ScanDefenderOnLastScan" xml:space="preserve"><value>Microsoft Defender is on · last scan {0}</value></data>
+  <data name="ScanDefenderProtected" xml:space="preserve"><value>Protected</value></data>
+  <data name="ScanTickerUpdates" xml:space="preserve"><value>Checking for app updates</value></data>
+  <data name="ScanTickerPrivacy" xml:space="preserve"><value>Privacy settings</value></data>
+  <data name="ScanProtTitleProtected" xml:space="preserve"><value>Your PC is protected</value></data>
+  <data name="ScanProtTitleLook" xml:space="preserve"><value>Protection needs a look</value></data>
+  <data name="ScanProtSubTighten" xml:space="preserve"><value>A few privacy settings can be tightened.</value></data>
+  <data name="ScanProtSubTight" xml:space="preserve"><value>Your privacy settings are already tight.</value></data>
+  <data name="ScanCardThreats" xml:space="preserve"><value>Threats</value></data>
+  <data name="ScanCardPrivacy" xml:space="preserve"><value>Privacy</value></data>
+  <data name="ScanUnitSettings" xml:space="preserve"><value>settings</value></data>
+  <data name="ScanCardPrivacySub" xml:space="preserve"><value>settings that share more than they need to</value></data>
+  <data name="ScanTickerStartup" xml:space="preserve"><value>Startup items</value></data>
+  <data name="ScanCatStartup" xml:space="preserve"><value>Apps that start with Windows</value></data>
+  <data name="ScanCatStartupNote" xml:space="preserve"><value>Ticked items are turned off at startup only. The apps still work when you open them.</value></data>
+  <data name="ScanPerfTitle" xml:space="preserve"><value>A few things can speed up your PC</value></data>
+  <data name="ScanPerfSub" xml:space="preserve"><value>Run the tasks below, or review them first.</value></data>
+  <data name="ScanCardMaintenance" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="ScanCardMaintenanceSub" xml:space="preserve"><value>recommended tasks to run</value></data>
+  <data name="ScanCardStartup" xml:space="preserve"><value>Startup items</value></data>
+  <data name="ScanUnitItems" xml:space="preserve"><value>items</value></data>
+  <data name="ScanCardStartupSub_one" xml:space="preserve"><value>{0} app start with Windows</value></data>
+  <data name="ScanCardStartupSub_other" xml:space="preserve"><value>{0} apps start with Windows</value></data>
+  <data name="ScanCardStartupSubMany_one" xml:space="preserve"><value>{0} app start with Windows. Turning some off speeds up sign-in</value></data>
+  <data name="ScanCardStartupSubMany_other" xml:space="preserve"><value>{0} apps start with Windows. Turning some off speeds up sign-in</value></data>
+  <data name="ScanTickerInstalled" xml:space="preserve"><value>Installed apps</value></data>
+  <data name="ScanTickerBuiltIn" xml:space="preserve"><value>Built-in apps</value></data>
+  <data name="ScanCatUpdates" xml:space="preserve"><value>Updates</value></data>
+  <data name="ScanCatUnused" xml:space="preserve"><value>Unused apps</value></data>
+  <data name="ScanCatUnusedNote" xml:space="preserve"><value>Each app's own uninstaller runs; some ask for permission.</value></data>
+  <data name="ScanCatBuiltIn" xml:space="preserve"><value>Built-in apps</value></data>
+  <data name="ScanCatBuiltInNote" xml:space="preserve"><value>Removed apps can be reinstalled from the Microsoft Store, or with Undo.</value></data>
+  <data name="ScanAppsTitle" xml:space="preserve"><value>Your apps at a glance</value></data>
+  <data name="ScanAppsSub" xml:space="preserve"><value>Update, remove what you don't use, and tidy built-in extras.</value></data>
+  <data name="ScanUnitUpdates" xml:space="preserve"><value>updates</value></data>
+  <data name="ScanCardUpdaterSub" xml:space="preserve"><value>apps have a newer version</value></data>
+  <data name="ScanUnitApps" xml:space="preserve"><value>apps</value></data>
+  <data name="ScanCardUnusedSub" xml:space="preserve"><value>not opened in 3 months ({0})</value></data>
+  <data name="ScanCardInstalledSub" xml:space="preserve"><value>{0} in total</value></data>
+  <data name="ScanCardBuiltInSub" xml:space="preserve"><value>extras you can remove, and reinstall later</value></data>
+  <data name="ScanClutterTitle" xml:space="preserve"><value>Here's your clutter</value></data>
+  <data name="ScanClutterSub" xml:space="preserve"><value>Nothing is removed until you choose it. Removed files go to the Recycle Bin.</value></data>
+  <data name="ScanCardLarge" xml:space="preserve"><value>Large &amp; old files</value></data>
+  <data name="ScanCardLargeSub" xml:space="preserve"><value>over 100 MB or not opened in a year</value></data>
+  <data name="ScanCardDuplicates" xml:space="preserve"><value>Duplicates</value></data>
+  <data name="ScanCardDuplicatesSub" xml:space="preserve"><value>identical files in more than one place</value></data>
+  <data name="ScanCardPhotos" xml:space="preserve"><value>Similar photos</value></data>
+  <data name="ScanCardPhotosSub" xml:space="preserve"><value>near-identical shots, best one kept</value></data>
+  <data name="ScanCardDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="ScanCardDownloadsSub" xml:space="preserve"><value>installers and old files in Downloads</value></data>
+  <data name="ScanFirstRun" xml:space="preserve"><value>Scan first, then run.</value></data>
+  <data name="RunNothingToDo" xml:space="preserve"><value>Nothing to do here.</value></data>
+  <data name="ScanFirstClean" xml:space="preserve"><value>Scan first, then clean.</value></data>
+  <data name="RunNothingCleaned" xml:space="preserve"><value>Nothing could be cleaned.</value></data>
+  <data name="RunHeldUntil" xml:space="preserve"><value>Until {0}, Undo cleanup puts those files back.</value></data>
+  <data name="RunHeldDays_one" xml:space="preserve"><value>Files you might want back stay in the holding folder for {0} day.</value></data>
+  <data name="RunHeldDays_other" xml:space="preserve"><value>Files you might want back stay in the holding folder for {0} days.</value></data>
+  <data name="RunStatFreedNow" xml:space="preserve"><value>freed now</value></data>
+  <data name="RunStatFreed" xml:space="preserve"><value>freed</value></data>
+  <data name="RunStatFreesOn" xml:space="preserve"><value>frees on {0}</value></data>
+  <data name="RunStatFiles" xml:space="preserve"><value>files</value></data>
+  <data name="RunStatDays_one" xml:space="preserve"><value>{0} day</value></data>
+  <data name="RunStatDays_other" xml:space="preserve"><value>{0} days</value></data>
+  <data name="RunStatToUndo" xml:space="preserve"><value>to undo</value></data>
+  <data name="RunSmartJunkNote" xml:space="preserve"><value>Junk: {0}.</value></data>
+  <data name="RunSmartCleanupNote" xml:space="preserve"><value>Cleanup: {0}</value></data>
+  <data name="RunSmartAllDone" xml:space="preserve"><value>Your PC is clean, protected and up to date.</value></data>
+  <data name="RunSmartDoneNotes" xml:space="preserve"><value>Done. {0}</value></data>
+  <data name="RunStatJunkFreedNow" xml:space="preserve"><value>junk freed now</value></data>
+  <data name="RunStatJunkCleaned" xml:space="preserve"><value>junk cleaned</value></data>
+  <data name="RunStatTasksRun" xml:space="preserve"><value>tasks run</value></data>
+  <data name="RunStatAppsUpdated" xml:space="preserve"><value>apps updated</value></data>
+  <data name="HistoryPrivacy_one" xml:space="preserve"><value>Privacy: {0} setting</value></data>
+  <data name="HistoryPrivacy_other" xml:space="preserve"><value>Privacy: {0} settings</value></data>
+  <data name="RunProtNoneChanged" xml:space="preserve"><value>None of those settings could be changed.</value></data>
+  <data name="RunProtTightened_one" xml:space="preserve"><value>{0} privacy setting tightened. Each can be undone in Settings.</value></data>
+  <data name="RunProtTightened_other" xml:space="preserve"><value>{0} privacy settings tightened. Each can be undone in Settings.</value></data>
+  <data name="RunSettingsNotChanged_one" xml:space="preserve"><value>{0} setting couldn't be changed.</value></data>
+  <data name="RunSettingsNotChanged_other" xml:space="preserve"><value>{0} settings couldn't be changed.</value></data>
+  <data name="RunRestartToFinish" xml:space="preserve"><value>Restart to finish.</value></data>
+  <data name="RunStatSettingsChanged" xml:space="preserve"><value>settings changed</value></data>
+  <data name="RunNothingRun" xml:space="preserve"><value>Nothing could be run.</value></data>
+  <data name="RunPerfDone" xml:space="preserve"><value>Maintenance done.</value></data>
+  <data name="RunPerfStartupOff" xml:space="preserve"><value>Startup items you turned off still open normally.</value></data>
+  <data name="RunStatStartupOff" xml:space="preserve"><value>startup items off</value></data>
+  <data name="RunAppsSummary" xml:space="preserve"><value>{0} updated, {1} uninstalled, {2} removed.</value></data>
+  <data name="RunAppsUpdated_one" xml:space="preserve"><value>{0} app</value></data>
+  <data name="RunAppsUpdated_other" xml:space="preserve"><value>{0} apps</value></data>
+  <data name="RunAppsUninstalled_one" xml:space="preserve"><value>{0} app</value></data>
+  <data name="RunAppsUninstalled_other" xml:space="preserve"><value>{0} apps</value></data>
+  <data name="RunAppsBuiltInRemoved_one" xml:space="preserve"><value>{0} built-in app</value></data>
+  <data name="RunAppsBuiltInRemoved_other" xml:space="preserve"><value>{0} built-in apps</value></data>
+  <data name="RunStatUpdated" xml:space="preserve"><value>updated</value></data>
+  <data name="RunStatRemoved" xml:space="preserve"><value>removed</value></data>
+  <data name="ClutterNotMoved" xml:space="preserve"><value>Those files couldn't be moved to the Recycle Bin. They may be open in another app.</value></data>
+  <data name="RunClutterMoved_one" xml:space="preserve"><value>{0} file ({1}) moved to the Recycle Bin. Restore them from there if you change your mind.</value></data>
+  <data name="RunClutterMoved_other" xml:space="preserve"><value>{0} files ({1}) moved to the Recycle Bin. Restore them from there if you change your mind.</value></data>
+  <data name="RunStatMoved" xml:space="preserve"><value>moved</value></data>
+  <data name="CleanItems_one" xml:space="preserve"><value>{0} item</value></data>
+  <data name="CleanItems_other" xml:space="preserve"><value>{0} items</value></data>
+  <data name="CleanFilesDetail_one" xml:space="preserve"><value>{0} file · {1}</value></data>
+  <data name="CleanFilesDetail_other" xml:space="preserve"><value>{0} files · {1}</value></data>
+  <data name="CleanResultsTooOld" xml:space="preserve"><value>These results are too old to act on. Scan again first.</value></data>
+  <data name="HistoryCleanup" xml:space="preserve"><value>Cleanup: {0}</value></data>
+  <data name="CleanSkippedInUse_one" xml:space="preserve"><value>{0} file in use stayed where they were.</value></data>
+  <data name="CleanSkippedInUse_other" xml:space="preserve"><value>{0} files in use stayed where they were.</value></data>
+  <data name="HoldsStuck" xml:space="preserve"><value>Put back {0}. {1} couldn't go back because something new is in their place or they are in use; they stay held.</value></data>
+  <data name="HoldsPutBackFiles_one" xml:space="preserve"><value>{0} file</value></data>
+  <data name="HoldsPutBackFiles_other" xml:space="preserve"><value>{0} files</value></data>
+  <data name="HoldsStuckFiles_one" xml:space="preserve"><value>{0} file</value></data>
+  <data name="HoldsStuckFiles_other" xml:space="preserve"><value>{0} files</value></data>
+  <data name="HoldsGone" xml:space="preserve"><value>That cleanup is no longer held.</value></data>
+  <data name="LeftoverFolder" xml:space="preserve"><value>Folder</value></data>
+  <data name="LeftoverFile" xml:space="preserve"><value>File</value></data>
+  <data name="LeftoverRegistryKey" xml:space="preserve"><value>Registry key</value></data>
+  <data name="LeftoverShortcut" xml:space="preserve"><value>Shortcut</value></data>
+  <data name="LeftoverService" xml:space="preserve"><value>Service</value></data>
+  <data name="LeftoverScheduledTask" xml:space="preserve"><value>Scheduled task</value></data>
+  <data name="RefusalNotPlainPath" xml:space="preserve"><value>It isn't a plain path.</value></data>
+  <data name="RefusalTooBroad" xml:space="preserve"><value>It is too broad a folder to remove.</value></data>
+  <data name="AppsGone" xml:space="preserve"><value>That app is no longer installed.</value></data>
+  <data name="AppsUninstallerUnfinished" xml:space="preserve"><value>{0}'s uninstaller didn't finish, so it is still installed.</value></data>
+  <data name="AppsLeftBehind_one" xml:space="preserve"><value>{1} left {0} item behind ({2}). Select it again to review them.</value></data>
+  <data name="AppsLeftBehind_other" xml:space="preserve"><value>{1} left {0} items behind ({2}). Select it again to review them.</value></data>
+  <data name="HistoryUninstalled" xml:space="preserve"><value>Uninstalled {0}</value></data>
+  <data name="HistoryLeftoversRecycled_one" xml:space="preserve"><value>{0} leftover moved to the Recycle Bin</value></data>
+  <data name="HistoryLeftoversRecycled_other" xml:space="preserve"><value>{0} leftovers moved to the Recycle Bin</value></data>
+  <data name="HistoryUpdatedApps_one" xml:space="preserve"><value>Updated {0} app</value></data>
+  <data name="HistoryUpdatedApps_other" xml:space="preserve"><value>Updated {0} apps</value></data>
+  <data name="AppsUpdateFailed" xml:space="preserve"><value>winget couldn't update those apps. Try again, or update them from inside each app.</value></data>
+  <data name="AppsNotUpdated_one" xml:space="preserve"><value>{0} app couldn't be updated.</value></data>
+  <data name="AppsNotUpdated_other" xml:space="preserve"><value>{0} apps couldn't be updated.</value></data>
+  <data name="HistoryRemovedBuiltIn_one" xml:space="preserve"><value>Removed {0} built-in app</value></data>
+  <data name="HistoryRemovedBuiltIn_other" xml:space="preserve"><value>Removed {0} built-in apps</value></data>
+  <data name="AppsNotRemoved_one" xml:space="preserve"><value>{0} app couldn't be removed.</value></data>
+  <data name="AppsNotRemoved_other" xml:space="preserve"><value>{0} apps couldn't be removed.</value></data>
+  <data name="AppsBuiltInScopeElevated" xml:space="preserve"><value>Removed for your account. Other accounts on this PC keep these apps.</value></data>
+  <data name="AppsBuiltInScopeUser" xml:space="preserve"><value>Removed for your account only: removing apps for every account on this PC needs administrator rights. Other accounts keep them.</value></data>
+  <data name="AppsUnknown" xml:space="preserve"><value>Clean My Windows doesn't know that app.</value></data>
+  <data name="AppsReinstallFailed" xml:space="preserve"><value>The Microsoft Store couldn't reinstall it. Check the internet connection, or get it from the Microsoft Store app.</value></data>
+  <data name="AppsWingetMissing" xml:space="preserve"><value>App Installer (winget) isn't available on this PC. Get it from the Microsoft Store.</value></data>
+  <data name="HistoryInstalledApps_one" xml:space="preserve"><value>Installed {0} app</value></data>
+  <data name="HistoryInstalledApps_other" xml:space="preserve"><value>Installed {0} apps</value></data>
+  <data name="AppsInstallFailed" xml:space="preserve"><value>winget couldn't install those apps. Check the internet connection and try again.</value></data>
+  <data name="AppsNotInstalled_one" xml:space="preserve"><value>{0} app couldn't be installed.</value></data>
+  <data name="AppsNotInstalled_other" xml:space="preserve"><value>{0} apps couldn't be installed.</value></data>
+  <data name="HistoryChangeOn" xml:space="preserve"><value>{0} on</value></data>
+  <data name="HistoryChangeOff" xml:space="preserve"><value>{0} off</value></data>
+  <data name="HistoryFeatures_one" xml:space="preserve"><value>Windows features: {0} change</value></data>
+  <data name="HistoryFeatures_other" xml:space="preserve"><value>Windows features: {0} changes</value></data>
+  <data name="AppsFeaturesNotChanged_one" xml:space="preserve"><value>{0} feature couldn't be changed.</value></data>
+  <data name="AppsFeaturesNotChanged_other" xml:space="preserve"><value>{0} features couldn't be changed.</value></data>
+  <data name="HistoryRunTitle_one" xml:space="preserve"><value>{1}: {0} change</value></data>
+  <data name="HistoryRunTitle_other" xml:space="preserve"><value>{1}: {0} changes</value></data>
+  <data name="HistoryRunDetail" xml:space="preserve"><value>Made by Clean My Windows on this PC</value></data>
+  <data name="HistoryGone" xml:space="preserve"><value>That change is no longer in the history.</value></data>
+  <data name="HistoryCantUndo" xml:space="preserve"><value>That change can't be undone.</value></data>
+  <data name="HistoryHeldStuck" xml:space="preserve"><value>Put back {0}; {1} couldn't go back and stay held.</value></data>
+  <data name="MaintFreeRam" xml:space="preserve"><value>Free up RAM</value></data>
+  <data name="MaintFreeRamDesc" xml:space="preserve"><value>Empty the standby memory list.</value></data>
+  <data name="MaintFlushDns" xml:space="preserve"><value>Flush DNS cache</value></data>
+  <data name="MaintFlushDnsDesc" xml:space="preserve"><value>Fixes sites that moved but still open the old address.</value></data>
+  <data name="MaintOptimizeDrives" xml:space="preserve"><value>Optimise drives</value></data>
+  <data name="MaintOptimizeDrivesDesc" xml:space="preserve"><value>TRIM for SSDs, defragment for hard disks.</value></data>
+  <data name="MaintIconCache" xml:space="preserve"><value>Rebuild icon cache</value></data>
+  <data name="MaintIconCacheDesc" xml:space="preserve"><value>Fixes blank or wrong icons.</value></data>
+  <data name="MaintSfc" xml:space="preserve"><value>Check system files</value></data>
+  <data name="MaintSfcDesc" xml:space="preserve"><value>Runs sfc /scannow to find and repair damaged Windows files. Can take a while.</value></data>
+  <data name="MaintDism" xml:space="preserve"><value>Repair the Windows image</value></data>
+  <data name="MaintDismDesc" xml:space="preserve"><value>Runs DISM /RestoreHealth. Can take a while.</value></data>
+  <data name="MaintComponentCleanup" xml:space="preserve"><value>Clean up update leftovers</value></data>
+  <data name="MaintComponentCleanupDesc" xml:space="preserve"><value>Removes superseded Windows components (DISM).</value></data>
+  <data name="MaintRestartAudio" xml:space="preserve"><value>Restart sound service</value></data>
+  <data name="MaintRestartAudioDesc" xml:space="preserve"><value>Fixes sound that stopped working.</value></data>
+  <data name="MaintResetNetwork" xml:space="preserve"><value>Reset network stack</value></data>
+  <data name="MaintResetNetworkDesc" xml:space="preserve"><value>Resets Winsock and TCP/IP. Removes static IP and custom DNS settings and can remove VPN entries. Restart needed.</value></data>
+  <data name="MaintRegistryBackup" xml:space="preserve"><value>Back up the registry</value></data>
+  <data name="MaintRegistryBackupDesc" xml:space="preserve"><value>Saves a copy of the registry now.</value></data>
+  <data name="MaintResetWindowsUpdate" xml:space="preserve"><value>Repair Windows Update</value></data>
+  <data name="MaintResetWindowsUpdateDesc" xml:space="preserve"><value>Resets the update components. Use only if updates fail.</value></data>
+  <data name="MaintCheckDisk" xml:space="preserve"><value>Check disk at next restart</value></data>
+  <data name="MaintCheckDiskDesc" xml:space="preserve"><value>Runs a disk check on the system drive when Windows starts.</value></data>
+  <data name="PresetGentle" xml:space="preserve"><value>Gentle</value></data>
+  <data name="PresetGentleDesc" xml:space="preserve"><value>Small, safe changes that never get in the way.</value></data>
+  <data name="PresetBalanced" xml:space="preserve"><value>Balanced</value></data>
+  <data name="PresetBalancedDesc" xml:space="preserve"><value>Gentle plus visual effects, power and background tuning.</value></data>
+  <data name="PresetThorough" xml:space="preserve"><value>Thorough</value></data>
+  <data name="PresetThoroughDesc" xml:space="preserve"><value>Balanced plus service tuning and app removals.</value></data>
+  <data name="StartupSourceRunUser" xml:space="preserve"><value>Registry (this account)</value></data>
+  <data name="StartupSourceRunMachine" xml:space="preserve"><value>Registry (all users)</value></data>
+  <data name="StartupSourceFolderUser" xml:space="preserve"><value>Startup folder</value></data>
+  <data name="StartupSourceFolderAll" xml:space="preserve"><value>Startup folder (all users)</value></data>
+  <data name="StartupSourceStore" xml:space="preserve"><value>Store app</value></data>
+  <data name="StartupGone" xml:space="preserve"><value>That startup item is gone.</value></data>
+  <data name="StartupNeedsAdmin" xml:space="preserve"><value>{0} starts for every account on this PC, so switching it needs administrator rights. Use Task Manager → Startup apps for this one.</value></data>
+  <data name="HistoryStartupOn" xml:space="preserve"><value>{0} starts with Windows</value></data>
+  <data name="HistoryStartupOff" xml:space="preserve"><value>{0} no longer starts with Windows</value></data>
+  <data name="PerfQuitFailed" xml:space="preserve"><value>That app didn't close. It may be waiting for you to save something.</value></data>
+  <data name="PerfTaskNote" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="HistoryMaintenance_one" xml:space="preserve"><value>Maintenance: {0} task</value></data>
+  <data name="HistoryMaintenance_other" xml:space="preserve"><value>Maintenance: {0} tasks</value></data>
+  <data name="PerfTaskUnfinished" xml:space="preserve"><value>It didn't finish.</value></data>
+  <data name="PerfIconCacheFailed" xml:space="preserve"><value>Windows didn't rebuild it.</value></data>
+  <data name="PresetUnknown" xml:space="preserve"><value>Unknown preset.</value></data>
+  <data name="HistoryPreset" xml:space="preserve"><value>Preset: {0}</value></data>
+  <data name="HistoryChanges_one" xml:space="preserve"><value>{0} change</value></data>
+  <data name="HistoryChanges_other" xml:space="preserve"><value>{0} changes</value></data>
+  <data name="PresetNotMade_one" xml:space="preserve"><value>{0} change couldn't be made.</value></data>
+  <data name="PresetNotMade_other" xml:space="preserve"><value>{0} changes couldn't be made.</value></data>
+  <data name="FileKindVideo" xml:space="preserve"><value>Videos</value></data>
+  <data name="FileKindImage" xml:space="preserve"><value>Pictures</value></data>
+  <data name="FileKindAudio" xml:space="preserve"><value>Music and audio</value></data>
+  <data name="FileKindArchive" xml:space="preserve"><value>Archives</value></data>
+  <data name="FileKindDiskImage" xml:space="preserve"><value>Disk images</value></data>
+  <data name="FileKindInstaller" xml:space="preserve"><value>Installers</value></data>
+  <data name="FileKindDocument" xml:space="preserve"><value>Documents</value></data>
+  <data name="FileKindOther" xml:space="preserve"><value>Other</value></data>
+  <data name="ClutterCopies_one" xml:space="preserve"><value>{1} ({0} copy)</value></data>
+  <data name="ClutterCopies_other" xml:space="preserve"><value>{1} ({0} copies)</value></data>
+  <data name="ClutterKeepNewest" xml:space="preserve"><value>Newest copy: suggested to keep</value></data>
+  <data name="ClutterPhotosDayPattern" xml:space="preserve"><value>d MMMM</value></data>
+  <data name="ClutterShots_one" xml:space="preserve"><value>{1} ({0} shot)</value></data>
+  <data name="ClutterShots_other" xml:space="preserve"><value>{1} ({0} shots)</value></data>
+  <data name="ClutterKeepLargest" xml:space="preserve"><value>Largest: suggested to keep</value></data>
+  <data name="ClutterInstallersNote" xml:space="preserve"><value>Setup files are rarely needed again once the app is installed.</value></data>
+  <data name="ClutterArchivesNote" xml:space="preserve"><value>Usually already unpacked somewhere else.</value></data>
+  <data name="ClutterOldDownloads" xml:space="preserve"><value>Not opened in 3 months</value></data>
+  <data name="RefusalWontRemove" xml:space="preserve"><value>Clean My Windows won't remove that. {0}</value></data>
+  <data name="HistoryClutterMoved_one" xml:space="preserve"><value>Moved {0} file to the Recycle Bin</value></data>
+  <data name="HistoryClutterMoved_other" xml:space="preserve"><value>Moved {0} files to the Recycle Bin</value></data>
+  <data name="HistoryClutterStayed_one" xml:space="preserve"><value>({0} file stayed)</value></data>
+  <data name="HistoryClutterStayed_other" xml:space="preserve"><value>({0} files stayed)</value></data>
+  <data name="ProtDefenderFullScan" xml:space="preserve"><value>Microsoft Defender: full scan</value></data>
+  <data name="ProtDefenderQuickScan" xml:space="preserve"><value>Microsoft Defender: quick scan</value></data>
+  <data name="HistoryThreatsRemoved_one" xml:space="preserve"><value>Removed {0} threat</value></data>
+  <data name="HistoryThreatsRemoved_other" xml:space="preserve"><value>Removed {0} threats</value></data>
+  <data name="HistoryThreatsRemovedDetail" xml:space="preserve"><value>Microsoft Defender removed or quarantined them.</value></data>
+  <data name="ProtRemoveThreatsNeedsAdmin" xml:space="preserve"><value>Removing threats acts on every account's files, so it needs you to confirm as an administrator.</value></data>
+  <data name="ProtDefinitionsFailed" xml:space="preserve"><value>Microsoft Defender couldn't update its definitions. Check the internet connection and try again.</value></data>
+  <data name="HistoryTweaks_one" xml:space="preserve"><value>Tweaks: {0} change</value></data>
+  <data name="HistoryTweaks_other" xml:space="preserve"><value>Tweaks: {0} changes</value></data>
+  <data name="StatusFreeRamFailed" xml:space="preserve"><value>Windows didn't free any memory.</value></data>
+  <data name="DemoModeNotInstalled" xml:space="preserve"><value>Demo mode: the Clean My Windows helper isn't installed, so this is example data. Reinstall Clean My Windows to care for this PC.</value></data>
+  <data name="DemoModeStopped" xml:space="preserve"><value>Demo mode: the Clean My Windows helper service is stopped, so this is example data. Start it in Services, or reinstall Clean My Windows.</value></data>
+  <data name="DemoModePending" xml:space="preserve"><value>Demo mode: the Clean My Windows helper is starting. Reopen Clean My Windows in a moment.</value></data>
+  <data name="DemoModeVersionMismatch" xml:space="preserve"><value>Demo mode: the Clean My Windows helper is a different version. Reinstall Clean My Windows to fix this.</value></data>
+  <data name="DemoModeUnreachable" xml:space="preserve"><value>Demo mode: Clean My Windows couldn't reach its helper, so this is example data. Reinstall Clean My Windows if this keeps happening.</value></data>
+  <data name="HoldRestoreElevated" xml:space="preserve"><value>Clean My Windows is running as administrator. Put held files back from a Clean My Windows window that isn't run as administrator.</value></data>
+  <data name="HoldRestoreNotPlainPath" xml:space="preserve"><value>Not a plain path.</value></data>
+  <data name="HoldRestoreNotRuleFolder" xml:space="preserve"><value>Clean My Windows only puts files back into the folders its cleanup rules clean.</value></data>
+  <data name="HoldRestoreLink" xml:space="preserve"><value>A link is in the way.</value></data>
+  <data name="RecycleNoRoom" xml:space="preserve"><value>Those items come to {0}, but the Recycle Bin on {1} has room for only {2} more. Windows would make room by deleting older items in the Recycle Bin for good. Empty the Recycle Bin first, or choose fewer items.</value></data>
+  <data name="RecycleNotLocal" xml:space="preserve"><value>It is not on a local drive with a Recycle Bin.</value></data>
+  <data name="RecycleOff" xml:space="preserve"><value>The Recycle Bin is set to delete files from this drive straight away.</value></data>
+  <data name="RecycleTooLarge" xml:space="preserve"><value>It is larger than the Recycle Bin can hold for this drive.</value></data>
+  <data name="HoldRestoreUnchecked" xml:space="preserve"><value>Clean My Windows can't check where this file goes.</value></data>
+  <data name="HoldUnreadable" xml:space="preserve"><value>Clean My Windows couldn't read that held cleanup just now. Try again in a moment.</value></data>
+  <data name="TweaksExpertOff" xml:space="preserve"><value>Expert mode is off. Turn it on in Settings to change: {0}.</value></data>
+  <data name="HistoryNotApplied_one" xml:space="preserve"><value>({0} didn't apply)</value></data>
+  <data name="HistoryNotApplied_other" xml:space="preserve"><value>({0} didn't apply)</value></data>
+  <data name="TweaksRefused" xml:space="preserve"><value>Clean My Windows refused that change.</value></data>
+  <data name="TweaksSetOutside" xml:space="preserve"><value>Set outside Clean My Windows, so it wasn't turned off.</value></data>
+  <data name="HelperErrUnavailable" xml:space="preserve"><value>The Clean My Windows helper isn't running, so Clean My Windows can't make changes right now. Reinstall Clean My Windows or start the "Clean My Windows Helper" service.</value></data>
+  <data name="HelperErrBusy" xml:space="preserve"><value>Clean My Windows is already making another change. Try again when it finishes.</value></data>
+  <data name="HelperErrRestorePoint" xml:space="preserve"><value>Windows couldn't make a restore point, so nothing was changed. Turn on System Protection for your system drive and try again.</value></data>
+  <data name="HelperErrRateLimited" xml:space="preserve"><value>Clean My Windows is busy. Try again in a moment.</value></data>
+  <data name="HelperErrVersionMismatch" xml:space="preserve"><value>The Clean My Windows helper is a different version. Reinstall Clean My Windows to fix this.</value></data>
+  <data name="HelperErrUnsupported" xml:space="preserve"><value>This version of the Clean My Windows helper can't do that yet.</value></data>
+  <data name="HelperErrInternal" xml:space="preserve"><value>Something went wrong in the Clean My Windows helper. Nothing more was changed.</value></data>
+  <data name="HelperErrDidntWork" xml:space="preserve"><value>That didn't work.</value></data>
+  <data name="HelperErrConfirmAdmin" xml:space="preserve"><value>This change needs you to confirm as an administrator.</value></data>
+  <data name="UpdNoRelease" xml:space="preserve"><value>No published release was found. The release feed may be private or empty.</value></data>
+  <data name="UpdServerAnswered" xml:space="preserve"><value>The update server answered {0}. Try again later.</value></data>
+  <data name="UpdUnreachable" xml:space="preserve"><value>Couldn't reach the update server. Check your connection and try again.</value></data>
+  <data name="UpdBadFeed" xml:space="preserve"><value>The update feed isn't in the expected format.</value></data>
+  <data name="UpdLatest" xml:space="preserve"><value>You have the latest version.</value></data>
+  <data name="UpdNoVersion" xml:space="preserve"><value>The latest release has no version number Clean My Windows understands.</value></data>
+  <data name="UpdIncomplete" xml:space="preserve"><value>Version {0} is out, but its installer for this PC isn't complete on the server yet.</value></data>
+  <data name="UpdAvailable" xml:space="preserve"><value>Version {0} is available.</value></data>
+  <data name="UpdBadName" xml:space="preserve"><value>The update's version or file name isn't valid.</value></data>
+  <data name="UpdNoChecksum" xml:space="preserve"><value>The release's checksum list doesn't include this installer.</value></data>
+  <data name="UpdChecksumMismatch" xml:space="preserve"><value>The downloaded installer doesn't match the release's checksum. It was deleted and not run.</value></data>
+  <data name="UpdBadSignature" xml:space="preserve"><value>The downloaded installer isn't signed by the Clean My Windows release key. It was deleted and not run.</value></data>
+  <data name="UpdTooLarge" xml:space="preserve"><value>The installer is larger than any Clean My Windows installer should be.</value></data>
+  <data name="UpdIncompleteDownload" xml:space="preserve"><value>The installer download was incomplete.</value></data>
+  <data name="UpdFileFailed" xml:space="preserve"><value>A release file couldn't be downloaded ({0}).</value></data>
+  <data name="UpdNeedsHttps" xml:space="preserve"><value>Release files must be downloaded over https.</value></data>
+  <data name="InstallCatBrowsers" xml:space="preserve"><value>Browsers</value></data>
+  <data name="InstallDescFirefox" xml:space="preserve"><value>Fast, private browser from Mozilla</value></data>
+  <data name="InstallDescBrave" xml:space="preserve"><value>Browser that blocks ads and trackers</value></data>
+  <data name="InstallDescChrome" xml:space="preserve"><value>Google's browser</value></data>
+  <data name="InstallCatMedia" xml:space="preserve"><value>Media</value></data>
+  <data name="InstallDescVlc" xml:space="preserve"><value>Plays almost any video or audio file</value></data>
+  <data name="InstallDescSpotify" xml:space="preserve"><value>Music and podcasts</value></data>
+  <data name="InstallDescAudacity" xml:space="preserve"><value>Record and edit audio</value></data>
+  <data name="InstallDescObs" xml:space="preserve"><value>Screen recording and streaming</value></data>
+  <data name="InstallCatDevelopment" xml:space="preserve"><value>Development</value></data>
+  <data name="InstallDescVscode" xml:space="preserve"><value>Code editor</value></data>
+  <data name="InstallDescGit" xml:space="preserve"><value>Version control</value></data>
+  <data name="InstallDescTerminal" xml:space="preserve"><value>Tabs for PowerShell, Command Prompt and WSL</value></data>
+  <data name="InstallDescPwsh" xml:space="preserve"><value>The current PowerShell</value></data>
+  <data name="InstallDescNode" xml:space="preserve"><value>JavaScript runtime</value></data>
+  <data name="InstallDescPython" xml:space="preserve"><value>Python runtime</value></data>
+  <data name="InstallCatGaming" xml:space="preserve"><value>Gaming</value></data>
+  <data name="InstallDescSteam" xml:space="preserve"><value>PC games store and launcher</value></data>
+  <data name="InstallDescEpic" xml:space="preserve"><value>Epic Games store</value></data>
+  <data name="InstallDescDiscord" xml:space="preserve"><value>Voice and text chat</value></data>
+  <data name="InstallCatUtilities" xml:space="preserve"><value>Utilities</value></data>
+  <data name="InstallDescSevenZip" xml:space="preserve"><value>Open and make archives</value></data>
+  <data name="InstallDescEverything" xml:space="preserve"><value>Instant file name search</value></data>
+  <data name="InstallDescPowertoys" xml:space="preserve"><value>Extra tools for Windows from Microsoft</value></data>
+  <data name="InstallDescSharex" xml:space="preserve"><value>Screenshots and screen recording</value></data>
+  <data name="InstallDescKeepass" xml:space="preserve"><value>Offline password manager</value></data>
+  <data name="InstallDescNotepadpp" xml:space="preserve"><value>Text and code editor</value></data>
+  <data name="InstallDescSumatra" xml:space="preserve"><value>Small, fast PDF reader</value></data>
+  <data name="InstallPresetLite" xml:space="preserve"><value>Lite</value></data>
+  <data name="InstallPresetLiteDesc" xml:space="preserve"><value>A browser, a media player and an archiver.</value></data>
+  <data name="InstallPresetDev" xml:space="preserve"><value>Developer</value></data>
+  <data name="InstallPresetDevDesc" xml:space="preserve"><value>Editor, Git, terminal and runtimes.</value></data>
+  <data name="InstallPresetGaming" xml:space="preserve"><value>Gaming</value></data>
+  <data name="InstallPresetGamingDesc" xml:space="preserve"><value>Game stores and voice chat.</value></data>
+  <data name="DemoBrowsersSub" xml:space="preserve"><value>Edge, Chrome, Firefox. Cookies and passwords stay</value></data>
+  <data name="DemoNoThreats" xml:space="preserve"><value>No threats</value></data>
+  <data name="DemoClutterSub" xml:space="preserve"><value>of large and duplicate files</value></data>
+  <data name="DemoProtSub" xml:space="preserve"><value>No threats found. A few privacy settings can be tightened.</value></data>
+  <data name="DemoStartupSub" xml:space="preserve"><value>of {0} startup apps slow sign-in most</value></data>
+  <data name="DemoCatStartup" xml:space="preserve"><value>High-impact startup items</value></data>
+  <data name="DemoCatStartupNote" xml:space="preserve"><value>These are turned off at startup only. The apps still work when you open them.</value></data>
+  <data name="DemoStatThreats" xml:space="preserve"><value>threats</value></data>
+  <data name="DemoItemsDone_one" xml:space="preserve"><value>{0} item done.</value></data>
+  <data name="DemoItemsDone_other" xml:space="preserve"><value>{0} items done.</value></data>
+  <data name="DemoHistoryItems_one" xml:space="preserve"><value>{1}: {0} item</value></data>
+  <data name="DemoHistoryItems_other" xml:space="preserve"><value>{1}: {0} items</value></data>
+  <data name="DemoLeftoversRemoved_one" xml:space="preserve"><value>{0} leftover removed</value></data>
+  <data name="DemoLeftoversRemoved_other" xml:space="preserve"><value>{0} leftovers removed</value></data>
+  <data name="ScanUnitTasks" xml:space="preserve"><value>tasks</value></data>
 </root>

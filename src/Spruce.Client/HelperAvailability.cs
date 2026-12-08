@@ -1,6 +1,7 @@
 using System.ServiceProcess;
 using Spruce.Client.Helper;
 using Spruce.Ipc;
+using Spruce.Presentation.Infrastructure;
 
 namespace Spruce.Client;
 
@@ -95,12 +96,12 @@ public static class HelperAvailability
         var state = service == HelperState.Running ? HelperState.Unreachable : service;
         return new HelperStatus(state, null, [], false, state switch
         {
-            HelperState.NotInstalled => "Demo mode: the Clean My Windows helper isn't installed, so this is example data. Reinstall Clean My Windows to care for this PC.",
-            HelperState.Stopped => "Demo mode: the Clean My Windows helper service is stopped, so this is example data. Start it in Services, or reinstall Clean My Windows.",
-            HelperState.Pending => "Demo mode: the Clean My Windows helper is starting. Reopen Clean My Windows in a moment.",
+            HelperState.NotInstalled => L.T("DemoModeNotInstalled"),
+            HelperState.Stopped => L.T("DemoModeStopped"),
+            HelperState.Pending => L.T("DemoModePending"),
             _ => error?.InnerException is HelperException { Code: IpcErrorCode.VersionMismatch }
-                ? "Demo mode: the Clean My Windows helper is a different version. Reinstall Clean My Windows to fix this."
-                : "Demo mode: Clean My Windows couldn't reach its helper, so this is example data. Reinstall Clean My Windows if this keeps happening.",
+                ? L.T("DemoModeVersionMismatch")
+                : L.T("DemoModeUnreachable"),
         });
     }
 }

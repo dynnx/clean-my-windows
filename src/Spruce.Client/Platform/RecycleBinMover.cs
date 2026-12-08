@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using Spruce.Presentation.Infrastructure;
 
 namespace Spruce.Client.Platform;
 
@@ -38,9 +39,7 @@ public static class RecycleBatch
             var room = Math.Max(0, state.MaxBytes - state.UsedBytes);
             if (batch <= room) continue;
             var drive = volume.Key.TrimEnd('\\');
-            return $"Those items come to {Spruce.Presentation.Infrastructure.Format.Bytes(batch)}, but the Recycle Bin on {drive} has room for "
-                + $"only {Spruce.Presentation.Infrastructure.Format.Bytes(room)} more. Windows would make room by deleting older items in the Recycle Bin "
-                + "for good. Empty the Recycle Bin first, or choose fewer items.";
+            return L.T("RecycleNoRoom", Format.Bytes(batch), drive, Format.Bytes(room));
         }
         return null;
     }
@@ -67,11 +66,11 @@ public sealed partial class ShellRecycleMover : IRecycleMover
     /// <summary>Why the item would not land in the Recycle Bin (it would be deleted permanently), or null.</summary>
     public static string? Refusal(BinFacts f)
     {
-        if (!f.LocalFixedDrive) return "It is not on a local drive with a Recycle Bin.";
-        if (f.RecyclingOff) return "The Recycle Bin is set to delete files from this drive straight away.";
+        if (!f.LocalFixedDrive) return L.T("RecycleNotLocal");
+        if (f.RecyclingOff) return L.T("RecycleOff");
         // Windows' default limit when none is set is about 5% of the drive.
         var max = f.MaxBinBytes ?? f.DriveBytes / 20;
-        return f.ItemBytes > max ? "It is larger than the Recycle Bin can hold for this drive." : null;
+        return f.ItemBytes > max ? L.T("RecycleTooLarge") : null;
     }
 
     [LibraryImport("kernel32.dll", EntryPoint = "GetVolumeNameForVolumeMountPointW", StringMarshalling = StringMarshalling.Utf16)]

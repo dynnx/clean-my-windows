@@ -1,6 +1,7 @@
 using Spruce.Client.State;
 using Spruce.Core.Catalog;
 using Spruce.Ipc;
+using Spruce.Presentation.Infrastructure;
 using M = Spruce.Presentation.Models;
 
 namespace Spruce.Client.Helper;
@@ -67,7 +68,7 @@ internal sealed class TweakGateway(ClientRuntime rt)
         // Same rule as the helper and the engine, checked before either side starts, so the two never disagree half-way.
         var blocked = plan.Where(p => p.On && p.Def is { Risk: Risk.Expert }).Select(p => p.Def!.Name).ToList();
         if (blocked.Count > 0 && !expert)
-            throw new InvalidOperationException($"Expert mode is off. Turn it on in Settings to change: {string.Join(", ", blocked)}.");
+            throw new InvalidOperationException(L.T("TweaksExpertOff", string.Join(L.T("ListSeparator"), blocked)));
 
         var failures = new Dictionary<string, string?>(StringComparer.Ordinal);
         var setOutside = new HashSet<string>(StringComparer.Ordinal);
@@ -148,7 +149,7 @@ internal sealed class TweakGateway(ClientRuntime rt)
         var localRunId = localRun?.RunId;
         if (helperRunId is not null || localRunId is not null)
         {
-            var note = detail + (failed.Count > 0 ? $" ({failed.Count} didn't apply)" : "");
+            var note = detail + (failed.Count > 0 ? " " + L.Plural("HistoryNotApplied", failed.Count) : "");
             historyId = (helperRunId, localRunId) switch
             {
                 ({ } h, null) => rt.Record(module, title, note, UndoKind.JournalRun, h, LocalHistory.RunEntryId(h)).Id,
@@ -175,6 +176,6 @@ internal static class SplitRun
     public static (string HelperRunId, string LocalRunId) Parse(string arg)
     {
         var i = arg.IndexOf('|', StringComparison.Ordinal);
-        return i > 0 && i < arg.Length - 1 ? (arg[..i], arg[(i + 1)..]) : throw new InvalidOperationException("That change can't be undone.");
+        return i > 0 && i < arg.Length - 1 ? (arg[..i], arg[(i + 1)..]) : throw new InvalidOperationException(L.T("HistoryCantUndo"));
     }
 }

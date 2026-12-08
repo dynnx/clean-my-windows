@@ -17,27 +17,27 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
     internal sealed record MaintDef(string Id, string Name, string Description, MaintKind Kind, bool Restart = false, bool Recommended = false);
 
     /// <summary>Maintenance tasks, in display order. Helper ids are the helper's fixed table (docs/HELPER.md §2.3).</summary>
-    internal static readonly IReadOnlyList<MaintDef> Maintenance =
+    internal static IReadOnlyList<MaintDef> Maintenance =>
     [
-        new("maint.free-ram", "Free up RAM", "Empty the standby memory list.", MaintKind.FreeRam, Recommended: true),
-        new("maint.flush-dns", "Flush DNS cache", "Fixes sites that moved but still open the old address.", MaintKind.Helper, Recommended: true),
-        new("maint.optimize-drives", "Optimise drives", "TRIM for SSDs, defragment for hard disks.", MaintKind.Helper, Recommended: true),
-        new("user.rebuild-icon-cache", "Rebuild icon cache", "Fixes blank or wrong icons.", MaintKind.IconCache),
-        new("maint.sfc", "Check system files", "Runs sfc /scannow to find and repair damaged Windows files. Can take a while.", MaintKind.Helper),
-        new("maint.dism-restore-health", "Repair the Windows image", "Runs DISM /RestoreHealth. Can take a while.", MaintKind.Helper),
-        new("maint.component-cleanup", "Clean up update leftovers", "Removes superseded Windows components (DISM).", MaintKind.Helper),
-        new("maint.restart-audio", "Restart sound service", "Fixes sound that stopped working.", MaintKind.Helper),
-        new("maint.reset-network", "Reset network stack", "Resets Winsock and TCP/IP. Removes static IP and custom DNS settings and can remove VPN entries. Restart needed.", MaintKind.Helper, Restart: true),
-        new("maintenance.registry-backup", "Back up the registry", "Saves a copy of the registry now.", MaintKind.CatalogAction),
-        new("maintenance.reset-windows-update", "Repair Windows Update", "Resets the update components. Use only if updates fail.", MaintKind.CatalogAction),
-        new("maint.check-disk-on-restart", "Check disk at next restart", "Runs a disk check on the system drive when Windows starts.", MaintKind.Helper, Restart: true),
+        new("maint.free-ram", L.T("MaintFreeRam"), L.T("MaintFreeRamDesc"), MaintKind.FreeRam, Recommended: true),
+        new("maint.flush-dns", L.T("MaintFlushDns"), L.T("MaintFlushDnsDesc"), MaintKind.Helper, Recommended: true),
+        new("maint.optimize-drives", L.T("MaintOptimizeDrives"), L.T("MaintOptimizeDrivesDesc"), MaintKind.Helper, Recommended: true),
+        new("user.rebuild-icon-cache", L.T("MaintIconCache"), L.T("MaintIconCacheDesc"), MaintKind.IconCache),
+        new("maint.sfc", L.T("MaintSfc"), L.T("MaintSfcDesc"), MaintKind.Helper),
+        new("maint.dism-restore-health", L.T("MaintDism"), L.T("MaintDismDesc"), MaintKind.Helper),
+        new("maint.component-cleanup", L.T("MaintComponentCleanup"), L.T("MaintComponentCleanupDesc"), MaintKind.Helper),
+        new("maint.restart-audio", L.T("MaintRestartAudio"), L.T("MaintRestartAudioDesc"), MaintKind.Helper),
+        new("maint.reset-network", L.T("MaintResetNetwork"), L.T("MaintResetNetworkDesc"), MaintKind.Helper, Restart: true),
+        new("maintenance.registry-backup", L.T("MaintRegistryBackup"), L.T("MaintRegistryBackupDesc"), MaintKind.CatalogAction),
+        new("maintenance.reset-windows-update", L.T("MaintResetWindowsUpdate"), L.T("MaintResetWindowsUpdateDesc"), MaintKind.CatalogAction),
+        new("maint.check-disk-on-restart", L.T("MaintCheckDisk"), L.T("MaintCheckDiskDesc"), MaintKind.Helper, Restart: true),
     ];
 
-    internal static readonly IReadOnlyList<(string Id, string Name, string Description)> PresetInfo =
+    internal static IReadOnlyList<(string Id, string Name, string Description)> PresetInfo =>
     [
-        ("gentle", "Gentle", "Small, safe changes that never get in the way."),
-        ("balanced", "Balanced", "Gentle plus visual effects, power and background tuning."),
-        ("thorough", "Thorough", "Balanced plus service tuning and app removals."),
+        ("gentle", L.T("PresetGentle"), L.T("PresetGentleDesc")),
+        ("balanced", L.T("PresetBalanced"), L.T("PresetBalancedDesc")),
+        ("thorough", L.T("PresetThorough"), L.T("PresetThoroughDesc")),
     ];
 
     // ---- startup ----
@@ -49,12 +49,12 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
 
     public static string Location(StartupSource s) => s switch
     {
-        StartupSource.RunKeyUser => "Registry (this account)",
-        StartupSource.RunKeyMachine => "Registry (all users)",
-        StartupSource.StartupFolderUser => "Startup folder",
-        StartupSource.StartupFolderAll => "Startup folder (all users)",
-        StartupSource.ScheduledTaskLogon => "Scheduled task",
-        _ => "Store app",
+        StartupSource.RunKeyUser => L.T("StartupSourceRunUser"),
+        StartupSource.RunKeyMachine => L.T("StartupSourceRunMachine"),
+        StartupSource.StartupFolderUser => L.T("StartupSourceFolderUser"),
+        StartupSource.StartupFolderAll => L.T("StartupSourceFolderAll"),
+        StartupSource.ScheduledTaskLogon => L.T("LeftoverScheduledTask"),
+        _ => L.T("StartupSourceStore"),
     };
 
     /// <summary>True for items only this account starts, which the app can switch without admin rights.</summary>
@@ -72,7 +72,7 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
 
     internal static async Task SetStartupAsync(ClientRuntime rt, string id, bool enabled, bool record, CancellationToken ct)
     {
-        var item = rt.System.Startup.List().FirstOrDefault(s => s.Id == id) ?? throw new InvalidOperationException("That startup item is gone.");
+        var item = rt.System.Startup.List().FirstOrDefault(s => s.Id == id) ?? throw new InvalidOperationException(L.T("StartupGone"));
         try
         {
             await Task.Run(() => rt.System.Startup.SetEnabled(id, enabled), ct).ConfigureAwait(false);
@@ -80,10 +80,10 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
         catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException)
         {
             throw new InvalidOperationException(
-                $"{item.Name} starts for every account on this PC, so switching it needs administrator rights. Use Task Manager → Startup apps for this one.", e);
+                L.T("StartupNeedsAdmin", item.Name), e);
         }
         if (record)
-            rt.Record(M.ModuleId.Performance, $"{item.Name} {(enabled ? "starts" : "no longer starts")} with Windows", Location(item.Source),
+            rt.Record(M.ModuleId.Performance, enabled ? L.T("HistoryStartupOn", item.Name) : L.T("HistoryStartupOff", item.Name), Location(item.Source),
                 UndoKind.Startup, StartupUndo.Make(id, !enabled));
     }
 
@@ -96,7 +96,7 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
     public async Task QuitProcessAsync(int processId, CancellationToken ct)
     {
         if (!await Task.Run(() => rt.System.RunningApps.TryQuit(processId), ct).ConfigureAwait(false))
-            throw new InvalidOperationException("That app didn't close. It may be waiting for you to save something.");
+            throw new InvalidOperationException(L.T("PerfQuitFailed"));
     }
 
     // ---- maintenance ----
@@ -134,18 +134,18 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
             {
                 var (good, needsRestart, note) = await RunOneAsync(rt, m, Report, ct).ConfigureAwait(false);
                 if (good) { ok++; done.Add(m.Name); rt.MaintenanceDates.Set(m.Id, rt.Now); restart |= needsRestart; }
-                else { failed++; if (note is not null) notes.Add($"{m.Name}: {note}"); }
+                else { failed++; if (note is not null) notes.Add(L.T("PerfTaskNote", m.Name, note)); }
             }
             catch (InvalidOperationException e) when (e is not HelperUnavailableException)
             {
                 failed++;
-                notes.Add($"{m.Name}: {e.Message}");
+                notes.Add(L.T("PerfTaskNote", m.Name, e.Message));
             }
             Report(1);
         }
         string? historyId = null;
         if (record && ok > 0)
-            historyId = rt.Record(M.ModuleId.Performance, $"Maintenance: {Format.Plural(ok, "task")}", string.Join(", ", done)).Id;
+            historyId = rt.Record(M.ModuleId.Performance, L.Plural("HistoryMaintenance", ok), string.Join(L.T("ListSeparator"), done)).Id;
         return new M.OperationResult(ok, failed, restart, historyId, notes.Count > 0 ? string.Join(" ", notes) : null);
     }
 
@@ -156,7 +156,7 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
             case MaintKind.Helper:
             {
                 var r = await rt.Helper.CallAsync((c, t) => c.RunMaintenanceAsync(m.Id, Progresses.Fraction((f, _) => report(f)), t), ct).ConfigureAwait(false);
-                return (r.Ok, Mapping.NeedsRestart(r.Restart), r.Ok ? null : r.Summary ?? "It didn't finish.");
+                return (r.Ok, Mapping.NeedsRestart(r.Restart), r.Ok ? null : r.Summary ?? L.T("PerfTaskUnfinished"));
             }
             case MaintKind.FreeRam:
             {
@@ -168,7 +168,7 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
                 // Runs as the signed-in user (the icon cache is per user): Windows' own refresh tool.
                 var exe = Path.Combine(Environment.SystemDirectory, "ie4uinit.exe");
                 var r = await rt.System.Core.Processes.RunAsync(exe, ["-show"], TimeSpan.FromMinutes(1), ct).ConfigureAwait(false);
-                return (r.ExitCode == 0, false, r.ExitCode == 0 ? null : "Windows didn't rebuild it.");
+                return (r.ExitCode == 0, false, r.ExitCode == 0 ? null : L.T("PerfIconCacheFailed"));
             }
             default:
             {
@@ -194,10 +194,10 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
     {
         var info = PresetInfo.FirstOrDefault(p => p.Id == presetId);
         var defs = rt.Catalog.Preset(presetId);
-        if (info.Id is null || defs.Count == 0) throw new InvalidOperationException("Unknown preset.");
+        if (info.Id is null || defs.Count == 0) throw new InvalidOperationException(L.T("PresetUnknown"));
         var r = await rt.Tweaks.ApplyAsync(defs.Select(d => (d.Id, true)).ToList(), M.ModuleId.Performance,
-            $"Preset: {info.Name}", Format.Plural(defs.Count, "change"), progress, ct).ConfigureAwait(false);
+            L.T("HistoryPreset", info.Name), L.Plural("HistoryChanges", defs.Count), progress, ct).ConfigureAwait(false);
         return new M.OperationResult(r.Ok, r.Failed, r.Restart, r.HistoryId,
-            r.Failed > 0 ? $"{Format.Plural(r.Failed, "change")} couldn't be made." : null);
+            r.Failed > 0 ? L.Plural("PresetNotMade", r.Failed) : null);
     }
 }

@@ -125,11 +125,6 @@ public static class Format
         return L.Plural("AgoYears", (int)(d.TotalDays / 365));
     }
 
-    /// <summary>English-only "3 items": count plus the word, with "s" added when it isn't 1. Kept for the text the
-    /// services and the demo build (Spruce.Client, Demo/), which is English for now; view-model text uses
-    /// <see cref="L.Plural"/> with real plural forms.</summary>
-    public static string Plural(long n, string word) => Num(n) + " " + (n == 1 ? word : word + "s");
-
     /// <summary>A day in the user's local calendar, short: "Dec 14" (the culture's month-day pattern, short month).</summary>
     public static string Day(DateTimeOffset when) => when.ToLocalTime().ToString(ShortMonthDayPattern(Culture), Culture);
 

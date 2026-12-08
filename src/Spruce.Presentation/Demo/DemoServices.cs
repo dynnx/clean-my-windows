@@ -104,29 +104,29 @@ public sealed class DemoScanService(DemoTiming t, IHistoryService history, int s
                 var cats = _cleaned ? Shrink(DemoData.CleanupCategories()) : DemoData.CleanupCategories();
                 long Sel(string key) => cats.Where(c => c.CardKey == key).SelectMany(c => c.Items).Where(i => i.Selected).Sum(i => i.SizeBytes ?? 0);
                 var total = cats.SelectMany(c => c.Items).Where(i => i.Selected).Sum(i => i.SizeBytes ?? 0);
-                return new(module, $"{Format.Bytes(total)} of junk found", "Review what will be cleaned, or clean it now.",
+                return new(module, L.T("ScanCleanupTitleFound", Format.Bytes(total)), L.T("ScanCleanupSubReview"),
                 [
-                    new("junk", "System junk", Sel("junk"), "bytes", null, "Temp files, update leftovers, logs and caches"),
-                    new("browsers", "Browser caches", Sel("browsers"), "bytes", null, "Edge, Chrome, Firefox. Cookies and passwords stay"),
-                    new("recycle", "Recycle Bin", Sel("recycle"), "bytes", null, "226 items on 2 drives"),
+                    new("junk", L.T("ScanCardSystemJunk"), Sel("junk"), "bytes", null, L.T("ScanCardSystemJunkSub")),
+                    new("browsers", L.T("ScanCardBrowserCaches"), Sel("browsers"), "bytes", null, L.T("DemoBrowsersSub")),
+                    new("recycle", L.T("ScanCardRecycleBin"), Sel("recycle"), "bytes", null, "226 items on 2 drives"),
                 ], cats);
             }
             case ModuleId.Smart:
             {
                 var junk = _cleaned ? Shrink(DemoData.CleanupCategories()) : DemoData.CleanupCategories();
                 var cats = junk.Select(c => c with { CardKey = "cleanup" }).ToList();
-                cats.Add(new ReviewCategory("tasks", "Maintenance tasks", "performance",
+                cats.Add(new ReviewCategory("tasks", L.T("ScanCatMaintenanceTasks"), "performance",
                     DemoData.MaintenanceTasks.Where(m => m.Recommended).Select(m => new ReviewItem(m.Id, m.Name, m.Description)).ToList()));
-                cats.Add(new ReviewCategory("updates", "App updates", "applications",
-                    DemoData.Updates.Select(u => new ReviewItem(u.Id, u.Name, $"{u.FromVersion} → {u.ToVersion}", u.DownloadBytes)).ToList()));
+                cats.Add(new ReviewCategory("updates", L.T("ScanCatAppUpdates"), "applications",
+                    DemoData.Updates.Select(u => new ReviewItem(u.Id, u.Name, L.T("ScanVersionChange", u.FromVersion, u.ToVersion), u.DownloadBytes)).ToList()));
                 var junkBytes = cats.Where(c => c.CardKey == "cleanup").SelectMany(c => c.Items).Where(i => i.Selected).Sum(i => i.SizeBytes ?? 0);
-                return new(module, "Your scan is complete", "Here's what Clean My Windows found. Press Run to take care of it.",
+                return new(module, L.T("ScanSmartTitle"), L.T("ScanSmartSub"),
                 [
-                    new("cleanup", "Cleanup", junkBytes, "bytes", null, "of junk to clean"),
-                    new("protection", "Protection", null, null, "No threats", "Microsoft Defender is on", 1, HasReview: false),
-                    new("performance", "Performance", 4, "tasks", null, "maintenance tasks to run"),
-                    new("applications", "Applications", DemoData.Updates.Count, "updates", null, "app updates waiting"),
-                    new("clutter", "My Clutter", 61_400 * MB, "bytes", null, "of large and duplicate files", 0.38, HasReview: false),
+                    new("cleanup", L.T("ScanCardCleanup"), junkBytes, "bytes", null, L.T("ScanCardCleanupSub")),
+                    new("protection", L.T("ScanCardProtection"), null, null, L.T("DemoNoThreats"), L.T("ScanDefenderOn"), 1, HasReview: false),
+                    new("performance", L.T("ScanCardPerformance"), 4, L.T("ScanUnitTasks"), null, L.T("ScanCardPerformanceSub")),
+                    new("applications", L.T("ScanCardApplications"), DemoData.Updates.Count, L.T("ScanUnitUpdates"), null, L.T("ScanCardApplicationsSub")),
+                    new("clutter", L.T("ScanCardClutter"), 61_400 * MB, "bytes", null, L.T("DemoClutterSub"), 0.38, HasReview: false),
                 ], cats);
             }
             case ModuleId.Protection:
@@ -134,57 +134,57 @@ public sealed class DemoScanService(DemoTiming t, IHistoryService history, int s
                 var items = DemoData.PrivacyItems.Where(p => !p.AlreadyProtected && p.Risk != Risk.Expert).ToList();
                 var cats = items.GroupBy(p => p.Group).Select(g => new ReviewCategory("pv-" + g.Key, g.Key, "privacy",
                     g.Select(p => new ReviewItem(p.Id, p.Name, p.Description, Risk: p.Risk, Selected: p.SelectedByDefault)).ToList())).ToList();
-                return new(module, "Your PC is protected", "No threats found. A few privacy settings can be tightened.",
+                return new(module, L.T("ScanProtTitleProtected"), L.T("DemoProtSub"),
                 [
-                    new("threats", "Threats", null, null, "No threats", "Quick scan of 48,212 items", 1, HasReview: false),
-                    new("privacy", "Privacy", items.Count(p => p.SelectedByDefault), "settings", null, "settings that share more than they need to"),
+                    new("threats", L.T("ScanCardThreats"), null, null, L.T("DemoNoThreats"), "Quick scan of 48,212 items", 1, HasReview: false),
+                    new("privacy", L.T("ScanCardPrivacy"), items.Count(p => p.SelectedByDefault), L.T("ScanUnitSettings"), null, L.T("ScanCardPrivacySub")),
                 ], cats);
             }
             case ModuleId.Performance:
             {
                 var tasks = DemoData.MaintenanceTasks.Where(m => m.Recommended).ToList();
                 var heavy = DemoData.StartupItems.Where(s => s.Enabled && s.Impact == StartupImpact.High).ToList();
-                return new(module, "A few things can speed up your PC", "Run the tasks below, or review them first.",
+                return new(module, L.T("ScanPerfTitle"), L.T("ScanPerfSub"),
                 [
-                    new("maintenance", "Maintenance", tasks.Count, "tasks", null, "recommended tasks to run"),
-                    new("startup", "Startup items", heavy.Count, "items", null, $"of {DemoData.StartupItems.Count(s => s.Enabled)} startup apps slow sign-in most"),
+                    new("maintenance", L.T("ScanCardMaintenance"), tasks.Count, L.T("ScanUnitTasks"), null, L.T("ScanCardMaintenanceSub")),
+                    new("startup", L.T("ScanCardStartup"), heavy.Count, L.T("ScanUnitItems"), null, L.T("DemoStartupSub", DemoData.StartupItems.Count(s => s.Enabled))),
                 ],
                 [
-                    new("maint", "Maintenance tasks", "maintenance", tasks.Select(m => new ReviewItem(m.Id, m.Name, m.Description)).ToList()),
-                    new("startup", "High-impact startup items", "startup", heavy.Select(s => new ReviewItem(s.Id, s.Name, $"{s.Publisher} · {s.Location}")).ToList(),
-                        Note: "These are turned off at startup only. The apps still work when you open them."),
+                    new("maint", L.T("ScanCatMaintenanceTasks"), "maintenance", tasks.Select(m => new ReviewItem(m.Id, m.Name, m.Description)).ToList()),
+                    new("startup", L.T("DemoCatStartup"), "startup", heavy.Select(s => new ReviewItem(s.Id, s.Name, $"{s.Publisher} · {s.Location}")).ToList(),
+                        Note: L.T("DemoCatStartupNote")),
                 ]);
             }
             case ModuleId.Applications:
             {
                 var unused = DemoData.InstalledApps.Where(a => a.LastUsed is null || DateTimeOffset.Now - a.LastUsed > TimeSpan.FromDays(90)).ToList();
                 var builtin = DemoData.BuiltIn.Where(b => b.Installed && b.Recommended).ToList();
-                return new(module, "Your apps at a glance", "Update, remove what you don't use, and tidy built-in extras.",
+                return new(module, L.T("ScanAppsTitle"), L.T("ScanAppsSub"),
                 [
-                    new("updater", "Updates", DemoData.Updates.Count, "updates", null, "apps have a newer version"),
-                    new("uninstaller", "Unused apps", unused.Count, "apps", null, $"not opened in 3 months ({Format.Bytes(unused.Sum(a => a.SizeBytes))})"),
-                    new("builtin", "Built-in apps", builtin.Count, "apps", null, "extras you can remove, and reinstall later"),
+                    new("updater", L.T("ScanCatUpdates"), DemoData.Updates.Count, L.T("ScanUnitUpdates"), null, L.T("ScanCardUpdaterSub")),
+                    new("uninstaller", L.T("ScanCatUnused"), unused.Count, L.T("ScanUnitApps"), null, L.T("ScanCardUnusedSub", Format.Bytes(unused.Sum(a => a.SizeBytes)))),
+                    new("builtin", L.T("ScanCatBuiltIn"), builtin.Count, L.T("ScanUnitApps"), null, L.T("ScanCardBuiltInSub")),
                 ],
                 [
-                    new("updates", "Updates", "updater", DemoData.Updates.Select(u => new ReviewItem(u.Id, u.Name, $"{u.FromVersion} → {u.ToVersion}", u.DownloadBytes)).ToList()),
-                    new("unused", "Unused apps", "uninstaller", unused.Select(a => new ReviewItem(a.Id, a.Name, a.Publisher, a.SizeBytes, a.LastUsed, Selected: false)).ToList()),
-                    new("builtin", "Built-in apps", "builtin", builtin.Select(b => new ReviewItem(b.Id, b.Name, b.Description)).ToList()),
+                    new("updates", L.T("ScanCatUpdates"), "updater", DemoData.Updates.Select(u => new ReviewItem(u.Id, u.Name, L.T("ScanVersionChange", u.FromVersion, u.ToVersion), u.DownloadBytes)).ToList()),
+                    new("unused", L.T("ScanCatUnused"), "uninstaller", unused.Select(a => new ReviewItem(a.Id, a.Name, a.Publisher, a.SizeBytes, a.LastUsed, Selected: false)).ToList()),
+                    new("builtin", L.T("ScanCatBuiltIn"), "builtin", builtin.Select(b => new ReviewItem(b.Id, b.Name, b.Description)).ToList()),
                 ]);
             }
             case ModuleId.Clutter:
             {
                 var cats = Enum.GetValues<ClutterTab>().SelectMany(DemoData.ClutterCategories).ToList();
                 long Sum(string key) => cats.Where(c => c.CardKey == key).SelectMany(c => c.Items).Sum(i => i.SizeBytes ?? 0);
-                return new(module, "Here's your clutter", "Nothing is removed until you choose it. Removed files go to the Recycle Bin.",
+                return new(module, L.T("ScanClutterTitle"), L.T("ScanClutterSub"),
                 [
-                    new("large", "Large & old files", Sum("large"), "bytes", null, "over 100 MB or not opened in a year"),
-                    new("duplicates", "Duplicates", Sum("duplicates"), "bytes", null, "identical files in more than one place"),
-                    new("photos", "Similar photos", Sum("photos"), "bytes", null, "near-identical shots, best one kept"),
-                    new("downloads", "Downloads", Sum("downloads"), "bytes", null, "installers and old files in Downloads"),
+                    new("large", L.T("ScanCardLarge"), Sum("large"), "bytes", null, L.T("ScanCardLargeSub")),
+                    new("duplicates", L.T("ScanCardDuplicates"), Sum("duplicates"), "bytes", null, L.T("ScanCardDuplicatesSub")),
+                    new("photos", L.T("ScanCardPhotos"), Sum("photos"), "bytes", null, L.T("ScanCardPhotosSub")),
+                    new("downloads", L.T("ScanCardDownloads"), Sum("downloads"), "bytes", null, L.T("ScanCardDownloadsSub")),
                 ], cats);
             }
             default:
-                return new(module, "Nothing to scan here", "", [], []);
+                return new(module, L.T("ScanNothingTitle"), "", [], []);
         }
     }
 
@@ -227,40 +227,40 @@ public sealed class DemoScanService(DemoTiming t, IHistoryService history, int s
             case ModuleId.Cleanup:
                 _cleaned = true;
                 sub = $"{Format.FreedAndHeld(freed - junkHeld, junkHeld, heldUntil)}."
-                      + (junkHeld > 0 ? $" Until {Format.Day(heldUntil)}, Undo cleanup puts those files back." : "");
+                      + (junkHeld > 0 ? " " + L.T("RunHeldUntil", Format.Day(heldUntil)) : "");
                 stats = junkHeld > 0
-                    ? [new(Format.Bytes(freed - junkHeld), "freed now"), new(Format.Bytes(junkHeld), $"frees on {Format.Day(heldUntil)}"), new(Format.Num(picked.Count), "items")]
-                    : [new(Format.Bytes(freed), "freed"), new(Format.Num(picked.Count), "items")];
+                    ? [new(Format.Bytes(freed - junkHeld), L.T("RunStatFreedNow")), new(Format.Bytes(junkHeld), L.T("RunStatFreesOn", Format.Day(heldUntil))), new(Format.Num(picked.Count), L.T("ScanUnitItems"))]
+                    : [new(Format.Bytes(freed), L.T("RunStatFreed")), new(Format.Num(picked.Count), L.T("ScanUnitItems"))];
                 freed -= junkHeld;
                 break;
             case ModuleId.Smart:
                 _cleaned = true;
                 sub = junkHeld > 0
-                    ? $"Done. Junk: {Format.FreedAndHeld(junkFreed, junkHeld, heldUntil)}."
-                    : "Your PC is clean, protected and up to date.";
+                    ? L.T("RunSmartDoneNotes", L.T("RunSmartJunkNote", Format.FreedAndHeld(junkFreed, junkHeld, heldUntil)))
+                    : L.T("RunSmartAllDone");
                 stats =
                 [
-                    new(Format.Bytes(junkFreed), junkHeld > 0 ? "junk freed now" : "junk cleaned"),
-                    new(Format.Num(picked.Count(p => p.CardKey == "performance")), "tasks run"),
-                    new(Format.Num(picked.Count(p => p.CardKey == "applications")), "apps updated"),
+                    new(Format.Bytes(junkFreed), junkHeld > 0 ? L.T("RunStatJunkFreedNow") : L.T("RunStatJunkCleaned")),
+                    new(Format.Num(picked.Count(p => p.CardKey == "performance")), L.T("RunStatTasksRun")),
+                    new(Format.Num(picked.Count(p => p.CardKey == "applications")), L.T("RunStatAppsUpdated")),
                 ];
                 break;
             case ModuleId.Protection:
-                sub = $"{Format.Plural(picked.Count, "privacy setting")} tightened. Each can be undone in Settings.";
-                stats = [new("0", "threats"), new(Format.Num(picked.Count), "settings changed")];
+                sub = L.Plural("RunProtTightened", picked.Count);
+                stats = [new(Format.Num(0), L.T("DemoStatThreats")), new(Format.Num(picked.Count), L.T("RunStatSettingsChanged"))];
                 break;
             case ModuleId.Performance:
-                sub = "Maintenance done. Startup items you turned off still open normally.";
-                stats = [new(Format.Num(picked.Count(p => p.CardKey == "maintenance")), "tasks run"), new(Format.Num(picked.Count(p => p.CardKey == "startup")), "startup items off")];
+                sub = L.T("RunPerfDone") + " " + L.T("RunPerfStartupOff");
+                stats = [new(Format.Num(picked.Count(p => p.CardKey == "maintenance")), L.T("RunStatTasksRun")), new(Format.Num(picked.Count(p => p.CardKey == "startup")), L.T("RunStatStartupOff"))];
                 break;
             default:
-                sub = $"{Format.Plural(picked.Count, "item")} done.";
-                stats = [new(Format.Num(picked.Count), "items"), new(Format.Bytes(freed), "freed")];
+                sub = L.Plural("DemoItemsDone", picked.Count);
+                stats = [new(Format.Num(picked.Count), L.T("ScanUnitItems")), new(Format.Bytes(freed), L.T("RunStatFreed"))];
                 break;
         }
         var title = module == ModuleId.Cleanup
-            ? $"Cleanup: {Format.FreedAndHeld(freed, junkHeld, heldUntil)}"
-            : $"{ModuleCatalog.Get(module).Name}: {Format.Plural(picked.Count, "item")}";
+            ? L.T("HistoryCleanup", Format.FreedAndHeld(freed, junkHeld, heldUntil))
+            : L.Plural("DemoHistoryItems", picked.Count, ModuleCatalog.Get(module).Name);
         var entry = await history.RecordAsync(module, title, sub, canUndo: true, ct);
         if (module == ModuleId.Smart) freed = junkFreed;
         return new RunSummary(sub, stats, freed, entry.Id, junkHeld, junkHeld > 0 ? heldUntil : null);
@@ -326,8 +326,8 @@ public sealed class DemoHistoryService : IHistoryService
         lock (_entries)
         {
             var i = _entries.FindIndex(e => e.Id == entryId);
-            if (i < 0) throw new InvalidOperationException("That change is no longer in the history.");
-            if (!_entries[i].CanUndo || _entries[i].Undone) throw new InvalidOperationException("That change can't be undone.");
+            if (i < 0) throw new InvalidOperationException(L.T("HistoryGone"));
+            if (!_entries[i].CanUndo || _entries[i].Undone) throw new InvalidOperationException(L.T("HistoryCantUndo"));
             _entries[i] = _entries[i] with { Undone = true };
         }
         Changed?.Invoke(this, EventArgs.Empty);
@@ -337,6 +337,9 @@ public sealed class DemoHistoryService : IHistoryService
 
 public sealed class DemoTweakService(DemoTiming t, IHistoryService history) : ITweakService
 {
+    /// <summary>"Hibernation on" / "Hibernation off": one change in a history entry's detail line.</summary>
+    internal static string OnOff(string name, bool on) => on ? L.T("HistoryChangeOn", name) : L.T("HistoryChangeOff", name);
+
     private readonly Dictionary<string, TweakInfo> _state = DemoData.Tweaks.ToDictionary(x => x.Id);
 
     public async Task<IReadOnlyList<TweakInfo>> GetTweaksAsync(CancellationToken ct)
@@ -369,8 +372,8 @@ public sealed class DemoTweakService(DemoTiming t, IHistoryService history) : IT
         }
         var applied = changes.Where(c => !failed.Contains(c.Id)).ToList();
         var restart = applied.Any(c => _state[c.Id].RequiresRestart);
-        var entry = await history.RecordAsync(ModuleId.Tweaks, $"Tweaks: {Format.Plural(applied.Count, "change")}",
-            string.Join(", ", applied.Select(c => $"{_state[c.Id].Name} {(c.TurnOn ? "on" : "off")}")), true, ct);
+        var entry = await history.RecordAsync(ModuleId.Tweaks, L.Plural("HistoryTweaks", applied.Count),
+            string.Join(L.T("ListSeparator"), applied.Select(c => OnOff(_state[c.Id].Name, c.TurnOn))), true, ct);
         return new ApplyResult(applied.Count, failed.Count, restart, entry.Id, failed);
     }
 }
@@ -390,7 +393,7 @@ public sealed class DemoCleanService(DemoTiming t, IClock clock, IHistoryService
         var bytes = all.Sum(i => i.SizeBytes ?? 0);
         var until = clock.Now.AddDays(7);
         // Example data: everything goes to the hold, so nothing is freed until it ends.
-        var entry = await history.RecordAsync(ModuleId.Cleanup, $"Cleanup: {Format.FreedAndHeld(0, bytes, until)}", Format.Plural(all.Count, "item"), true, ct);
+        var entry = await history.RecordAsync(ModuleId.Cleanup, L.T("HistoryCleanup", Format.FreedAndHeld(0, bytes, until)), L.Plural("CleanItems", all.Count), true, ct);
         _held.Insert(0, new HeldCleanup($"held-{entry.Id}", clock.Now, bytes, all.Count, until));
         return new CleanResult(0, all.Count, 7, entry.Id, bytes, until);
     }
@@ -427,10 +430,10 @@ public sealed class DemoAppsService(DemoTiming t, IHistoryService history) : IAp
 
     public async Task<OperationResult> UninstallAsync(string appId, IReadOnlyCollection<string> leftoverIds, IProgress<double>? progress, CancellationToken ct)
     {
-        var app = _apps.FirstOrDefault(a => a.Id == appId) ?? throw new InvalidOperationException("That app is no longer installed.");
+        var app = _apps.FirstOrDefault(a => a.Id == appId) ?? throw new InvalidOperationException(L.T("AppsGone"));
         await DemoSteps.Fill(t, 1800 + 200 * leftoverIds.Count, p => progress?.Report(p), ct);
         _apps.Remove(app);
-        var e = await history.RecordAsync(ModuleId.Applications, $"Uninstalled {app.Name}", $"{Format.Plural(leftoverIds.Count, "leftover")} removed", false, ct);
+        var e = await history.RecordAsync(ModuleId.Applications, L.T("HistoryUninstalled", app.Name), L.Plural("DemoLeftoversRemoved", leftoverIds.Count), false, ct);
         return new OperationResult(1, 0, false, e.Id);
     }
 
@@ -445,7 +448,7 @@ public sealed class DemoAppsService(DemoTiming t, IHistoryService history) : IAp
             _updates.RemoveAll(u => u.Id == id);
             n++;
         }
-        var e = await history.RecordAsync(ModuleId.Applications, $"Updated {Format.Plural(n, "app")}", string.Join(", ", updateIds), false, ct);
+        var e = await history.RecordAsync(ModuleId.Applications, L.Plural("HistoryUpdatedApps", n), string.Join(L.T("ListSeparator"), updateIds), false, ct);
         return new OperationResult(n, 0, false, e.Id);
     }
 
@@ -460,7 +463,7 @@ public sealed class DemoAppsService(DemoTiming t, IHistoryService history) : IAp
             if (_builtIn.TryGetValue(id, out var b)) _builtIn[id] = b with { Installed = false };
             progress?.Report(++i / (double)ids.Count);
         }
-        var e = await history.RecordAsync(ModuleId.Applications, $"Removed {Format.Plural(ids.Count, "built-in app")}", string.Join(", ", ids.Select(x => _builtIn.GetValueOrDefault(x)?.Name ?? x)), true, ct);
+        var e = await history.RecordAsync(ModuleId.Applications, L.Plural("HistoryRemovedBuiltIn", ids.Count), string.Join(L.T("ListSeparator"), ids.Select(x => _builtIn.GetValueOrDefault(x)?.Name ?? x)), true, ct);
         return new OperationResult(ids.Count, 0, false, e.Id);
     }
 
@@ -482,7 +485,7 @@ public sealed class DemoAppsService(DemoTiming t, IHistoryService history) : IAp
             await DemoSteps.Fill(t, 1600, p => progress?.Report(new RunProgress(id, p)), ct);
             if (_catalog.TryGetValue(id, out var c)) _catalog[id] = c with { Installed = true };
         }
-        var e = await history.RecordAsync(ModuleId.Applications, $"Installed {Format.Plural(catalogIds.Count, "app")}", string.Join(", ", catalogIds.Select(x => _catalog.GetValueOrDefault(x)?.Name ?? x)), false, ct);
+        var e = await history.RecordAsync(ModuleId.Applications, L.Plural("HistoryInstalledApps", catalogIds.Count), string.Join(L.T("ListSeparator"), catalogIds.Select(x => _catalog.GetValueOrDefault(x)?.Name ?? x)), false, ct);
         return new OperationResult(catalogIds.Count, 0, false, e.Id);
     }
 
@@ -498,8 +501,8 @@ public sealed class DemoAppsService(DemoTiming t, IHistoryService history) : IAp
             if (_features.TryGetValue(id, out var f)) { _features[id] = f with { Enabled = on }; restart |= f.RequiresRestart; }
             progress?.Report(++i / (double)changes.Count);
         }
-        var e = await history.RecordAsync(ModuleId.Applications, $"Windows features: {Format.Plural(changes.Count, "change")}",
-            string.Join(", ", changes.Select(c => $"{_features[c.Key].Name} {(c.Value ? "on" : "off")}")), true, ct);
+        var e = await history.RecordAsync(ModuleId.Applications, L.Plural("HistoryFeatures", changes.Count),
+            string.Join(L.T("ListSeparator"), changes.Select(c => DemoTweakService.OnOff(_features[c.Key].Name, c.Value))), true, ct);
         return new OperationResult(changes.Count, 0, restart, e.Id);
     }
 }
@@ -593,7 +596,7 @@ public sealed class DemoProtectionService(DemoTiming t, IClock clock, IHistorySe
             progress?.Report(++i / (double)itemIds.Count);
         }
         var names = DemoData.PrivacyItems.Where(p => itemIds.Contains(p.Id)).Select(p => p.Name);
-        var e = await history.RecordAsync(ModuleId.Protection, $"Privacy: {Format.Plural(itemIds.Count, "setting")}", string.Join(", ", names), true, ct);
+        var e = await history.RecordAsync(ModuleId.Protection, L.Plural("HistoryPrivacy", itemIds.Count), string.Join(L.T("ListSeparator"), names), true, ct);
         return new OperationResult(itemIds.Count, 0, itemIds.Any(id => id is "uac-off" or "coreiso-off"), e.Id);
     }
 }
@@ -608,9 +611,9 @@ public sealed class DemoPerformanceService(DemoTiming t, IHistoryService history
     public async Task SetStartupEnabledAsync(string id, bool enabled, CancellationToken ct)
     {
         await t.Delay(150, ct);
-        if (!_startup.TryGetValue(id, out var s)) throw new InvalidOperationException("That startup item is gone.");
+        if (!_startup.TryGetValue(id, out var s)) throw new InvalidOperationException(L.T("StartupGone"));
         _startup[id] = s with { Enabled = enabled };
-        await history.RecordAsync(ModuleId.Performance, $"{s.Name} {(enabled ? "starts" : "no longer starts")} with Windows", s.Location, true, ct);
+        await history.RecordAsync(ModuleId.Performance, enabled ? L.T("HistoryStartupOn", s.Name) : L.T("HistoryStartupOff", s.Name), s.Location, true, ct);
     }
 
     public async Task<IReadOnlyList<HeavyConsumer>> GetHeavyConsumersAsync(CancellationToken ct) { await t.Delay(200, ct); return _heavy.ToList(); }
@@ -628,7 +631,7 @@ public sealed class DemoPerformanceService(DemoTiming t, IHistoryService history
         var tasks = DemoData.MaintenanceTasks.Where(m => taskIds.Contains(m.Id)).ToList();
         foreach (var m in tasks)
             await DemoSteps.Fill(t, m.Id is "m-sfc" or "m-dism" ? 3000 : 900, p => progress?.Report(new RunProgress(m.Id, p, m.Name)), ct);
-        var e = await history.RecordAsync(ModuleId.Performance, $"Maintenance: {Format.Plural(tasks.Count, "task")}", string.Join(", ", tasks.Select(m => m.Name)), false, ct);
+        var e = await history.RecordAsync(ModuleId.Performance, L.Plural("HistoryMaintenance", tasks.Count), string.Join(L.T("ListSeparator"), tasks.Select(m => m.Name)), false, ct);
         return new OperationResult(tasks.Count, 0, tasks.Any(m => m.RequiresRestart), e.Id);
     }
 
@@ -636,9 +639,9 @@ public sealed class DemoPerformanceService(DemoTiming t, IHistoryService history
 
     public async Task<OperationResult> ApplyPresetAsync(string presetId, IProgress<double>? progress, CancellationToken ct)
     {
-        var preset = DemoData.Presets.FirstOrDefault(p => p.Id == presetId) ?? throw new InvalidOperationException("Unknown preset.");
+        var preset = DemoData.Presets.FirstOrDefault(p => p.Id == presetId) ?? throw new InvalidOperationException(L.T("PresetUnknown"));
         await DemoSteps.Fill(t, 300 * preset.TweakIds.Count, p => progress?.Report(p), ct);
-        var e = await history.RecordAsync(ModuleId.Performance, $"Preset: {preset.Name}", Format.Plural(preset.TweakIds.Count, "change"), true, ct);
+        var e = await history.RecordAsync(ModuleId.Performance, L.T("HistoryPreset", preset.Name), L.Plural("HistoryChanges", preset.TweakIds.Count), true, ct);
         return new OperationResult(preset.TweakIds.Count, 0, preset.RestartAfter, e.Id);
     }
 }

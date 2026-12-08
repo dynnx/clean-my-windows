@@ -34,7 +34,7 @@ public sealed class ClientProtectionService(ClientRuntime rt) : IProtectionServi
 
     public async Task<M.DefenderScanResult> RunDefenderScanAsync(M.DefenderScanKind kind, IProgress<M.ScanProgress>? progress, CancellationToken ct)
     {
-        var label = kind == M.DefenderScanKind.Full ? "Microsoft Defender: full scan" : "Microsoft Defender: quick scan";
+        var label = kind == M.DefenderScanKind.Full ? L.T("ProtDefenderFullScan") : L.T("ProtDefenderQuickScan");
         var r = await rt.Helper.CallAsync((c, t) => c.DefenderScanAsync(kind == M.DefenderScanKind.Full ? DefenderScanType.Full : DefenderScanType.Quick,
             Progresses.Fraction((f, d) => progress?.Report(new M.ScanProgress(f, Format.MiddleTrim(d ?? label)))), t), ct).ConfigureAwait(false);
         progress?.Report(new M.ScanProgress(1, label));
@@ -70,17 +70,16 @@ public sealed class ClientProtectionService(ClientRuntime rt) : IProtectionServi
             throw new ElevationRequiredException(RemoveThreatsNeedsElevation);
         // Defender acts on every threat it currently lists; it has no per-threat removal here.
         var r = await rt.Helper.CallAsync((c, t) => c.RemoveThreatsAsync(t), ct).ConfigureAwait(false);
-        if (r.Ok) rt.Record(M.ModuleId.Protection, $"Removed {Format.Plural(threatIds.Count, "threat")}", "Microsoft Defender removed or quarantined them.");
+        if (r.Ok) rt.Record(M.ModuleId.Protection, L.Plural("HistoryThreatsRemoved", threatIds.Count), L.T("HistoryThreatsRemovedDetail"));
         return new M.OperationResult(r.Ok ? threatIds.Count : 0, r.Ok ? 0 : threatIds.Count, Message: r.Detail);
     }
 
-    internal const string RemoveThreatsNeedsElevation =
-        "Removing threats acts on every account's files, so it needs you to confirm as an administrator.";
+    internal static string RemoveThreatsNeedsElevation => L.T("ProtRemoveThreatsNeedsAdmin");
 
     public async Task<M.DefenderStatus> UpdateDefinitionsAsync(CancellationToken ct)
     {
         if (!await rt.System.Defender.UpdateSignaturesAsync(ct).ConfigureAwait(false))
-            throw new InvalidOperationException("Microsoft Defender couldn't update its definitions. Check the internet connection and try again.");
+            throw new InvalidOperationException(L.T("ProtDefinitionsFailed"));
         return await GetDefenderStatusAsync(ct).ConfigureAwait(false);
     }
 
@@ -105,8 +104,8 @@ public sealed class ClientProtectionService(ClientRuntime rt) : IProtectionServi
     {
         var names = itemIds.Select(id => rt.Catalog.Tweak(id)?.Name ?? id).ToList();
         var r = await rt.Tweaks.ApplyAsync(itemIds.Select(id => (id, true)).ToList(), M.ModuleId.Protection,
-            $"Privacy: {Format.Plural(itemIds.Count, "setting")}", string.Join(", ", names), progress, ct).ConfigureAwait(false);
+            L.Plural("HistoryPrivacy", itemIds.Count), string.Join(L.T("ListSeparator"), names), progress, ct).ConfigureAwait(false);
         return new M.OperationResult(r.Ok, r.Failed, r.Restart, r.HistoryId,
-            r.Failed > 0 ? $"{Format.Plural(r.Failed, "setting")} couldn't be changed." : null);
+            r.Failed > 0 ? L.Plural("RunSettingsNotChanged", r.Failed) : null);
     }
 }

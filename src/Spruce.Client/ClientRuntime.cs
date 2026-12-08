@@ -4,6 +4,7 @@ using Spruce.Client.Platform;
 using Spruce.Client.State;
 using Spruce.Core.Abstractions;
 using Spruce.Core.IO;
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
 using Spruce.Presentation.Services;
 
@@ -67,14 +68,14 @@ public sealed class ClientRuntime
     internal string? HoldRestoreRefusal(string original)
     {
         if (System.Core.Info.IsElevated)
-            return "Clean My Windows is running as administrator. Put held files back from a Clean My Windows window that isn't run as administrator.";
-        if (!WinPath.TryNormalize(original, out var n)) return "Not a plain path.";
+            return L.T("HoldRestoreElevated");
+        if (!WinPath.TryNormalize(original, out var n)) return L.T("HoldRestoreNotPlainPath");
         var guard = new Spruce.Core.Cleanup.PathGuard(System.Core.Files, Options.HoldingDirectory);
         if (guard.FileRefusal(n) is { } why) return why;
         if (!Catalog.Junk.Any(r => !r.NeedsAdmin && Spruce.Core.Cleanup.JunkRoots.Covers(System.Core.Files, r, n)))
-            return "Clean My Windows only puts files back into the folders its cleanup rules clean.";
+            return L.T("HoldRestoreNotRuleFolder");
         if (WinPath.Parent(n) is { } parent && Spruce.Core.Cleanup.JunkRoots.CrossesReparsePoint(ReparseProbe, parent))
-            return "A link is in the way.";
+            return L.T("HoldRestoreLink");
         return null;
     }
 

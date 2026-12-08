@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
 using Spruce.Presentation.Services;
 
@@ -64,7 +65,7 @@ public sealed class ClientSystemStatusService(ClientRuntime rt) : ISystemStatusS
     {
         var before = rt.Standby?.StandbyBytes();
         var r = await rt.Helper.CallAsync((c, t) => c.TrimStandbyMemoryAsync(t), ct).ConfigureAwait(false);
-        if (!r.Ok) throw new InvalidOperationException(r.Detail ?? "Windows didn't free any memory.");
+        if (!r.Ok) throw new InvalidOperationException(r.Detail ?? L.T("StatusFreeRamFailed"));
         var after = rt.Standby?.StandbyBytes();
         return before is { } b && after is { } a ? Math.Max(0, b - a) : 0;
     }

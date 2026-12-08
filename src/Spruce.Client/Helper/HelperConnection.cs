@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Spruce.Ipc;
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Services;
 
 namespace Spruce.Client.Helper;
@@ -132,24 +133,22 @@ public sealed class HelperConnection : IHelperConnection
 /// written for people (NotAllowed, NotFound, Failed).</summary>
 public static partial class HelperErrors
 {
-    public const string UnavailableText =
-        "The Clean My Windows helper isn't running, so Clean My Windows can't make changes right now. Reinstall Clean My Windows or start the \"Clean My Windows Helper\" service.";
+    public static string UnavailableText => L.T("HelperErrUnavailable");
 
     public static HelperUnavailableException Unavailable(Exception inner) => new(UnavailableText, inner);
 
     public static InvalidOperationException ToUser(HelperException e) => e.Code switch
     {
-        IpcErrorCode.Busy => new InvalidOperationException("Clean My Windows is already making another change. Try again when it finishes.", e),
-        IpcErrorCode.RestorePointFailed => new RestorePointFailedException(
-            "Windows couldn't make a restore point, so nothing was changed. Turn on System Protection for your system drive and try again.", e),
-        IpcErrorCode.Expired => new InvalidOperationException("These results are too old to act on. Scan again first.", e),
-        IpcErrorCode.RateLimited or IpcErrorCode.TooManyInFlight => new InvalidOperationException("Clean My Windows is busy. Try again in a moment.", e),
-        IpcErrorCode.VersionMismatch => new HelperUnavailableException("The Clean My Windows helper is a different version. Reinstall Clean My Windows to fix this.", e),
+        IpcErrorCode.Busy => new InvalidOperationException(L.T("HelperErrBusy"), e),
+        IpcErrorCode.RestorePointFailed => new RestorePointFailedException(L.T("HelperErrRestorePoint"), e),
+        IpcErrorCode.Expired => new InvalidOperationException(L.T("CleanResultsTooOld"), e),
+        IpcErrorCode.RateLimited or IpcErrorCode.TooManyInFlight => new InvalidOperationException(L.T("HelperErrRateLimited"), e),
+        IpcErrorCode.VersionMismatch => new HelperUnavailableException(L.T("HelperErrVersionMismatch"), e),
         IpcErrorCode.Unauthorized or IpcErrorCode.Disconnected or IpcErrorCode.HelloRequired => Unavailable(e),
-        IpcErrorCode.Unsupported => new InvalidOperationException("This version of the Clean My Windows helper can't do that yet.", e),
-        IpcErrorCode.Internal => new InvalidOperationException("Something went wrong in the Clean My Windows helper. Nothing more was changed.", e),
+        IpcErrorCode.Unsupported => new InvalidOperationException(L.T("HelperErrUnsupported"), e),
+        IpcErrorCode.Internal => new InvalidOperationException(L.T("HelperErrInternal"), e),
         IpcErrorCode.NotAllowed when ElevationReason(e.Message) is { } why => new ElevationRequiredException(why, e),
-        _ => new InvalidOperationException(string.IsNullOrWhiteSpace(e.Message) ? "That didn't work." : e.Message, e),
+        _ => new InvalidOperationException(string.IsNullOrWhiteSpace(e.Message) ? L.T("HelperErrDidntWork") : e.Message, e),
     };
 }
 
@@ -165,7 +164,7 @@ public static partial class HelperErrors
         var m = RunAsAdministrator().Match(message);
         if (!m.Success) return null;
         var why = message[..m.Index].Trim();
-        return why.Length > 0 ? why : "This change needs you to confirm as an administrator.";
+        return why.Length > 0 ? why : L.T("HelperErrConfirmAdmin");
     }
 
     [GeneratedRegex(@"\s*Run (Clean My Windows|Spruce) as administrator(,)? and try again\.?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

@@ -71,25 +71,25 @@ public sealed class ClientClutterService(ClientRuntime rt) : IClutterService
 
     public static string KindName(FileKind k) => k switch
     {
-        FileKind.Video => "Videos",
-        FileKind.Image => "Pictures",
-        FileKind.Audio => "Music and audio",
-        FileKind.Archive => "Archives",
-        FileKind.DiskImage => "Disk images",
-        FileKind.Installer => "Installers",
-        FileKind.Document => "Documents",
-        _ => "Other",
+        FileKind.Video => L.T("FileKindVideo"),
+        FileKind.Image => L.T("FileKindImage"),
+        FileKind.Audio => L.T("FileKindAudio"),
+        FileKind.Archive => L.T("FileKindArchive"),
+        FileKind.DiskImage => L.T("FileKindDiskImage"),
+        FileKind.Installer => L.T("FileKindInstaller"),
+        FileKind.Document => L.T("FileKindDocument"),
+        _ => L.T("FileKindOther"),
     };
 
     internal IReadOnlyList<M.ReviewCategory> Duplicates(DuplicateReport r) =>
         r.Groups.OrderByDescending(g => g.WastedBytes).Select(g =>
         {
             var name = WinPath.FileName(g.KeepPath);
-            return new M.ReviewCategory("du-" + g.Hash.ToString("x16", System.Globalization.CultureInfo.InvariantCulture), $"{name} ({g.Files.Count} copies)", CardDuplicates,
+            return new M.ReviewCategory("du-" + g.Hash.ToString("x16", System.Globalization.CultureInfo.InvariantCulture), L.Plural("ClutterCopies", g.Files.Count, name), CardDuplicates,
                 g.Files.Select(f =>
                 {
                     var keep = WinPath.AreSame(f.Path, g.KeepPath);
-                    return new M.ReviewItem(Id(f), WinPath.FileName(f.Path), keep ? "Newest copy: suggested to keep" : Folder(f.Path), f.SizeBytes,
+                    return new M.ReviewItem(Id(f), WinPath.FileName(f.Path), keep ? L.T("ClutterKeepNewest") : Folder(f.Path), f.SizeBytes,
                         f.LastWriteUtc, Selected: !keep);
                 }).ToList());
         }).ToList();
@@ -98,12 +98,13 @@ public sealed class ClientClutterService(ClientRuntime rt) : IClutterService
         r.Groups.OrderByDescending(g => g.RemovableBytes).Select((g, i) =>
         {
             var first = g.Files.MinBy(f => f.LastWriteUtc)!;
-            var when = first.LastWriteUtc.ToLocalTime().ToString("d MMMM", System.Globalization.CultureInfo.InvariantCulture);
-            return new M.ReviewCategory($"sp-{i + 1}", $"{when} ({g.Files.Count} shots)", CardPhotos,
+            // The day pattern is a string so a translation can reorder it; month names follow the user's culture.
+            var when = first.LastWriteUtc.ToLocalTime().ToString(L.T("ClutterPhotosDayPattern"), System.Globalization.CultureInfo.CurrentCulture);
+            return new M.ReviewCategory($"sp-{i + 1}", L.Plural("ClutterShots", g.Files.Count, when), CardPhotos,
                 g.Files.Select(f =>
                 {
                     var keep = WinPath.AreSame(f.Path, g.KeepPath);
-                    return new M.ReviewItem(Id(f), WinPath.FileName(f.Path), keep ? "Largest: suggested to keep" : Folder(f.Path), f.SizeBytes,
+                    return new M.ReviewItem(Id(f), WinPath.FileName(f.Path), keep ? L.T("ClutterKeepLargest") : Folder(f.Path), f.SizeBytes,
                         f.LastWriteUtc, Selected: false, IconKey: "path:" + f.Path);
                 }).ToList());
         }).ToList();
@@ -119,14 +120,14 @@ public sealed class ClientClutterService(ClientRuntime rt) : IClutterService
                 f.LastAccessUtc > f.LastWriteUtc ? f.LastAccessUtc : f.LastWriteUtc, Selected: selected);
         }
         if (r.Installers.Count > 0)
-            cats.Add(new M.ReviewCategory("dl-installers", "Installers", CardDownloads, r.Installers.Select(f => Item(f, true)).ToList(),
-                "Setup files are rarely needed again once the app is installed."));
+            cats.Add(new M.ReviewCategory("dl-installers", L.T("FileKindInstaller"), CardDownloads, r.Installers.Select(f => Item(f, true)).ToList(),
+                L.T("ClutterInstallersNote")));
         if (r.Archives.Count > 0)
-            cats.Add(new M.ReviewCategory("dl-archives", "Archives", CardDownloads, r.Archives.Where(f => !used.Contains(f.Path)).Select(f => Item(f, false)).ToList(),
-                "Usually already unpacked somewhere else."));
+            cats.Add(new M.ReviewCategory("dl-archives", L.T("FileKindArchive"), CardDownloads, r.Archives.Where(f => !used.Contains(f.Path)).Select(f => Item(f, false)).ToList(),
+                L.T("ClutterArchivesNote")));
         var old = r.OldFiles.Where(f => !used.Contains(f.Path)).ToList();
         if (old.Count > 0)
-            cats.Add(new M.ReviewCategory("dl-old", "Not opened in 3 months", CardDownloads, old.Select(f => Item(f, false)).ToList()));
+            cats.Add(new M.ReviewCategory("dl-old", L.T("ClutterOldDownloads"), CardDownloads, old.Select(f => Item(f, false)).ToList()));
         return cats.Where(c => c.Items.Count > 0).ToList();
     }
 
@@ -177,11 +178,11 @@ public sealed class ClientClutterService(ClientRuntime rt) : IClutterService
         }
         if (moved == 0 && failed > 0)
             throw new InvalidOperationException(todo.Count == 0 && firstRefusal is not null
-                ? $"Clean My Windows won't remove that. {firstRefusal}"
-                : "Those files couldn't be moved to the Recycle Bin. They may be open in another app.");
+                ? L.T("RefusalWontRemove", firstRefusal)
+                : L.T("ClutterNotMoved"));
         if (moved > 0)
-            rt.Record(M.ModuleId.Clutter, $"Moved {Format.Plural(moved, "file")} to the Recycle Bin", Format.Bytes(bytes) +
-                (failed > 0 ? $" ({Format.Plural(failed, "file")} stayed)" : ""));
+            rt.Record(M.ModuleId.Clutter, L.Plural("HistoryClutterMoved", moved), Format.Bytes(bytes) +
+                (failed > 0 ? " " + L.Plural("HistoryClutterStayed", failed) : ""));
         return new RecycleOutcome(bytes, moved, failed);
     }
 }

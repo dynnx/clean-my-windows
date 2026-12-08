@@ -57,12 +57,12 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
 
     private static string Kind(LeftoverKind k) => k switch
     {
-        LeftoverKind.Folder => "Folder",
-        LeftoverKind.File => "File",
-        LeftoverKind.RegistryKey => "Registry key",
-        LeftoverKind.Shortcut => "Shortcut",
-        LeftoverKind.Service => "Service",
-        _ => "Scheduled task",
+        LeftoverKind.Folder => L.T("LeftoverFolder"),
+        LeftoverKind.File => L.T("LeftoverFile"),
+        LeftoverKind.RegistryKey => L.T("LeftoverRegistryKey"),
+        LeftoverKind.Shortcut => L.T("LeftoverShortcut"),
+        LeftoverKind.Service => L.T("LeftoverService"),
+        _ => L.T("LeftoverScheduledTask"),
     };
 
     /// <summary>Leftovers in this account's own folders and registry; the rest need admin rights the client doesn't have.</summary>
@@ -79,20 +79,20 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
     /// profile or AppData root, or anything else PathGuard refuses, whatever the inventory reported.</summary>
     private string? LeftoverRefusal(string path, UserDeleteGuard userGuard)
     {
-        if (!WinPath.TryNormalize(path, out var n)) return "It isn't a plain path.";
+        if (!WinPath.TryNormalize(path, out var n)) return L.T("RefusalNotPlainPath");
         if (userGuard.Refusal(n) is { } refused) return refused;
         var guard = new PathGuard(rt.System.Core.Files);
         if (guard.ProtectedReason(n) is { } why) return why;
-        if (!guard.CanRemoveDirectory(n)) return "It is too broad a folder to remove.";
+        if (!guard.CanRemoveDirectory(n)) return L.T("RefusalTooBroad");
         return null;
     }
 
     public async Task<M.OperationResult> UninstallAsync(string appId, IReadOnlyCollection<string> leftoverIds, IProgress<double>? progress, CancellationToken ct)
     {
-        var app = rt.Apps.Find(appId) ?? throw new InvalidOperationException("That app is no longer installed.");
+        var app = rt.Apps.Find(appId) ?? throw new InvalidOperationException(L.T("AppsGone"));
         progress?.Report(0.05);
         if (!await rt.System.InstalledApps.UninstallAsync(app, ct).ConfigureAwait(false))
-            throw new InvalidOperationException($"{app.Name}'s uninstaller didn't finish, so it is still installed.");
+            throw new InvalidOperationException(L.T("AppsUninstallerUnfinished", app.Name));
         progress?.Report(0.7);
 
         // Leftovers the user ticked before (orphaned entries), then whatever turned up now the app is gone.
@@ -106,9 +106,9 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         var remaining = after.Where(a => !picked.Any(p => string.Equals(p.Path, a.Path, StringComparison.OrdinalIgnoreCase))).ToList();
         if (remaining.Count > 0)
             message = (message is null ? "" : message + " ") +
-                $"{app.Name} left {Format.Plural(remaining.Count, "item")} behind ({Format.Bytes(remaining.Sum(r => r.SizeBytes))}). Select it again to review them.";
-        var e = rt.Record(M.ModuleId.Applications, $"Uninstalled {app.Name}",
-            removed > 0 ? $"{Format.Plural(removed, "leftover")} moved to the Recycle Bin" : app.Publisher ?? "");
+                L.Plural("AppsLeftBehind", remaining.Count, app.Name, Format.Bytes(remaining.Sum(r => r.SizeBytes)));
+        var e = rt.Record(M.ModuleId.Applications, L.T("HistoryUninstalled", app.Name),
+            removed > 0 ? L.Plural("HistoryLeftoversRecycled", removed) : app.Publisher ?? "");
         return new M.OperationResult(1, failed, false, e.Id, message);
     }
 
@@ -184,9 +184,9 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
         }
         rt.WingetInventory.Invalidate();
         string? hid = null;
-        if (record && ok > 0) hid = rt.Record(M.ModuleId.Applications, $"Updated {Format.Plural(ok, "app")}", string.Join(", ", done)).Id;
-        if (record && ok == 0 && bad > 0) throw new InvalidOperationException("winget couldn't update those apps. Try again, or update them from inside each app.");
-        return new M.OperationResult(ok, bad, false, hid, bad > 0 ? $"{Format.Plural(bad, "app")} couldn't be updated." : null);
+        if (record && ok > 0) hid = rt.Record(M.ModuleId.Applications, L.Plural("HistoryUpdatedApps", ok), string.Join(L.T("ListSeparator"), done)).Id;
+        if (record && ok == 0 && bad > 0) throw new InvalidOperationException(L.T("AppsUpdateFailed"));
+        return new M.OperationResult(ok, bad, false, hid, bad > 0 ? L.Plural("AppsNotUpdated", bad) : null);
     }
 
     // ---- built-in Store apps ----
@@ -219,9 +219,9 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
     {
         var names = ids.Select(id => Mapping.StripVerb(rt.Catalog.Tweak(id)?.Name ?? id)).ToList();
         var r = await rt.Tweaks.ApplyAsync(ids.Select(id => (id, true)).ToList(), M.ModuleId.Applications,
-            $"Removed {Format.Plural(ids.Count, "built-in app")}", string.Join(", ", names), progress, ct).ConfigureAwait(false);
+            L.Plural("HistoryRemovedBuiltIn", ids.Count), string.Join(L.T("ListSeparator"), names), progress, ct).ConfigureAwait(false);
         var notes = new List<string>();
-        if (r.Failed > 0) notes.Add($"{Format.Plural(r.Failed, "app")} couldn't be removed.");
+        if (r.Failed > 0) notes.Add(L.Plural("AppsNotRemoved", r.Failed));
         if (r.Ok > 0) notes.Add(BuiltInScopeNote(rt.System.Core.Info.IsElevated));
         return new M.OperationResult(r.Ok, r.Failed, r.Restart, r.HistoryId, notes.Count > 0 ? string.Join(" ", notes) : null);
     }
@@ -229,16 +229,16 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
     /// <summary>Store apps are removed for the signed-in account only. Removing one for every account (deprovisioning)
     /// needs administrator rights, and even then Spruce doesn't, so that the undo can bring back exactly what it took.</summary>
     public static string BuiltInScopeNote(bool elevated) => elevated
-        ? "Removed for your account. Other accounts on this PC keep these apps."
-        : "Removed for your account only: removing apps for every account on this PC needs administrator rights. Other accounts keep them.";
+        ? L.T("AppsBuiltInScopeElevated")
+        : L.T("AppsBuiltInScopeUser");
 
     /// <summary>Reinstalls from the Microsoft Store (winget, msstore source), as this user.</summary>
     public async Task<M.OperationResult> ReinstallBuiltInAsync(string id, CancellationToken ct)
     {
         var entry = rt.Catalog.BuiltInApps().FirstOrDefault(b => b.Tweak.Id == id);
-        if (entry.Tweak is null) throw new InvalidOperationException("Clean My Windows doesn't know that app.");
+        if (entry.Tweak is null) throw new InvalidOperationException(L.T("AppsUnknown"));
         if (!await rt.System.Core.Appx.ReinstallAsync(entry.Package, ct).ConfigureAwait(false))
-            throw new InvalidOperationException("The Microsoft Store couldn't reinstall it. Check the internet connection, or get it from the Microsoft Store app.");
+            throw new InvalidOperationException(L.T("AppsReinstallFailed"));
         return new M.OperationResult(1, 0);
     }
 
@@ -257,7 +257,7 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
 
     public async Task<M.OperationResult> InstallAsync(IReadOnlyCollection<string> catalogIds, IProgress<M.RunProgress>? progress, CancellationToken ct)
     {
-        if (!rt.System.Winget.IsAvailable) throw new InvalidOperationException("App Installer (winget) isn't available on this PC. Get it from the Microsoft Store.");
+        if (!rt.System.Winget.IsAvailable) throw new InvalidOperationException(L.T("AppsWingetMissing"));
         int ok = 0, bad = 0;
         var names = new List<string>();
         foreach (var id in catalogIds)
@@ -271,12 +271,15 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
             if (good) { ok++; names.Add(entry.Name); } else bad++;
         }
         rt.WingetInventory.Invalidate();
-        string? hid = ok > 0 ? rt.Record(M.ModuleId.Applications, $"Installed {Format.Plural(ok, "app")}", string.Join(", ", names)).Id : null;
-        if (ok == 0 && bad > 0) throw new InvalidOperationException("winget couldn't install those apps. Check the internet connection and try again.");
-        return new M.OperationResult(ok, bad, false, hid, bad > 0 ? $"{Format.Plural(bad, "app")} couldn't be installed." : null);
+        string? hid = ok > 0 ? rt.Record(M.ModuleId.Applications, L.Plural("HistoryInstalledApps", ok), string.Join(L.T("ListSeparator"), names)).Id : null;
+        if (ok == 0 && bad > 0) throw new InvalidOperationException(L.T("AppsInstallFailed"));
+        return new M.OperationResult(ok, bad, false, hid, bad > 0 ? L.Plural("AppsNotInstalled", bad) : null);
     }
 
     // ---- Windows features ----
+
+    /// <summary>"Hibernation on" / "Hibernation off": one change in a history entry's detail line.</summary>
+    internal static string OnOff(string name, bool on) => on ? L.T("HistoryChangeOn", name) : L.T("HistoryChangeOff", name);
 
     public async Task<IReadOnlyList<M.OptionalFeature>> GetOptionalFeaturesAsync(CancellationToken ct)
     {
@@ -290,10 +293,10 @@ public sealed class ClientAppsService(ClientRuntime rt) : IAppsService
 
     public async Task<M.OperationResult> SetFeaturesAsync(IReadOnlyDictionary<string, bool> changes, IProgress<double>? progress, CancellationToken ct)
     {
-        var detail = string.Join(", ", changes.Select(c => $"{Mapping.StripVerb(rt.Catalog.Tweak(c.Key)?.Name ?? c.Key)} {(c.Value ? "on" : "off")}"));
+        var detail = string.Join(L.T("ListSeparator"), changes.Select(c => OnOff(Mapping.StripVerb(rt.Catalog.Tweak(c.Key)?.Name ?? c.Key), c.Value)));
         var r = await rt.Tweaks.ApplyAsync(changes.Select(c => (c.Key, c.Value)).ToList(), M.ModuleId.Applications,
-            $"Windows features: {Format.Plural(changes.Count, "change")}", detail, progress, ct).ConfigureAwait(false);
-        var failedNote = r.Failed - r.SetOutside.Count > 0 ? $"{Format.Plural(r.Failed - r.SetOutside.Count, "feature")} couldn't be changed." : null;
+            L.Plural("HistoryFeatures", changes.Count), detail, progress, ct).ConfigureAwait(false);
+        var failedNote = r.Failed - r.SetOutside.Count > 0 ? L.Plural("AppsFeaturesNotChanged", r.Failed - r.SetOutside.Count) : null;
         var message = string.Join(" ", new[] { failedNote, r.SetOutsideMessage }.OfType<string>());
         return new M.OperationResult(r.Ok, r.Failed, r.Restart, r.HistoryId, message.Length > 0 ? message : null);
     }
