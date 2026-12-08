@@ -121,4 +121,5 @@ upgraded, uninstalled on a runner). The nightly round trip of every Safe and Mod
   - one `LandingStage` control shared by Space Lens and the module flow;
   - one shared native file-helpers class;
   - inject `IShellUi` instead of the static `App.*` locator.
+  - Status: `LandingStage` and `IShellUi` are done (commit 2c7c6c0): Space Lens and the module flow share one landing control, pages, controls and the tray get `IShellUi` from `MainWindow`, and `App.*` is left only in Program, the crash handler and the tour; tour screenshots match the earlier set.
 - **Docs:** fix the drift, starting with the Backdrop "drifting light".
