@@ -55,13 +55,24 @@ public sealed class TweakRoundTripTests(ITestOutputHelper output)
         output.WriteLine($"shard {shard + 1}/{shards}: {mine.Count} of {all.Count} toggles");
 
         var rows = new List<(string Id, string Result, string Detail)>();
+        // One line per tweak as it finishes, so a run cut off by the job's time limit still shows how far it got.
+        var progressLog = Environment.GetEnvironmentVariable("SPRUCE_ROUNDTRIP_REPORT") is { Length: > 0 } rp ? rp + ".progress.txt" : null;
+        if (progressLog is not null) Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(progressLog))!);
         foreach (var t in mine)
         {
-            if (skip.Contains(t.Id)) { rows.Add((t.Id, "skipped", "listed in SPRUCE_ROUNDTRIP_SKIP")); continue; }
-            try { rows.Add(await RoundTrip(engine, sys, t)); }
-            catch (Exception e) when (e is not OutOfMemoryException) { rows.Add((t.Id, "FAIL", $"threw {e.GetType().Name}: {e.Message}")); }
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            if (skip.Contains(t.Id)) rows.Add((t.Id, "skipped", "listed in SPRUCE_ROUNDTRIP_SKIP"));
+            else
+            {
+                if (progressLog is not null) await File.AppendAllTextAsync(progressLog, $"{DateTime.UtcNow:HH:mm:ss} start {t.Id}\n");
+                try { rows.Add(await RoundTrip(engine, sys, t)); }
+                catch (Exception e) when (e is not OutOfMemoryException) { rows.Add((t.Id, "FAIL", $"threw {e.GetType().Name}: {e.Message}")); }
+            }
             var last = rows[^1];
-            output.WriteLine($"{last.Id}: {last.Result} {last.Detail}");
+            var line = $"{last.Id}: {last.Result} ({clock.Elapsed.TotalSeconds:0.0} s) {last.Detail}";
+            output.WriteLine(line);
+            Console.WriteLine(line);
+            if (progressLog is not null) await File.AppendAllTextAsync(progressLog, $"{DateTime.UtcNow:HH:mm:ss} {line}\n");
         }
 
         var failed = rows.Where(r => r.Result == "FAIL").ToList();

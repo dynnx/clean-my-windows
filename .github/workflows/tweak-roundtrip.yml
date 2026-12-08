@@ -2,7 +2,7 @@
 # windows-latest runner (an elevated administrator), with the registry values, keys, service start types and scheduled
 # tasks each one touches compared before and after (src/Spruce.Windows.IntegrationTests/TweakRoundTripTests.cs).
 # It changes the runner machine-wide, which is why it runs only here and never in the push jobs.
-# Split into four shards so one slow script can't push the whole set past the time limit.
+# Split into eight shards so one slow script can't push the whole set past the time limit.
 name: tweak-roundtrip
 
 on:
@@ -29,13 +29,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_NOLOGO: 1
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
       SPRUCE_TWEAK_ROUNDTRIP: "1"
-      SPRUCE_ROUNDTRIP_SHARD: ${{ matrix.shard }}/4
+      SPRUCE_ROUNDTRIP_SHARD: ${{ matrix.shard }}/8
       SPRUCE_ROUNDTRIP_SKIP: ${{ inputs.skip }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -44,7 +44,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Round trip (shard ${{ matrix.shard }} of 4)
+      - name: Round trip (shard ${{ matrix.shard }} of 8)
+        # Below the job limit, so a shard that runs long still uploads its progress log.
+        timeout-minutes: 75
         shell: pwsh
         run: |
           $env:SPRUCE_ROUNDTRIP_REPORT = Join-Path $PWD "TestResults/roundtrip-${{ matrix.shard }}.md"
@@ -55,6 +57,11 @@ jobs:
           $code = $LASTEXITCODE
           if (Test-Path $env:SPRUCE_ROUNDTRIP_REPORT) { Get-Content $env:SPRUCE_ROUNDTRIP_REPORT >> $env:GITHUB_STEP_SUMMARY }
           exit $code
+
+      - name: Progress log
+        if: always()
+        shell: pwsh
+        run: Get-Content "TestResults/roundtrip-${{ matrix.shard }}.md.progress.txt" -ErrorAction SilentlyContinue
 
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
