@@ -149,7 +149,7 @@ public sealed class ClientHistoryService : IHistoryService
                 var (helperRun, localRun) = SplitRun.Parse(rec.UndoArg);
                 // Both halves or neither: without the helper, stop before the local half is put back.
                 await _rt.Helper.HelloAsync(ct).ConfigureAwait(false);
-                var mine =await _rt.LocalTweaks.UndoAsync(localRun, ct).ConfigureAwait(false);
+                var mine = await _rt.LocalTweaks.UndoAsync(localRun, ct).ConfigureAwait(false);
                 var failures = Failures(mine.Failures).ToList();
                 var restored = mine.Restored;
                 var theirs = await _rt.Helper.CallAsync((c, t) => c.UndoRunAsync(helperRun, null, t), ct).ConfigureAwait(false);

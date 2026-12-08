@@ -117,8 +117,9 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
     public async Task<M.OperationResult> RunMaintenanceAsync(IReadOnlyCollection<string> taskIds, IProgress<M.RunProgress>? progress, CancellationToken ct)
     {
         var run = await RunTasksAsync(rt, taskIds, id => id, progress, record: true, ct).ConfigureAwait(false);
-        // Nothing ran because the helper is missing: say so with the helper sheet, as before.
-        if (run.HelperMissing is { } e && run.Result.Succeeded == 0) ExceptionDispatchInfo.Throw(e);
+        // A task was skipped because the helper is missing: say so with the helper sheet, as before. The page shows no
+        // partial results, and it would mark the skipped tasks as done; what did run is already in history.
+        if (run.HelperMissing is { } e) ExceptionDispatchInfo.Throw(e);
         return run.Result;
     }
 
@@ -147,6 +148,7 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
             var (from, to) = cardOf(m.Id) == m.Id ? (0.0, 1.0) : (i / (double)list.Count, (i + 1) / (double)list.Count);
             void Report(double f) => progress?.Report(new M.RunProgress(key, from + (to - from) * Math.Clamp(f, 0, 1), m.Name));
             Report(0);
+            var skipped = false;
             try
             {
                 var (good, needsRestart, note) = await RunOneAsync(rt, m, Report, ct).ConfigureAwait(false);
@@ -158,13 +160,15 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
                 failed++;
                 needHelper.Add(m.Name);
                 helperMissing ??= e;
+                skipped = true;
             }
             catch (InvalidOperationException e)
             {
                 failed++;
                 notes.Add(L.T("PerfTaskNote", m.Name, e.Message));
             }
-            Report(1);
+            // A task's own row would read "Done" at 1; a card shared by several tasks still moves on.
+            if (!skipped || key != m.Id) Report(1);
         }
         if (needHelper.Count > 0)
             notes.Add(L.Plural("PerfTasksNeedHelper", needHelper.Count, string.Join(L.T("ListSeparator"), needHelper)));

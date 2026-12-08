@@ -123,21 +123,46 @@ public class HelperMissingRunTests
     }
 
     [Fact]
-    public async Task Maintenance_runs_the_per_user_task_and_notes_the_ones_that_need_the_helper()
+    public async Task Maintenance_runs_the_per_user_task_then_asks_for_the_helper_for_the_rest()
     {
         await using var env = new TestEnv();
         env.Helper.Down = true;
         var perf = new ClientPerformanceService(env.Rt);
+        var progress = new ListProgress<M.RunProgress>();
 
-        var r = await perf.RunMaintenanceAsync(["user.rebuild-icon-cache", "maint.flush-dns"], null, default);
+        // The Performance page can't show a partial result, so a skipped task brings up the helper sheet; the icon cache
+        // still ran and is in history, and the skipped task's row never reads as finished.
+        await Assert.ThrowsAsync<HelperUnavailableException>(() =>
+            perf.RunMaintenanceAsync(["user.rebuild-icon-cache", "maint.flush-dns"], progress, default));
 
-        Assert.Equal(1, r.Succeeded);
-        Assert.Equal(1, r.Failed);
-        Assert.Contains("needs the helper, so it didn't run", r.Message);
         Assert.Contains(env.Sys.Processes.Calls, c => c.File.EndsWith("ie4uinit.exe", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(progress.Items, p => p.CardKey == "user.rebuild-icon-cache" && p.Fraction >= 1);
+        Assert.DoesNotContain(progress.Items, p => p.CardKey == "maint.flush-dns" && p.Fraction >= 1);
+        Assert.Single(env.Rt.History.All());
+        Assert.NotNull(env.Rt.MaintenanceDates.Get("user.rebuild-icon-cache"));
+        Assert.Null(env.Rt.MaintenanceDates.Get("maint.flush-dns"));
 
-        // Only tasks that need the helper: nothing ran, so the helper sheet's exception comes through.
+        // Only tasks that need the helper: nothing ran.
         await Assert.ThrowsAsync<HelperUnavailableException>(() => perf.RunMaintenanceAsync(["maint.flush-dns"], null, default));
+        Assert.Single(env.Rt.History.All());
+    }
+
+    [Fact]
+    public async Task Smart_care_tasks_without_the_helper_are_skipped_with_a_note()
+    {
+        await using var env = new TestEnv();
+        env.Helper.Down = true;
+        var progress = new ListProgress<M.RunProgress>();
+
+        var run = await ClientPerformanceService.RunTasksAsync(env.Rt, ["user.rebuild-icon-cache", "maint.flush-dns"], _ => "maintenance",
+            progress, record: true, default);
+
+        Assert.Equal(1, run.Result.Succeeded);
+        Assert.Equal(1, run.Result.Failed);
+        Assert.Contains("needs the helper, so it didn't run", run.Result.Message);
+        Assert.NotNull(run.HelperMissing);
+        // A shared card still reaches the end.
+        Assert.Contains(progress.Items, p => p.CardKey == "maintenance" && p.Fraction >= 1);
     }
 
     [Fact]
