@@ -436,7 +436,7 @@ public sealed partial class FeaturesViewModel : ObservableObject
     private readonly IAppsService service;
     private readonly ISoundService sound;
     private readonly HelperNoticeViewModel? helper;
-    private bool _rereadWanted, _rereading;
+    private bool _rereadWanted, _rereading, _loading;
 
     public FeaturesViewModel(IAppsService service, ISoundService sound, HelperNoticeViewModel? helper = null)
     {
@@ -462,13 +462,17 @@ public sealed partial class FeaturesViewModel : ObservableObject
 
     public async Task LoadAsync()
     {
-        if (Features.Count > 0) return;
+        if (Features.Count > 0 || _loading) return;
+        _loading = true;
         try
         {
             foreach (var f in await service.GetOptionalFeaturesAsync(CancellationToken.None)) Features.Add(new FeatureViewModel(f, this));
         }
         catch (Exception e) { Message = UserMessages.Error(e); }
+        finally { _loading = false; }
         OnChanged();
+        // The helper came back while this first read ran: that read may predate it, so read the unread rows again.
+        if (_rereadWanted) await RereadUnreadAsync();
     }
 
     private void OnHelperChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -482,7 +486,9 @@ public sealed partial class FeaturesViewModel : ObservableObject
     /// finish. If the re-read fails, the list stays as it was.</summary>
     private async Task RereadUnreadAsync()
     {
-        if (_rereading || helper?.Issue != HelperIssue.None || !Features.Any(f => !f.Model.Known)) return;
+        if (_rereading || helper?.Issue != HelperIssue.None) return;
+        if (_loading) { _rereadWanted = true; return; } // the list is still empty; LoadAsync re-reads when it finishes
+        if (!Features.Any(f => !f.Model.Known)) return;
         if (IsBusy) { _rereadWanted = true; return; }
         _rereadWanted = false;
         _rereading = true; // Apply waits for the re-read (not IsBusy: that shows the progress bar)

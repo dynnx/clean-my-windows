@@ -107,18 +107,77 @@ public class HelperRereadTests
         Assert.True(vm.ApplyCommand.CanExecute(null));
     }
 
+    [Fact]
+    public async Task A_helper_that_comes_back_during_the_first_feature_read_unlocks_the_list_when_it_finishes()
+    {
+        TestEnv.NoSyncContext();
+        var helper = MissingHelper();
+        var apps = new FeatureApps { FirstRead = new TaskCompletionSource() };
+        var vm = new FeaturesViewModel(apps, new RecordingSound(), helper);
+
+        var load = vm.LoadAsync();
+        Assert.False(helper.Recheck(HelperIssue.None, restartNeeded: false)); // the list is still empty
+        apps.FirstRead.SetResult();
+        await load;
+
+        Assert.Equal(2, apps.Reads);
+        Assert.True(vm.Features.Single(f => f.Model.Id == "wsl").CanChange);
+        Assert.Equal(2, vm.Features.Count);
+    }
+
+    [Fact]
+    public async Task A_first_feature_read_with_the_helper_unchanged_reads_once()
+    {
+        TestEnv.NoSyncContext();
+        var helper = MissingHelper();
+        var apps = new FeatureApps { FirstRead = new TaskCompletionSource() };
+        var vm = new FeaturesViewModel(apps, new RecordingSound(), helper);
+
+        var load = vm.LoadAsync();
+        apps.FirstRead.SetResult();
+        await load;
+
+        Assert.Equal(1, apps.Reads);
+        Assert.False(vm.Features.Single(f => f.Model.Id == "wsl").CanChange);
+    }
+
+    [Fact]
+    public async Task A_helper_that_comes_back_during_the_first_privacy_read_unlocks_the_list_when_it_finishes()
+    {
+        TestEnv.NoSyncContext();
+        var helper = MissingHelper();
+        var protection = new PrivacyProtection { FirstRead = new TaskCompletionSource() };
+        var vm = new PrivacyViewModel(protection, new PreferencesViewModel(new InMemorySettingsStore()), new RecordingSound(), helper);
+
+        var load = vm.LoadAsync();
+        Assert.False(helper.Recheck(HelperIssue.None, restartNeeded: false)); // the list is still empty
+        protection.FirstRead.SetResult();
+        await load;
+
+        Assert.Equal(2, protection.Reads);
+        var telemetry = vm.Groups.SelectMany(g => g.Items).Single(i => i.Model.Id == "telemetry");
+        Assert.True(telemetry.CanChange);
+        Assert.False(telemetry.IsSelected);
+    }
+
     /// <summary>First read: "wsl" unread. Every later read: both read.</summary>
     private sealed class FeatureApps : IAppsService
     {
         public int Reads { get; private set; }
         public TaskCompletionSource<OperationResult>? Apply { get; init; }
+        /// <summary>When set, the first read waits for it (a slow read without the helper).</summary>
+        public TaskCompletionSource? FirstRead { get; init; }
 
-        public Task<IReadOnlyList<OptionalFeature>> GetOptionalFeaturesAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<OptionalFeature>>(
+        public async Task<IReadOnlyList<OptionalFeature>> GetOptionalFeaturesAsync(CancellationToken ct)
+        {
+            var known = ++Reads > 1;
+            if (!known && FirstRead is not null) await FirstRead.Task;
+            return
             [
-                new("wsl", "Windows Subsystem for Linux", "", false, true, Known: ++Reads > 1),
+                new("wsl", "Windows Subsystem for Linux", "", false, true, Known: known),
                 new("telnet", "Telnet client", "", false, false),
-            ]);
+            ];
+        }
 
         public Task<OperationResult> SetFeaturesAsync(IReadOnlyDictionary<string, bool> changes, IProgress<double>? progress, CancellationToken ct) =>
             Apply?.Task ?? Task.FromResult(new OperationResult(changes.Count, 0));
@@ -140,13 +199,19 @@ public class HelperRereadTests
     private sealed class PrivacyProtection : IProtectionService
     {
         public int Reads { get; private set; }
+        /// <summary>When set, the first read waits for it (a slow read without the helper).</summary>
+        public TaskCompletionSource? FirstRead { get; init; }
 
-        public Task<IReadOnlyList<PrivacyItem>> GetPrivacyItemsAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<PrivacyItem>>(
+        public async Task<IReadOnlyList<PrivacyItem>> GetPrivacyItemsAsync(CancellationToken ct)
+        {
+            var known = ++Reads > 1;
+            if (!known && FirstRead is not null) await FirstRead.Task;
+            return
             [
-                new("telemetry", "Diagnostic data", "", Risk.Safe, false, true, "Diagnostics", Known: ++Reads > 1),
+                new("telemetry", "Diagnostic data", "", Risk.Safe, false, true, "Diagnostics", Known: known),
                 new("adid", "Advertising ID", "", Risk.Safe, false, true, "Ads"),
-            ]);
+            ];
+        }
 
         public Task<OperationResult> ApplyPrivacyAsync(IReadOnlyCollection<string> itemIds, IProgress<double>? progress, CancellationToken ct) =>
             Task.FromResult(new OperationResult(itemIds.Count, 0));

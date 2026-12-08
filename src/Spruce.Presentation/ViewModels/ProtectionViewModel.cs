@@ -196,7 +196,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
     private readonly PreferencesViewModel _prefs;
     private readonly ISoundService _sound;
     private List<PrivacyItemViewModel> _all = [];
-    private bool _loaded, _rereadWanted, _rereading;
+    private bool _loaded, _loading, _rereadWanted, _rereading;
 
     private readonly HelperNoticeViewModel? _helper;
 
@@ -228,7 +228,8 @@ public sealed partial class PrivacyViewModel : ObservableObject
 
     public async Task LoadAsync()
     {
-        if (_loaded) return;
+        if (_loaded || _loading) return;
+        _loading = true;
         try
         {
             var items = await _service.GetPrivacyItemsAsync(CancellationToken.None);
@@ -237,6 +238,9 @@ public sealed partial class PrivacyViewModel : ObservableObject
             Rebuild();
         }
         catch (Exception e) { Message = UserMessages.Error(e); }
+        finally { _loading = false; }
+        // The helper came back while this first read ran: that read may predate it, so read the unread items again.
+        if (_rereadWanted) await RereadUnreadAsync();
     }
 
     private PrivacyItemViewModel Track(PrivacyItem model)
@@ -252,7 +256,9 @@ public sealed partial class PrivacyViewModel : ObservableObject
     /// Protect runs, the re-read waits for it to finish. If the re-read fails, the list stays as it was.</summary>
     private async Task RereadUnreadAsync()
     {
-        if (_rereading || _helper?.Issue != HelperIssue.None || !_all.Any(i => !i.Model.Known)) return;
+        if (_rereading || _helper?.Issue != HelperIssue.None) return;
+        if (_loading) { _rereadWanted = true; return; } // the list is still empty; LoadAsync re-reads when it finishes
+        if (!_all.Any(i => !i.Model.Known)) return;
         if (IsBusy) { _rereadWanted = true; return; }
         _rereadWanted = false;
         _rereading = true; // Protect waits for the re-read (not IsBusy: that shows "Applying")
