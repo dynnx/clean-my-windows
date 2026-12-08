@@ -139,6 +139,7 @@ jobs:
           & "$env:HELPER_DIR\CleanMyWindows.Helper.exe" --holds=everything
           if ($LASTEXITCODE -ne 2) { Write-Error 'bad arguments must exit 2'; exit 1 }
           'ok'
+          exit 0
 
       - name: Remove the service
         if: always()
