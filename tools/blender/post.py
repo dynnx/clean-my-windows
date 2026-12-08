@@ -72,7 +72,7 @@ def icon(src, dst, size):
     out.save(dst)
 
 
-def edges(src, band=0.08, floor=6):
+def edges(src, band=0.035, floor=6):
     """Shadow catcher and haze leave a little alpha all the way to the frame edge (up to ~35/255), which shows as a
     faint square behind the art on a dark background. Fade alpha to 0 over the outer `band` of the frame (smoothstep)
     and drop the near-transparent noise below `floor`."""

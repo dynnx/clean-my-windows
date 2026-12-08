@@ -104,9 +104,11 @@ def santa_hat(name, s, loc, rot=(0, 0, 0)):
 
 
 def smart(p, holiday):
-    body = K.plastic('body', '#f7a8e2', '#c2409f', rough=0.3, coat=0.8, sss=0.2, lo=0.0, hi=1.0)
-    back = K.plastic('back', '#f3b6e2', '#b8399a', rough=0.35, coat=0.6, sss=0.2)
-    screen = K.plastic('screen', '#ffd2f1', '#d860c0', rough=0.1, coat=1.0, sss=0.15, axis='Z', lo=0.0, hi=1.0)
+    # Deep, saturated magenta like CleanMyMac's 2024 art: hot pink on top running to violet-magenta below, little
+    # subsurface (it whitens pastels), strong clear coat for the glossy depth.
+    body = K.plastic('body', '#ff4cbf', '#86189a', rough=0.26, coat=1.0, sss=0.06, lo=0.0, hi=1.0)
+    back = K.plastic('back', '#d94bb8', '#6a1584', rough=0.3, coat=0.8, sss=0.06)
+    screen = K.plastic('screen', '#f45ccc', '#9424a6', rough=0.08, coat=1.0, sss=0.05, axis='Z', lo=0.0, hi=1.0)
     acrylic = K.frosted('acrylic', '#f3e6ff', rough=0.12)
     base_m = K.plastic('base', '#fff0fa', '#e7b4dc', rough=0.22, coat=0.9, sss=0.25)
     W, H, Z0 = 3.0, 2.0, 0.72
@@ -145,7 +147,7 @@ def smart(p, holiday):
         K.bauble('bb1', 0.17, (-1.7, -1.05, 0.17), '#d7263d')
         K.bauble('bb2', 0.13, (1.85, -0.95, 0.13), '#e8b84a')
         K.fir_sprig('fir', 0.9, (-1.95, -0.25, 0.0), rot=(0, 0, -30))
-    return dict(az=-14, el=20, target=(0, 0, 1.2))
+    return dict(az=-14, el=20, target=(0, 0, 1.2), fill=0.92)
 
 
 def broom(foot, lean_to, s=1.0):
