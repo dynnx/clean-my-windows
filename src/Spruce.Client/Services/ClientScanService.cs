@@ -178,7 +178,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         var defs = rt.Catalog.Toggles(Module.Protection);
         var states = await rt.Tweaks.DetectAsync(defs.Select(d => d.Id).ToList(), ct).ConfigureAwait(false);
         mix.Part(1).Report(new M.ScanProgress(1, ""));
-        var items = ClientProtectionService.ToPrivacyItems(defs, states).Where(p => !p.AlreadyProtected && p.Risk != M.Risk.Expert).ToList();
+        var items = ClientProtectionService.ToPrivacyItems(defs, states).Where(p => p.Known && !p.AlreadyProtected && p.Risk != M.Risk.Expert).ToList();
         var cats = items.GroupBy(p => p.Group).Select(g => new M.ReviewCategory("pv-" + Mapping.Slug(g.Key), g.Key, "privacy",
             g.Select(p => new M.ReviewItem("pv:" + p.Id, p.Name, p.Description, Risk: p.Risk, Selected: p.SelectedByDefault)).ToList())).ToList();
         var protectedNow = defender is { Available: true, RealTimeOn: true };
