@@ -147,10 +147,10 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
     /// <summary>Label of the big round button: Scan / Stop / Run (Clean, Protect…) / Done.</summary>
     public string PrimaryLabel => State switch
     {
-        FlowState.Scanning or FlowState.Running => "Stop",
+        FlowState.Scanning or FlowState.Running => L.T("Stop"),
         FlowState.Results or FlowState.Review => NeedsHelper ? _helper!.ActionLabel : Module.RunLabel,
-        FlowState.Done => "Done",
-        FlowState.Error => "Try again",
+        FlowState.Done => L.T("Done"),
+        FlowState.Error => L.T("FlowTryAgain"),
         _ => Module.ScanLabel,
     };
 
@@ -304,7 +304,7 @@ public sealed partial class ModuleFlowViewModel : ObservableObject
         foreach (var c in Cards) { c.RunFraction = 1; c.IsDone = true; }
         Progress = 1;
         Ticker = "";
-        DoneTitle = _isHoliday() ? "Merry and clean!" : "Well done!";
+        DoneTitle = _isHoliday() ? L.T("FlowDoneTitleHoliday") : L.T("FlowDoneTitle");
         DoneSub = summary.Sub;
         DoneStats.Clear();
         foreach (var s in summary.Stats) DoneStats.Add(s);

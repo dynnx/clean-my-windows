@@ -79,6 +79,10 @@ public sealed class PreferencesViewModel : ObservableObject
     /// <summary>The newest version the daily check already told the user about (each version is announced once).</summary>
     public string? UpdateNotifiedVersion { get => _s.UpdateNotifiedVersion; set => Set(_s with { UpdateNotifiedVersion = value }, _s.UpdateNotifiedVersion != value); }
 
+    /// <summary>Settings › General › Language: a language tag ("en-US"), or null to follow Windows. Applied as the
+    /// app's PrimaryLanguageOverride at the next start.</summary>
+    public string? Language { get => _s.Language; set => Set(_s with { Language = value }, _s.Language != value); }
+
     private void Set(AppSettings next, bool changed, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
         if (!changed) return;

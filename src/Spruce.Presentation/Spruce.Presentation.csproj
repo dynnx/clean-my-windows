@@ -14,6 +14,12 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
+  <!-- The App's Strings.resw, embedded: the in-memory English localizer (ResourceLocalizer.English) for tests and
+       anything without MRT Core reads it, so the view-models' English and the App's never drift apart. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\Spruce.App\Strings\en-US\Strings.resw" Link="Strings\en-US.resw" LogicalName="Spruce.Presentation.Strings.en-US.resw" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Spruce.Presentation.Tests" />
   </ItemGroup>

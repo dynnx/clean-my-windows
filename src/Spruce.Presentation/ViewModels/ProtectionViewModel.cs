@@ -15,7 +15,7 @@ public sealed partial class ProtectionViewModel : ModuleViewModelBase
         Privacy = new PrivacyViewModel(context.Services.Protection, context.Preferences, context.Sound, context.Helper);
     }
 
-    public override IReadOnlyList<TabItem> Tabs { get; } = [new("", "Overview"), new("malware", "Malware"), new("privacy", "Privacy")];
+    public override IReadOnlyList<TabItem> Tabs { get; } = [new("", L.T("TabOverview")), new("malware", L.T("ProtTabMalware")), new("privacy", L.T("ProtTabPrivacy"))];
 
     public MalwareViewModel Malware { get; }
     public PrivacyViewModel Privacy { get; }
@@ -58,12 +58,12 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
     public ObservableCollection<Selectable<Threat>> Threats { get; } = [];
     public bool HasThreats => Threats.Count > 0;
 
-    public string StatusText => Status is null ? "Checking Microsoft Defender…"
-        : !Status.Available ? "Microsoft Defender is not available on this PC."
-        : Status.RealTimeOn ? "Real-time protection is on." : "Real-time protection is off.";
+    public string StatusText => Status is null ? L.T("ProtChecking")
+        : !Status.Available ? L.T("ProtUnavailable")
+        : Status.RealTimeOn ? L.T("ProtRealTimeOn") : L.T("ProtRealTimeOff");
 
-    public string DefinitionsText => Status is null ? "" : $"Definitions {Status.DefinitionsVersion}, updated {Format.Ago(Status.DefinitionsDate, clock.Now)}";
-    public string LastScanText => Status?.LastScan is { } d ? $"Last scan {Format.Ago(d, clock.Now)}" : "Never scanned";
+    public string DefinitionsText => Status is null ? "" : L.T("ProtDefinitions", Status.DefinitionsVersion, Format.Ago(Status.DefinitionsDate, clock.Now));
+    public string LastScanText => Status?.LastScan is { } d ? L.T("ProtLastScan", Format.Ago(d, clock.Now)) : L.T("ProtNeverScanned");
     /// <summary>Definitions older than 3 days (FEATURES.md §10).</summary>
     public bool DefinitionsOld => Status is not null && clock.Now - Status.DefinitionsDate > TimeSpan.FromDays(3);
 
@@ -99,7 +99,7 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
             sound.Play(SoundEvent.Found);
             Status = await service.GetDefenderStatusAsync(CancellationToken.None);
         }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested) { ResultText = "Scan stopped."; }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { ResultText = L.T("ProtScanStopped"); }
         catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally
         {
@@ -111,22 +111,20 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
 
     /// <summary>The line under a threat whose location the helper left out: it is outside this account, and only an
     /// administrator may see other accounts' paths (docs/HELPER.md §3).</summary>
-    public const string HiddenLocationText = "Outside your account. Only an administrator can see where.";
+    public static string HiddenLocationText => L.T("ProtHiddenLocation");
 
     /// <summary>What a scan found, saying so when some (or all) threats are outside this account.</summary>
     public static string ScanResultText(DefenderScanResult r)
     {
         // Defender doesn't report how many items it checked through the helper (0): leave the count out then.
-        var scanned = r.ItemsScanned > 0 ? $" in {Format.Num(r.ItemsScanned)} items" : "";
-        if (r.Threats.Count == 0) return $"No threats found{scanned}.";
-        var text = $"{Format.Plural(r.Threats.Count, "threat")} found{scanned}.";
+        var scanned = r.ItemsScanned > 0;
+        if (r.Threats.Count == 0) return scanned ? L.Plural("ProtNoThreatsIn", r.ItemsScanned) : L.T("ProtNoThreats");
+        var text = scanned
+            ? L.Plural("ProtThreatsFoundIn", r.Threats.Count, Format.Num(r.ItemsScanned))
+            : L.Plural("ProtThreatsFound", r.Threats.Count);
         var hidden = r.Threats.Count(t => t.LocationHidden);
-        if (hidden == r.Threats.Count)
-            text += hidden == 1
-                ? " It is outside your account, so only an administrator can see where it is or remove it."
-                : " They are outside your account, so only an administrator can see where they are or remove them.";
-        else if (hidden > 0)
-            text += $" {Format.Num(hidden)} {(hidden == 1 ? "is" : "are")} outside your account, so only an administrator can see where.";
+        if (hidden == r.Threats.Count) text += L.Plural("ProtAllHidden", hidden);
+        else if (hidden > 0) text += L.Plural("ProtSomeHidden", hidden);
         return text;
     }
 
@@ -149,7 +147,7 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
         {
             var r = await service.RemoveThreatsAsync(picked.Select(t => t.Model.Id).ToList(), CancellationToken.None);
             foreach (var t in picked) Threats.Remove(t);
-            Message = UserMessages.Success($"Removed {Format.Plural(r.Succeeded, "threat")}.");
+            Message = UserMessages.Success(L.Plural("ProtRemovedThreats", r.Succeeded));
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = HelperNoticeViewModel.Fail(helper, e, ModuleId.Protection); sound.Play(SoundEvent.Error); }
@@ -165,7 +163,7 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
         try
         {
             Status = await service.UpdateDefinitionsAsync(CancellationToken.None);
-            Message = UserMessages.Success("Definitions are up to date.");
+            Message = UserMessages.Success(L.T("ProtDefinitionsUpToDate"));
         }
         catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
         finally { IsUpdating = false; }
@@ -256,7 +254,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
         {
             var r = await _service.ApplyPrivacyAsync(picked.Select(i => i.Model.Id).ToList(), new UiProgress<double>(p => Progress = p), CancellationToken.None);
             foreach (var i in picked) { i.IsProtected = true; i.IsSelected = false; }
-            Message = UserMessages.Success($"Applied {Format.Plural(r.Succeeded, "privacy setting")}." + (r.RestartNeeded ? " Restart to finish." : ""));
+            Message = UserMessages.Success(L.Plural("ProtPrivacyApplied", r.Succeeded) + (r.RestartNeeded ? L.T("RestartToFinish") : ""));
             _sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = HelperNoticeViewModel.Fail(_helper, e, ModuleId.Protection); _sound.Play(SoundEvent.Error); }

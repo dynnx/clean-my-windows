@@ -31,7 +31,7 @@ public sealed partial class UpdateViewModel : ObservableObject
         _service = service;
         _prefs = prefs;
         _clock = clock;
-        StatusText = $"You have version {service.CurrentVersion}.";
+        StatusText = L.T("UpdateYouHave", service.CurrentVersion);
     }
 
     public string CurrentVersion => _service.CurrentVersion;
@@ -67,7 +67,7 @@ public sealed partial class UpdateViewModel : ObservableObject
     private async Task CheckAsync()
     {
         Stage = UpdateStage.Checking;
-        StatusText = "Checking for updates…";
+        StatusText = L.T("UpdateChecking");
         UpdateCheckResult result;
         try
         {
@@ -76,7 +76,7 @@ public sealed partial class UpdateViewModel : ObservableObject
         catch (Exception e)
         {
             UserMessages.Log?.Invoke("update-check", e);
-            Show(new UpdateCheckResult(UpdateCheckStatus.FeedUnavailable, null, "Couldn't check for updates. Try again later."));
+            Show(new UpdateCheckResult(UpdateCheckStatus.FeedUnavailable, null, L.T("UpdateCheckFailed")));
             return;
         }
         _prefs.UpdateLastChecked = _clock.Now;
@@ -89,7 +89,7 @@ public sealed partial class UpdateViewModel : ObservableObject
         if (_update is not { } update) return;
         Stage = UpdateStage.Downloading;
         Progress = 0;
-        StatusText = $"Downloading version {update.Version}…";
+        StatusText = L.T("UpdateDownloading", update.Version);
         using var cts = new CancellationTokenSource();
         _download = cts;
         VerifiedUpdate? verified = null;
@@ -97,28 +97,28 @@ public sealed partial class UpdateViewModel : ObservableObject
         {
             verified = await _service.DownloadAsync(update, new Progress<double>(p => Progress = Math.Clamp(p, 0, 1)), cts.Token);
             Stage = UpdateStage.Installing;
-            StatusText = $"Starting the installer for version {update.Version}…";
+            StatusText = L.T("UpdateStartingInstaller", update.Version);
             _service.LaunchInstaller(verified);
             InstallerStarted?.Invoke(this, EventArgs.Empty);
         }
         catch (OperationCanceledException)
         {
             Stage = UpdateStage.Available;
-            StatusText = $"Version {update.Version} is available.";
+            StatusText = L.T("UpdateAvailable", update.Version);
         }
         catch (UpdateVerificationException e)
         {
             UserMessages.Log?.Invoke("update-verify", e);
             Stage = UpdateStage.Failed;
-            StatusText = "The download didn't pass its safety checks, so nothing was installed. " + e.Message;
+            StatusText = L.T("UpdateVerifyFailed", e.Message);
         }
         catch (Exception e)
         {
             UserMessages.Log?.Invoke("update-install", e);
             Stage = UpdateStage.Available;
             StatusText = e is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 }
-                ? "The installer didn't start because Windows didn't get permission. Try again and choose Yes when Windows asks."
-                : "The update couldn't be downloaded or started. Check your connection and try again.";
+                ? L.T("UpdateInstallDeclined")
+                : L.T("UpdateInstallFailed");
         }
         finally
         {

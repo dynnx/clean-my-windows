@@ -22,7 +22,7 @@ public static class UserMessages
     /// <summary>Where failures are logged (the app writes them to %LocalAppData%\Clean My Windows\logs\app.log). Must not throw.</summary>
     public static Action<string, Exception>? Log { get; set; }
 
-    public const string Generic = "Something went wrong, and that step didn't finish. The details are in the log.";
+    public static string Generic => L.T("MsgGeneric");
 
     /// <summary>Logs <paramref name="e"/> and returns the plain sentence to show. The caller's name goes into the log.</summary>
     public static string Error(Exception e, [CallerMemberName] string member = "", [CallerFilePath] string file = "")
@@ -66,9 +66,9 @@ public static class UserMessages
             switch (x.GetType().Name)
             {
                 case "HelperUnavailableException":
-                    return "Clean My Windows couldn't reach its helper. Make sure the helper is running, then try again.";
+                    return L.T("MsgHelperUnavailable");
                 case "RestorePointFailedException":
-                    return "Windows couldn't make a restore point, so nothing was changed.";
+                    return L.T("MsgRestorePointFailed");
                 case "HelperException":
                 case "IpcProtocolException":
                     return FromHelperCode(x.GetType().GetProperty("Code")?.GetValue(x)?.ToString());
@@ -77,19 +77,19 @@ public static class UserMessages
 
         return e switch
         {
-            OperationCanceledException => "Stopped before it finished. Nothing more was changed.",
-            TimeoutException => "Windows took too long to answer. Try again in a moment.",
-            UnauthorizedAccessException => "Windows didn't allow that. The item may be protected or in use by another app.",
-            FileNotFoundException or DirectoryNotFoundException => "An item was moved or removed while Clean My Windows was working. Scan again to refresh the list.",
-            PathTooLongException => "A path is too long for Windows to handle, so that item was skipped.",
+            OperationCanceledException => L.T("MsgCancelled"),
+            TimeoutException => L.T("MsgTimeout"),
+            UnauthorizedAccessException => L.T("MsgAccessDenied"),
+            FileNotFoundException or DirectoryNotFoundException => L.T("MsgItemMoved"),
+            PathTooLongException => L.T("MsgPathTooLong"),
             IOException io => (io.HResult & 0xFFFF) switch
             {
-                0x70 or 0x27 => "The drive is full. Free some space, then try again.",          // ERROR_DISK_FULL, ERROR_HANDLE_DISK_FULL
-                0x20 or 0x21 => "A file is in use by another app. Close that app, then try again.", // sharing / lock violation
-                0x15 => "The drive isn't ready. Check that it's connected, then try again.",       // ERROR_NOT_READY
-                _ => "Windows couldn't read or change a file. Try again.",
+                0x70 or 0x27 => L.T("MsgDiskFull"),          // ERROR_DISK_FULL, ERROR_HANDLE_DISK_FULL
+                0x20 or 0x21 => L.T("MsgFileInUse"), // sharing / lock violation
+                0x15 => L.T("MsgDriveNotReady"),       // ERROR_NOT_READY
+                _ => L.T("MsgIoFailed"),
             },
-            _ when e.GetType().Name == "Win32Exception" => "Windows reported a problem, so that step didn't finish. The details are in the log.",
+            _ when e.GetType().Name == "Win32Exception" => L.T("MsgWindowsFailed"),
             _ => Generic,
         };
     }
@@ -99,18 +99,17 @@ public static class UserMessages
     /// <summary>The helper wants an administrator's confirmation (docs/HELPER.md §3). <paramref name="reason"/> says
     /// why; the view-models also offer to restart as administrator.</summary>
     public static string NeedsElevation(string? reason) =>
-        (string.IsNullOrWhiteSpace(reason) ? "This change needs administrator rights." : reason.Trim())
-        + " Restart Clean My Windows as administrator to do it.";
+        L.T("MsgNeedsElevation", string.IsNullOrWhiteSpace(reason) ? L.T("MsgNeedsElevationDefault") : reason.Trim());
 
     /// <summary>Turning a command setting off was refused: Clean My Windows has no record of turning it on, so it didn't
     /// run the command that reverses it (code <c>setOutside</c>).</summary>
     public static string SetOutside(IReadOnlyList<string> names)
     {
         if (names.Count == 0) return "";
-        var list = names.Count <= 3 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(3))} and {Format.Num(names.Count - 3)} more";
-        var one = names.Count == 1;
-        return $"{list} {(one ? "was" : "were")} set outside Clean My Windows (by Windows, you or another app), so Clean My Windows "
-               + $"didn't turn {(one ? "it" : "them")} off. Change {(one ? "it" : "them")} where {(one ? "it was" : "they were")} set, or use a restore point.";
+        var list = names.Count <= 3
+            ? string.Join(L.T("ListSeparator"), names)
+            : L.T("ListAndMore", string.Join(L.T("ListSeparator"), names.Take(3)), Format.Num(names.Count - 3));
+        return L.Plural("MsgSetOutside", names.Count, list);
     }
 
     /// <summary>An undo that put back only part of a change. <paramref name="unfinished"/> of the
@@ -118,36 +117,35 @@ public static class UserMessages
     /// (code <c>notRestoredUnfinished</c>); <paramref name="otherReason"/> is the first other step's reason.</summary>
     public static string UndoIncomplete(int restored, int failed, int unfinished, string? otherReason = null)
     {
-        var head = restored > 0 ? $"Put back {Format.Plural(restored, "change")}; " : "";
-        var tail = " To go back fully, use System Restore.";
+        var head = restored > 0 ? L.Plural("MsgUndoPutBack", restored) : "";
+        var tail = L.T("MsgUndoUseRestore");
         if (unfinished > 0 && unfinished == failed)
-            return head + $"{Format.Plural(unfinished, "change")} {(unfinished == 1 ? "was" : "were")} left as {(unfinished == 1 ? "it is" : "they are")}: "
-                   + "the run stopped part-way, and the setting has changed since, so putting the old value back could undo someone else's change." + tail;
+            return head + L.Plural("MsgUndoLeftAsIs", unfinished) + tail;
         var reason = string.IsNullOrWhiteSpace(otherReason) ? "" : " " + otherReason.Trim().TrimEnd('.') + ".";
-        var extra = unfinished > 0 ? $" {Format.Num(unfinished)} more stopped part-way and changed since, so {(unfinished == 1 ? "it was" : "they were")} left alone." : "";
-        return head + $"{Format.Plural(failed - unfinished, "change")} couldn't be undone.{reason}{extra}{tail}";
+        var extra = unfinished > 0 ? L.Plural("MsgUndoMoreLeftAlone", unfinished) : "";
+        return head + L.Plural("MsgUndoFailed", failed - unfinished) + reason + extra + tail;
     }
 
     /// <summary>The chip on an interrupted run in Settings › Undo history.</summary>
-    public const string InterruptedChip = "Interrupted";
+    public static string InterruptedChip => L.T("MsgInterruptedChip");
 
     /// <summary>The line under an interrupted run in Settings › Undo history.</summary>
-    public const string InterruptedNote = "Stopped part-way: the PC or Clean My Windows shut down while it ran. Undo puts back what it changed.";
+    public static string InterruptedNote => L.T("MsgInterruptedNote");
 
     private static string FromHelperCode(string? code) => code switch
     {
-        "Busy" => "Another task is still running. Wait for it to finish, then try again.",
-        "RateLimited" or "TooManyInFlight" => "Too many requests at once. Try again in a moment.",
-        "NotFound" => "That item isn't there any more. Scan again to refresh the list.",
-        "Expired" => "These results are out of date. Scan again, then try once more.",
-        "NotAllowed" => "Clean My Windows leaves that item alone to keep Windows safe.",
-        "Unauthorized" => "The helper didn't accept this copy of Clean My Windows. Reinstall Clean My Windows to fix this.",
-        "VersionMismatch" => "The helper is a different version. Reinstall Clean My Windows to fix this.",
-        "Unsupported" => "This version of the helper can't do that yet. Update Clean My Windows.",
-        "Cancelled" => "Stopped before it finished. Nothing more was changed.",
-        "RestorePointFailed" => "Windows couldn't make a restore point, so nothing was changed.",
-        "Disconnected" => "The connection to the helper closed. Try again.",
-        "Failed" => "Windows reported a problem, so that step didn't finish. The details are in the log.",
+        "Busy" => L.T("MsgBusy"),
+        "RateLimited" or "TooManyInFlight" => L.T("MsgRateLimited"),
+        "NotFound" => L.T("MsgNotFound"),
+        "Expired" => L.T("MsgExpired"),
+        "NotAllowed" => L.T("MsgNotAllowed"),
+        "Unauthorized" => L.T("MsgUnauthorized"),
+        "VersionMismatch" => L.T("MsgVersionMismatch"),
+        "Unsupported" => L.T("MsgUnsupported"),
+        "Cancelled" => L.T("MsgCancelled"),
+        "RestorePointFailed" => L.T("MsgRestorePointFailed"),
+        "Disconnected" => L.T("MsgDisconnected"),
+        "Failed" => L.T("MsgWindowsFailed"),
         _ => Generic,
     };
 }

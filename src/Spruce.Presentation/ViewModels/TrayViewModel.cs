@@ -59,11 +59,11 @@ public sealed partial class TrayViewModel : ObservableObject
         Tiles = [Cpu, Memory, Disk, Network];
     }
 
-    public MetricTileViewModel Cpu { get; } = new("cpu", "CPU");
-    public MetricTileViewModel Memory { get; } = new("memory", "Memory");
-    public MetricTileViewModel Disk { get; } = new("disk", "Disk");
-    public MetricTileViewModel Network { get; } = new("network", "Network");
-    public MetricTileViewModel Battery { get; } = new("battery", "Battery");
+    public MetricTileViewModel Cpu { get; } = new("cpu", L.T("TrayCpu"));
+    public MetricTileViewModel Memory { get; } = new("memory", L.T("TrayMemory"));
+    public MetricTileViewModel Disk { get; } = new("disk", L.T("TrayDisk"));
+    public MetricTileViewModel Network { get; } = new("network", L.T("TrayNetwork"));
+    public MetricTileViewModel Battery { get; } = new("battery", L.T("TrayBattery"));
 
     /// <summary>The 2 × 2 grid, in order. Battery is a separate row (visible only on laptops).</summary>
     public IReadOnlyList<MetricTileViewModel> Tiles { get; }
@@ -110,32 +110,32 @@ public sealed partial class TrayViewModel : ObservableObject
         Latest = m;
 
         Cpu.ValueText = Format.Percent(m.CpuPercent / 100);
-        Cpu.SubText = m.CpuPercent >= 80 ? "Busy" : "Normal";
+        Cpu.SubText = m.CpuPercent >= 80 ? L.T("TrayBusy") : L.T("TrayNormal");
         Cpu.Fraction = Math.Clamp(m.CpuPercent / 100, 0, 1);
         Cpu.Push(m.CpuPercent);
 
         var memFrac = m.MemoryTotalBytes > 0 ? (double)m.MemoryUsedBytes / m.MemoryTotalBytes : 0;
         Memory.ValueText = Format.Bytes(m.MemoryUsedBytes);
-        Memory.SubText = $"{Format.Bytes(Math.Max(0, m.MemoryTotalBytes - m.MemoryUsedBytes))} free";
+        Memory.SubText = L.T("TrayMemoryFree", Format.Bytes(Math.Max(0, m.MemoryTotalBytes - m.MemoryUsedBytes)));
         Memory.Fraction = memFrac;
         Memory.Push(memFrac * 100);
 
         var diskUsedFrac = m.DiskTotalBytes > 0 ? 1 - (double)m.DiskFreeBytes / m.DiskTotalBytes : 0;
         Disk.ValueText = Format.Bytes(m.DiskFreeBytes);
-        Disk.SubText = $"free of {Format.Bytes(m.DiskTotalBytes)}";
+        Disk.SubText = L.T("TrayDiskFreeOf", Format.Bytes(m.DiskTotalBytes));
         Disk.Fraction = diskUsedFrac;
         Disk.Push(diskUsedFrac * 100);
 
-        Network.ValueText = "↓ " + Format.Speed(m.NetDownBytesPerSec);
-        Network.SubText = "↑ " + Format.Speed(m.NetUpBytesPerSec);
+        Network.ValueText = L.T("TrayNetDown", Format.Speed(m.NetDownBytesPerSec));
+        Network.SubText = L.T("TrayNetUp", Format.Speed(m.NetUpBytesPerSec));
         Network.Fraction = 0;
         Network.Push(m.NetDownBytesPerSec, m.NetUpBytesPerSec);
 
         if (m.BatteryPercent is { } b)
         {
             Battery.IsVisible = true;
-            Battery.ValueText = b + "%";
-            Battery.SubText = m.Charging ? "Charging" : "On battery";
+            Battery.ValueText = Format.Percent(b / 100.0);
+            Battery.SubText = m.Charging ? L.T("TrayCharging") : L.T("TrayOnBattery");
             Battery.Fraction = b / 100.0;
             Battery.Push(b);
         }
@@ -148,9 +148,9 @@ public sealed partial class TrayViewModel : ObservableObject
     private void UpdateNotices(SystemMetrics m, double diskUsedFrac)
     {
         var next = new List<string>();
-        if (m.RecycleBinBytes > 5_000_000_000) next.Add($"The Recycle Bin holds {Format.Bytes(m.RecycleBinBytes)}.");
-        if (diskUsedFrac > 0.9) next.Add("Your disk is over 90% full.");
-        if (!m.DefenderOk) next.Add("Microsoft Defender needs attention.");
+        if (m.RecycleBinBytes > 5_000_000_000) next.Add(L.T("TrayRecycleBinHolds", Format.Bytes(m.RecycleBinBytes)));
+        if (diskUsedFrac > 0.9) next.Add(L.T("TrayDiskAlmostFull", Format.Percent(0.9)));
+        if (!m.DefenderOk) next.Add(L.T("TrayDefenderAttention"));
         if (next.SequenceEqual(Notices)) return;
         Notices.Clear();
         foreach (var n in next) Notices.Add(n);
@@ -166,7 +166,7 @@ public sealed partial class TrayViewModel : ObservableObject
         {
             _sound.Play(SoundEvent.Sweep);
             var freed = await _status.FreeRamAsync(CancellationToken.None);
-            Message = UserMessages.Success(freed > 0 ? $"Freed {Format.Bytes(freed)} of memory." : "Memory is already in good shape.");
+            Message = UserMessages.Success(freed > 0 ? L.T("TrayFreedMemory", Format.Bytes(freed)) : L.T("TrayMemoryGood"));
             _sound.Play(SoundEvent.Done);
         }
         catch (Exception e)

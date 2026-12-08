@@ -94,10 +94,33 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public static string HolidayModeLabel(HolidayMode m) => m switch
     {
-        HolidayMode.Auto => "Automatic",
-        HolidayMode.On => "Always",
-        _ => "Off",
+        HolidayMode.Auto => L.T("HolidayModeAuto"),
+        HolidayMode.On => L.T("HolidayModeOn"),
+        _ => L.T("HolidayModeOff"),
     };
+
+    /// <summary>Settings › General › Language: "" follows Windows; the others are the languages that have strings
+    /// (Strings\&lt;lang&gt;\Strings.resw). The app applies the choice (PrimaryLanguageOverride) when it next starts.</summary>
+    public IReadOnlyList<string> Languages { get; } = ["", "en-US"];
+
+    public static string LanguageLabel(string code) => code switch
+    {
+        "" => L.T("LanguageSystemDefault"),
+        "en-US" => L.T("LanguageEnglish"),
+        _ => code,
+    };
+
+    /// <summary>The chosen language ("" = the Windows display language).</summary>
+    public string Language
+    {
+        get => Appearance.Preferences.Language ?? "";
+        set
+        {
+            if (value == Language) return;
+            Appearance.Preferences.Language = value.Length == 0 ? null : value;
+            OnPropertyChanged();
+        }
+    }
 
     public ObservableCollection<HistoryEntryViewModel> History { get; } = [];
 
@@ -132,7 +155,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             await _history.UndoAsync(entry.Model.Id, CancellationToken.None);
             entry.IsUndone = true;
-            Message = UserMessages.Success($"Undone: {entry.Title}");
+            Message = UserMessages.Success(L.T("SettingsUndone", entry.Title));
             _sound.Play(SoundEvent.Done);
         }
         catch (Exception e)

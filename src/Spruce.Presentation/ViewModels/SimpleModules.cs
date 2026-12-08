@@ -6,11 +6,22 @@ using Spruce.Presentation.Models;
 
 namespace Spruce.Presentation.ViewModels;
 
-/// <summary>A row with a check box around any model record.</summary>
-public sealed partial class Selectable<T>(T model, bool selected = false) : ObservableObject
+/// <summary>A row with a check box around any model record. <paramref name="canSelect"/> false (an item the delete guard
+/// refuses) keeps it unticked whoever asks: the constructor, a click or a select-all.</summary>
+public sealed partial class Selectable<T>(T model, bool selected = false, bool canSelect = true) : ObservableObject
 {
+    private bool _isSelected = selected && canSelect;
+
     [ObservableProperty] public partial T Model { get; set; } = model;
-    [ObservableProperty] public partial bool IsSelected { get; set; } = selected;
+
+    /// <summary>False when the row can't be ticked (it is shown greyed with its reason).</summary>
+    public bool CanSelect { get; } = canSelect;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value && CanSelect);
+    }
     /// <summary>Per-row progress 0..1 while an operation runs on it.</summary>
     [ObservableProperty] public partial double Progress { get; set; }
     /// <summary>Short status after an operation ("Updated", "Failed").</summary>
@@ -82,7 +93,7 @@ public sealed partial class CleanupViewModel : ModuleViewModelBase
         {
             await Context.Services.Clean.RestoreAsync(held.Id, CancellationToken.None);
             Held.Remove(held);
-            Message = UserMessages.Success($"Put back {Format.Plural(held.ItemCount, "item")} ({Format.Bytes(held.Bytes)}).");
+            Message = UserMessages.Success(L.Plural("CleanupPutBack", held.ItemCount, Format.Bytes(held.Bytes)));
             Sound.Play(SoundEvent.Done);
         }
         catch (Exception e)
@@ -107,11 +118,11 @@ public sealed partial class ClutterViewModel : ModuleViewModelBase
 
     public override IReadOnlyList<TabItem> Tabs { get; } =
     [
-        new("", "Overview"),
-        new("large", "Large & old"),
-        new("duplicates", "Duplicates"),
-        new("photos", "Similar photos"),
-        new("downloads", "Downloads"),
+        new("", L.T("TabOverview")),
+        new("large", L.T("ClutterTabLarge")),
+        new("duplicates", L.T("ClutterTabDuplicates")),
+        new("photos", L.T("ClutterTabPhotos")),
+        new("downloads", L.T("ClutterTabDownloads")),
     ];
 
     public static ClutterTab? TabFor(string key) => key switch
@@ -173,7 +184,7 @@ public sealed partial class ClutterViewModel : ModuleViewModelBase
 
     private ReviewViewModel MakeReview(ClutterTab tab, IReadOnlyList<ReviewCategory> cats)
     {
-        var review = new ReviewViewModel(Tabs.First(t => t.Key == KeyFor(tab)).Label, cats, "Remove", Context.Clock.Now);
+        var review = new ReviewViewModel(Tabs.First(t => t.Key == KeyFor(tab)).Label, cats, L.T("ClutterRemove"), Context.Clock.Now);
         review.RunHandler = () => RemoveSelectedAsync(review);
         review.BackHandler = () => SelectedTab = "";
         return review;
@@ -189,7 +200,7 @@ public sealed partial class ClutterViewModel : ModuleViewModelBase
         {
             var bytes = await Context.Services.Clutter.MoveToRecycleBinAsync(ids, CancellationToken.None);
             review.RemoveItems(ids);
-            Message = UserMessages.Success($"Moved {Format.Plural(ids.Count, "item")} ({Format.Bytes(bytes)}) to the Recycle Bin.");
+            Message = UserMessages.Success(L.Plural("ClutterMoved", ids.Count, Format.Bytes(bytes)));
             Sound.Play(SoundEvent.Done);
         }
         catch (Exception e)

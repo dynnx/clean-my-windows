@@ -104,7 +104,7 @@ public sealed partial class TweakCategoryViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CountText))]
     public partial int Pending { get; set; }
 
-    public string CountText => $"{Pending} of {Total}";
+    public string CountText => L.T("CountOfTotal", Pending, Total);
 }
 
 /// <summary>
@@ -157,17 +157,17 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
     public int PendingCount => PendingChanges.Count;
     public bool HasPending => PendingChanges.Count > 0;
     public bool PendingHasExpert => PendingChanges.Any(p => p.IsExpert);
-    public string PendingText => PendingCount == 0 ? "No changes" : Format.Plural(PendingCount, "change") + " to apply";
+    public string PendingText => PendingCount == 0 ? L.T("TweaksNoChanges") : L.Plural("TweaksChangesToApply", PendingCount);
     /// <summary>The review's action button: "Apply 3".</summary>
     public string ApplyLabel => Context.Helper?.BlocksActions == true ? Context.Helper.ActionLabel
-        : PendingCount == 0 ? "Apply" : $"Apply {PendingCount}";
+        : PendingCount == 0 ? L.T("TweaksApply") : L.T("TweaksApplyCount", PendingCount);
     public int HiddenExpertCount => ExpertMode ? 0 : _all.Count(t => t.IsExpert);
     public IReadOnlyList<TweakItemViewModel> AllTweaks => _all;
     /// <summary>Settings the review can show (Expert ones only in Expert mode).</summary>
     public int VisibleCount => _all.Count(Visible);
 
     /// <summary>Title over the review's switch list: the group, "Results" while searching, or "All settings".</summary>
-    public string ListTitle => SearchText.Trim().Length > 0 ? "Results" : SelectedGroup ?? "All settings";
+    public string ListTitle => SearchText.Trim().Length > 0 ? L.T("TweaksResults") : SelectedGroup ?? L.T("TweaksAllSettings");
 
     /// <summary>One line under it: how many settings, and how many of them change.</summary>
     public string ListNote
@@ -176,9 +176,9 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         {
             var shown = Groups.SelectMany(g => g.Items).ToList();
             var s = SearchText.Trim();
-            if (s.Length > 0) return $"{Format.Plural(shown.Count, "setting")} match “{s}”";
+            if (s.Length > 0) return L.Plural("TweaksSearchMatch", shown.Count, s);
             int pending = shown.Count(t => t.IsPending);
-            return Format.Plural(shown.Count, "setting") + (pending > 0 ? $", {pending} to change" : "");
+            return pending > 0 ? L.Plural("TweaksSettingsToChange", shown.Count, Format.Num(pending)) : L.Plural("TweaksSettings", shown.Count);
         }
     }
 
@@ -239,7 +239,7 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
             {
                 await Task.WhenAny(detect, Task.Delay(90, CancellationToken.None));
                 if (!detect.IsCompleted && !relay.Used)
-                    progress.Report(new ScanProgress(0.92 * (1 - Math.Exp(-(Environment.TickCount64 - t0) / 1600.0)), "Reading Windows settings"));
+                    progress.Report(new ScanProgress(0.92 * (1 - Math.Exp(-(Environment.TickCount64 - t0) / 1600.0)), L.T("TweaksReading")));
             }
             var list = await detect;
             ct.ThrowIfCancellationRequested();
@@ -277,13 +277,13 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         {
             var inArea = visible.Count(t => AreaKey(t) == area.Key);
             if (inArea == 0) continue;
-            cards.Add(new ResultCard(area.Key, area.Label, PendingIn(area.Key), "to change", null, "of " + Format.Plural(inArea, "setting")));
+            cards.Add(new ResultCard(area.Key, area.Label, PendingIn(area.Key), L.T("TweaksCardUnit"), null, L.Plural("TweaksCardSub", inArea)));
         }
         int n = RecommendedChangeCount;
-        var title = n > 0 ? Format.Plural(n, "recommended change") : "Windows is set up well";
+        var title = n > 0 ? L.Plural("TweaksRecommended", n) : L.T("TweaksSetUpWell");
         var sub = n > 0
-            ? $"Apply them now, or review all {visible.Count} settings first."
-            : $"Nothing needs changing. Review all {visible.Count} settings to make Windows yours.";
+            ? L.Plural("TweaksRecommendedSub", visible.Count)
+            : L.Plural("TweaksSetUpWellSub", visible.Count);
         return new ModuleScanResult(ModuleId.Tweaks, title, sub, cards, []);
     }
 
@@ -295,7 +295,7 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
     private async Task<RunSummary> RunAsync(IProgress<RunProgress> progress, CancellationToken ct)
     {
         var pending = PendingChanges.OrderBy(t => TweakGroups.AreaIndex(t.Group)).ToList();
-        if (pending.Count == 0) return new RunSummary("Nothing was changed.", [new DoneStat("0", "Settings changed")]);
+        if (pending.Count == 0) return new RunSummary(L.T("TweaksNothingChanged"), [new DoneStat(Format.Num(0), L.Plural("TweaksStatChanged", 0))]);
         // Each card counts down while its area's changes are applied, in card order.
         var ranges = new List<(string Key, int Start, int Count)>();
         foreach (var g in pending.Select((t, i) => (Key: AreaKey(t), Index: i)).GroupBy(x => x.Key))
@@ -305,22 +305,21 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
             Progress = f;
             double done = Math.Clamp(f, 0, 1) * pending.Count;
             var current = pending[Math.Clamp((int)done, 0, pending.Count - 1)];
-            var ticker = (current.IsOn ? "Turning on: " : "Turning off: ") + current.Name;
+            var ticker = current.IsOn ? L.T("TweaksTurningOn", current.Name) : L.T("TweaksTurningOff", current.Name);
             foreach (var (key, start, count) in ranges)
                 progress.Report(new RunProgress(key, Math.Clamp((done - start) / count, 0, 1), ticker));
         });
         var result = await ApplyCoreAsync(pending, apply, ct);
-        var changed = Format.Plural(result.Applied, "setting") + " changed";
         var outside = result.SetOutside ?? [];
         var otherFailed = result.Failed - outside.Count;
         var sub = result.Failed > 0
-            ? $"{changed}."
-              + (otherFailed > 0 ? $" {Format.Plural(otherFailed, "setting")} couldn't be changed and stayed as {(otherFailed == 1 ? "it was" : "they were")}." : "")
+            ? L.Plural("TweaksChanged", result.Applied)
+              + (otherFailed > 0 ? L.Plural("TweaksNotChangedStayed", otherFailed) : "")
               + (outside.Count > 0 ? " " + UserMessages.SetOutside(outside) : "")
-            : RestartNeeded ? $"{changed}. Restart your PC to finish." : $"{changed}. Each one is in Undo history.";
-        var stats = new List<DoneStat> { new(Format.Num(result.Applied), result.Applied == 1 ? "Setting changed" : "Settings changed") };
-        if (result.Failed > 0) stats.Add(new(Format.Num(result.Failed), "Not changed"));
-        stats.Add(new(RestartNeeded ? "Needed" : "Not needed", "Restart"));
+            : RestartNeeded ? L.Plural("TweaksChangedRestart", result.Applied) : L.Plural("TweaksChangedUndo", result.Applied);
+        var stats = new List<DoneStat> { new(Format.Num(result.Applied), L.Plural("TweaksStatChanged", result.Applied)) };
+        if (result.Failed > 0) stats.Add(new(Format.Num(result.Failed), L.T("TweaksStatNotChanged")));
+        stats.Add(new(RestartNeeded ? L.T("TweaksRestartNeeded") : L.T("TweaksRestartNotNeeded"), L.T("TweaksStatRestart")));
         return new RunSummary(sub, stats, 0, result.HistoryEntryId);
     }
 
@@ -495,10 +494,10 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
             var result = await ApplyCoreAsync(pending, new UiProgress<double>(p => Progress = p), CancellationToken.None);
             var outside = result.SetOutside ?? [];
             Message = result.Failed == 0
-                ? UserMessages.Success($"Applied {Format.Plural(result.Applied, "change")}." + (RestartNeeded ? " Restart to finish." : ""))
+                ? UserMessages.Success(L.Plural("TweaksApplied", result.Applied) + (RestartNeeded ? L.T("RestartToFinish") : ""))
                 : outside.Count == result.Failed
-                    ? UserMessages.Failure($"Applied {result.Applied}. " + UserMessages.SetOutside(outside))
-                    : UserMessages.Failure($"Applied {result.Applied}, {result.Failed} could not be changed."
+                    ? UserMessages.Failure(L.T("TweaksAppliedSome", Format.Num(result.Applied)) + " " + UserMessages.SetOutside(outside))
+                    : UserMessages.Failure(L.T("TweaksAppliedFailed", Format.Num(result.Applied), Format.Num(result.Failed))
                         + (outside.Count > 0 ? " " + UserMessages.SetOutside(outside) : ""));
             Sound.Play(result.Failed == 0 ? SoundEvent.Done : SoundEvent.Error);
         }

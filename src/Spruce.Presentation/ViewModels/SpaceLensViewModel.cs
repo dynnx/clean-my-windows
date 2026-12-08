@@ -54,9 +54,24 @@ public sealed partial class SpaceNodeViewModel : ObservableObject
     public IReadOnlyList<SpaceNodeViewModel> Children =>
         _children ??= Model.Children.OrderByDescending(c => c.SizeBytes).Select(c => new SpaceNodeViewModel(c, this, _owner)).ToList();
 
-    [ObservableProperty] public partial bool IsSelected { get; set; }
+    /// <summary>Why the delete guard refuses this item (shown greyed with the reason), or null.</summary>
+    public string? NotRemovableReason => Model.NotRemovableReason;
 
-    partial void OnIsSelectedChanged(bool value) => _owner.OnNodeSelectionChanged(this, value);
+    /// <summary>False for an item the delete guard refuses: it can't be ticked and is never sent to the Recycle Bin.</summary>
+    public bool CanRemove => Model.NotRemovableReason is null;
+
+    /// <summary>Ticked for removal. An item that can't be removed stays unticked, whoever asks.</summary>
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (value && !CanRemove) value = false;
+            if (SetProperty(ref _isSelected, value)) _owner.OnNodeSelectionChanged(this, value);
+        }
+    }
+
+    private bool _isSelected;
 
     internal void RemoveChild(SpaceNodeViewModel child)
     {
@@ -103,17 +118,17 @@ public sealed partial class SpaceLensViewModel : ModuleViewModelBase
     /// <summary>The remove confirmation sheet is open.</summary>
     [ObservableProperty] public partial bool IsConfirmingRemove { get; set; }
 
-    public string PrimaryLabel => State == LensState.Scanning ? "Stop" : "Scan";
+    public string PrimaryLabel => State == LensState.Scanning ? L.T("Stop") : L.T("Scan");
     public long SelectedBytes => EffectiveSelection().Sum(n => n.SizeBytes);
 
     /// <summary>The ticked items minus any whose parent folder is also ticked (no double counting).</summary>
     public IReadOnlyList<SpaceNodeViewModel> EffectiveSelection()
     {
         var set = SelectedItems.ToHashSet();
-        return SelectedItems.Where(n => { for (var p = n.Parent; p is not null; p = p.Parent) if (set.Contains(p)) return false; return true; }).ToList();
+        return SelectedItems.Where(n => n.CanRemove).Where(n => { for (var p = n.Parent; p is not null; p = p.Parent) if (set.Contains(p)) return false; return true; }).ToList();
     }
-    public string SelectedText => SelectedItems.Count == 0 ? "" : $"{Format.Plural(EffectiveSelection().Count, "item")}, {Format.Bytes(SelectedBytes)}";
-    public string? DriveUsageText => SelectedDrive is { } d ? $"{Format.Bytes(d.TotalBytes - d.FreeBytes)} used of {Format.Bytes(d.TotalBytes)}" : null;
+    public string SelectedText => SelectedItems.Count == 0 ? "" : L.Plural("LensSelectedItems", EffectiveSelection().Count, Format.Bytes(SelectedBytes));
+    public string? DriveUsageText => SelectedDrive is { } d ? L.T("LensDriveUsage", Format.Bytes(d.TotalBytes - d.FreeBytes), Format.Bytes(d.TotalBytes)) : null;
 
     partial void OnSelectedDriveChanged(DriveSummary? value) => OnPropertyChanged(nameof(DriveUsageText));
 
@@ -208,6 +223,7 @@ public sealed partial class SpaceLensViewModel : ModuleViewModelBase
         if (!IsConfirmingRemove) { IsConfirmingRemove = true; Sound.Play(SoundEvent.Open); return; }
         IsConfirmingRemove = false;
         var picked = EffectiveSelection();
+        if (picked.Count == 0) return;
         Sound.Play(SoundEvent.Sweep);
         try
         {
@@ -218,7 +234,7 @@ public sealed partial class SpaceLensViewModel : ModuleViewModelBase
                 for (var p = n.Parent; p is not null; p = p.Parent) p.SizeBytes -= n.SizeBytes;
                 n.Parent?.RemoveChild(n);
             }
-            Message = UserMessages.Success($"Moved {Format.Bytes(bytes)} to the Recycle Bin.");
+            Message = UserMessages.Success(L.T("LensMoved", Format.Bytes(bytes)));
             Sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = UserMessages.Error(e); Sound.Play(SoundEvent.Error); }
@@ -227,6 +243,14 @@ public sealed partial class SpaceLensViewModel : ModuleViewModelBase
 
     [RelayCommand]
     private void CancelRemove() => IsConfirmingRemove = false;
+
+    /// <summary>Ticks every item in the current folder that can be removed; items the delete guard refuses are skipped.</summary>
+    [RelayCommand]
+    private void SelectAll()
+    {
+        if (Current is null) return;
+        foreach (var n in Current.Children) if (n.CanRemove) n.IsSelected = true;
+    }
 
     private void SetCurrent(SpaceNodeViewModel node)
     {

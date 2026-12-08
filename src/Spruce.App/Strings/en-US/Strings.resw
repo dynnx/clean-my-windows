@@ -286,4 +286,330 @@
   <data name="CrashOpenGitHub" xml:space="preserve"><value>Open GitHub</value></data>
   <data name="CrashReportOpened" xml:space="preserve"><value>The report opened in your browser. Thank you.</value></data>
   <data name="CrashReportFailed" xml:space="preserve"><value>Clean My Windows couldn't open your browser. Copy the details instead.</value></data>
+  <!-- View-model text (Spruce.Presentation, read through ILocalizer / L.T). Plural keys end in _one / _other (CLDR
+       categories; a translation adds _few, _many and so on where its language has them); {0} is then the count. -->
+  <data name="FormatBytes" xml:space="preserve"><value>{0} {1}</value></data>
+  <data name="UnitByte_one" xml:space="preserve"><value>byte</value></data>
+  <data name="UnitByte_other" xml:space="preserve"><value>bytes</value></data>
+  <data name="UnitKB" xml:space="preserve"><value>KB</value></data>
+  <data name="UnitMB" xml:space="preserve"><value>MB</value></data>
+  <data name="UnitGB" xml:space="preserve"><value>GB</value></data>
+  <data name="UnitTB" xml:space="preserve"><value>TB</value></data>
+  <data name="FormatSpeed" xml:space="preserve"><value>{0}/s</value></data>
+  <data name="AgoJustNow" xml:space="preserve"><value>just now</value></data>
+  <data name="AgoMinutes_one" xml:space="preserve"><value>{0} minute ago</value></data>
+  <data name="AgoMinutes_other" xml:space="preserve"><value>{0} minutes ago</value></data>
+  <data name="AgoHours_one" xml:space="preserve"><value>{0} hour ago</value></data>
+  <data name="AgoHours_other" xml:space="preserve"><value>{0} hours ago</value></data>
+  <data name="AgoDays_one" xml:space="preserve"><value>{0} day ago</value></data>
+  <data name="AgoDays_other" xml:space="preserve"><value>{0} days ago</value></data>
+  <data name="AgoMonths_one" xml:space="preserve"><value>{0} month ago</value></data>
+  <data name="AgoMonths_other" xml:space="preserve"><value>{0} months ago</value></data>
+  <data name="AgoYears_one" xml:space="preserve"><value>{0} year ago</value></data>
+  <data name="AgoYears_other" xml:space="preserve"><value>{0} years ago</value></data>
+  <data name="FormatFreedAndHeld" xml:space="preserve"><value>{0} freed now, {1} frees on {2}</value></data>
+  <data name="FormatFreed" xml:space="preserve"><value>{0} freed</value></data>
+  <data name="FlowTryAgain" xml:space="preserve"><value>Try again</value></data>
+  <data name="FlowDoneTitle" xml:space="preserve"><value>Well done!</value></data>
+  <data name="FlowDoneTitleHoliday" xml:space="preserve"><value>Merry and clean!</value></data>
+  <data name="OnboardWelcomeTitle" xml:space="preserve"><value>Welcome to Clean My Windows</value></data>
+  <data name="OnboardWelcomeBody" xml:space="preserve"><value>Keep your PC clean, safe and quick. Clean My Windows shows you everything before it changes anything.</value></data>
+  <data name="OnboardSafetyTitle" xml:space="preserve"><value>Every change can be undone</value></data>
+  <data name="OnboardSafetyBody" xml:space="preserve"><value>Clean My Windows makes a restore point before each run and keeps a record of every change in Settings → Undo history.</value></data>
+  <data name="OnboardHelperTitle" xml:space="preserve"><value>One permission, once</value></data>
+  <data name="OnboardHelperBody" xml:space="preserve"><value>A small helper does the admin work, so you are not asked for permission every time. It runs only a fixed list of actions.</value></data>
+  <data name="OnboardSoundTitle" xml:space="preserve"><value>Sounds and motion</value></data>
+  <data name="OnboardSoundBody" xml:space="preserve"><value>Clean My Windows plays short, quiet sounds on each step. You can turn sound, snow and motion off in Settings.</value></data>
+  <data name="OnboardContinue" xml:space="preserve"><value>Continue</value></data>
+  <data name="OnboardGetStarted" xml:space="preserve"><value>Get started</value></data>
+  <data name="MsgGeneric" xml:space="preserve"><value>Something went wrong, and that step didn't finish. The details are in the log.</value></data>
+  <data name="MsgHelperUnavailable" xml:space="preserve"><value>Clean My Windows couldn't reach its helper. Make sure the helper is running, then try again.</value></data>
+  <data name="MsgRestorePointFailed" xml:space="preserve"><value>Windows couldn't make a restore point, so nothing was changed.</value></data>
+  <data name="MsgCancelled" xml:space="preserve"><value>Stopped before it finished. Nothing more was changed.</value></data>
+  <data name="MsgTimeout" xml:space="preserve"><value>Windows took too long to answer. Try again in a moment.</value></data>
+  <data name="MsgAccessDenied" xml:space="preserve"><value>Windows didn't allow that. The item may be protected or in use by another app.</value></data>
+  <data name="MsgItemMoved" xml:space="preserve"><value>An item was moved or removed while Clean My Windows was working. Scan again to refresh the list.</value></data>
+  <data name="MsgPathTooLong" xml:space="preserve"><value>A path is too long for Windows to handle, so that item was skipped.</value></data>
+  <data name="MsgDiskFull" xml:space="preserve"><value>The drive is full. Free some space, then try again.</value></data>
+  <data name="MsgFileInUse" xml:space="preserve"><value>A file is in use by another app. Close that app, then try again.</value></data>
+  <data name="MsgDriveNotReady" xml:space="preserve"><value>The drive isn't ready. Check that it's connected, then try again.</value></data>
+  <data name="MsgIoFailed" xml:space="preserve"><value>Windows couldn't read or change a file. Try again.</value></data>
+  <data name="MsgWindowsFailed" xml:space="preserve"><value>Windows reported a problem, so that step didn't finish. The details are in the log.</value></data>
+  <data name="MsgNeedsElevation" xml:space="preserve"><value>{0} Restart Clean My Windows as administrator to do it.</value></data>
+  <data name="MsgNeedsElevationDefault" xml:space="preserve"><value>This change needs administrator rights.</value></data>
+  <data name="MsgBusy" xml:space="preserve"><value>Another task is still running. Wait for it to finish, then try again.</value></data>
+  <data name="MsgRateLimited" xml:space="preserve"><value>Too many requests at once. Try again in a moment.</value></data>
+  <data name="MsgNotFound" xml:space="preserve"><value>That item isn't there any more. Scan again to refresh the list.</value></data>
+  <data name="MsgExpired" xml:space="preserve"><value>These results are out of date. Scan again, then try once more.</value></data>
+  <data name="MsgNotAllowed" xml:space="preserve"><value>Clean My Windows leaves that item alone to keep Windows safe.</value></data>
+  <data name="MsgUnauthorized" xml:space="preserve"><value>The helper didn't accept this copy of Clean My Windows. Reinstall Clean My Windows to fix this.</value></data>
+  <data name="MsgVersionMismatch" xml:space="preserve"><value>The helper is a different version. Reinstall Clean My Windows to fix this.</value></data>
+  <data name="MsgUnsupported" xml:space="preserve"><value>This version of the helper can't do that yet. Update Clean My Windows.</value></data>
+  <data name="MsgDisconnected" xml:space="preserve"><value>The connection to the helper closed. Try again.</value></data>
+  <data name="MsgInterruptedChip" xml:space="preserve"><value>Interrupted</value></data>
+  <data name="MsgInterruptedNote" xml:space="preserve"><value>Stopped part-way: the PC or Clean My Windows shut down while it ran. Undo puts back what it changed.</value></data>
+  <data name="ListSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="ListAndMore" xml:space="preserve"><value>{0} and {1} more</value></data>
+  <data name="MsgSetOutside_one" xml:space="preserve"><value>{1} was set outside Clean My Windows (by Windows, you or another app), so Clean My Windows didn't turn it off. Change it where it was set, or use a restore point.</value></data>
+  <data name="MsgSetOutside_other" xml:space="preserve"><value>{1} were set outside Clean My Windows (by Windows, you or another app), so Clean My Windows didn't turn them off. Change them where they were set, or use a restore point.</value></data>
+  <data name="MsgUndoPutBack_one" xml:space="preserve"><value>Put back {0} change; </value></data>
+  <data name="MsgUndoPutBack_other" xml:space="preserve"><value>Put back {0} changes; </value></data>
+  <data name="MsgUndoUseRestore" xml:space="preserve"><value> To go back fully, use System Restore.</value></data>
+  <data name="MsgUndoLeftAsIs_one" xml:space="preserve"><value>{0} change was left as it is: the run stopped part-way, and the setting has changed since, so putting the old value back could undo someone else's change.</value></data>
+  <data name="MsgUndoLeftAsIs_other" xml:space="preserve"><value>{0} changes were left as they are: the run stopped part-way, and the setting has changed since, so putting the old value back could undo someone else's change.</value></data>
+  <data name="MsgUndoMoreLeftAlone_one" xml:space="preserve"><value> {0} more stopped part-way and changed since, so it was left alone.</value></data>
+  <data name="MsgUndoMoreLeftAlone_other" xml:space="preserve"><value> {0} more stopped part-way and changed since, so they were left alone.</value></data>
+  <data name="MsgUndoFailed_one" xml:space="preserve"><value>{0} change couldn't be undone.</value></data>
+  <data name="MsgUndoFailed_other" xml:space="preserve"><value>{0} changes couldn't be undone.</value></data>
+  <data name="ModuleSmart" xml:space="preserve"><value>Smart Care</value></data>
+  <data name="ModuleSmartSub" xml:space="preserve"><value>Quick care that covers the essentials of your PC.</value></data>
+  <data name="ModuleSmartRun" xml:space="preserve"><value>Run</value></data>
+  <data name="ModuleCleanup" xml:space="preserve"><value>Cleanup</value></data>
+  <data name="ModuleCleanupSub" xml:space="preserve"><value>Clear out the junk that Windows and your apps leave behind.</value></data>
+  <data name="ModuleCleanupRun" xml:space="preserve"><value>Clean</value></data>
+  <data name="ModuleProtection" xml:space="preserve"><value>Protection</value></data>
+  <data name="ModuleProtectionSub" xml:space="preserve"><value>Check for malware with Microsoft Defender and tighten privacy settings.</value></data>
+  <data name="ModuleProtectionRun" xml:space="preserve"><value>Protect</value></data>
+  <data name="ModulePerformance" xml:space="preserve"><value>Performance</value></data>
+  <data name="ModulePerformanceSub" xml:space="preserve"><value>Keep your PC quick, from sign-in to shutdown.</value></data>
+  <data name="ModulePerformanceRun" xml:space="preserve"><value>Run</value></data>
+  <data name="ModuleApplications" xml:space="preserve"><value>Applications</value></data>
+  <data name="ModuleApplicationsSub" xml:space="preserve"><value>Remove apps completely and keep the rest up to date.</value></data>
+  <data name="ModuleApplicationsRun" xml:space="preserve"><value>Review</value></data>
+  <data name="ModuleClutter" xml:space="preserve"><value>My Clutter</value></data>
+  <data name="ModuleClutterSub" xml:space="preserve"><value>Find large, old and duplicate files you no longer need.</value></data>
+  <data name="ModuleClutterRun" xml:space="preserve"><value>Review</value></data>
+  <data name="ModuleLens" xml:space="preserve"><value>Space Lens</value></data>
+  <data name="ModuleLensSub" xml:space="preserve"><value>See what takes up your disk, folder by folder.</value></data>
+  <data name="ModuleLensRun" xml:space="preserve"><value>Review</value></data>
+  <data name="ModuleTweaks" xml:space="preserve"><value>Tweaks</value></data>
+  <data name="ModuleTweaksSub" xml:space="preserve"><value>Set up Windows the way you like it. Every change can be undone.</value></data>
+  <data name="ModuleTweaksRun" xml:space="preserve"><value>Apply</value></data>
+  <data name="ModuleSmartSubHoliday" xml:space="preserve"><value>Quick care that gets your PC ready for the holidays.</value></data>
+  <data name="TweakAreaLayout" xml:space="preserve"><value>Taskbar and Start</value></data>
+  <data name="TweakAreaExplorer" xml:space="preserve"><value>File Explorer</value></data>
+  <data name="TweakAreaLook" xml:space="preserve"><value>Look and sound</value></data>
+  <data name="TweakAreaSystem" xml:space="preserve"><value>System</value></data>
+  <data name="TweakGroupSubTaskbar" xml:space="preserve"><value>Buttons and the clock</value></data>
+  <data name="TweakGroupSubStart" xml:space="preserve"><value>Recommendations and search</value></data>
+  <data name="TweakGroupSubSnap" xml:space="preserve"><value>Window layouts</value></data>
+  <data name="TweakGroupSubMultitasking" xml:space="preserve"><value>Alt+Tab and desktops</value></data>
+  <data name="TweakGroupSubFileExplorer" xml:space="preserve"><value>Files, panes and views</value></data>
+  <data name="TweakGroupSubRightClickMenu" xml:space="preserve"><value>Menu entries and layout</value></data>
+  <data name="TweakGroupSubLook" xml:space="preserve"><value>Theme, colour and effects</value></data>
+  <data name="TweakGroupSubNotifications" xml:space="preserve"><value>Tips, alerts and banners</value></data>
+  <data name="TweakGroupSubSound" xml:space="preserve"><value>System sounds and calls</value></data>
+  <data name="TweakGroupSubInput" xml:space="preserve"><value>Mouse, keyboard and typing</value></data>
+  <data name="TweakGroupSubRegion" xml:space="preserve"><value>Language, time and formats</value></data>
+  <data name="TweakGroupSubWindowsUpdate" xml:space="preserve"><value>When and how updates install</value></data>
+  <data name="TweakGroupSubSecurity" xml:space="preserve"><value>Sign-in and protection</value></data>
+  <data name="TweakGroupSubOther" xml:space="preserve"><value>Everything else</value></data>
+  <data name="TweakGroupSubMore" xml:space="preserve"><value>More settings</value></data>
+  <data name="CleanupPutBack_one" xml:space="preserve"><value>Put back {0} item ({1}).</value></data>
+  <data name="CleanupPutBack_other" xml:space="preserve"><value>Put back {0} items ({1}).</value></data>
+  <data name="TabOverview" xml:space="preserve"><value>Overview</value></data>
+  <data name="ClutterTabLarge" xml:space="preserve"><value>Large &amp; old</value></data>
+  <data name="ClutterTabDuplicates" xml:space="preserve"><value>Duplicates</value></data>
+  <data name="ClutterTabPhotos" xml:space="preserve"><value>Similar photos</value></data>
+  <data name="ClutterTabDownloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="ClutterRemove" xml:space="preserve"><value>Remove</value></data>
+  <data name="ClutterMoved_one" xml:space="preserve"><value>Moved {0} item ({1}) to the Recycle Bin.</value></data>
+  <data name="ClutterMoved_other" xml:space="preserve"><value>Moved {0} items ({1}) to the Recycle Bin.</value></data>
+  <data name="AppsTabUninstaller" xml:space="preserve"><value>Uninstaller</value></data>
+  <data name="AppsTabUpdater" xml:space="preserve"><value>Updater</value></data>
+  <data name="AppsTabBuiltIn" xml:space="preserve"><value>Built-in apps</value></data>
+  <data name="AppsTabInstall" xml:space="preserve"><value>Install</value></data>
+  <data name="AppsTabFeatures" xml:space="preserve"><value>Windows features</value></data>
+  <data name="AppsLastUsed" xml:space="preserve"><value>Last used {0}</value></data>
+  <data name="AppsNeverUsed" xml:space="preserve"><value>Never used</value></data>
+  <data name="AppsTotal_one" xml:space="preserve"><value>{0} app, {1}</value></data>
+  <data name="AppsTotal_other" xml:space="preserve"><value>{0} apps, {1}</value></data>
+  <data name="AppsRemoved" xml:space="preserve"><value>{0} removed. {1} freed.</value></data>
+  <data name="AppsAllUpToDate" xml:space="preserve"><value>All apps are up to date.</value></data>
+  <data name="AppsUpdatesAvailable_one" xml:space="preserve"><value>{0} update available</value></data>
+  <data name="AppsUpdatesAvailable_other" xml:space="preserve"><value>{0} updates available</value></data>
+  <data name="StatusWaiting" xml:space="preserve"><value>Waiting</value></data>
+  <data name="StatusUpdated" xml:space="preserve"><value>Updated</value></data>
+  <data name="StatusUpdating" xml:space="preserve"><value>Updating</value></data>
+  <data name="AppsUpdated_one" xml:space="preserve"><value>Updated {0} app.</value></data>
+  <data name="AppsUpdated_other" xml:space="preserve"><value>Updated {0} apps.</value></data>
+  <data name="StatusRemoved" xml:space="preserve"><value>Removed</value></data>
+  <data name="AppsBuiltInRemoved_one" xml:space="preserve"><value>Removed {0} app. Each can be reinstalled here.</value></data>
+  <data name="AppsBuiltInRemoved_other" xml:space="preserve"><value>Removed {0} apps. Each can be reinstalled here.</value></data>
+  <data name="StatusReinstalling" xml:space="preserve"><value>Reinstalling</value></data>
+  <data name="StatusReinstalled" xml:space="preserve"><value>Reinstalled</value></data>
+  <data name="StatusInstalled" xml:space="preserve"><value>Installed</value></data>
+  <data name="StatusInstalling" xml:space="preserve"><value>Installing</value></data>
+  <data name="AppsInstalled_one" xml:space="preserve"><value>Installed {0} app.</value></data>
+  <data name="AppsInstalled_other" xml:space="preserve"><value>Installed {0} apps.</value></data>
+  <data name="AppsFeaturesChanged_one" xml:space="preserve"><value>Changed {0} feature.</value></data>
+  <data name="AppsFeaturesChanged_other" xml:space="preserve"><value>Changed {0} features.</value></data>
+  <data name="RestartToFinish" xml:space="preserve"><value> Restart to finish.</value></data>
+  <data name="LensSelectedItems_one" xml:space="preserve"><value>{0} item, {1}</value></data>
+  <data name="LensSelectedItems_other" xml:space="preserve"><value>{0} items, {1}</value></data>
+  <data name="LensDriveUsage" xml:space="preserve"><value>{0} used of {1}</value></data>
+  <data name="LensMoved" xml:space="preserve"><value>Moved {0} to the Recycle Bin.</value></data>
+  <data name="ReviewFooterBytes" xml:space="preserve"><value>{0} {1}</value></data>
+  <data name="ReviewFooterItems_one" xml:space="preserve"><value>{1} {0} item</value></data>
+  <data name="ReviewFooterItems_other" xml:space="preserve"><value>{1} {0} items</value></data>
+  <data name="PerfTabOptimization" xml:space="preserve"><value>Optimization</value></data>
+  <data name="PerfTabMaintenance" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="PerfTabPresets" xml:space="preserve"><value>Presets</value></data>
+  <data name="PerfImpactHigh" xml:space="preserve"><value>High impact</value></data>
+  <data name="PerfImpactMedium" xml:space="preserve"><value>Medium impact</value></data>
+  <data name="PerfImpactLow" xml:space="preserve"><value>Low impact</value></data>
+  <data name="PerfImpactNone" xml:space="preserve"><value>No impact</value></data>
+  <data name="PerfStartupSummary_one" xml:space="preserve"><value>{0} app starts with Windows</value></data>
+  <data name="PerfStartupSummary_other" xml:space="preserve"><value>{0} apps start with Windows</value></data>
+  <data name="PerfQuit" xml:space="preserve"><value>Quit {0}.</value></data>
+  <data name="PerfLastRun" xml:space="preserve"><value>Last run {0}</value></data>
+  <data name="PerfNeverRun" xml:space="preserve"><value>Never run</value></data>
+  <data name="StatusDone" xml:space="preserve"><value>Done</value></data>
+  <data name="StatusRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="PerfRanTasks_one" xml:space="preserve"><value>Ran {0} task.</value></data>
+  <data name="PerfRanTasks_other" xml:space="preserve"><value>Ran {0} tasks.</value></data>
+  <data name="PerfPresetApplied_one" xml:space="preserve"><value>{1} applied: {0} change.</value></data>
+  <data name="PerfPresetApplied_other" xml:space="preserve"><value>{1} applied: {0} changes.</value></data>
+  <data name="ProtTabMalware" xml:space="preserve"><value>Malware</value></data>
+  <data name="ProtTabPrivacy" xml:space="preserve"><value>Privacy</value></data>
+  <data name="ProtChecking" xml:space="preserve"><value>Checking Microsoft Defender…</value></data>
+  <data name="ProtUnavailable" xml:space="preserve"><value>Microsoft Defender is not available on this PC.</value></data>
+  <data name="ProtRealTimeOn" xml:space="preserve"><value>Real-time protection is on.</value></data>
+  <data name="ProtRealTimeOff" xml:space="preserve"><value>Real-time protection is off.</value></data>
+  <data name="ProtDefinitions" xml:space="preserve"><value>Definitions {0}, updated {1}</value></data>
+  <data name="ProtLastScan" xml:space="preserve"><value>Last scan {0}</value></data>
+  <data name="ProtNeverScanned" xml:space="preserve"><value>Never scanned</value></data>
+  <data name="ProtScanStopped" xml:space="preserve"><value>Scan stopped.</value></data>
+  <data name="ProtHiddenLocation" xml:space="preserve"><value>Outside your account. Only an administrator can see where.</value></data>
+  <data name="ProtNoThreats" xml:space="preserve"><value>No threats found.</value></data>
+  <data name="ProtNoThreatsIn_one" xml:space="preserve"><value>No threats found in {0} item.</value></data>
+  <data name="ProtNoThreatsIn_other" xml:space="preserve"><value>No threats found in {0} items.</value></data>
+  <data name="ProtThreatsFound_one" xml:space="preserve"><value>{0} threat found.</value></data>
+  <data name="ProtThreatsFound_other" xml:space="preserve"><value>{0} threats found.</value></data>
+  <data name="ProtThreatsFoundIn_one" xml:space="preserve"><value>{0} threat found in {1} items.</value></data>
+  <data name="ProtThreatsFoundIn_other" xml:space="preserve"><value>{0} threats found in {1} items.</value></data>
+  <data name="ProtAllHidden_one" xml:space="preserve"><value> It is outside your account, so only an administrator can see where it is or remove it.</value></data>
+  <data name="ProtAllHidden_other" xml:space="preserve"><value> They are outside your account, so only an administrator can see where they are or remove them.</value></data>
+  <data name="ProtSomeHidden_one" xml:space="preserve"><value> {0} is outside your account, so only an administrator can see where.</value></data>
+  <data name="ProtSomeHidden_other" xml:space="preserve"><value> {0} are outside your account, so only an administrator can see where.</value></data>
+  <data name="ProtRemovedThreats_one" xml:space="preserve"><value>Removed {0} threat.</value></data>
+  <data name="ProtRemovedThreats_other" xml:space="preserve"><value>Removed {0} threats.</value></data>
+  <data name="ProtDefinitionsUpToDate" xml:space="preserve"><value>Definitions are up to date.</value></data>
+  <data name="ProtPrivacyApplied_one" xml:space="preserve"><value>Applied {0} privacy setting.</value></data>
+  <data name="ProtPrivacyApplied_other" xml:space="preserve"><value>Applied {0} privacy settings.</value></data>
+  <data name="TweaksNoChanges" xml:space="preserve"><value>No changes</value></data>
+  <data name="TweaksChangesToApply_one" xml:space="preserve"><value>{0} change to apply</value></data>
+  <data name="TweaksChangesToApply_other" xml:space="preserve"><value>{0} changes to apply</value></data>
+  <data name="TweaksApply" xml:space="preserve"><value>Apply</value></data>
+  <data name="TweaksApplyCount" xml:space="preserve"><value>Apply {0}</value></data>
+  <data name="TweaksResults" xml:space="preserve"><value>Results</value></data>
+  <data name="TweaksAllSettings" xml:space="preserve"><value>All settings</value></data>
+  <data name="TweaksSearchMatch_one" xml:space="preserve"><value>{0} setting match “{1}”</value></data>
+  <data name="TweaksSearchMatch_other" xml:space="preserve"><value>{0} settings match “{1}”</value></data>
+  <data name="TweaksSettings_one" xml:space="preserve"><value>{0} setting</value></data>
+  <data name="TweaksSettings_other" xml:space="preserve"><value>{0} settings</value></data>
+  <data name="TweaksSettingsToChange_one" xml:space="preserve"><value>{0} setting, {1} to change</value></data>
+  <data name="TweaksSettingsToChange_other" xml:space="preserve"><value>{0} settings, {1} to change</value></data>
+  <data name="TweaksReading" xml:space="preserve"><value>Reading Windows settings</value></data>
+  <data name="TweaksCardUnit" xml:space="preserve"><value>to change</value></data>
+  <data name="TweaksCardSub_one" xml:space="preserve"><value>of {0} setting</value></data>
+  <data name="TweaksCardSub_other" xml:space="preserve"><value>of {0} settings</value></data>
+  <data name="TweaksRecommended_one" xml:space="preserve"><value>{0} recommended change</value></data>
+  <data name="TweaksRecommended_other" xml:space="preserve"><value>{0} recommended changes</value></data>
+  <data name="TweaksSetUpWell" xml:space="preserve"><value>Windows is set up well</value></data>
+  <data name="TweaksRecommendedSub_one" xml:space="preserve"><value>Apply them now, or review all {0} settings first.</value></data>
+  <data name="TweaksRecommendedSub_other" xml:space="preserve"><value>Apply them now, or review all {0} settings first.</value></data>
+  <data name="TweaksSetUpWellSub_one" xml:space="preserve"><value>Nothing needs changing. Review all {0} settings to make Windows yours.</value></data>
+  <data name="TweaksSetUpWellSub_other" xml:space="preserve"><value>Nothing needs changing. Review all {0} settings to make Windows yours.</value></data>
+  <data name="TweaksNothingChanged" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="TweaksTurningOn" xml:space="preserve"><value>Turning on: {0}</value></data>
+  <data name="TweaksTurningOff" xml:space="preserve"><value>Turning off: {0}</value></data>
+  <data name="TweaksChanged_one" xml:space="preserve"><value>{0} setting changed.</value></data>
+  <data name="TweaksChanged_other" xml:space="preserve"><value>{0} settings changed.</value></data>
+  <data name="TweaksNotChangedStayed_one" xml:space="preserve"><value> {0} setting couldn't be changed and stayed as it was.</value></data>
+  <data name="TweaksNotChangedStayed_other" xml:space="preserve"><value> {0} settings couldn't be changed and stayed as they were.</value></data>
+  <data name="TweaksChangedRestart_one" xml:space="preserve"><value>{0} setting changed. Restart your PC to finish.</value></data>
+  <data name="TweaksChangedRestart_other" xml:space="preserve"><value>{0} settings changed. Restart your PC to finish.</value></data>
+  <data name="TweaksChangedUndo_one" xml:space="preserve"><value>{0} setting changed. Each one is in Undo history.</value></data>
+  <data name="TweaksChangedUndo_other" xml:space="preserve"><value>{0} settings changed. Each one is in Undo history.</value></data>
+  <data name="TweaksStatChanged_one" xml:space="preserve"><value>Setting changed</value></data>
+  <data name="TweaksStatChanged_other" xml:space="preserve"><value>Settings changed</value></data>
+  <data name="TweaksStatNotChanged" xml:space="preserve"><value>Not changed</value></data>
+  <data name="TweaksRestartNeeded" xml:space="preserve"><value>Needed</value></data>
+  <data name="TweaksRestartNotNeeded" xml:space="preserve"><value>Not needed</value></data>
+  <data name="TweaksStatRestart" xml:space="preserve"><value>Restart</value></data>
+  <data name="TweaksApplied_one" xml:space="preserve"><value>Applied {0} change.</value></data>
+  <data name="TweaksApplied_other" xml:space="preserve"><value>Applied {0} changes.</value></data>
+  <data name="TweaksAppliedSome" xml:space="preserve"><value>Applied {0}.</value></data>
+  <data name="TweaksAppliedFailed" xml:space="preserve"><value>Applied {0}, {1} could not be changed.</value></data>
+  <data name="ScheduleWeekly" xml:space="preserve"><value>Weekly</value></data>
+  <data name="ScheduleMonthly" xml:space="preserve"><value>Monthly</value></data>
+  <data name="ScheduleOff" xml:space="preserve"><value>Off</value></data>
+  <data name="ScheduleIsOff" xml:space="preserve"><value>Scheduled care is off.</value></data>
+  <data name="ScheduleNextCheck" xml:space="preserve"><value>Next check: {0} at {1}. {2}</value></data>
+  <data name="ScheduleReminder" xml:space="preserve"><value>Clean My Windows will tell you the check is due and wait; nothing is cleaned until you review it.</value></data>
+  <data name="ScheduleDueTitle" xml:space="preserve"><value>Scheduled care</value></data>
+  <data name="ScheduleDueMonthly" xml:space="preserve"><value>Your monthly Smart Care check is due. Open Clean My Windows to scan; nothing is cleaned until you review it.</value></data>
+  <data name="ScheduleDueWeekly" xml:space="preserve"><value>Your weekly Smart Care check is due. Open Clean My Windows to scan; nothing is cleaned until you review it.</value></data>
+  <data name="TrayCpu" xml:space="preserve"><value>CPU</value></data>
+  <data name="TrayMemory" xml:space="preserve"><value>Memory</value></data>
+  <data name="TrayDisk" xml:space="preserve"><value>Disk</value></data>
+  <data name="TrayNetwork" xml:space="preserve"><value>Network</value></data>
+  <data name="TrayBattery" xml:space="preserve"><value>Battery</value></data>
+  <data name="TrayBusy" xml:space="preserve"><value>Busy</value></data>
+  <data name="TrayNormal" xml:space="preserve"><value>Normal</value></data>
+  <data name="TrayMemoryFree" xml:space="preserve"><value>{0} free</value></data>
+  <data name="TrayDiskFreeOf" xml:space="preserve"><value>free of {0}</value></data>
+  <data name="TrayNetDown" xml:space="preserve"><value>↓ {0}</value></data>
+  <data name="TrayNetUp" xml:space="preserve"><value>↑ {0}</value></data>
+  <data name="TrayCharging" xml:space="preserve"><value>Charging</value></data>
+  <data name="TrayOnBattery" xml:space="preserve"><value>On battery</value></data>
+  <data name="TrayRecycleBinHolds" xml:space="preserve"><value>The Recycle Bin holds {0}.</value></data>
+  <data name="TrayDiskAlmostFull" xml:space="preserve"><value>Your disk is over {0} full.</value></data>
+  <data name="TrayDefenderAttention" xml:space="preserve"><value>Microsoft Defender needs attention.</value></data>
+  <data name="TrayFreedMemory" xml:space="preserve"><value>Freed {0} of memory.</value></data>
+  <data name="TrayMemoryGood" xml:space="preserve"><value>Memory is already in good shape.</value></data>
+  <data name="UpdateYouHave" xml:space="preserve"><value>You have version {0}.</value></data>
+  <data name="UpdateChecking" xml:space="preserve"><value>Checking for updates…</value></data>
+  <data name="UpdateCheckFailed" xml:space="preserve"><value>Couldn't check for updates. Try again later.</value></data>
+  <data name="UpdateDownloading" xml:space="preserve"><value>Downloading version {0}…</value></data>
+  <data name="UpdateStartingInstaller" xml:space="preserve"><value>Starting the installer for version {0}…</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>Version {0} is available.</value></data>
+  <data name="UpdateVerifyFailed" xml:space="preserve"><value>The download didn't pass its safety checks, so nothing was installed. {0}</value></data>
+  <data name="UpdateInstallDeclined" xml:space="preserve"><value>The installer didn't start because Windows didn't get permission. Try again and choose Yes when Windows asks.</value></data>
+  <data name="UpdateInstallFailed" xml:space="preserve"><value>The update couldn't be downloaded or started. Check your connection and try again.</value></data>
+  <data name="HelperStripDemo" xml:space="preserve"><value>Showing example data: Clean My Windows was started in demo mode</value></data>
+  <data name="HelperStripMissing" xml:space="preserve"><value>Showing example data: the Clean My Windows helper isn't running</value></data>
+  <data name="HelperActionInstall" xml:space="preserve"><value>Install helper</value></data>
+  <data name="HelperActionStart" xml:space="preserve"><value>Start helper</value></data>
+  <data name="HelperActionCheckAgain" xml:space="preserve"><value>Check again</value></data>
+  <data name="HelperActionAboutDemo" xml:space="preserve"><value>About demo mode</value></data>
+  <data name="HelperActionRepair" xml:space="preserve"><value>Repair helper</value></data>
+  <data name="HelperRestartAsAdmin" xml:space="preserve"><value>Restart Clean My Windows as administrator</value></data>
+  <data name="HelperTitleElevation" xml:space="preserve"><value>This needs administrator rights</value></data>
+  <data name="HelperTitleFixed" xml:space="preserve"><value>The helper is running</value></data>
+  <data name="HelperTitleNotInstalled" xml:space="preserve"><value>The helper isn't installed</value></data>
+  <data name="HelperTitleStopped" xml:space="preserve"><value>The helper is stopped</value></data>
+  <data name="HelperTitleStarting" xml:space="preserve"><value>The helper is starting</value></data>
+  <data name="HelperTitleVersionMismatch" xml:space="preserve"><value>The helper is a different version</value></data>
+  <data name="HelperTitleDemo" xml:space="preserve"><value>This is demo mode</value></data>
+  <data name="HelperTitleUnreachable" xml:space="preserve"><value>Clean My Windows can't reach its helper</value></data>
+  <data name="HelperBodyElevationRestart" xml:space="preserve"><value> Restart Clean My Windows as administrator to do it: Windows asks you to confirm, and Clean My Windows opens again on this page.</value></data>
+  <data name="HelperBodyElevationManual" xml:space="preserve"><value> To do it, close Clean My Windows, then right-click it and choose Run as administrator.</value></data>
+  <data name="HelperBodyFixed" xml:space="preserve"><value>Restart Clean My Windows to scan this PC with real data.</value></data>
+  <data name="HelperBodyNotInstalled" xml:space="preserve"><value>Clean My Windows uses a small helper service for the jobs that need administrator rights, such as cleaning system files and changing Windows settings. It's added by the Clean My Windows installer. Run the installer again to add it. Until then, every screen shows example data and nothing on this PC is changed.</value></data>
+  <data name="HelperBodyStopped" xml:space="preserve"><value>The helper service is installed but not running. Start it to scan and clean this PC; Windows will ask for permission. Until then, every screen shows example data and nothing on this PC is changed.</value></data>
+  <data name="HelperBodyStarting" xml:space="preserve"><value>Windows is starting the helper service. Check again in a moment. Until then, every screen shows example data.</value></data>
+  <data name="HelperBodyVersionMismatch" xml:space="preserve"><value>The helper and the app come from different versions, so they won't work together. Run the Clean My Windows installer again to bring them in line. Until then, every screen shows example data.</value></data>
+  <data name="HelperBodyDemo" xml:space="preserve"><value>Clean My Windows was started with --demo, so every screen shows example data and nothing on this PC is changed. Start it normally to care for this PC.</value></data>
+  <data name="HelperBodyUnreachable" xml:space="preserve"><value>The helper service is running but didn't answer. Restarting your PC usually fixes this; if it doesn't, run the Clean My Windows installer again. Until then, every screen shows example data and nothing is changed.</value></data>
+  <data name="HelperRestartDeclined" xml:space="preserve"><value>Clean My Windows didn't restart as administrator, so nothing was changed. Try again, and choose Yes when Windows asks.</value></data>
+  <data name="HolidayModeAuto" xml:space="preserve"><value>Automatic</value></data>
+  <data name="HolidayModeOn" xml:space="preserve"><value>Always</value></data>
+  <data name="HolidayModeOff" xml:space="preserve"><value>Off</value></data>
+  <data name="LanguageSystemDefault" xml:space="preserve"><value>System default</value></data>
+  <data name="LanguageEnglish" xml:space="preserve"><value>English</value></data>
+  <data name="SettingsUndone" xml:space="preserve"><value>Undone: {0}</value></data>
+  <data name="LanguageTitle" xml:space="preserve"><value>Language</value></data>
+  <data name="LanguageDetail" xml:space="preserve"><value>Clean My Windows uses this language the next time it starts.</value></data>
 </root>

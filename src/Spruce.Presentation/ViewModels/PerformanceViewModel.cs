@@ -17,7 +17,7 @@ public sealed partial class PerformanceViewModel : ModuleViewModelBase
     }
 
     public override IReadOnlyList<TabItem> Tabs { get; } =
-        [new("", "Overview"), new("optimization", "Optimization"), new("maintenance", "Maintenance"), new("presets", "Presets")];
+        [new("", L.T("TabOverview")), new("optimization", L.T("PerfTabOptimization")), new("maintenance", L.T("PerfTabMaintenance")), new("presets", L.T("PerfTabPresets"))];
 
     public OptimizationViewModel Optimization { get; }
     public MaintenanceViewModel Maintenance { get; }
@@ -51,7 +51,7 @@ public sealed partial class StartupItemViewModel : ObservableObject
     public string Publisher => Model.Publisher;
     public string Location => Model.Location;
     public StartupImpact Impact => Model.Impact;
-    public string ImpactText => Model.Impact switch { StartupImpact.High => "High impact", StartupImpact.Medium => "Medium impact", StartupImpact.Low => "Low impact", _ => "No impact" };
+    public string ImpactText => Model.Impact switch { StartupImpact.High => L.T("PerfImpactHigh"), StartupImpact.Medium => L.T("PerfImpactMedium"), StartupImpact.Low => L.T("PerfImpactLow"), _ => L.T("PerfImpactNone") };
 
     [ObservableProperty] public partial bool IsEnabled { get; set; }
     [ObservableProperty] public partial bool IsBusy { get; set; }
@@ -78,7 +78,7 @@ public sealed partial class OptimizationViewModel(IPerformanceService service, I
     [ObservableProperty] public partial string? Message { get; set; }
 
     public int EnabledStartupCount => StartupItems.Count(s => s.IsEnabled);
-    public string StartupSummary => $"{Format.Plural(EnabledStartupCount, "app")} start with Windows";
+    public string StartupSummary => L.Plural("PerfStartupSummary", EnabledStartupCount);
 
     public async Task LoadAsync()
     {
@@ -134,7 +134,7 @@ public sealed partial class OptimizationViewModel(IPerformanceService service, I
         {
             await service.QuitProcessAsync(c.ProcessId, CancellationToken.None);
             HeavyConsumers.Remove(c);
-            Message = UserMessages.Success($"Quit {c.Name}.");
+            Message = UserMessages.Success(L.T("PerfQuit", c.Name));
         }
         catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
     }
@@ -153,7 +153,7 @@ public sealed partial class MaintenanceViewModel(IPerformanceService service, IS
     [ObservableProperty] public partial string? Message { get; set; }
     [ObservableProperty] public partial bool RestartNeeded { get; set; }
 
-    public static string LastRunText(MaintenanceTask t, DateTimeOffset now) => t.LastRun is { } d ? $"Last run {Format.Ago(d, now)}" : "Never run";
+    public static string LastRunText(MaintenanceTask t, DateTimeOffset now) => t.LastRun is { } d ? L.T("PerfLastRun", Format.Ago(d, now)) : L.T("PerfNeverRun");
     public string LastRunTextFor(MaintenanceTask t) => LastRunText(t, clock.Now);
 
     public async Task LoadAsync()
@@ -179,7 +179,7 @@ public sealed partial class MaintenanceViewModel(IPerformanceService service, IS
     {
         var picked = Tasks.Where(t => t.IsSelected).ToList();
         IsRunning = true;
-        foreach (var t in picked) { t.Progress = 0; t.Status = "Waiting"; }
+        foreach (var t in picked) { t.Progress = 0; t.Status = L.T("StatusWaiting"); }
         sound.Play(SoundEvent.Sweep);
         try
         {
@@ -188,18 +188,18 @@ public sealed partial class MaintenanceViewModel(IPerformanceService service, IS
                 var row = picked.FirstOrDefault(t => t.Model.Id == p.CardKey);
                 if (row is null) return;
                 row.Progress = p.Fraction;
-                row.Status = p.Fraction >= 1 ? "Done" : "Running";
+                row.Status = p.Fraction >= 1 ? L.T("StatusDone") : L.T("StatusRunning");
                 Progress = picked.Average(t => t.Progress);
             }), CancellationToken.None);
             var now = clock.Now;
-            foreach (var t in picked) { t.Model = t.Model with { LastRun = now }; t.Status = "Done"; t.IsSelected = false; }
+            foreach (var t in picked) { t.Model = t.Model with { LastRun = now }; t.Status = L.T("StatusDone"); t.IsSelected = false; }
             RestartNeeded = r.RestartNeeded;
-            Message = UserMessages.Success($"Ran {Format.Plural(r.Succeeded, "task")}." + (r.RestartNeeded ? " Restart to finish." : ""));
+            Message = UserMessages.Success(L.Plural("PerfRanTasks", r.Succeeded) + (r.RestartNeeded ? L.T("RestartToFinish") : ""));
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e)
         {
-            foreach (var t in picked) if (t.Status != "Done") t.Status = null;
+            foreach (var t in picked) if (t.Status != L.T("StatusDone")) t.Status = null;
             Message = HelperNoticeViewModel.Fail(helper, e, ModuleId.Performance);
             sound.Play(SoundEvent.Error);
         }
@@ -250,7 +250,7 @@ public sealed partial class PresetsViewModel(IPerformanceService service, ISound
         {
             var r = await service.ApplyPresetAsync(SelectedPreset.Id, new UiProgress<double>(p => Progress = p), CancellationToken.None);
             RestartNeeded = r.RestartNeeded || SelectedPreset.RestartAfter;
-            Message = UserMessages.Success($"{SelectedPreset.Name} applied: {Format.Plural(r.Succeeded, "change")}." + (RestartNeeded ? " Restart to finish." : ""));
+            Message = UserMessages.Success(L.Plural("PerfPresetApplied", r.Succeeded, SelectedPreset.Name) + (RestartNeeded ? L.T("RestartToFinish") : ""));
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = HelperNoticeViewModel.Fail(helper, e, ModuleId.Performance); sound.Play(SoundEvent.Error); }

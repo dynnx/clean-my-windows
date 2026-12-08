@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
 using Spruce.Presentation.Services;
 
@@ -21,10 +22,10 @@ public sealed partial class OnboardingViewModel : ObservableObject
 
     public IReadOnlyList<OnboardingPage> Pages { get; } =
     [
-        new("welcome", "Welcome to Clean My Windows", "Keep your PC clean, safe and quick. Clean My Windows shows you everything before it changes anything.", "smart", "Continue"),
-        new("safety", "Every change can be undone", "Clean My Windows makes a restore point before each run and keeps a record of every change in Settings → Undo history.", "protection", "Continue"),
-        new("helper", "One permission, once", "A small helper does the admin work, so you are not asked for permission every time. It runs only a fixed list of actions.", "performance", "Continue"),
-        new("sound", "Sounds and motion", "Clean My Windows plays short, quiet sounds on each step. You can turn sound, snow and motion off in Settings.", "cleanup", "Get started"),
+        new("welcome", L.T("OnboardWelcomeTitle"), L.T("OnboardWelcomeBody"), "smart", L.T("OnboardContinue")),
+        new("safety", L.T("OnboardSafetyTitle"), L.T("OnboardSafetyBody"), "protection", L.T("OnboardContinue")),
+        new("helper", L.T("OnboardHelperTitle"), L.T("OnboardHelperBody"), "performance", L.T("OnboardContinue")),
+        new("sound", L.T("OnboardSoundTitle"), L.T("OnboardSoundBody"), "cleanup", L.T("OnboardGetStarted")),
     ];
 
     [ObservableProperty]
@@ -35,7 +36,7 @@ public sealed partial class OnboardingViewModel : ObservableObject
     public OnboardingPage Current => Pages[Index];
     public bool IsFirst => Index == 0;
     public bool IsLast => Index == Pages.Count - 1;
-    public string PageNumberText => $"{Index + 1} of {Pages.Count}";
+    public string PageNumberText => L.T("CountOfTotal", Index + 1, Pages.Count);
 
     /// <summary>Raised when the user finishes or skips.</summary>
     public event EventHandler? Completed;

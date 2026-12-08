@@ -72,58 +72,46 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
     public bool BlocksActions => IsExampleData && Issue != HelperIssue.DemoRequested && !AllowExampleActions;
 
     public string StripText => Issue == HelperIssue.DemoRequested
-        ? "Showing example data: Clean My Windows was started in demo mode"
-        : "Showing example data: the Clean My Windows helper isn't running";
+        ? L.T("HelperStripDemo")
+        : L.T("HelperStripMissing");
 
     /// <summary>The strip's button, and what the Clean / Run buttons say while <see cref="BlocksActions"/>. While an
     /// elevation offer is open: the sheet's restart button.</summary>
     public string ActionLabel => IsElevationOffer ? RestartAsAdminLabel : Issue switch
     {
-        HelperIssue.NotInstalled => "Install helper",
-        HelperIssue.Stopped => "Start helper",
-        HelperIssue.Starting => "Check again",
-        HelperIssue.DemoRequested => "About demo mode",
-        _ => "Repair helper",
+        HelperIssue.NotInstalled => L.T("HelperActionInstall"),
+        HelperIssue.Stopped => L.T("HelperActionStart"),
+        HelperIssue.Starting => L.T("HelperActionCheckAgain"),
+        HelperIssue.DemoRequested => L.T("HelperActionAboutDemo"),
+        _ => L.T("HelperActionRepair"),
     };
 
-    public const string RestartAsAdminLabel = "Restart Clean My Windows as administrator";
+    public static string RestartAsAdminLabel => L.T("HelperRestartAsAdmin");
 
-    public string ExplainTitle => IsElevationOffer ? "This needs administrator rights" : Fixed ? "The helper is running" : Issue switch
+    public string ExplainTitle => IsElevationOffer ? L.T("HelperTitleElevation") : Fixed ? L.T("HelperTitleFixed") : Issue switch
     {
-        HelperIssue.NotInstalled => "The helper isn't installed",
-        HelperIssue.Stopped => "The helper is stopped",
-        HelperIssue.Starting => "The helper is starting",
-        HelperIssue.VersionMismatch => "The helper is a different version",
-        HelperIssue.DemoRequested => "This is demo mode",
-        _ => "Clean My Windows can't reach its helper",
+        HelperIssue.NotInstalled => L.T("HelperTitleNotInstalled"),
+        HelperIssue.Stopped => L.T("HelperTitleStopped"),
+        HelperIssue.Starting => L.T("HelperTitleStarting"),
+        HelperIssue.VersionMismatch => L.T("HelperTitleVersionMismatch"),
+        HelperIssue.DemoRequested => L.T("HelperTitleDemo"),
+        _ => L.T("HelperTitleUnreachable"),
     };
 
     public string ExplainBody => IsElevationOffer
         ? ElevationReason + (ElevatedRestartHandler is not null
-            ? " Restart Clean My Windows as administrator to do it: Windows asks you to confirm, and Clean My Windows opens again on this page."
-            : " To do it, close Clean My Windows, then right-click it and choose Run as administrator.")
+            ? L.T("HelperBodyElevationRestart")
+            : L.T("HelperBodyElevationManual"))
         : Fixed
-        ? "Restart Clean My Windows to scan this PC with real data."
+        ? L.T("HelperBodyFixed")
         : Issue switch
         {
-            HelperIssue.NotInstalled =>
-                "Clean My Windows uses a small helper service for the jobs that need administrator rights, such as cleaning " +
-                "system files and changing Windows settings. It's added by the Clean My Windows installer. Run the installer " +
-                "again to add it. Until then, every screen shows example data and nothing on this PC is changed.",
-            HelperIssue.Stopped =>
-                "The helper service is installed but not running. Start it to scan and clean this PC; Windows will ask for " +
-                "permission. Until then, every screen shows example data and nothing on this PC is changed.",
-            HelperIssue.Starting =>
-                "Windows is starting the helper service. Check again in a moment. Until then, every screen shows example data.",
-            HelperIssue.VersionMismatch =>
-                "The helper and the app come from different versions, so they won't work together. Run the Clean My Windows " +
-                "installer again to bring them in line. Until then, every screen shows example data.",
-            HelperIssue.DemoRequested =>
-                "Clean My Windows was started with --demo, so every screen shows example data and nothing on this PC is " +
-                "changed. Start it normally to care for this PC.",
-            _ =>
-                "The helper service is running but didn't answer. Restarting your PC usually fixes this; if it doesn't, run " +
-                "the Clean My Windows installer again. Until then, every screen shows example data and nothing is changed.",
+            HelperIssue.NotInstalled => L.T("HelperBodyNotInstalled"),
+            HelperIssue.Stopped => L.T("HelperBodyStopped"),
+            HelperIssue.Starting => L.T("HelperBodyStarting"),
+            HelperIssue.VersionMismatch => L.T("HelperBodyVersionMismatch"),
+            HelperIssue.DemoRequested => L.T("HelperBodyDemo"),
+            _ => L.T("HelperBodyUnreachable"),
         };
 
     /// <summary>Starts the helper or re-checks it; null = nothing can be done from the app (the sheet explains).</summary>
@@ -276,7 +264,7 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
         }
         if (!started)
         {
-            Outcome = "Clean My Windows didn't restart as administrator, so nothing was changed. Try again, and choose Yes when Windows asks.";
+            Outcome = L.T("HelperRestartDeclined");
             _sound?.Play(SoundEvent.Error);
         }
     }

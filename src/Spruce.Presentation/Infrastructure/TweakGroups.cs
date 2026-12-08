@@ -14,33 +14,33 @@ public static class TweakGroups
 {
     public static readonly IReadOnlyList<TweakArea> Areas =
     [
-        new("layout", "Taskbar and Start", "taskbar"),
-        new("explorer", "File Explorer", "folder"),
-        new("look", "Look and sound", "palette"),
-        new("system", "System", "gear"),
+        new("layout", L.T("TweakAreaLayout"), "taskbar"),
+        new("explorer", L.T("TweakAreaExplorer"), "folder"),
+        new("look", L.T("TweakAreaLook"), "palette"),
+        new("system", L.T("TweakAreaSystem"), "gear"),
     ];
 
     private static readonly Dictionary<string, TweakGroupStyle> Styles = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Taskbar"] = new("taskbar", "#3D7BF0", "Buttons and the clock", "layout"),
-        ["Start"] = new("start", "#4F63E6", "Recommendations and search", "layout"),
-        ["Snap"] = new("snap", "#2F9BD6", "Window layouts", "layout"),
-        ["Multitasking"] = new("windows", "#2E8FB8", "Alt+Tab and desktops", "layout"),
-        ["File Explorer"] = new("folder", "#E2A23B", "Files, panes and views", "explorer"),
-        ["Explorer"] = new("folder", "#E2A23B", "Files, panes and views", "explorer"),
-        ["Right-click menu"] = new("pointer", "#D9793A", "Menu entries and layout", "explorer"),
-        ["Look"] = new("palette", "#B65FD6", "Theme, colour and effects", "look"),
-        ["Notifications"] = new("bell", "#E2574C", "Tips, alerts and banners", "look"),
-        ["Sound"] = new("speaker", "#D64A86", "System sounds and calls", "look"),
-        ["Input"] = new("keyboard", "#6C7A8C", "Mouse, keyboard and typing", "system"),
-        ["Region"] = new("globe", "#2FA37A", "Language, time and formats", "system"),
-        ["Windows Update"] = new("refresh", "#2E9E6B", "When and how updates install", "system"),
-        ["Security"] = new("shield", "#C94452", "Sign-in and protection", "system"),
-        ["Other"] = new("more", "#7A7F8E", "Everything else", "system"),
+        ["Taskbar"] = new("taskbar", "#3D7BF0", L.T("TweakGroupSubTaskbar"), "layout"),
+        ["Start"] = new("start", "#4F63E6", L.T("TweakGroupSubStart"), "layout"),
+        ["Snap"] = new("snap", "#2F9BD6", L.T("TweakGroupSubSnap"), "layout"),
+        ["Multitasking"] = new("windows", "#2E8FB8", L.T("TweakGroupSubMultitasking"), "layout"),
+        ["File Explorer"] = new("folder", "#E2A23B", L.T("TweakGroupSubFileExplorer"), "explorer"),
+        ["Explorer"] = new("folder", "#E2A23B", L.T("TweakGroupSubFileExplorer"), "explorer"),
+        ["Right-click menu"] = new("pointer", "#D9793A", L.T("TweakGroupSubRightClickMenu"), "explorer"),
+        ["Look"] = new("palette", "#B65FD6", L.T("TweakGroupSubLook"), "look"),
+        ["Notifications"] = new("bell", "#E2574C", L.T("TweakGroupSubNotifications"), "look"),
+        ["Sound"] = new("speaker", "#D64A86", L.T("TweakGroupSubSound"), "look"),
+        ["Input"] = new("keyboard", "#6C7A8C", L.T("TweakGroupSubInput"), "system"),
+        ["Region"] = new("globe", "#2FA37A", L.T("TweakGroupSubRegion"), "system"),
+        ["Windows Update"] = new("refresh", "#2E9E6B", L.T("TweakGroupSubWindowsUpdate"), "system"),
+        ["Security"] = new("shield", "#C94452", L.T("TweakGroupSubSecurity"), "system"),
+        ["Other"] = new("more", "#7A7F8E", L.T("TweakGroupSubOther"), "system"),
     };
 
     public static TweakGroupStyle StyleFor(string group) =>
-        Styles.TryGetValue(group, out var s) ? s : new("sliders", "#7A7F8E", "More settings", "system");
+        Styles.TryGetValue(group, out var s) ? s : new("sliders", "#7A7F8E", L.T("TweakGroupSubMore"), "system");
 
     public static TweakArea AreaFor(string group)
     {

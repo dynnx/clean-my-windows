@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
 using Spruce.Presentation.Services;
 
@@ -18,7 +19,6 @@ namespace Spruce.Presentation.ViewModels;
 /// </summary>
 public sealed class ScheduleSettingsViewModel : ObservableObject
 {
-    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private readonly PreferencesViewModel _prefs;
     private readonly IClock _clock;
 
@@ -43,15 +43,15 @@ public sealed class ScheduleSettingsViewModel : ObservableObject
 
     public static string FrequencyLabel(ScheduleFrequency f) => f switch
     {
-        ScheduleFrequency.Weekly => "Weekly",
-        ScheduleFrequency.Monthly => "Monthly",
-        _ => "Off",
+        ScheduleFrequency.Weekly => L.T("ScheduleWeekly"),
+        ScheduleFrequency.Monthly => L.T("ScheduleMonthly"),
+        _ => L.T("ScheduleOff"),
     };
 
-    public static string DayLabel(DayOfWeek d) => Inv.DateTimeFormat.GetDayName(d);
+    public static string DayLabel(DayOfWeek d) => CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(d);
 
-    /// <summary>"7:00 PM".</summary>
-    public static string HourLabel(int hour) => new TimeOnly(Math.Clamp(hour, 0, 23), 0).ToString("h:mm tt", Inv);
+    /// <summary>"7:00 PM" (the culture's short time).</summary>
+    public static string HourLabel(int hour) => Format.Hour(hour);
 
     /// <summary>Changing when it runs starts the count again from now, so a time that already passed today is not "missed".</summary>
     public ScheduleFrequency Frequency
@@ -95,18 +95,17 @@ public sealed class ScheduleSettingsViewModel : ObservableObject
     {
         get
         {
-            if (NextRun is not { } next) return "Scheduled care is off.";
-            return $"Next check: {next.ToString("dddd, MMMM d", Inv)} at {HourLabel(Hour)}. {ReminderSentence}";
+            if (NextRun is not { } next) return L.T("ScheduleIsOff");
+            return L.T("ScheduleNextCheck", Format.LongDay(next.DateTime), HourLabel(Hour), ReminderSentence);
         }
     }
 
     /// <summary>What a scheduled check does today (the start-up reminder only).</summary>
-    public const string ReminderSentence = "Clean My Windows will tell you the check is due and wait; nothing is cleaned until you review it.";
+    public static string ReminderSentence => L.T("ScheduleReminder");
 
-    public string DueTitle => "Scheduled care";
+    public string DueTitle => L.T("ScheduleDueTitle");
 
-    public string DueMessage => (Frequency == ScheduleFrequency.Monthly ? "Your monthly" : "Your weekly")
-        + " Smart Care check is due. Open Clean My Windows to scan; nothing is cleaned until you review it.";
+    public string DueMessage => Frequency == ScheduleFrequency.Monthly ? L.T("ScheduleDueMonthly") : L.T("ScheduleDueWeekly");
 
     /// <summary>
     /// Start-up check: true when a scheduled time passed since the last check (show <see cref="DueTitle"/> /

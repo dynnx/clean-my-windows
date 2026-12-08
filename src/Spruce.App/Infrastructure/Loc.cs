@@ -1,13 +1,18 @@
 using System.Globalization;
 using System.Xml.Linq;
 using Microsoft.Windows.ApplicationModel.Resources;
+using Spruce.Presentation.Infrastructure;
 
 namespace Spruce.App.Infrastructure;
 
 /// <summary>
 /// App-owned UI text from Strings\en-US\Strings.resw. Reads through MRT Core (resources.pri) and falls back to
 /// parsing the .resw copied next to CleanMyWindows.exe, so a missing or stale .pri never shows raw keys.
-/// Text that comes from the view-models (titles, results, messages) is already final and is not looked up here.
+/// The view-models read the same file through <see cref="AppLocalizer"/> (Spruce.Presentation's ILocalizer), set as
+/// <see cref="L.Current"/> at start-up; text they hand over (titles, results, messages) is final and not looked up here.
+/// MRT Core picks the language from the app's PrimaryLanguageOverride (Settings › General › Language, applied at
+/// start-up by <see cref="AppLanguage"/>) or the Windows display language; a translation is a Strings\&lt;lang&gt;\Strings.resw
+/// beside the en-US one with the same keys.
 /// </summary>
 public static class Loc
 {
@@ -16,7 +21,10 @@ public static class Loc
     private static Dictionary<string, string>? _fallback;
     private static readonly Lock Gate = new();
 
-    public static string T(string key)
+    public static string T(string key) => Find(key) ?? key;
+
+    /// <summary>The text for <paramref name="key"/>, or null when neither MRT Core nor the fallback file has it.</summary>
+    public static string? Find(string key)
     {
         if (!_loaderFailed)
         {
@@ -31,7 +39,7 @@ public static class Loc
                 _loaderFailed = true;
             }
         }
-        return Fallback().TryGetValue(key, out var v) ? v : key;
+        return Fallback().TryGetValue(key, out var v) ? v : null;
     }
 
     /// <summary>T(key) with string.Format placeholders ({0}, {1}).</summary>
@@ -61,6 +69,41 @@ public static class Loc
                 // Keys are shown as a last resort.
             }
             return _fallback = map;
+        }
+    }
+}
+
+/// <summary>The view-models' localizer in the app: the same strings as <see cref="Loc"/> (MRT Core, then the .resw next
+/// to the exe), plural rules of the UI language.</summary>
+public sealed class AppLocalizer : LocalizerBase
+{
+    public override string? Find(string key) => Loc.Find(key);
+}
+
+/// <summary>Settings › General › Language. Applied once at start-up, before any string is read: MRT Core and the
+/// view-models then use that language (strings) and its formats (numbers, dates). "" or null follows Windows.</summary>
+public static class AppLanguage
+{
+    public static void Apply(string? language)
+    {
+        try
+        {
+            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language ?? "";
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write("language", e);
+        }
+        if (string.IsNullOrEmpty(language)) return;
+        try
+        {
+            var culture = CultureInfo.GetCultureInfo(language);
+            CultureInfo.DefaultThreadCurrentUICulture = culture;
+            CultureInfo.CurrentUICulture = culture;
+        }
+        catch (CultureNotFoundException e)
+        {
+            CrashLog.Write("language", e);
         }
     }
 }

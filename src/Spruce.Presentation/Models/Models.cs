@@ -221,7 +221,8 @@ public sealed record AppSettings(
     WindowPlacement? Window = null,
     bool? StartWithWindows = null,
     DateTimeOffset? UpdateLastChecked = null,
-    string? UpdateNotifiedVersion = null);
+    string? UpdateNotifiedVersion = null,
+    string? Language = null);
 
 /// <summary>The main window's last restored rectangle in physical pixels (virtual-screen coordinates) and whether it
 /// was maximised. The app clamps it to the current work area when it opens.</summary>

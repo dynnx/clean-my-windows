@@ -219,8 +219,8 @@ public sealed partial class ReviewViewModel : ObservableObject
     public bool HasSelection => SelectedCount > 0;
     /// <summary>"Clean 4.21 GB" or "Remove 3 items" when the items have no size.</summary>
     public string FooterText => FooterOverride ?? (TotalSelectedBytes > 0
-        ? $"{FooterLabel} {TotalSelectedText}"
-        : SelectedCount > 0 ? $"{FooterLabel} {Format.Plural(SelectedCount, "item")}" : FooterLabel);
+        ? L.T("ReviewFooterBytes", FooterLabel, TotalSelectedText)
+        : SelectedCount > 0 ? L.Plural("ReviewFooterItems", SelectedCount, FooterLabel) : FooterLabel);
 
     /// <summary>Tri-state over everything: true all, false none, null some.</summary>
     public bool? AllChecked

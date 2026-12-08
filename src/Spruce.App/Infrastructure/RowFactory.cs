@@ -34,19 +34,24 @@ public interface IListRow
 
     /// <summary>Why the row can't be removed (it is greyed and its check does nothing), or null.</summary>
     string? BlockedReason { get; }
+
+    /// <summary>Master lists (categories): whether this row is the current one. Null for rows not chosen that way.</summary>
+    bool? IsCurrent { get; }
 }
 
 /// <summary>
-/// Code-built item template for ItemsView: each row sits in a <see cref="RowContainer"/> (an ItemContainer), is bound
-/// to its item with a fresh <see cref="Binder"/>, and is pooled on recycle. ItemsView virtualizes, so long review lists
-/// only realise the rows on screen, and gives the list its semantics: Narrator reads "item 3 of 240", Up/Down/Home/End
-/// move between rows, and Tab stops on the list once (the controls inside a row are not Tab stops).
+/// Code-built item template for ItemsRepeater: each row sits in a <see cref="RowHost"/> (a ContentControl), is bound to
+/// its item with a fresh <see cref="Binder"/>, and is pooled on recycle. Inside a ScrollViewer with a StackLayout this
+/// virtualizes, so long review lists only realise the rows on screen. The list has its own semantics and keys
+/// (<see cref="RowLists"/>): Narrator reads "item 3 of 240", Up/Down/Home/End/PageUp/PageDown move between rows, Space
+/// ticks, Enter acts, Ctrl+A selects all, Ctrl+F goes to search, and Tab stops on the list once (the controls inside a
+/// row are not Tab stops).
 /// </summary>
 public sealed partial class RowFactory : IElementFactory
 {
     private readonly Func<FrameworkElement> _create;
     private readonly Action<FrameworkElement, object, Binder> _bind;
-    private readonly Stack<RowContainer> _pool = new();
+    private readonly Stack<RowHost> _pool = new();
 
     public RowFactory(Func<FrameworkElement> create, Action<FrameworkElement, object, Binder> bind)
     {
@@ -67,38 +72,42 @@ public sealed partial class RowFactory : IElementFactory
 
     public UIElement GetElement(ElementFactoryGetArgs args)
     {
-        var container = _pool.Count > 0 ? _pool.Pop() : new RowContainer(_create());
-        if (container.Tag is Binder old) old.Dispose();
+        var host = _pool.Count > 0 ? _pool.Pop() : new RowHost(_create());
+        if (host.Tag is Binder old) old.Dispose();
         var binder = new Binder();
-        container.Tag = binder;
-        if (args.Data is not null) _bind(container.Row, args.Data, binder);
-        container.Prepare();
-        return container;
+        host.Tag = binder;
+        if (args.Data is not null) _bind(host.Row, args.Data, binder);
+        host.Prepare();
+        return host;
     }
 
     public void RecycleElement(ElementFactoryRecycleArgs args)
     {
-        if (args.Element is not RowContainer c) return;
-        if (c.Tag is Binder b) b.Dispose();
-        c.Tag = null;
-        _pool.Push(c);
+        if (args.Element is not RowHost h) return;
+        if (h.Tag is Binder b) b.Dispose();
+        h.Tag = null;
+        _pool.Push(h);
     }
 
-    /// <summary>A virtualizing vertical list: ItemsView (StackLayout) with no item selection of its own.</summary>
-    public static (ItemsView List, RowFactory Factory) List(RowFactory factory, object? source, double spacing = 4, Thickness? padding = null)
+    /// <summary>A virtualizing vertical list: ScrollViewer + list host + ItemsRepeater(StackLayout).</summary>
+    public static (ScrollViewer Scroller, ItemsRepeater Repeater) List(RowFactory factory, object? source, double spacing = 4, Thickness? padding = null)
     {
-        var view = new ItemsView
+        var repeater = new ItemsRepeater
         {
             Layout = new StackLayout { Spacing = spacing },
             ItemTemplate = factory,
             ItemsSource = source,
-            SelectionMode = ItemsViewSelectionMode.None,
-            Padding = padding ?? new Thickness(0),
-            CornerRadius = new CornerRadius(0),
         };
-        RowContainer.Neutralise(view.Resources);
-        RowLists.Attach(view, factory, source);
-        return (view, factory);
+        var host = new RowListHost(repeater);
+        var scroller = new ScrollViewer
+        {
+            Content = host,
+            Padding = padding ?? new Thickness(0),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+        RowLists.Attach(host, repeater, factory, source);
+        return (scroller, repeater);
     }
 
     /// <summary>A non-scrolling repeater (short lists inside a page that scrolls as a whole).</summary>
@@ -110,46 +119,102 @@ public sealed partial class RowFactory : IElementFactory
     };
 }
 
+/// <summary>The element around a list's repeater: Narrator's list (and its selection, for master lists), and the
+/// list's single Tab stop.</summary>
+public sealed partial class RowListHost : Grid
+{
+    public RowListHost(ItemsRepeater repeater)
+    {
+        Repeater = repeater;
+        Children.Add(repeater);
+        TabFocusNavigation = KeyboardNavigationMode.Once;
+    }
+
+    public ItemsRepeater Repeater { get; }
+
+    /// <summary>Realised rows (recycled ones that show no item are skipped).</summary>
+    internal IEnumerable<RowHost> Rows()
+    {
+        int n = VisualTreeHelper.GetChildrenCount(Repeater);
+        for (int i = 0; i < n; i++)
+            if (VisualTreeHelper.GetChild(Repeater, i) is RowHost h && Repeater.GetElementIndex(h) >= 0) yield return h;
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new RowListHostPeer(this);
+}
+
+public sealed partial class RowListHostPeer(RowListHost owner) : FrameworkElementAutomationPeer(owner), ISelectionProvider
+{
+    private readonly RowListHost _owner = owner;
+
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.List;
+    protected override string GetClassNameCore() => "ListView";
+
+    private bool HasSelection => _owner.Rows().Any(h => h.IsCurrent is not null);
+
+    protected override object GetPatternCore(PatternInterface patternInterface) =>
+        patternInterface == PatternInterface.Selection && HasSelection ? this : base.GetPatternCore(patternInterface);
+
+    public bool CanSelectMultiple => false;
+    public bool IsSelectionRequired => false;
+
+    public IRawElementProviderSimple[] GetSelection()
+    {
+        var list = new List<IRawElementProviderSimple>();
+        foreach (var h in _owner.Rows())
+        {
+            if (h.IsCurrent != true) continue;
+            var peer = FrameworkElementAutomationPeer.FromElement(h) ?? FrameworkElementAutomationPeer.CreatePeerForElement(h);
+            if (peer is not null) list.Add(ProviderFromPeer(peer));
+        }
+        return list.ToArray();
+    }
+}
+
 /// <summary>
-/// One list row's container. Draws nothing of its own (the row keeps its look; only the keyboard focus ring shows),
-/// takes keyboard focus for the row, and tells Narrator the row's name, its place in the list, its check state and,
-/// for a row that can't be removed, why.
+/// One list row's host: a plain ContentControl that draws nothing of its own (the row keeps its look; only the
+/// keyboard focus ring shows), takes keyboard focus for the row, and tells Narrator the row's name, its place in the
+/// list, its check state, whether it is the current one (master lists) and, for a row that can't be removed, why.
 /// </summary>
-public sealed partial class RowContainer : ItemContainer
+public sealed partial class RowHost : ContentControl
 {
     private CheckToggle? _check;
     private ToggleSwitch? _switch;
     private ButtonBase? _button;
+    private readonly HashSet<object> _hooked = [];
 
-    public RowContainer(FrameworkElement row)
+    public RowHost(FrameworkElement row)
     {
         Row = row;
-        Child = row;
+        Content = row;
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        VerticalContentAlignment = VerticalAlignment.Stretch;
+        Padding = new Thickness(0);
         Background = Ui.Transparent;
         CornerRadius = new CornerRadius(10);
         IsTabStop = true;
         UseSystemFocusVisuals = true;
-        Neutralise(Resources);
     }
 
     public FrameworkElement Row { get; }
 
-    /// <summary>The container's own hover, press and selection fills, all clear: the row draws its own states.</summary>
-    internal static void Neutralise(ResourceDictionary r)
+    /// <summary>The row host around <paramref name="e"/>, if it sits in a list.</summary>
+    public static RowHost? Of(DependencyObject? e)
     {
-        foreach (var key in new[]
-        {
-            "ItemContainerBackground", "ItemContainerPointerOverBackground", "ItemContainerPressedBackground",
-            "ItemContainerBorderBrush", "ItemContainerPointerOverBorderBrush", "ItemContainerPressedBorderBrush",
-            "ItemContainerSelectedBackground", "ItemContainerSelectedPointerOverBackground", "ItemContainerSelectedPressedBackground",
-            "ItemContainerSelectionVisualBackground", "ItemContainerSelectionVisualPointerOverBackground", "ItemContainerSelectionVisualPressedBackground",
-            "ItemContainerSelectedInnerBorderBrush",
-        })
-            r[key] = Ui.Transparent;
+        for (var p = e; p is not null; p = VisualTreeHelper.GetParent(p))
+            if (p is RowHost h) return h;
+        return null;
+    }
+
+    /// <summary>A row's state changed outside its check or switch (selected category, name): tell Narrator.</summary>
+    public static void NotifyChanged(FrameworkElement row)
+    {
+        if (Of(row) is { } h) h.Prepare();
     }
 
     /// <summary>After a bind: finds the row's check, switch and button, keeps them out of the Tab order, and copies
-    /// the row's name and blocked reason onto the container.</summary>
+    /// the row's name and blocked reason onto the host.</summary>
     internal void Prepare()
     {
         _check = null;
@@ -163,8 +228,6 @@ public sealed partial class RowContainer : ItemContainer
         Hook();
         StateChanged(null, null);
     }
-
-    private readonly HashSet<object> _hooked = [];
 
     /// <summary>Narrator hears "checked" / "on" when the row's check or switch changes, however it changed.</summary>
     private void Hook()
@@ -180,7 +243,7 @@ public sealed partial class RowContainer : ItemContainer
 
     private void StateChanged(object? sender, RoutedEventArgs? e)
     {
-        if (FrameworkElementAutomationPeer.FromElement(this) is RowContainerPeer peer) peer.Refresh();
+        if (FrameworkElementAutomationPeer.FromElement(this) is RowHostPeer peer) peer.Refresh();
     }
 
     private void Walk(DependencyObject? node)
@@ -262,6 +325,9 @@ public sealed partial class RowContainer : ItemContainer
     /// <summary>The row's blocked reason: from the row itself, or set on its content with <see cref="RowState.Block"/>.</summary>
     public string? Blocked => Row is IListRow r ? r.BlockedReason : RowState.ReasonOf(Row);
 
+    /// <summary>Master lists: whether this row is the current one; null for rows that are not chosen that way.</summary>
+    public bool? IsCurrent => (Row as IListRow)?.IsCurrent;
+
     /// <summary>The check state Narrator reads; null when the row has nothing to toggle.</summary>
     public ToggleState? CheckState
     {
@@ -284,7 +350,7 @@ public sealed partial class RowContainer : ItemContainer
         return Invoke();
     }
 
-    /// <summary>Enter.</summary>
+    /// <summary>Enter (and Narrator's Invoke / Select).</summary>
     public bool Invoke()
     {
         if (Row is IListRow r) return r.Invoke();
@@ -297,21 +363,28 @@ public sealed partial class RowContainer : ItemContainer
         return false;
     }
 
-    protected override AutomationPeer OnCreateAutomationPeer() => new RowContainerPeer(this);
+    protected override AutomationPeer OnCreateAutomationPeer() => new RowHostPeer(this);
 }
 
-/// <summary>Narrator's view of a row: a list item named for the row, with the Toggle pattern when it has a check.</summary>
-public sealed partial class RowContainerPeer(RowContainer owner) : ItemContainerAutomationPeer(owner), IToggleProvider
+/// <summary>Narrator's view of a row: a list item named for the row, with Toggle when it has a check and SelectionItem
+/// when the list picks a current row.</summary>
+public sealed partial class RowHostPeer(RowHost owner) : FrameworkElementAutomationPeer(owner), IToggleProvider, ISelectionItemProvider, IInvokeProvider
 {
-    private readonly RowContainer _owner = owner;
+    private readonly RowHost _owner = owner;
     private ToggleState? _last;
+    private bool? _lastCurrent;
 
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.ListItem;
     protected override string GetClassNameCore() => "ListViewItem";
     protected override bool IsKeyboardFocusableCore() => true;
 
-    protected override object GetPatternCore(PatternInterface patternInterface) =>
-        patternInterface == PatternInterface.Toggle && _owner.CheckState is not null ? this : base.GetPatternCore(patternInterface);
+    protected override object GetPatternCore(PatternInterface patternInterface) => patternInterface switch
+    {
+        PatternInterface.Toggle when _owner.CheckState is not null => this,
+        PatternInterface.SelectionItem when _owner.IsCurrent is not null => this,
+        PatternInterface.Invoke when _owner.CheckState is null && _owner.IsCurrent is null => this,
+        _ => base.GetPatternCore(patternInterface),
+    };
 
     public ToggleState ToggleState => _owner.CheckState ?? ToggleState.Off;
 
@@ -321,15 +394,47 @@ public sealed partial class RowContainerPeer(RowContainer owner) : ItemContainer
         _owner.Toggle();
     }
 
-    /// <summary>Raises the toggle-state change (a row's check changed, or a recycled row now shows another item).</summary>
+    public void Invoke() => _owner.Invoke();
+
+    public bool IsSelected => _owner.IsCurrent == true;
+
+    public IRawElementProviderSimple? SelectionContainer
+    {
+        get
+        {
+            for (var p = VisualTreeHelper.GetParent(_owner); p is not null; p = VisualTreeHelper.GetParent(p))
+            {
+                if (p is not RowListHost list) continue;
+                var peer = FrameworkElementAutomationPeer.FromElement(list) ?? FrameworkElementAutomationPeer.CreatePeerForElement(list);
+                return peer is null ? null : ProviderFromPeer(peer);
+            }
+            return null;
+        }
+    }
+
+    public void Select() => _owner.Invoke();
+    public void AddToSelection() => _owner.Invoke();
+    public void RemoveFromSelection() { }
+
+    /// <summary>Raises the changes since last time (a check flipped, the current row moved, a recycled row now shows
+    /// another item).</summary>
     internal void Refresh()
     {
         var now = _owner.CheckState;
-        if (now == _last) return;
         var old = _last;
         _last = now;
-        if (now is null || old is null || !ListenerExists(AutomationEvents.PropertyChanged)) return;
-        RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, old.Value, now.Value);
+        var current = _owner.IsCurrent;
+        var wasCurrent = _lastCurrent;
+        _lastCurrent = current;
+        if (!ListenerExists(AutomationEvents.PropertyChanged)) return;
+        if (now is not null && old is not null && now != old)
+            RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, old.Value, now.Value);
+        if (current is not null && wasCurrent is not null && current != wasCurrent)
+        {
+            RaisePropertyChangedEvent(SelectionItemPatternIdentifiers.IsSelectedProperty, wasCurrent.Value, current.Value);
+            if (current == true && ListenerExists(AutomationEvents.SelectionItemPatternOnElementSelected))
+                RaiseAutomationEvent(AutomationEvents.SelectionItemPatternOnElementSelected);
+        }
     }
 }
 
@@ -361,60 +466,41 @@ public static class RowState
             if (blocked) check.State = false;
             AutomationProperties.SetHelpText(check.Toggle, blocked ? reason : "");
         }
-        if (FindContainer(row) is { } c) c.Prepare();
-    }
-
-    private static RowContainer? FindContainer(DependencyObject e)
-    {
-        for (var p = VisualTreeHelper.GetParent(e); p is not null; p = VisualTreeHelper.GetParent(p))
-            if (p is RowContainer c) return c;
-        return null;
+        if (RowHost.Of(row) is { } h) h.Prepare();
     }
 }
 
 /// <summary>The keyboard and Narrator plumbing every row list shares.</summary>
-internal static class RowLists
+public static class RowLists
 {
-    public static void Attach(ItemsView view, RowFactory factory, object? source)
+    internal static void Attach(RowListHost host, ItemsRepeater repeater, RowFactory factory, object? source)
     {
-        ItemsRepeater? repeater = null;
+        int Count() => repeater.ItemsSourceView?.Count ?? (source as ICollection)?.Count ?? 0;
 
-        void Number(RowContainer c, int index)
+        void Number(RowHost h, int index)
         {
-            int count = repeater?.ItemsSourceView?.Count ?? (source as ICollection)?.Count ?? 0;
             if (index < 0) return;
-            AutomationProperties.SetPositionInSet(c, index + 1);
-            AutomationProperties.SetSizeOfSet(c, count);
+            AutomationProperties.SetPositionInSet(h, index + 1);
+            AutomationProperties.SetSizeOfSet(h, Count());
         }
 
         void Renumber()
         {
-            if (repeater is null) return;
-            int n = VisualTreeHelper.GetChildrenCount(repeater);
-            for (int i = 0; i < n; i++)
-                if (VisualTreeHelper.GetChild(repeater, i) is RowContainer c) Number(c, repeater.GetElementIndex(c));
+            foreach (var h in host.Rows()) Number(h, repeater.GetElementIndex(h));
         }
 
-        view.Loaded += (_, _) =>
-        {
-            if (repeater is not null) return;
-            repeater = Find<ItemsRepeater>(view);
-            if (repeater is null) return;
-            repeater.ElementPrepared += (_, e) => { if (e.Element is RowContainer c) Number(c, e.Index); };
-            repeater.ElementIndexChanged += (_, e) => { if (e.Element is RowContainer c) Number(c, e.NewIndex); };
-            Renumber();
-        };
+        repeater.ElementPrepared += (_, e) => { if (e.Element is RowHost h) Number(h, e.Index); };
+        repeater.ElementIndexChanged += (_, e) => { if (e.Element is RowHost h) Number(h, e.NewIndex); };
         if (source is INotifyCollectionChanged ncc)
         {
-            NotifyCollectionChangedEventHandler h = (_, _) => view.DispatcherQueue?.TryEnqueue(Renumber);
-            view.Loaded += (_, _) => { ncc.CollectionChanged -= h; ncc.CollectionChanged += h; };
-            view.Unloaded += (_, _) => ncc.CollectionChanged -= h;
+            NotifyCollectionChangedEventHandler changed = (_, _) => host.DispatcherQueue?.TryEnqueue(Renumber);
+            host.Loaded += (_, _) => { ncc.CollectionChanged -= changed; ncc.CollectionChanged += changed; };
+            host.Unloaded += (_, _) => ncc.CollectionChanged -= changed;
         }
 
-        view.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, e) =>
+        host.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, e) =>
         {
             var ctrl = (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control) & global::Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
-            var container = ContainerOf(e.OriginalSource as DependencyObject);
             if (ctrl && e.Key == VirtualKey.A)
             {
                 (factory.SelectAll ?? (() => SelectAllDefault(source)))();
@@ -427,53 +513,53 @@ internal static class RowLists
                 e.Handled = true;
                 return;
             }
-            if (container is null || ctrl) return;
+            if (ctrl || RowHost.Of(e.OriginalSource as DependencyObject) is not { } row) return;
+            int index = repeater.GetElementIndex(row);
+            int count = Count();
+            int page = Math.Max(1, (int)(host.ActualHeight > 0 && row.ActualHeight > 0 ? Viewport(host) / row.ActualHeight : 10) - 1);
+            int target = e.Key switch
+            {
+                VirtualKey.Down => index + 1,
+                VirtualKey.Up => index - 1,
+                VirtualKey.Home => 0,
+                VirtualKey.End => count - 1,
+                VirtualKey.PageDown => Math.Min(count - 1, index + page),
+                VirtualKey.PageUp => Math.Max(0, index - page),
+                _ => int.MinValue,
+            };
+            if (target != int.MinValue)
+            {
+                if (index >= 0 && target >= 0 && target < count && target != index) FocusRow(repeater, target, FocusState.Keyboard);
+                e.Handled = true; // the scroller must not also scroll
+                return;
+            }
             switch (e.Key)
             {
                 case VirtualKey.Space:
-                    if (container.Toggle()) e.Handled = true;
+                    if (row.Toggle()) e.Handled = true;
                     break;
                 case VirtualKey.Enter:
-                    if (container.Invoke()) e.Handled = true;
-                    break;
-                case VirtualKey.Up or VirtualKey.Down when !e.Handled && repeater is not null:
-                    // ItemsView moves focus itself; this only covers a key it left alone.
-                    int i = repeater.GetElementIndex(container) + (e.Key == VirtualKey.Down ? 1 : -1);
-                    if (i >= 0 && i < (repeater.ItemsSourceView?.Count ?? 0) && repeater.GetOrCreateElement(i) is Control next)
-                    {
-                        next.StartBringIntoView();
-                        e.Handled = next.Focus(FocusState.Keyboard);
-                    }
+                    if (row.Invoke()) e.Handled = true;
                     break;
             }
         }), true);
     }
 
+    private static double Viewport(FrameworkElement host) =>
+        host.Parent is ScrollViewer sv && sv.ViewportHeight > 0 ? sv.ViewportHeight : host.ActualHeight;
+
+    /// <summary>Realises row <paramref name="index"/>, scrolls it into view and focuses it.</summary>
+    public static bool FocusRow(ItemsRepeater repeater, int index, FocusState how)
+    {
+        if (repeater.GetOrCreateElement(index) is not RowHost row) return false;
+        row.UpdateLayout();
+        row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+        return row.Focus(how);
+    }
+
     /// <summary>Puts keyboard focus on the first row (after a state change), if there is one.</summary>
-    public static bool FocusFirst(ItemsView view)
-    {
-        if (Find<ItemsRepeater>(view) is not { } repeater || (repeater.ItemsSourceView?.Count ?? 0) == 0) return false;
-        return repeater.GetOrCreateElement(0) is Control c && c.Focus(FocusState.Programmatic);
-    }
-
-    private static RowContainer? ContainerOf(DependencyObject? e)
-    {
-        for (var p = e; p is not null; p = VisualTreeHelper.GetParent(p))
-            if (p is RowContainer c) return c;
-        return null;
-    }
-
-    internal static T? Find<T>(DependencyObject from) where T : DependencyObject
-    {
-        int n = VisualTreeHelper.GetChildrenCount(from);
-        for (int i = 0; i < n; i++)
-        {
-            var child = VisualTreeHelper.GetChild(from, i);
-            if (child is T t) return t;
-            if (Find<T>(child) is { } found) return found;
-        }
-        return null;
-    }
+    public static bool FocusFirst(ItemsRepeater repeater) =>
+        (repeater.ItemsSourceView?.Count ?? 0) > 0 && FocusRow(repeater, 0, FocusState.Programmatic);
 
     /// <summary>Ctrl+A without a list-specific rule: select every item that has a writable IsSelected, skipping items
     /// whose model can't be removed (a NotRemovableReason).</summary>

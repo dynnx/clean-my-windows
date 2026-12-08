@@ -21,8 +21,8 @@ public sealed partial class ApplicationsViewModel : ModuleViewModelBase
 
     public override IReadOnlyList<TabItem> Tabs { get; } =
     [
-        new("", "Overview"), new("uninstaller", "Uninstaller"), new("updater", "Updater"),
-        new("builtin", "Built-in apps"), new("install", "Install"), new("features", "Windows features"),
+        new("", L.T("TabOverview")), new("uninstaller", L.T("AppsTabUninstaller")), new("updater", L.T("AppsTabUpdater")),
+        new("builtin", L.T("AppsTabBuiltIn")), new("install", L.T("AppsTabInstall")), new("features", L.T("AppsTabFeatures")),
     ];
 
     public UninstallerViewModel Uninstaller { get; }
@@ -76,11 +76,13 @@ public sealed partial class UninstallerViewModel(IAppsService service, ISoundSer
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial string? Message { get; set; }
 
-    public string? SelectedLastUsedText => SelectedApp?.LastUsed is { } d ? $"Last used {Format.Ago(d, clock.Now)}" : SelectedApp is null ? null : "Never used";
+    public string? SelectedLastUsedText => SelectedApp?.LastUsed is { } d ? L.T("AppsLastUsed", Format.Ago(d, clock.Now)) : SelectedApp is null ? null : L.T("AppsNeverUsed");
     public string? SelectedSizeText => SelectedApp is null ? null : Format.Bytes(SelectedApp.SizeBytes);
-    public long LeftoverBytes => Leftovers.Where(l => l.IsSelected).Sum(l => l.Model.SizeBytes);
+    /// <summary>Ticked leftovers that may be removed (a leftover with a NotRemovableReason never counts).</summary>
+    public IReadOnlyList<AppLeftover> SelectedLeftovers => Leftovers.Where(l => l.IsSelected && l.Model.NotRemovableReason is null).Select(l => l.Model).ToList();
+    public long LeftoverBytes => SelectedLeftovers.Sum(l => l.SizeBytes);
     public string LeftoverText => Format.Bytes(LeftoverBytes);
-    public string TotalText => $"{Format.Plural(_all.Count, "app")}, {Format.Bytes(_all.Sum(a => a.SizeBytes))}";
+    public string TotalText => L.Plural("AppsTotal", _all.Count, Format.Bytes(_all.Sum(a => a.SizeBytes)));
 
     partial void OnSearchTextChanged(string value) => Rebuild();
     partial void OnSortChanged(AppSort value) => Rebuild();
@@ -122,7 +124,7 @@ public sealed partial class UninstallerViewModel(IAppsService service, ISoundSer
             if (SelectedApp != app) return;
             foreach (var l in list)
             {
-                var row = new Selectable<AppLeftover>(l, l.Selected);
+                var row = new Selectable<AppLeftover>(l, l.Selected, canSelect: l.NotRemovableReason is null);
                 row.PropertyChanged += (_, _) => { OnPropertyChanged(nameof(LeftoverBytes)); OnPropertyChanged(nameof(LeftoverText)); };
                 Leftovers.Add(row);
             }
@@ -130,6 +132,13 @@ public sealed partial class UninstallerViewModel(IAppsService service, ISoundSer
         catch (Exception e) { Message = UserMessages.Error(e); }
         OnPropertyChanged(nameof(LeftoverBytes));
         OnPropertyChanged(nameof(LeftoverText));
+    }
+
+    /// <summary>Ticks every leftover that can be removed (or clears them all); refused ones are skipped.</summary>
+    [RelayCommand]
+    private void SelectAllLeftovers(bool? select)
+    {
+        foreach (var l in Leftovers) l.IsSelected = (select ?? true) && l.CanSelect;
     }
 
     private bool CanUninstall() => SelectedApp is not null && !IsBusy;
@@ -144,13 +153,13 @@ public sealed partial class UninstallerViewModel(IAppsService service, ISoundSer
         sound.Play(SoundEvent.Sweep);
         try
         {
-            var leftovers = Leftovers.Where(l => l.IsSelected).Select(l => l.Model.Id).ToList();
+            var leftovers = SelectedLeftovers.Select(l => l.Id).ToList();
             var bytes = app.SizeBytes + LeftoverBytes;
             await service.UninstallAsync(app.Id, leftovers, new UiProgress<double>(p => Progress = p), CancellationToken.None);
             _all.Remove(app);
             SelectedApp = null;
             Rebuild();
-            Message = UserMessages.Success($"{app.Name} removed. {Format.Bytes(bytes)} freed.");
+            Message = UserMessages.Success(L.T("AppsRemoved", app.Name, Format.Bytes(bytes)));
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
@@ -170,7 +179,7 @@ public sealed partial class UpdaterViewModel(IAppsService service, ISoundService
     [ObservableProperty] public partial string? Message { get; set; }
 
     public int SelectedCount => Updates.Count(u => u.IsSelected);
-    public string SummaryText => Updates.Count == 0 ? "All apps are up to date." : $"{Format.Plural(Updates.Count, "update")} available";
+    public string SummaryText => Updates.Count == 0 ? L.T("AppsAllUpToDate") : L.Plural("AppsUpdatesAvailable", Updates.Count);
 
     public async Task LoadAsync()
     {
@@ -210,7 +219,7 @@ public sealed partial class UpdaterViewModel(IAppsService service, ISoundService
         if (rows.Count == 0) return;
         IsBusy = true;
         sound.Play(SoundEvent.Sweep);
-        foreach (var r in rows) r.Status = "Waiting";
+        foreach (var r in rows) r.Status = L.T("StatusWaiting");
         try
         {
             var res = await service.UpdateAsync(rows.Select(r => r.Model.Id).ToList(), new UiProgress<RunProgress>(p =>
@@ -218,10 +227,10 @@ public sealed partial class UpdaterViewModel(IAppsService service, ISoundService
                 var row = rows.FirstOrDefault(r => r.Model.Id == p.CardKey);
                 if (row is null) return;
                 row.Progress = p.Fraction;
-                row.Status = p.Fraction >= 1 ? "Updated" : "Updating";
+                row.Status = p.Fraction >= 1 ? L.T("StatusUpdated") : L.T("StatusUpdating");
             }), CancellationToken.None);
             foreach (var r in rows) Updates.Remove(r);
-            Message = UserMessages.Success($"Updated {Format.Plural(res.Succeeded, "app")}.");
+            Message = UserMessages.Success(L.Plural("AppsUpdated", res.Succeeded));
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
@@ -275,8 +284,8 @@ public sealed partial class BuiltInAppsViewModel(IAppsService service, ISoundSer
         try
         {
             var r = await service.RemoveBuiltInAsync(picked.Select(a => a.Model.Id).ToList(), new UiProgress<double>(p => Progress = p), CancellationToken.None);
-            foreach (var a in picked) { a.Model = a.Model with { Installed = false }; a.IsSelected = false; a.Status = "Removed"; }
-            Message = UserMessages.Success($"Removed {Format.Plural(r.Succeeded, "app")}. Each can be reinstalled here.");
+            foreach (var a in picked) { a.Model = a.Model with { Installed = false }; a.IsSelected = false; a.Status = L.T("StatusRemoved"); }
+            Message = UserMessages.Success(L.Plural("AppsBuiltInRemoved", r.Succeeded));
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
@@ -287,12 +296,12 @@ public sealed partial class BuiltInAppsViewModel(IAppsService service, ISoundSer
     private async Task ReinstallAsync(Selectable<BuiltInApp>? row)
     {
         if (row is null || row.Model.Installed) return;
-        row.Status = "Reinstalling";
+        row.Status = L.T("StatusReinstalling");
         try
         {
             await service.ReinstallBuiltInAsync(row.Model.Id, CancellationToken.None);
             row.Model = row.Model with { Installed = true };
-            row.Status = "Reinstalled";
+            row.Status = L.T("StatusReinstalled");
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { row.Status = null; Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
@@ -368,7 +377,7 @@ public sealed partial class InstallViewModel(IAppsService service, ISoundService
         var picked = _all.Where(a => a.IsSelected).ToList();
         IsBusy = true;
         sound.Play(SoundEvent.Sweep);
-        foreach (var p in picked) p.Status = "Waiting";
+        foreach (var p in picked) p.Status = L.T("StatusWaiting");
         try
         {
             var r = await service.InstallAsync(picked.Select(a => a.Model.Id).ToList(), new UiProgress<RunProgress>(p =>
@@ -376,10 +385,10 @@ public sealed partial class InstallViewModel(IAppsService service, ISoundService
                 var row = picked.FirstOrDefault(a => a.Model.Id == p.CardKey);
                 if (row is null) return;
                 row.Progress = p.Fraction;
-                row.Status = p.Fraction >= 1 ? "Installed" : "Installing";
+                row.Status = p.Fraction >= 1 ? L.T("StatusInstalled") : L.T("StatusInstalling");
             }), CancellationToken.None);
-            foreach (var a in picked) { a.Model = a.Model with { Installed = true }; a.IsSelected = false; a.Status = "Installed"; }
-            Message = UserMessages.Success($"Installed {Format.Plural(r.Succeeded, "app")}.");
+            foreach (var a in picked) { a.Model = a.Model with { Installed = true }; a.IsSelected = false; a.Status = L.T("StatusInstalled"); }
+            Message = UserMessages.Success(L.Plural("AppsInstalled", r.Succeeded));
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
@@ -461,7 +470,7 @@ public sealed partial class FeaturesViewModel(IAppsService service, ISoundServic
             var r = await service.SetFeaturesAsync(pending.ToDictionary(f => f.Model.Id, f => f.IsEnabled), new UiProgress<double>(p => Progress = p), CancellationToken.None);
             foreach (var f in pending) f.Commit();
             RestartNeeded = r.RestartNeeded || pending.Any(f => f.Model.RequiresRestart);
-            Message = UserMessages.Success($"Changed {Format.Plural(r.Succeeded, "feature")}." + (RestartNeeded ? " Restart to finish." : ""));
+            Message = UserMessages.Success(L.Plural("AppsFeaturesChanged", r.Succeeded) + (RestartNeeded ? L.T("RestartToFinish") : ""));
             sound.Play(SoundEvent.Done);
         }
         catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
