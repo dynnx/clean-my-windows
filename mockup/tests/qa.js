@@ -1,9 +1,17 @@
 // Run: (cd mockup && python3 -m http.server 18431 --bind 127.0.0.1) in one shell, then
 //   node mockup/tests/qa.js <outDir>
-// Needs playwright-core and Chrome; set PLAYWRIGHT_CORE to override the module path.
+// Needs playwright-core (npm i -D playwright-core, or set PLAYWRIGHT_CORE to its folder) and Chrome (set CHROME
+// to its executable if it isn't in the default macOS place).
 // Spruce mockup v2 — headless QA walk.
 // node qa.js <outDir> [phase,...]
-const { chromium } = require(process.env.PLAYWRIGHT_CORE || '/Users/dynnx/Developer/AEROLOG/aerolog-main/tools/e2e/node_modules/playwright-core');
+const { chromium } = (() => {
+  const mod = process.env.PLAYWRIGHT_CORE || 'playwright-core';
+  try { return require(mod); } catch (e) {
+    if (e.code !== 'MODULE_NOT_FOUND') throw e;
+    console.error(`playwright-core not found (${mod}). Install it (npm i -D playwright-core) or set PLAYWRIGHT_CORE to its folder.`);
+    process.exit(1);
+  }
+})();
 const fs = require('fs');
 const OUT = process.argv[2] || __dirname + '/qa';
 const PHASES = (process.argv[3] || 'modules,chrome,holiday,rm,small,leak,file').split(',');
@@ -216,7 +224,7 @@ async function module_specific(p, id) {
 }
 
 (async () => {
-  const b = await chromium.launch({ headless: true, executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
+  const b = await chromium.launch({ headless: true, executablePath: process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
   const mk = async (vp, extra = {}) => {
     const ctx = await b.newContext(Object.assign({ viewport: vp, deviceScaleFactor: 1.5 }, extra));
     await ctx.route('**/*', r => { const u = r.request().url(); if (u.startsWith(BASE.replace(/index\.html.*$/, '')) || u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('file:')) return r.continue(); external.push(u); return r.abort(); });

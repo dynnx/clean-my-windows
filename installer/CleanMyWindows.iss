@@ -10,7 +10,10 @@
 ;    starts it; creates %ProgramData%\Clean My Windows with SYSTEM/Administrators-only access when it doesn't exist yet;
 ;  * Start menu and desktop shortcuts with the app icon; the Start-menu one carries the app's AppUserModelID
 ;    (dynnx.CleanMyWindows, Tray/AppNotifier.cs), so Windows notifications show under Clean My Windows;
-;  * upgrades in place (same AppId): stops the service and closes the app first, replaces the files, starts both again;
+;  * upgrades in place (same AppId): stops the service and closes the app first, replaces the files, starts both again
+;    (a silent upgrade not run as SYSTEM, or any silent install run with /RELAUNCH as the in-app updater does, starts the app afterwards:
+;    the updater closes the app itself before setup gets there, so Restart Manager has nothing to restart;
+;    /NORELAUNCH turns that off);
 ;  * uninstall stops and removes the service and offers "Undo all changes Clean My Windows made" plus a choice for
 ;    files still in the 7-day hold (CleanMyWindows.Helper.exe --undo-all --holds=restore|purge|keep).
 ;    Silent uninstall: unins000.exe /VERYSILENT [/UNDOALL] [/HOLDS=restore|purge|keep] (default: no undo, keep).
@@ -102,7 +105,10 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\Assets\Spruce.ico"; Tasks: desktopicon
 
 [Run]
+; Interactive install: the "Launch Clean My Windows" box on the last page.
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Silent upgrade (the in-app updater): start the app again, as the user who ran setup. See ShouldRelaunch.
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
 
 [UninstallDelete]
 Type: dirifempty; Name: "{app}"
@@ -116,8 +122,18 @@ var
   ServiceProblems: String;
   UndoAll: Boolean;
   HoldsChoice: String;
+  IsUpgrade: Boolean;
 
 { ---------- helpers ---------- }
+
+function HasSwitch(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Name) = 0 then Result := True;
+end;
 
 function Sc(const Params: String): Integer;
 var
@@ -169,6 +185,45 @@ begin
 end;
 
 { ---------- install ---------- }
+
+{ True when this PC already has Clean My Windows (the AppId's uninstall key exists). Admin installs write it under
+  HKLM in the 64-bit view; the other views are checked too in case an older setup wrote it there. }
+function FindExistingInstall(): Boolean;
+var
+  Key: String;
+begin
+  Key := ExpandConstant('Software\Microsoft\Windows\CurrentVersion\Uninstall\{#SetupSetting("AppId")}_is1');
+  Result := RegKeyExists(HKLM, Key) or RegKeyExists(HKCU, Key);
+  if (not Result) and IsWin64 then
+    Result := RegKeyExists(HKLM64, Key) or RegKeyExists(HKCU64, Key) or RegKeyExists(HKLM32, Key) or RegKeyExists(HKCU32, Key);
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  IsUpgrade := FindExistingInstall();
+  if IsUpgrade then Log('existing install found: upgrade') else Log('no existing install found');
+  Result := True;
+end;
+
+{ True when setup runs as LocalSystem, as deployment tools (Intune, SCCM, PDQ) run it. The account name is checked,
+  and the profile path too, since the name can be translated on some Windows languages but the path is not. }
+function RunningAsSystem(): Boolean;
+begin
+  Result := (CompareText(GetUserNameString(), 'SYSTEM') = 0) or
+    (Pos('\config\systemprofile', Lowercase(ExpandConstant('{userappdata}'))) > 0);
+end;
+
+{ [Run] Check for the silent relaunch. The in-app updater closes the app before it starts setup, so Restart Manager
+  has nothing to restart; this starts it again. Updaters from 0.3.0 on pass /RELAUNCH; older ones (0.2.0) don't, so
+  a silent upgrade of an existing install relaunches too, unless setup runs as SYSTEM: a fleet upgrade from a
+  deployment tool would otherwise start the app in session 0 as SYSTEM, where nobody sees it. /NORELAUNCH turns it
+  off (scripted installs, CI). Interactive installs use the postinstall box instead. }
+function ShouldRelaunch(): Boolean;
+begin
+  Result := WizardSilent() and (not HasSwitch('/NORELAUNCH')) and
+    (HasSwitch('/RELAUNCH') or (IsUpgrade and (not RunningAsSystem())));
+  if Result then Log('starting the app again after a silent install');
+end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
@@ -232,20 +287,12 @@ begin
     InstallService();
     if ServiceProblems <> '' then
       SuppressibleMsgBox('Clean My Windows was installed, but its helper service could not be set up:' + CRLF + ServiceProblems + CRLF +
-        'The app will run on example data until this is fixed. Running the installer again usually fixes it.', mbError, MB_OK, IDOK);
+        'Clean My Windows will run, but changes that need administrator rights stay off until this is fixed. ' +
+        'Running the installer again usually fixes it.', mbError, MB_OK, IDOK);
   end;
 end;
 
 { ---------- uninstall ---------- }
-
-function HasSwitch(const Name: String): Boolean;
-var
-  I: Integer;
-begin
-  Result := False;
-  for I := 1 to ParamCount do
-    if CompareText(ParamStr(I), Name) = 0 then Result := True;
-end;
 
 function AskUninstallChoices(): Boolean;
 var

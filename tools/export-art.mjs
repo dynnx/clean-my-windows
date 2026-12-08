@@ -25,7 +25,8 @@
  *   <named>.svg / <named>-holiday.svg   for every picture in S.artNamed
  *   tray-icon-dark.svg / tray-icon-dark-holiday.svg   (dark mark for light taskbars)
  *
- * PNG previews use headless Chrome through playwright-core (path below); never a visible window.
+ * PNG previews use headless Chrome through playwright-core (PLAYWRIGHT_CORE, CHROME override the defaults below);
+ * never a visible window.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'mockup', 'art.js');
 const OUT = path.join(ROOT, 'assets', 'art');
 const PNG = path.join(OUT, 'png');
-const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE || '/Users/dynnx/Developer/AEROLOG/aerolog-main/tools/e2e/node_modules/playwright-core';
+const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE || 'playwright-core';
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const noPng = process.argv.includes('--no-png');
 const PAD = 32; // margin added around 320-unit art (see header)
@@ -141,7 +142,14 @@ if (problems) process.exit(1);
 
 if (!noPng) {
   const require = createRequire(import.meta.url);
-  const { chromium } = require(PLAYWRIGHT);
+  let chromium;
+  try {
+    ({ chromium } = require(PLAYWRIGHT));
+  } catch (e) {
+    if (e.code !== 'MODULE_NOT_FOUND') throw e;
+    throw new Error(`playwright-core not found (${PLAYWRIGHT}). Install it (npm i -D playwright-core), set PLAYWRIGHT_CORE ` +
+      'to its folder, or run with --no-png.');
+  }
   fs.mkdirSync(PNG, { recursive: true });
   const browser = await chromium.launch({ headless: true, executablePath: CHROME });
   const page = await browser.newPage({ viewport: { width: 512, height: 512 }, deviceScaleFactor: 1 });

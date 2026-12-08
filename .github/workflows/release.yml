@@ -141,7 +141,7 @@ jobs:
         shell: pwsh
         run: |
           $setup = (Get-Item "dist/CleanMyWindows-${{ steps.version.outputs.version }}-x64-setup.exe").FullName
-          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\install.log" -Wait -PassThru
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NORELAUNCH', "/LOG=$env:RUNNER_TEMP\install.log" -Wait -PassThru
           Get-Content "$env:RUNNER_TEMP\install.log" -Tail 60
           if ($p.ExitCode -ne 0) { Write-Error "setup exited with $($p.ExitCode)"; exit 1 }
           $dir = Join-Path $env:ProgramFiles 'Clean My Windows'
@@ -155,7 +155,7 @@ jobs:
         shell: pwsh
         run: |
           $setup = (Get-Item "dist/CleanMyWindows-${{ steps.version.outputs.version }}-x64-setup.exe").FullName
-          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\upgrade.log" -Wait -PassThru
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NORELAUNCH', "/LOG=$env:RUNNER_TEMP\upgrade.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\upgrade.log" -Tail 60; Write-Error "setup exited with $($p.ExitCode)"; exit 1 }
           ./tools/release/smoke-helper.ps1 -InstallDir (Join-Path $env:ProgramFiles 'Clean My Windows') -SignedClient smoke/Spruce.SmokeClient.exe
 

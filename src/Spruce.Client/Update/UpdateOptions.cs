@@ -8,9 +8,8 @@ namespace Spruce.Client.Update;
 /// <summary>Where updates come from and how they are checked. Defaults suit the installed app.</summary>
 public sealed record UpdateOptions
 {
-    /// <summary>The release feed: GitHub's "latest release" API for the repository that publishes the installers.
-    /// The repository is private today, so this answers 404 until releases are public (docs/RELEASE.md: make the repo
-    /// public, or publish releases to a public releases-only repository and point this at it).</summary>
+    /// <summary>The release feed: GitHub's "latest release" API for the public repository that publishes the installers
+    /// (docs/RELEASE.md §Auto-update). It answers 404 while a repository has no published release.</summary>
     public const string DefaultFeedUrl = "https://api.github.com/repos/dynnx/clean-my-windows/releases/latest";
 
     /// <summary>Public half of the release signing key (DER SubjectPublicKeyInfo, ECDSA P-256, base64). Its private half
@@ -36,8 +35,12 @@ public sealed record UpdateOptions
     /// <summary>Downloads go to &lt;this&gt;\&lt;version&gt;\ (per user, %LocalAppData%\Clean My Windows\updates by default).</summary>
     public string DownloadDirectory { get; init; } = Path.Combine(new ClientOptions().DataDirectory, "updates");
     public long MaxInstallerBytes { get; init; } = 1L << 30;
+    /// <summary>The installer's own switch (installer/CleanMyWindows.iss, ShouldRelaunch): start the app once setup is
+    /// done. The app closes itself as soon as setup starts, so Restart Manager has nothing to restart.</summary>
+    public const string RelaunchSwitch = "/RELAUNCH";
+
     /// <summary>Arguments for the installer: progress only, no questions, the app is closed and started again.</summary>
-    public string InstallerArguments { get; init; } = "/SP- /SILENT /NOCANCEL /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS";
+    public string InstallerArguments { get; init; } = "/SP- /SILENT /NOCANCEL /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS " + RelaunchSwitch;
 
     /// <summary>Installer asset name for a version and architecture (the release workflow uses the same pattern).</summary>
     public static string InstallerName(string version, string architecture) => $"CleanMyWindows-{version}-{architecture}-setup.exe";
