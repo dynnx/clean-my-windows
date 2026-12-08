@@ -1,0 +1,65 @@
+# Nightly: every Safe and Moderate toggle in the catalogue applied and undone, one at a time, on a throwaway
+# windows-latest runner (an elevated administrator), with the registry values, keys, service start types and scheduled
+# tasks each one touches compared before and after (src/Spruce.Windows.IntegrationTests/TweakRoundTripTests.cs).
+# It changes the runner machine-wide, which is why it runs only here and never in the push jobs.
+# Split into four shards so one slow script can't push the whole set past the time limit.
+name: tweak-roundtrip
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      skip:
+        description: "Tweak ids to leave out, comma-separated"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tweak-roundtrip
+  cancel-in-progress: false
+
+jobs:
+  roundtrip:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+      SPRUCE_TWEAK_ROUNDTRIP: "1"
+      SPRUCE_ROUNDTRIP_SHARD: ${{ matrix.shard }}/4
+      SPRUCE_ROUNDTRIP_SKIP: ${{ inputs.skip }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Round trip (shard ${{ matrix.shard }} of 4)
+        shell: pwsh
+        run: |
+          $env:SPRUCE_ROUNDTRIP_REPORT = Join-Path $PWD "TestResults/roundtrip-${{ matrix.shard }}.md"
+          dotnet test src/Spruce.Windows.IntegrationTests -c Release `
+            --filter "FullyQualifiedName~TweakRoundTripTests" `
+            --logger "console;verbosity=normal" --logger "trx;LogFileName=roundtrip-${{ matrix.shard }}.trx" `
+            --results-directory TestResults
+          $code = $LASTEXITCODE
+          if (Test-Path $env:SPRUCE_ROUNDTRIP_REPORT) { Get-Content $env:SPRUCE_ROUNDTRIP_REPORT >> $env:GITHUB_STEP_SUMMARY }
+          exit $code
+
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: always()
+        with:
+          name: tweak-roundtrip-${{ matrix.shard }}
+          path: TestResults
+          if-no-files-found: warn
+          retention-days: 14
