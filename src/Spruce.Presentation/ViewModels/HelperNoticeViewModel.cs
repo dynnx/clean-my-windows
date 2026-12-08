@@ -24,9 +24,11 @@ public enum HelperIssue
     VersionMismatch,
 }
 
-/// <summary>What a repair attempt did. <paramref name="Fixed"/> = the helper now answers (a restart switches to real
-/// data); otherwise <paramref name="Message"/> says why not, in a plain sentence.</summary>
-public sealed record HelperRepairResult(bool Fixed, string? Message = null);
+/// <summary>What a repair attempt did. <paramref name="Fixed"/> = the helper now answers; otherwise
+/// <paramref name="Message"/> says why not, in a plain sentence. <paramref name="RestartNeeded"/> = this run can't use
+/// the helper until Clean My Windows restarts (it started on the offline connection, or on the demo services); false =
+/// the connection in use picks the helper up, so a successful repair just clears the strip.</summary>
+public sealed record HelperRepairResult(bool Fixed, string? Message = null, bool RestartNeeded = true);
 
 /// <summary>
 /// The "helper isn't running" strip at the top of every page (or "showing example data" with --demo), its Repair / Install helper button and the sheet that
@@ -154,11 +156,18 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
             Fixed = true;
             return false;
         }
+        ClearIssue();
+        return false;
+    }
+
+    /// <summary>The helper answers and this run uses it: the strip goes away, and the sheet closes unless it is an
+    /// elevation offer.</summary>
+    private void ClearIssue()
+    {
         Fixed = false;
         Outcome = null;
         if (IsExplainOpen && !IsElevationOffer) IsExplainOpen = false;
         Issue = HelperIssue.None;
-        return false;
     }
 
     /// <summary>Starts the helper or re-checks it; null = nothing can be done from the app (the sheet explains).</summary>
@@ -239,8 +248,8 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
     /// <summary>The explanation sheet is open.</summary>
     [ObservableProperty] public partial bool IsExplainOpen { get; set; }
 
-    /// <summary>The helper answers now, but this run can't use it (it started on the offline connection, or a repair
-    /// just started it): the sheet offers to restart Clean My Windows.</summary>
+    /// <summary>The helper answers now, but this run can't use it (it started on the offline connection or the demo
+    /// services): the strip and the sheet offer to restart Clean My Windows.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ExplainTitle), nameof(ExplainBody), nameof(CanRestart), nameof(StripText), nameof(ActionLabel))]
     public partial bool Fixed { get; set; }
@@ -293,8 +302,16 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
         try
         {
             var result = await RepairHandler(Issue, CancellationToken.None);
-            Fixed = result.Fixed;
-            Outcome = result.Message;
+            if (result.Fixed && !result.RestartNeeded && RealData)
+            {
+                // The connection in use picks the helper up: no restart to offer, the strip and sheet go away.
+                ClearIssue();
+            }
+            else
+            {
+                Fixed = result.Fixed;
+                Outcome = result.Message;
+            }
             _sound?.Play(result.Fixed ? SoundEvent.Done : SoundEvent.Error);
         }
         catch (Exception e)

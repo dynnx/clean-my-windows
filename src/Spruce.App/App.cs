@@ -520,7 +520,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
             try
             {
                 var status = await HelperAvailability.DetectAsync(options, ct);
-                if (status.IsAvailable) return new HelperRepairResult(true);
+                if (status.IsAvailable) return new HelperRepairResult(true, RestartNeeded: _helperOffline);
                 if (status.State is HelperState.NotInstalled) return new HelperRepairResult(false, Loc.T("HelperStillMissing"));
             }
             catch (OperationCanceledException) { throw; }

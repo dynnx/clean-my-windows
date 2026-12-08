@@ -61,13 +61,50 @@ public class HelperNoticeLiveTests
         Assert.Equal(HelperIssue.NotInstalled, vm.Issue);
         Assert.True(vm.Fixed);
         Assert.True(vm.ShowStrip);
-        Assert.Equal("The helper is running now: restart Clean My Windows to turn on changes that need administrator rights", vm.StripText);
+        Assert.Equal("The helper is running: restart to turn on administrator changes", vm.StripText);
         Assert.Equal("Restart Clean My Windows", vm.ActionLabel);
         Assert.Equal("The helper is running", vm.ExplainTitle);
         Assert.Equal("Restart Clean My Windows to turn on the changes that need administrator rights.", vm.ExplainBody);
         Assert.True(vm.CanRestart);
         vm.RestartCommand.Execute(null);
         Assert.True(restarted);
+    }
+
+    [Fact]
+    public async Task Start_helper_on_the_real_connection_clears_the_strip_without_a_restart()
+    {
+        var sound = new RecordingSound();
+        var vm = new HelperNoticeViewModel(HelperIssue.Stopped, sound: sound, realData: true)
+        {
+            RepairHandler = (_, _) => Task.FromResult(new HelperRepairResult(true, RestartNeeded: false)),
+            RestartHandler = () => { },
+        };
+        vm.ExplainCommand.Execute(null);
+        await vm.RepairCommand.ExecuteAsync(null);
+        Assert.Equal(HelperIssue.None, vm.Issue);
+        Assert.False(vm.Fixed);
+        Assert.False(vm.CanRestart);
+        Assert.False(vm.ShowStrip);
+        Assert.False(vm.IsExplainOpen);
+        Assert.False(vm.IsRepairing);
+        Assert.False(vm.WantsRecheck); // the app's timer stops at its next tick
+        Assert.Contains(SoundEvent.Done, sound.Played);
+    }
+
+    [Fact]
+    public async Task Start_helper_on_the_offline_connection_offers_the_restart()
+    {
+        var vm = new HelperNoticeViewModel(HelperIssue.Stopped, realData: true)
+        {
+            RepairHandler = (_, _) => Task.FromResult(new HelperRepairResult(true, RestartNeeded: true)),
+            RestartHandler = () => { },
+        };
+        await vm.RepairCommand.ExecuteAsync(null);
+        Assert.Equal(HelperIssue.Stopped, vm.Issue);
+        Assert.True(vm.Fixed);
+        Assert.True(vm.CanRestart);
+        Assert.True(vm.ShowStrip);
+        Assert.Equal("Restart Clean My Windows", vm.ActionLabel);
     }
 
     [Fact]
