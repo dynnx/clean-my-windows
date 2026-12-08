@@ -2,7 +2,7 @@
 
 *Written 2026-12-07. Code: `src/Spruce.Ipc` (wire contract, client, server session), `src/Spruce.Helper` (the service).*
 
-The Spruce UI runs as the signed-in user, without elevation. Anything that needs admin rights goes to **Spruce.Helper**, a
+The Clean My Windows UI runs as the signed-in user, without elevation. Anything that needs admin rights goes to **Spruce.Helper**, a
 Windows service running as LocalSystem, over one named pipe (PLAN.md D5). The helper accepts **only catalog ids and a
 fixed list of operations**. It never accepts a path to delete, a program to run, a command line or a script.
 
@@ -105,7 +105,7 @@ are sent; older helpers counted held bytes in `freedBytes`), `runEnds` (`listRun
 | Any verified caller | everything not listed below (per-item rules still apply: tweak risk and HKCU-only steps, scan tokens bound to the scanning account) |
 | Own or admin | `listRuns`, `undoRun`, `undoTweak`, `listHoldings`, `restoreHolding`: a caller reaches what their own account made; an administrator reaches everyone's. Someone else's run or hold answers `notFound`, exactly like a missing one |
 | Admin only | `runMaintenance` (most jobs also need an elevated client, §3); `exportDiagnostics` (the audit log names every account's requests and programs) |
-| Elevated admin only | `removeThreats`: removal acts on every account's files, so an unelevated administrator's Spruce (drivable by any program at its integrity level) gets `notAllowed` |
+| Elevated admin only | `removeThreats`: removal acts on every account's files, so an unelevated administrator's Clean My Windows (drivable by any program at its integrity level) gets `notAllowed` |
 
 ### 2.3 Maintenance ids
 
@@ -162,13 +162,13 @@ does them without elevation.
 | Junk scan | Administrators only (every rule the helper cleans is a machine-wide `needsAdmin` rule; a per-user rule id is refused, the UI cleans those as the user). Every rule id must be in the catalog. The helper keeps the findings; the client gets a 192-bit random token and item ids `i0`, `i1`... |
 | Junk clean | Token must exist, belong to the same Windows account that scanned, be under 30 minutes old, and every item id must come from that scan. The token works once. Cleaning goes through `Spruce.Core` `JunkCleaner`, which re-checks every file against what the scanner found, the rule's roots, the denylist and reparse points |
 | Store apps | Name must be the package of an `appx` step in the catalog, and never one of the protected set (Store, App Installer, Windows Security, shell hosts, frameworks) |
-| Tweaks (who) | A change confined to the caller's own account (every step in `HKCU`, no policy path) is allowed for any caller at Safe risk, and for administrators at any risk. Every other change, turning on or off, needs an elevated administrator: a standard user gets `notAllowed` (administrators only), an unelevated administrator gets `notAllowed` asking to restart Spruce as administrator. Expert items always need an elevated administrator |
+| Tweaks (who) | A change confined to the caller's own account (every step in `HKCU`, no policy path) is allowed for any caller at Safe risk, and for administrators at any risk. Every other change, turning on or off, needs an elevated administrator: a standard user gets `notAllowed` (administrators only), an unelevated administrator gets `notAllowed` asking to restart Clean My Windows as administrator. Expert items always need an elevated administrator |
 | Undo (who) | Undoing your own run whose remaining steps are all per-user is allowed unelevated. Undoing a run with machine-wide steps, or another account's run, needs an elevated administrator |
-| Junk clean (who) | Administrators only. Rules whose files are not held (handler rules such as Windows.old, component store, Delivery Optimization, Recycle Bin, and file rules with `hold: false` such as memory dumps and Windows Update downloads) also need an elevated client: an unelevated administrator's Spruce can be driven by any program at its integrity level, and those deletions can't be undone |
+| Junk clean (who) | Administrators only. Rules whose files are not held (handler rules such as Windows.old, component store, Delivery Optimization, Recycle Bin, and file rules with `hold: false` such as memory dumps and Windows Update downloads) also need an elevated client: an unelevated administrator's Clean My Windows can be driven by any program at its integrity level, and those deletions can't be undone |
 | Recycle Bin | The scan records the bin's `$I` entries (name and deletion time) for the caller's account on every drive. The clean refuses to empty the bin when any entry is new since the scan, when the bin grew, or when the entries can't be read now but could be at scan time |
 | Maintenance | Id must be in the fixed table (§2.3). Administrators only; every job except `maint.flush-dns` and `maint.restart-audio` changes machine state and also needs an elevated client |
 | Defender | `defenderScan`: any verified caller; non-administrators see only threat resources inside their own profile or hive. `removeThreats`: elevated administrators only |
-| Restore point | Fixed description "Spruce: before changes"; reuses one made in the last 24 h |
+| Restore point | Fixed description "Clean My Windows: before changes"; reuses one made in the last 24 h |
 | Holdings | Run id must name a hold folder whose manifest gives the caller's account as owner (administrators: any hold). Item ids must come from that hold. See §3.1 for how files go back |
 
 ### 3.1 The 7-day hold (`HelperHoldings.cs`, `HoldingRules.cs`, `HeldFileMover.cs`)
@@ -295,7 +295,7 @@ no `samplePaths`. They still get item ids, sizes and counts, and can restore the
 * A refused caller gets one connection-level `unauthorized` error; the refusal and the reason are journaled.
 
 * Release builds refuse to start when the install folder is writable by Users, Authenticated Users, Everyone or
-  INTERACTIVE (a writable folder would let anyone plant a "Spruce" exe), and when any folder above it could be
+  INTERACTIVE (a writable folder would let anyone plant a "Clean My Windows" exe), and when any folder above it could be
   replaced: a link, an owner other than SYSTEM, Administrators or TrustedInstaller, or an allow entry for anyone else
   with delete, delete-child, change-permissions or take-ownership (`SecureDirectory.ReplaceableAncestor`; with
   `C:\Tools\Spruce` and a user-owned `C:\Tools`, the user could rename `Spruce` and drop in their own helper exe).
@@ -352,7 +352,7 @@ outside it, an unsigned copy and a copy signed with the other key refused).
 
 Only the operations in §2, only on ids from the catalog and the fixed tables, which live in the admin-only install
 folder. The helper resolves everything itself: paths come from catalog rules expanded inside the helper, programs are
-absolute System32 paths, and arguments are constants. The helper's worst case is what Spruce's own UI could do.
+absolute System32 paths, and arguments are constants. The helper's worst case is what Clean My Windows's own UI could do.
 
 Every program the helper starts gets a fixed environment: `PATH` is only `System32`, `Windows`, `System32\Wbem` and
 `WindowsPowerShell\v1.0` (the machine PATH often holds user-writable folders such as `C:\Python311`, from which a
@@ -384,7 +384,7 @@ Each connection gets its own `SystemAccess` built for the caller's account SID (
 |---|---|
 | Talk to the pipe from their own program | Refused: image outside the install folder, or not signed with the release key (§4.1) |
 | Copy `CleanMyWindows.exe` somewhere writable and patch or side-load DLLs into it | Refused: outside the install folder |
-| Launch the real signed `CleanMyWindows.exe` and inject code into it, or drive its UI | **Works.** A user can always control their own processes. The helper's fixed operation list is the defence: the attacker gets exactly what the Spruce UI offers that user, never arbitrary code as SYSTEM. An unelevated Spruce (standard user, or administrator without elevation) only gets changes confined to its own account: Safe per-user tweaks and their undo, held junk cleaning (administrators), a DNS flush and an audio restart. Machine-wide tweaks on or off, undo of machine-wide runs, other maintenance, unheld junk and threat removal all need an elevated client, which a program at medium integrity can't inject into |
+| Launch the real signed `CleanMyWindows.exe` and inject code into it, or drive its UI | **Works.** A user can always control their own processes. The helper's fixed operation list is the defence: the attacker gets exactly what the Clean My Windows UI offers that user, never arbitrary code as SYSTEM. An unelevated Clean My Windows (standard user, or administrator without elevation) only gets changes confined to its own account: Safe per-user tweaks and their undo, held junk cleaning (administrators), a DNS flush and an audio restart. Machine-wide tweaks on or off, undo of machine-wide runs, other maintenance, unheld junk and threat removal all need an elevated client, which a program at medium integrity can't inject into |
 | Connect, then hand the pipe handle to another process | The check runs once at connect; the borrowed handle has the same limits as above |
 | Squat the pipe name to phish the UI or capture requests | The service won't start beside a squatter and the UI refuses a pipe not owned by SYSTEM/Administrators. Requests carry no secrets |
 | Send a path or command (`"ruleIds":["C:\\Windows"]`, `"op":"runScript"`) | `badRequest` / `unknownOp`. No op takes a path or command |

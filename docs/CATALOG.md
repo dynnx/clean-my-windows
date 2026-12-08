@@ -1,6 +1,6 @@
-# The Spruce catalogue
+# The Clean My Windows catalogue
 
-Everything Spruce can change or clean is data, not code. The engine (`src/Spruce.Core/Engine`) only knows six kinds of
+Everything Clean My Windows can change or clean is data, not code. The engine (`src/Spruce.Core/Engine`) only knows six kinds of
 step; the catalogue says which steps make up each tweak. Schema: `src/Spruce.Core/Catalog/CatalogModel.cs`, loader:
 `CatalogLoader.cs`. Tests: `src/Spruce.Catalog.Tests` (run `dotnet test src/Spruce.Catalog.Tests`).
 
@@ -131,9 +131,9 @@ Undo reinstalls it from the Store. The Store, App Installer, Store purchase app 
 
 `gentle`, `balanced` and `thorough` are vukilis's `fastPresetButton`, `megaPresetButton` and `ultraPresetButton`
 (`references/windows11-optimizer-debloater/preset.json`) minus every Expert item. A vukilis item that was split into
-several Spruce tweaks passes its presets on to the privacy parts (e.g. `DblTelemetry` → `privacy.telemetry`,
+several Clean My Windows tweaks passes its presets on to the privacy parts (e.g. `DblTelemetry` → `privacy.telemetry`,
 `privacy.error-reporting`, `privacy.suggested-content`…) but not to cosmetic or security-lowering parts
-(`privacy.defender-samples`, `explorer.file-copy-details`, the Windows 10 taskbar items). Spruce's own tweaks are in no
+(`privacy.defender-samples`, `explorer.file-copy-details`, the Windows 10 taskbar items). Clean My Windows's own tweaks are in no
 preset. Removed from presets as Expert: `DblDisableUAC`, `DblIPv6`.
 
 Cleanup items in the vukilis presets (`DblDeleteTempFiles`, `DblRecycleBin`, `DblDiskCleanup`) are junk rules here,
@@ -199,7 +199,7 @@ A plain array, not loaded by `CatalogLoader`: `{ "id", "name", "description", "c
 fixes (network reset, sound restart, registry backup) and the `Panel*` buttons (→ `shortcuts.json`), and all 32 apps in
 `msAppxDebloat.json` (→ `apps-builtin.json`, source id = vukilis's id, e.g. `MicrosoftBingNews`).
 
-Where vukilis used scripts, Spruce uses declarative steps when they do the same job: PowerShell 7 telemetry is the
+Where vukilis used scripts, Clean My Windows uses declarative steps when they do the same job: PowerShell 7 telemetry is the
 `POWERSHELL_TELEMETRY_OPTOUT` machine environment value; svchost splitting is a fixed `SvcHostSplitThresholdInKB`;
 Recall uses the documented `AllowRecallEnablement` policy (which also removes the component) instead of DISM; Home and
 Gallery are `registryKey` deletions; the classic menu is a `registryKey`. Values vukilis wrote with the wrong type are
@@ -220,7 +220,7 @@ split into single-purpose tweaks (`DblTelemetry` → 12 tweaks, `DblPower`'s Fas
 | `FeatureInstall` | A UI button, not a feature |
 | `WingetConfig`, `FixesADB`, `VsCodeMenu`, `VsCodeMenuRemove` | Developer-machine setup, out of scope for v1 |
 
-**Spruce's own** (`"repo": "spruce"`): written from Microsoft's Group Policy / Policy CSP documentation and the values
+**Clean My Windows's own** (`"repo": "spruce"`): written from Microsoft's Group Policy / Policy CSP documentation and the values
 the Settings app writes, covering the ground in `references/winhance/INVENTORY.md` for taskbar, Start, Explorer,
 right-click menu, notifications, sound, Windows Update and privacy, plus the maintenance actions in FEATURES.md
 (flush DNS, SFC, DISM RestoreHealth, icon cache, optimise drives, disk scan, Windows Update repair). No Winhance code,

@@ -39,7 +39,7 @@ Rules:
 - **OS gating**: `Os.MinBuild`, `Os.MaxBuild`, `Os.LaptopOnly`. Such tweaks are `NotApplicable` and skipped.
 - **Restore point**: needed when any change is Moderate or Expert, or contains a `CommandStep` with `UndoArgs == null`. Reused if `LastCreatedUtc` is under 24 h old. If Windows can't make one, the run stops (`RestorePointFailed`) unless `ContinueWithoutRestorePoint` is set.
 - **Journal first**: each step's prior state is written before the change, and the result after it. A failed step is reported and the run carries on.
-- **Turning OFF** (steps run in reverse): `OffValue` → `OffDelete` → the prior state Spruce recorded when it last turned the step on → a sensible inverse (registry value deleted; key created or deleted; service Disabled→Manual, Manual→Automatic; task flipped; app reinstalled). A command without `UndoArgs` can't be turned off: that step fails and tells the user to use the restore point.
+- **Turning OFF** (steps run in reverse): `OffValue` → `OffDelete` → the prior state Clean My Windows recorded when it last turned the step on → a sensible inverse (registry value deleted; key created or deleted; service Disabled→Manual, Manual→Automatic; task flipped; app reinstalled). A command without `UndoArgs` can't be turned off: that step fails and tells the user to use the restore point.
 - Store apps are removed with `alsoDeprovision: false`, so they can be reinstalled.
 - `CommandStep.File` is expanded (`%WINDIR%`) and run only through `IProcessRunner`. Exit code 3
   (`StepOps.RefusedExitCode`) means the script checked first and changed nothing (Repair Windows Update while an update
@@ -48,7 +48,7 @@ Rules:
   -All` enabling parents then failing), so undo and OFF never treat it as "nothing to reverse"; undo reports it and
   points to the restore point.
 - **Turning OFF without a record**: a registry value or key under a policy path (`\Policies\`, `\PolicyManager\`)
-  that no Spruce run really changed (an ON whose after-state differs from its prior, any tweak) is refused and left
+  that no Clean My Windows run really changed (an ON whose after-state differs from its prior, any tweak) is refused and left
   alone: it is most likely the organisation's own (Group Policy, Intune). A key a step makes is deleted on OFF only
   while it holds nothing but its (Default) value.
 - **Services with dependents**: a `stopNow` service step doesn't stop a service another running service depends on
@@ -74,7 +74,7 @@ Retention (`JournalRetention`, applied by `Prune()` whenever a run begins): a ru
   user's `%LocalAppData%`, which any program the user runs can write, so an entry is used only when it is exactly the
   catalogue step it claims (same tweak, step, registry value/key, service, task or Store app; a command's own program
   and arguments) and acts on the account's own settings (HKCU, a Store app, a catalogue command). A planted record
-  can't make an elevated Spruce write HKLM or run another program. The helper's journal is SYSTEM/Administrators-only.
+  can't make an elevated Clean My Windows write HKLM or run another program. The helper's journal is SYSTEM/Administrators-only.
 
 ## Cleanup: `Spruce.Core.Cleanup`
 

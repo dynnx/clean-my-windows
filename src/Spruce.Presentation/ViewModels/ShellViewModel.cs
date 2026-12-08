@@ -191,7 +191,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
 
     public bool ShowOnboarding => !Preferences.OnboardingSeen;
 
-    /// <summary>"Happy holidays from Spruce": first open of the season, Automatic mode, after onboarding.</summary>
+    /// <summary>"Happy holidays from Clean My Windows": first open of the season, Automatic mode, after onboarding.</summary>
     public bool ShowHolidayGreeting =>
         Preferences.OnboardingSeen
         && HolidayMode == HolidayMode.Auto

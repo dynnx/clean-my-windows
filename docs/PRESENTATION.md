@@ -71,7 +71,7 @@ control) and `IsFlowTab`. `ShowSub(key)` is called by `INavigation.GoTo(module, 
 | `EffectiveReduceMotion` | App switch OR Windows animations off: cross-fades only, no drift/springs/snow |
 | `HolidayMode` (`Auto`/`On`/`Off`), `SnowEnabled`, `SoundEnabled`, `ReduceMotion`, `ExpertMode` | Two-way to Settings switches. Labels: `SettingsViewModel.HolidayModeLabel(m)` → Automatic / Always / Off |
 | `ShowOnboarding` | First-run overlay (Onboarding VM) |
-| `ShowHolidayGreeting`, `DismissHolidayGreetingCommand` | "Happy holidays from Spruce" card: Auto mode, in season, once per season, after onboarding |
+| `ShowHolidayGreeting`, `DismissHolidayGreetingCommand` | "Happy holidays from Clean My Windows" card: Auto mode, in season, once per season, after onboarding |
 | `IsSettingsOpen`, `OpenSettingsCommand`, `CloseSettingsCommand` | Settings sheet (Open / Close sounds) |
 | `Recommendations`, `OpenRecommendationCommand(r)` | Tip cards; opens `r.Target` at tab `r.Sub` |
 | `IsDemo` | Show the "Demo data" mark once in the window |
@@ -180,7 +180,7 @@ All tool VMs expose `Message` (show as a toast) and play Sweep → Done / Error.
   and whenever the history changes. `ShowOnboardingAgainCommand`.
 - **ScheduleSettingsViewModel** (`Settings.Schedule`, Settings › Scheduled care) — `Frequency` (`Off` / `Weekly` /
   `Monthly`, default Weekly), `Day` (default Sunday), `Hour` (0–23, default 19), `NotifyOnly` (default **on**),
-  `OnBattery` (default off), `IsOn`, `NextRun`, `NextRunText` ("Next check: Sunday, December 13 at 7:00 PM. Spruce will tell you the check is due and wait; …", the
+  `OnBattery` (default off), `IsOn`, `NextRun`, `NextRunText` ("Next check: Sunday, December 13 at 7:00 PM. Clean My Windows will tell you the check is due and wait; …", the
   same sentence whatever `NotifyOnly` says, because nothing scans or cleans on its own until the scheduled task exists).
   Lists for the controls: `Frequencies`, `Days` (Monday first), `Hours` (8, 12, 17, 19, 21, plus a stored hour that
   isn't one of them); labels: `FrequencyLabel`, `DayLabel`, `HourLabel` ("7:00 PM"). Weekly = every `Day`; monthly =

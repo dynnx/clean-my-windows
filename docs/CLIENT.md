@@ -40,9 +40,9 @@ else
 | State | Meaning | Banner |
 |---|---|---|
 | Running | service running and hello answered | none; `IsAvailable` |
-| NotInstalled | no service | "helper isn't installed … Reinstall Spruce" |
+| NotInstalled | no service | "helper isn't installed … Reinstall Clean My Windows" |
 | Stopped | stopped, paused or disabled | "service is stopped … Start it in Services" |
-| Pending | starting or stopping | "helper is starting. Reopen Spruce in a moment." |
+| Pending | starting or stopping | "helper is starting. Reopen Clean My Windows in a moment." |
 | Unreachable | running, but the pipe failed or refused the caller | "couldn't reach its helper", or "a different version" on a version mismatch |
 
 `HelperStatus.Capabilities` comes from hello. `Has("trimStandby")` and similar checks let the UI hide what the helper can't do.
@@ -118,7 +118,7 @@ Card keys:
 History entries record how they are undone (`UndoKind`):
 
 - `JournalRun`: entry id `run:<runId>`; the helper's `undoRun`. Runs that are in the journal but have no local line are merged into the list. Interrupted runs (no end record) are flagged and can be undone like any run.
-- `HeldCleanup`: files go back from `%LocalAppData%\Clean My Windows\Holding\<id>`. The full original path is kept in the held path (`C\Users\…`). A file whose place is taken stays held. Holds expire after 7 days (held back by `PurgeClock` when the clock jumps forward). The hold is in the user's own folder, so nothing in it is trusted: the manifest may only rename a file within the folder its held path mirrors, and `ClientRuntime.HoldRestoreRefusal` puts a file back only into a folder a client cleanup rule cleans (`JunkRoots.Covers`), outside `PathGuard`'s protected places, with no link on the way, and never while Spruce runs elevated. A run folder is deleted as empty only when its files were listed successfully and there were none.
+- `HeldCleanup`: files go back from `%LocalAppData%\Clean My Windows\Holding\<id>`. The full original path is kept in the held path (`C\Users\…`). A file whose place is taken stays held. Holds expire after 7 days (held back by `PurgeClock` when the clock jumps forward). The hold is in the user's own folder, so nothing in it is trusted: the manifest may only rename a file within the folder its held path mirrors, and `ClientRuntime.HoldRestoreRefusal` puts a file back only into a folder a client cleanup rule cleans (`JunkRoots.Covers`), outside `PathGuard`'s protected places, with no link on the way, and never while Clean My Windows runs elevated. A run folder is deleted as empty only when its files were listed successfully and there were none.
   System junk the helper cleaned is held by the helper (`listHoldings` / `restoreHolding`, docs/HELPER.md §3.1). `cleanJunk` names its hold (`holdRunId`), and the history entry links exactly that hold (`h:<runId>`, or `l:<id>|h:<runId>` when both sides held files); the client never guesses the hold from the list, which for an administrator includes other accounts' holds.
 - `Startup`: re-enables or disables the entry.
 - `None`: Recycle Bin moves (restore from the Recycle Bin), deleted caches, uninstalls and updates.

@@ -3,7 +3,7 @@
 *Written 2026-12-07. Code: `src/*.Tests` (any OS), `src/Spruce.Windows.IntegrationTests` (Windows only).
 CI: `.github/workflows/windows.yml`, `.github/workflows/windows-integration.yml`.*
 
-Spruce has two kinds of tests.
+Clean My Windows has two kinds of tests.
 
 | Kind | Projects | Runs on | What it covers |
 |---|---|---|---|
@@ -116,14 +116,14 @@ running on the machine; never on CI).
 
 | Test | Proves | How the limits are handled |
 |---|---|---|
-| `Hello_round_trip_through_the_real_pipe_host_with_the_dev_bypass` (admin, Debug, not a network logon) | the pipe's access list as a client reads it (owner SYSTEM, NETWORK denied, INTERACTIVE without create-instance/permissions/ownership), ClientVerifier identifying this process from the kernel's pid and its token (account SID and admin membership, which needs the token opened with TOKEN_DUPLICATE: see HELPER.md §4), hello + listRuns through HelperSession → HelperOperations → CoreEngineAdapter | SYSTEM as owner needs SeRestorePrivilege for an administrator, so the test enables it. The client connects with `requirePrivilegedServer: false`, because the SCM check can't pass for an in-process server. The test host isn't signed with Spruce's certificate, so the verifier is built with the Debug-only `AllowUnsignedClients = 1` |
+| `Hello_round_trip_through_the_real_pipe_host_with_the_dev_bypass` (admin, Debug, not a network logon) | the pipe's access list as a client reads it (owner SYSTEM, NETWORK denied, INTERACTIVE without create-instance/permissions/ownership), ClientVerifier identifying this process from the kernel's pid and its token (account SID and admin membership, which needs the token opened with TOKEN_DUPLICATE: see HELPER.md §4), hello + listRuns through HelperSession → HelperOperations → CoreEngineAdapter | SYSTEM as owner needs SeRestorePrivilege for an administrator, so the test enables it. The client connects with `requirePrivilegedServer: false`, because the SCM check can't pass for an in-process server. The test host isn't signed with Clean My Windows's certificate, so the verifier is built with the Debug-only `AllowUnsignedClients = 1` |
 | `Client_refuses_a_pipe_not_served_by_the_helper_service` (admin, Debug, not a network logon) | with the real checks on, the client refuses this impostor server (owned by SYSTEM, but not the CleanMyWindowsHelper service's process) with `Unauthorized` | |
 | `Signature_check_on_with_an_unsigned_helper_refuses_every_client` (admin, not a network logon) | with the signature check ON and an unsigned helper image, every client gets `Unauthorized`, and the audited reason is the unsigned helper (not an earlier check), with this process's pid and SID | Asserting the reason matters: before the TOKEN_DUPLICATE fix this test passed while every client was really refused as "account unreadable" |
 | `Signature_check_on_accepts_a_client_signed_like_the_helper` (admin, not a network logon) | real WinVerifyTrust (whole-chain revocation from the cache) + signer identity compare (subject, root SHA-256, EKUs): the Microsoft-signed test host plays both helper and client | logs and returns when the test host isn't Authenticode-signed |
 | `A_network_logon_is_refused_at_the_pipe` (admin, network logon only) | an elevated administrator in a network logon (SSH, WinRM) is refused by the access list's NETWORK deny before the verifier runs, and the client turns Windows' access-denied into `HelperException(Unauthorized)` with a plain explanation | Skips everywhere else, including CI; the owner's test server over SSH is where it runs |
 
 Not covered anywhere yet: the helper as an installed LocalSystem service, a standard-user client (INTERACTIVE only),
-and a client signed with Spruce's real certificate.
+and a client signed with Clean My Windows's real certificate.
 
 ### `Phase5Tests` (polish plan phase 5: shared handle helpers, Space Lens reader, file identities)
 
@@ -146,7 +146,7 @@ exist (a broken guard would still change nothing).
 | `A_file_open_elsewhere_is_not_deleted_or_moved` | a file another handle holds open with `FileShare.ReadWrite \| Delete` is neither deleted nor moved to the hold (SafeFileOps opens files with no sharing); once closed it is deleted | a DLL that is mapped with no open handle (renamable, not reported as in use) |
 | `Install_folder_parents_are_checked` | `ReplaceableAncestor` finds a user-controlled parent of a temp folder and nothing above System32; `IsTrusted` agrees | an installer's real folder |
 | `Child_programs_get_a_pinned_PATH_and_TEMP` | `cmd /c set` started through `WinProcessRunner(pinnedTemp)` sees TEMP/TMP = the pinned folder and only Windows folders on PATH; without a pinned temp the child keeps the caller's | the helper's `%ProgramData%\Clean My Windows\temp` ACL (made by `SecureDirectory` at service start) |
-| `Signer_identity_is_read_from_a_signed_binary_and_absent_for_an_unsigned_one` | `ClientVerifier.SignerIdentity` on the signed `dotnet.exe` (subject, root, EKUs) and null for an unsigned file | two certificates from Spruce's real signing identity |
+| `Signer_identity_is_read_from_a_signed_binary_and_absent_for_an_unsigned_one` | `ClientVerifier.SignerIdentity` on the signed `dotnet.exe` (subject, root, EKUs) and null for an unsigned file | two certificates from Clean My Windows's real signing identity |
 | `Running_dependents_match_the_SCM` | `HasRunningDependents` agrees with `ServiceController.DependentServices` for RpcSs, Winmgmt, W32Time, Spooler (read only) | the stop itself (never done on the runner) |
 | `A_broad_HKLM_key_is_never_deleted` | `WinRegistry.DeleteKey` refuses a 3-level key under `SOFTWARE\Microsoft` and a service key (`CriticalTargets`) | |
 | `The_helper_drops_catalogue_entries_that_hit_critical_targets` | `HelperState.LoadCatalog` drops a tweak that disables RpcSs and keeps one that disables DiagTrack | |

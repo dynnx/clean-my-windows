@@ -42,7 +42,7 @@ Program.cs             entry point, single instance (AppInstance key "Spruce.Mai
 Infrastructure/        Binder, RowFactory, Ui (fonts, colours, pills, cards, badges, tiles), Icons (line icons),
                        Motion (Composition animations), Loc (strings), MediaSoundService (sounds),
                        WindowsQuiet (full-screen / quiet-time state for the sounds)
-Controls/              Backdrop (animated gradient + drifting light + grain), ArtView, ScanButton,
+Controls/              Backdrop (layered gradient field + title-bar stars, cross-fade), ArtView, ScanButton,
                        ModuleFlowControl (landing → scanning → results → review → running → done),
                        ResultCardView, ReviewPane, Holiday (snow, confetti, lights, snow caps), small controls
 Shell/                 MainWindow, Sidebar, SheetHost (modal sheets + confirmations), SettingsSheet,
@@ -64,7 +64,7 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
 0. Single instance (`Program.Main`, before the app starts): `AppInstance.FindOrRegisterForKey("Spruce.Main")`.
    A second launch calls `AllowSetForegroundWindow` for the running process, hands it the activation with
    `RedirectActivationToAsync` (waited for with `CoWaitForMultipleObjects`, at most 10 s) and exits, so there is
-   never a second window or tray icon. The running Spruce gets `AppInstance.Activated` and calls
+   never a second window or tray icon. The running Clean My Windows gets `AppInstance.Activated` and calls
    `App.HandleActivation`: a notification click runs its action; a launch whose command line has `--scheduled-care`
    (the Scheduled care task) only runs the reminder check; `--tray` (the sign-in entry) does nothing; any other launch
    calls `MainWindow.BringToFront` (shows the window from the tray, restores it, `SetForegroundWindow`). Before that,
@@ -126,7 +126,7 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
   string of lights, snow, confetti, toasts, sheets.
 - The string of lights hangs in the title bar between the sidebar's right edge and the caption buttons (right
   margin = `AppWindow.TitleBar.RightInset` + 8 px, 146 px until it is known), so it never runs under min / max /
-  close or over the "Spruce" wordmark and Demo chip (mockup/v1, DESIGN.md §7.1).
+  close or over the "Clean My Windows" wordmark and Demo chip (mockup/v1, DESIGN.md §7.1).
 - Snow and confetti are hit-test invisible, not focusable and hidden from UI Automation: they paint over the
   sidebar header but never take a click or the title-bar drag.
 - Pages are built the first time they are shown and then kept; switching modules slides the new page in.
@@ -156,7 +156,7 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
 - Implies `--demo`. Settings live in memory for the run (the user's `settings.json` is never read or written):
   onboarding and the holiday greeting count as seen, sound is off, the theme comes from `--holiday` (default
   Automatic). Windows "Animation effects" is ignored so snow, twinkle and confetti show even on a CI server. Demo
-  delays run at 60 %. The tour never joins or redirects to a running Spruce (no single-instance check).
+  delays run at 60 %. The tour never joins or redirects to a running Clean My Windows (no single-instance check).
 - The window content is laid out at exactly 1100 × 720 (inside a Canvas, so a smaller screen such as the CI runner's
   1024 × 768 does not shrink it).
 - Order (`TourPlan`): every module in sidebar order (smart, cleanup, protection, performance, applications,
