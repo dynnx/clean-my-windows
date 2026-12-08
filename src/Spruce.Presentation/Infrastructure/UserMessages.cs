@@ -60,9 +60,12 @@ public static class UserMessages
         if (e is Services.UserMessageException plain) return plain.Message;
 
         // Helper (Spruce.Ipc / Spruce.Client) failures. Presentation doesn't reference those projects, so they are
-        // recognised by name and their IpcErrorCode read from the Code property.
+        // recognised by name and their IpcErrorCode read from the Code property. A change that needs the helper
+        // (HelperNeededException) already says why in a sentence for people ("This needs the Clean My Windows helper,
+        // which isn't installed…"): it is kept as it is.
         for (var x = e; x is not null; x = x.InnerException)
         {
+            if (x is Services.HelperNeededException needed && !string.IsNullOrWhiteSpace(needed.Message)) return needed.Message;
             switch (x.GetType().Name)
             {
                 case "HelperUnavailableException":

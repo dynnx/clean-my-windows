@@ -54,7 +54,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigation
 
         Settings = new SettingsViewModel(this, services.History, services.Clock, services.Sound);
         Onboarding = new OnboardingViewModel(Preferences, services.Sound);
-        Tray = new TrayViewModel(services.SystemStatus, this, services.Sound);
+        Tray = new TrayViewModel(services.SystemStatus, this, services.Sound, HelperNotice);
         SyncSound();
     }
 

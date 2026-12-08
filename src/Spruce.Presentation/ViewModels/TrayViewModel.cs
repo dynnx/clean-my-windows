@@ -48,13 +48,17 @@ public sealed partial class TrayViewModel : ObservableObject
     private readonly ISystemStatusService _status;
     private readonly ShellViewModel _shell;
     private readonly ISoundService _sound;
+    private readonly HelperNoticeViewModel? _helper;
     private CancellationTokenSource? _cts;
 
-    public TrayViewModel(ISystemStatusService status, ShellViewModel shell, ISoundService sound)
+    /// <param name="helper">The shell's helper notice: Free up RAM needs the helper, and without it the helper sheet
+    /// says what is needed.</param>
+    public TrayViewModel(ISystemStatusService status, ShellViewModel shell, ISoundService sound, HelperNoticeViewModel? helper = null)
     {
         _status = status;
         _shell = shell;
         _sound = sound;
+        _helper = helper;
         Battery.IsVisible = false;
         Tiles = [Cpu, Memory, Disk, Network];
     }
@@ -171,7 +175,7 @@ public sealed partial class TrayViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Message = UserMessages.Error(e);
+            Message = HelperNoticeViewModel.Fail(_helper, e, ModuleId.Performance);
             _sound.Play(SoundEvent.Error);
         }
         finally { IsFreeingRam = false; }
