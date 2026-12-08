@@ -30,6 +30,9 @@ public sealed partial class SheetHost : Grid
     private static readonly ConditionalWeakTable<FrameworkElement, Control> InitialFocus = new();
 
     private readonly Grid _dim = new() { Background = Ui.Black(0.5) };
+    /// <summary>The dim is shown or fading in. False while hidden or fading out, so a sheet opened while the last one is
+    /// still closing (Settings › Show welcome) brings the dim back instead of leaving the window undimmed.</summary>
+    private bool _dimShown;
     private readonly List<Entry> _stack = [];
     /// <summary>Panels fading out: still children until their animation ends, unless they are opened again.</summary>
     private readonly Dictionary<FrameworkElement, int> _leaving = [];
@@ -70,7 +73,12 @@ public sealed partial class SheetHost : Grid
         if (!_leaving.Remove(panel)) Children.Add(panel);
         bool wasHidden = Visibility == Visibility.Collapsed;
         Visibility = Visibility.Visible;
-        if (wasHidden) Motion.Fade(_dim, 0, 1, AnimMs);
+        if (!_dimShown)
+        {
+            // From hidden: fade in from nothing. Mid fade-out: pick up about where it is, no flash to clear.
+            Motion.Fade(_dim, wasHidden ? 0 : 0.5f, 1, AnimMs);
+            _dimShown = true;
+        }
         Motion.SlideIn(panel, SlideDy, AnimMs);
         FocusInto(panel);
     }
@@ -87,7 +95,11 @@ public sealed partial class SheetHost : Grid
         var gen = ++_generation;
         _leaving[panel] = gen;
         SlideOut(panel, SlideDy, AnimMs);
-        if (last) Motion.Fade(_dim, 1, 0, AnimMs);
+        if (last)
+        {
+            Motion.Fade(_dim, 1, 0, AnimMs);
+            _dimShown = false;
+        }
         Motion.After(AnimMs + 20, () =>
         {
             if (_leaving.TryGetValue(panel, out var g) && g == gen)
