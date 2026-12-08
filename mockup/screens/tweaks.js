@@ -1,7 +1,9 @@
-/* Spruce prototype v2: Tweaks (screens-c lane)
-   No scan. A settings-style page inside the module colour: group sub-nav on the left,
-   rows of switches on the right, a Suggested card, Expert mode, search across groups and a
-   pending-changes bar with Undo all / Apply. Tweak names follow the vukilis catalogue
+/* Spruce prototype v3: Tweaks in the CleanMyMac flow, like every other module (mirrors the app's TweaksPage).
+   Landing (art, title, three feature rows, the round Scan button) → a scan that reads every setting → results
+   ("8 recommended changes", one card per area, Apply or Review) → a two-column review (groups with colour tiles and
+   "n of m" on the left; the group's switches with risk chips on the right; Recommended / All / Changed; search;
+   Expert mode; Discard and "Apply n") → applying → done. The scan stages the suggested changes as pending, as the
+   other modules pre-select their safe items; nothing changes until Apply. Tweak names follow the vukilis catalogue
    (MIT) and FEATURES.md section 8. All demo data. */
 (function () {
 'use strict';
@@ -10,7 +12,8 @@ if (!S || !S.register) return;
 
 /* ------------------------------------------------------------ catalogue
    [id, group, title, description, risk, currentlyOn, recommendedOn, needs]
-   needs: 'explorer' (Explorer restarts) | 'signout' | 'restart' | '' */
+   needs: 'explorer' (Explorer restarts) | 'signout' | 'restart' | ''
+   recommendedOn only counts for the ids in REC (the rest have no suggestion). */
 const T = [
   // Taskbar
   ['ToggleCenterTaskbar', 'taskbar', 'Center taskbar items', 'Keep app icons in the middle. Turn off to line them up on the left like Windows 10.', 'safe', 1, 1, 'explorer'],
@@ -148,24 +151,37 @@ const T = [
   ['DblDisableBitLocker', 'other', 'Turn off BitLocker on C:', 'Decrypts the system drive. Anyone with the disk can read your files.', 'expert', 0, 0, ''],
   ['DblWPBT', 'other', 'Run vendor programs from firmware', 'WPBT lets the PC maker install software from the BIOS at every boot.', 'moderate', 1, 0, 'restart']
 ];
+
+/* The scan suggests these (as the app's catalogue presets do); the first eight differ from this PC. */
+const REC = ['ToggleExt', 'DblRightClickMenu', 'ToggleBingSearchMenu', 'ToggleStartMenuRecommendations', 'DblExplorerAutoDiscovery', 'ToggleEndTask', 'NoTips', 'DblConsumerFeatures',
+  'TbBadges', 'ToggleSnapWindow', 'LookTransparency', 'ToggleClipboardHistory', 'ToggleGameMode', 'StartRecentFiles'];
+
+/* group: [id, name, icon path, subtitle, tile hue, area] (same glyphs and hues as the app's TweakGroups) */
+const IC = {
+  taskbar: 'M3.5 4.5h17v15h-17z M3.5 15.5h17 M10 17.5h4',
+  start: 'M4.5 4.5h6.5v6.5H4.5z M13 4.5h6.5v6.5H13z M4.5 13h6.5v6.5H4.5z M13 13h6.5v6.5H13z',
+  snap: 'M4 5h7v14H4z M13 5h7v6.5h-7z M13 13.5h7V19h-7z',
+  pointer: 'M5.5 3.5l11 8.4-5 .7 3 6-2.2 1.1-3-6-3.8 3.4z',
+  palette: 'M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.2-1.6-1.2-2.8 0-1 .8-1.7 1.9-1.7h2.2a3.8 3.8 0 0 0 3.8-3.8C20.5 6.6 16.7 3.5 12 3.5z M6.8 11.5a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M9 7.8a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M13.5 7.3a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
+  keyboard: 'M3 6.5h18v11H3z M6.5 10h1 M10 10h1 M13.5 10h1 M17 10h1 M8 14h8',
+  more: 'M4 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0 M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0 M17 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0'
+};
 const GROUPS = [
-  ['suggested', 'Suggested', 'M12 3.2l2.6 5.5 6 .7-4.4 4.1 1.2 5.9L12 16.5l-5.4 2.9 1.2-5.9-4.4-4.1 6-.7z'],
-  ['taskbar', 'Taskbar', 'M3.5 16.5h17v3h-17z M6.5 18h.01 M10 18h4'],
-  ['start', 'Start', 'M4.5 4.5h6.5v6.5H4.5z M13 4.5h6.5v6.5H13z M4.5 13h6.5v6.5H4.5z M13 13h6.5v6.5H13z'],
-  ['explorer', 'Explorer', 'folder'],
-  ['context', 'Right-click menu', 'M5 3.5l11 8.4-5 .7 3 6-2.2 1.1-3-6-3.8 3.4z'],
-  ['look', 'Look', 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17z M12 3.5v17 M12 3.5a8.5 8.5 0 0 1 0 17z'],
-  ['input', 'Input', 'M3.5 7h17v10h-17z M7 10.5h.01 M10.5 10.5h.01 M14 10.5h.01 M17.5 10.5h.01 M8 14h8'],
-  ['update', 'Windows Update', 'refresh'],
-  ['notify', 'Notifications & sound', 'bell'],
-  ['snap', 'Snap', 'M4 5h7v14H4z M13 5h7v6.5h-7z M13 13.5h7V19h-7z'],
-  ['privacy', 'Privacy', 'lock'],
-  ['perf', 'Performance', 'performance'],
-  ['other', 'Other', 'more']
+  ['taskbar', 'Taskbar', IC.taskbar, 'Buttons and the clock', '#3D7BF0', 'layout'],
+  ['start', 'Start', IC.start, 'Recommendations and search', '#4F63E6', 'layout'],
+  ['snap', 'Snap', IC.snap, 'Window layouts', '#2F9BD6', 'layout'],
+  ['explorer', 'File Explorer', 'folder', 'Files, panes and views', '#E2A23B', 'explorer'],
+  ['context', 'Right-click menu', IC.pointer, 'Menu entries and layout', '#D9793A', 'explorer'],
+  ['look', 'Look', IC.palette, 'Theme, colour and effects', '#B65FD6', 'look'],
+  ['notify', 'Notifications & sound', 'bell', 'Tips, alerts and sounds', '#E2574C', 'look'],
+  ['input', 'Input', IC.keyboard, 'Mouse, keyboard and typing', '#6C7A8C', 'system'],
+  ['update', 'Windows Update', 'refresh', 'When and how updates install', '#2E9E6B', 'system'],
+  ['privacy', 'Privacy', 'eye', 'Tracking, ads and history', '#7C5CD6', 'system'],
+  ['perf', 'Performance', 'performance', 'Games, power and services', '#2FA37A', 'system'],
+  ['other', 'Other', IC.more, 'Everything else', '#7A7F8E', 'system']
 ];
-const GNAME = Object.fromEntries(GROUPS.map(g => [g[0], g[1]]));
-const SUGGESTED = ['ToggleExt', 'DblRightClickMenu', 'ToggleBingSearchMenu', 'ToggleStartMenuRecommendations', 'DblExplorerAutoDiscovery', 'ToggleEndTask', 'NoTips', 'DblConsumerFeatures'];
-const POPULAR = ['ToggleHiddenFiles', 'ExpThisPC', 'DblClassicAltTab', 'ToggleTaskbarWidgets', 'ToggleMouseAcceleration', 'PrivAdId', 'DblAH', 'DblStoreSearch', 'ExpFullPath', 'ToggleBatteryPercentage'];
+const AREAS = [['layout', 'Taskbar and Start', IC.taskbar], ['explorer', 'File Explorer', 'folder'], ['look', 'Look and sound', IC.palette], ['system', 'System', 'gear']];
+const G = Object.fromEntries(GROUPS.map(g => [g[0], { id: g[0], name: g[1], icon: g[2], sub: g[3], hue: g[4], area: g[5] }]));
 const NEEDS = { explorer: ['Explorer', 'refresh', 'Restarts Explorer'], signout: ['Sign out', 'user', 'Sign out needed'], restart: ['Restart', 'power', 'Restart needed'] };
 const EXPERT_INFO = {
   DblDisableUAC: ['Every app you run gets full administrator rights without asking, including anything that arrives in a download or an email attachment.', 'Sets EnableLUA = 0 under HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System.'],
@@ -177,118 +193,56 @@ const EXPERT_INFO = {
   DblIPv6: ['Windows components such as HomeGroup, DirectAccess and some VPNs stop working.', 'Sets DisabledComponents = 0xFF under HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters.']
 };
 
-/* ------------------------------------------------------------ state (kept for the session) */
-const rows = T.map(([id, g, t, d, risk, on, rec, needs]) => ({ id, g, t, d, risk, orig: !!on, on: !!on, rec: !!rec, needs }));
-const byId = Object.fromEntries(rows.map(r => [r.id, r]));
-let expert = S.store.get('tweaks.expert', false);
-let applied = [];
 
-/* ------------------------------------------------------------ styles */
+/* ------------------------------------------------------------ state (kept for the session) */
+const rows = T.map(([id, g, t, d, risk, on, rec, needs]) => ({ id, g, t, d, risk, orig: !!on, on: !!on, rec: REC.includes(id) ? !!rec : null, needs }));
+let expert = S.store.get('tweaks.expert', false);
+const visible = r => expert || r.risk !== 'expert';
+const pending = () => rows.filter(r => r.on !== r.orig);
+const areaOf = r => G[r.g].area;
+let recCount = 0;
+
+/* ------------------------------------------------------------ styles (the review reuses the shared .rv panel) */
 let styled = false;
 function style() {
   if (styled) return; styled = true;
   S.css(`
-.tw{position:absolute;inset:0;display:flex;flex-direction:column;padding:14px 22px 0 22px}
-.tw-head{display:flex;align-items:center;gap:14px;height:72px;flex:none}
-.tw-art{width:64px;height:64px;flex:none;margin:-4px -2px 0 -6px}
-.tw-art svg{width:100%;height:100%;overflow:visible}
-.tw-ht{flex:1;min-width:0}
-.tw-ht h1{font-family:var(--font-d);font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
-.tw-ht p{font-size:13px;color:var(--t2);margin-top:2px}
-.tw-head .search{width:250px}
-.tw-ex{display:flex;align-items:center;gap:10px;height:36px;padding:0 6px 0 14px;border-radius:12px;background:rgba(0,0,0,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);font-size:12.5px;font-weight:600;color:var(--t1)}
-.tw-ex span{display:flex;flex-direction:column;line-height:1.15}
-.tw-ex em{font-style:normal;font-weight:500;font-size:11px;color:var(--t3)}
-.tw-ex.on{background:rgba(220,40,50,.22);box-shadow:inset 0 0 0 1px rgba(255,120,120,.35)}
-.tw-ex.on em{color:#FFB3AE}
-.tw-ex .tgl{margin-right:4px}
-.tw-body{flex:1;min-height:0;display:flex;gap:14px;padding:10px 0 0}
-.tw-nav{width:214px;flex:none;display:flex;flex-direction:column;gap:1px;padding:8px;border-radius:16px;overflow:auto;
-  background:rgba(0,0,0,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);align-self:stretch;margin-bottom:18px}
-.tw-ni{position:relative;display:flex;align-items:center;gap:10px;height:34px;padding:0 10px 0 10px;border-radius:9px;font-size:13px;color:var(--t2);text-align:left;transition:background .15s,color .15s;flex:none}
-.tw-ni svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.tw-ni span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tw-ni i{font-style:normal;font-size:11px;font-weight:600;color:var(--t3);font-variant-numeric:tabular-nums}
-.tw-ni b{width:7px;height:7px;border-radius:50%;background:#FFD166;box-shadow:0 0 0 2px rgba(0,0,0,.15);flex:none}
-.tw-ni:hover{background:rgba(255,255,255,.07);color:#fff}
-.tw-ni.on{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.13));color:#fff;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
-.tw-ni.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:#fff}
-.tw-ni.dim{opacity:.4}
-.tw-nsep{height:1px;margin:6px 8px;background:rgba(255,255,255,.08);flex:none}
-.tw-main{flex:1;min-width:0;position:relative;margin-bottom:18px}
-.tw-scroll{position:absolute;inset:0;overflow:auto;padding:0 6px 110px 0;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent)}
-.tw-scroll::-webkit-scrollbar{width:10px}
-.tw-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:10px;border:3px solid transparent;background-clip:content-box}
-.tw-page{animation:twIn .34s var(--out) both}
-@keyframes twIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.tw-gh{display:flex;align-items:flex-end;gap:10px;padding:4px 4px 10px}
-.tw-gh h2{font-family:var(--font-d);font-size:19px;font-weight:600;letter-spacing:-.01em}
-.tw-gh > span{font-size:12px;color:var(--t3);padding-bottom:2px;flex:1}
-.tw-gh .btn{margin-bottom:-2px}
-.tw-list{border-radius:14px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05));box-shadow:inset 0 0 0 1px rgba(255,255,255,.11),inset 0 1px 0 rgba(255,255,255,.12);margin-bottom:16px}
-.tw-row{position:relative;display:flex;align-items:center;gap:14px;min-height:62px;padding:10px 16px 10px 16px;transition:background .15s}
-.tw-row + .tw-row{box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
-.tw-row:hover{background:rgba(255,255,255,.05)}
-.tw-row.changed{background:rgba(255,255,255,.08)}
-.tw-row.changed::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:#FFD166}
-.tw-row.expert{background:linear-gradient(90deg,rgba(255,60,60,.13),rgba(255,60,60,.03))}
-.tw-row.expert .tw-rt b{color:#FFD0CC}
-.tw-row.hit{animation:twHit 1.2s var(--out)}
-@keyframes twHit{0%{background:rgba(255,255,255,.22)}100%{background:transparent}}
-.tw-rt{flex:1;min-width:0;line-height:1.3}
-.tw-rt b{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
-.tw-rt p{font-size:12px;color:var(--t2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tw-rt .grp{font-size:11px;font-weight:500;color:var(--t3)}
-.tw-chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px 0 7px;border-radius:999px;font-size:11px;font-weight:600;color:var(--t2);white-space:nowrap;flex:none;
-  background:rgba(0,0,0,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-.tw-chip svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.tw-state{width:30px;font-size:12px;color:var(--t3);text-align:right;flex:none;font-weight:500}
-.tw-row.changed .tw-state{color:#FFE29A;font-weight:600}
-.tw-sug{position:relative;border-radius:18px;padding:18px 18px 16px;margin-bottom:18px;overflow:hidden;
-  background:radial-gradient(120% 140% at 0% 0%,rgba(255,255,255,.2),rgba(255,255,255,0) 55%),linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.06));
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.24),0 20px 44px -26px rgba(0,0,0,.6)}
-.tw-sugh{display:flex;align-items:center;gap:14px}
-.tw-sugh .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none;background:linear-gradient(160deg,#FFE28A,#F5A524);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 16px -8px rgba(0,0,0,.5)}
-.tw-sugh .ic svg{width:22px;height:22px;fill:#fff;stroke:none}
-.tw-sugh div{flex:1;min-width:0}
-.tw-sugh b{display:block;font-family:var(--font-d);font-size:17px;font-weight:600;letter-spacing:-.01em}
-.tw-sugh div span{display:block;font-size:12.5px;color:var(--t2);margin-top:2px}
-.tw-sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
-.tw-st{position:relative;display:flex;flex-direction:column;gap:6px;min-height:84px;padding:11px 12px 10px;border-radius:12px;text-align:left;
-  background:rgba(0,0,0,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);transition:background .2s,box-shadow .2s,transform .3s var(--spring)}
-.tw-st:hover{background:rgba(0,0,0,.08);transform:translateY(-1px)}
-.tw-st .si{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.14)}
-.tw-st .si svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.tw-st b{font-size:12px;font-weight:600;line-height:1.3}
-.tw-st em{position:absolute;right:10px;top:11px;font-style:normal;font-size:10.5px;font-weight:700;height:18px;padding:0 7px;border-radius:999px;display:grid;place-items:center;background:rgba(255,255,255,.12);color:var(--t2)}
-.tw-st.done{background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
-.tw-st.done em{background:#fff;color:var(--ink)}
-.tw-st em{right:auto;left:44px;top:15px}
-.tw-st .ck{position:absolute;right:10px;top:10px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4);transition:background .2s,box-shadow .2s}
-.tw-st .ck svg{width:12px;height:12px;fill:none;stroke:var(--acc-ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.6);transition:opacity .2s,transform .3s var(--spring)}
-.tw-st.done .ck{background:var(--acc);box-shadow:none}
-.tw-st.done .ck svg{opacity:1;transform:none}
-.tw-hidden{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;font-size:12.5px;color:var(--t2);background:rgba(0,0,0,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);margin:-4px 0 16px}
-.tw-hidden svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.tw-hidden button{margin-left:auto;font-weight:600;color:#fff;padding:4px 10px;border-radius:7px}
-.tw-hidden button:hover{background:rgba(255,255,255,.1)}
-.tw-none{padding:70px 20px;text-align:center;color:var(--t2);font-size:13px}
-.tw-none b{display:block;font-family:var(--font-d);font-size:18px;color:#fff;margin-bottom:4px}
-.tw-bar{position:absolute;left:12px;right:18px;bottom:2px;z-index:6;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:16px;color:#fff;overflow:hidden;
-  background:var(--dk2);backdrop-filter:blur(40px) saturate(1.6);-webkit-backdrop-filter:blur(40px) saturate(1.6);
-  box-shadow:0 0 0 1px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.1),0 24px 50px -16px rgba(0,0,0,.7);
-  transform:translateY(130%);opacity:0;transition:transform .5s var(--spring2),opacity .25s;pointer-events:none}
-.tw-bar.up{transform:none;opacity:1;pointer-events:auto}
-.tw-bar .bi{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;background:linear-gradient(160deg,#FFE28A,#F5A524);color:#3A2600;font-family:var(--font-d);font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
-.tw-bar .bt{flex:1;min-width:0;line-height:1.3}
-.tw-bar .bt b{display:block;font-size:13.5px;font-weight:600}
-.tw-bar .bt span{display:block;font-size:11.5px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tw-bar .btn{height:34px;border-radius:9px}
-.tw-bar .prog{position:absolute;left:0;bottom:0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#FFE28A,#fff);transition:transform .25s linear}
-.tw-bar.busy .btn{opacity:.4;pointer-events:none}
+.tw-all{position:absolute;left:0;right:0;margin:0 auto;width:max-content;top:414px;opacity:0;pointer-events:none;transition:opacity .3s var(--ease)}
+.flow[data-state=results] .tw-all{opacity:1;pointer-events:auto;animation:swapIn .5s .5s var(--out) both}
+html.win-short .tw-all{top:374px}
+.flow[data-state=running] .tw-all,.flow[data-state=done] .tw-all{opacity:0;pointer-events:none}
+.tw-rv .rv-top{gap:12px}
+.tw-rv .rv-title{flex:1;min-width:0}
+.tw-ex{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--t1);white-space:nowrap}
+.tw-ex .tgl{flex:none}
+.tw-rv .rv-cats{width:300px;display:flex;flex-direction:column}
+.tw-cl{flex:1;min-height:0;overflow:auto}
+.tw-rv .rv-cat .ci{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.16)}
+.tw-rv .rv-cat .cs{min-width:44px;text-align:right}
+.tw-rv .rv-cat.zero .cs{color:var(--t3);font-weight:500}
+.tw-hid{display:flex;align-items:center;gap:10px;margin:4px 0 0;padding:9px 10px;border-radius:10px;font-size:12px;color:var(--t2);text-align:left;line-height:1.35}
+.tw-hid:hover{background:rgba(255,255,255,.06);color:#fff}
+.tw-hid svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tw-rv .rv-list{padding:2px 8px 10px}
+.tw-gh{padding:12px 10px 4px;font-size:12px;font-weight:600;color:var(--t2)}
+.tw-r{position:relative;min-height:54px;padding:7px 10px 7px 10px}
+.tw-r .ri.line{background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.08));box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.tw-r .rn b{font-weight:600}
+.tw-r .rn span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tw-r .rn .wn{color:#FFB3AE;margin-top:2px}
+.tw-r .tw-chips{display:flex;gap:6px;flex:none}
+.tw-r .tgl{flex:none;margin-left:2px}
+.tw-r.pend{background:rgba(255,255,255,.08)}
+.tw-r.pend:hover{background:rgba(255,255,255,.12)}
+.tw-r.pend::before{content:"";position:absolute;left:0;top:13px;bottom:13px;width:3px;border-radius:0 3px 3px 0;background:#FFD166}
+.tw-r.lock .tgl{opacity:.4;pointer-events:none}
+.badge.pend{background:rgba(255,209,102,.2);color:#FFE29A;box-shadow:inset 0 0 0 1px rgba(255,209,102,.3)}
+.tw-rv .rv-foot{gap:10px}
+.tw-rv .rv-sumt b{font-size:13.5px}
+.tw-fd{font-size:12px;color:var(--t3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tw-warn{display:flex;flex-direction:column;gap:12px}
 .tw-warn .wh{display:flex;gap:14px;align-items:flex-start}
-.tw-warn .wi{width:44px;height:44px;border-radius:12px;flex:none;display:grid;place-items:center;background:linear-gradient(160deg,#FF6B6B,#C81E2B);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 18px -8px rgba(200,0,0,.6)}
+.tw-warn .wi{width:44px;height:44px;border-radius:12px;flex:none;display:grid;place-items:center;background:linear-gradient(160deg,#FF6B6B,#C81E2B);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
 .tw-warn .wi svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tw-warn .wh b{display:block;font-size:14px;color:#fff;font-weight:600;margin-bottom:3px}
 .tw-warn .wh p{font-size:12.5px;color:rgba(255,255,255,.75);line-height:1.45}
@@ -298,141 +252,199 @@ function style() {
 .tw-warn li svg{width:14px;height:14px;margin-top:2px;fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .tw-warn label{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;background:rgba(255,80,80,.12);box-shadow:inset 0 0 0 1px rgba(255,120,120,.25);font-size:12.5px;color:#fff}
 .tw-sheet .btn.danger[disabled]{opacity:.4}
+@media (max-width:1180px){.tw-rv .rv-cats{width:262px}.tw-rv .rv-mh .search{min-width:150px;width:150px}}
 `);
 }
 
-/* ------------------------------------------------------------ screen */
-let ui = null;
+/* ------------------------------------------------------------ flow */
+let flow = null, rv = null, timers = [], lastRes = null;
+const tickNames = () => { const r = rows[(Math.random() * rows.length) | 0]; return `${G[r.g].name} › ${r.t}`; };
+
+function stage() {
+  rows.forEach(r => { r.on = r.orig; });
+  recCount = 0;
+  rows.forEach(r => { if (r.rec !== null && r.rec !== r.on && r.risk !== 'expert') { r.on = r.rec; recCount++; } });
+}
+function cards() {
+  const vis = rows.filter(visible);
+  return AREAS.map(([key, label, icon]) => {
+    const all = vis.filter(r => areaOf(r) === key).length;
+    return all ? { key, label, icon, value: pending().filter(r => areaOf(r) === key).length, unit: 'to change', sub: `of ${all} settings` } : null;
+  }).filter(Boolean);
+}
+/* Card numbers follow the pending changes (they count down from these while applying). */
+function refreshCards() {
+  const res = flow && flow.state === 'results' ? lastRes : null; if (!res) return;
+  const now = cards();
+  res.cards.forEach(c => { const n = now.find(x => x.key === c.key); c.value = n ? n.value : 0; const el = flow.el.querySelector(`.card[data-key="${c.key}"] .cv`); if (el) el.textContent = String(c.value); });
+  flow.setOrb('Apply', pending().length ? `${pending().length} changes` : '');
+}
+
 function mount(root) {
   style();
-  let group = 'suggested', q = '';
-  const el = S.h(`<div class="tw">
-    <div class="tw-head"><div class="tw-art"></div><div class="tw-ht"><h1>Tweaks</h1><p>${rows.length} Windows settings, each one logged and undoable.</p></div></div>
-    <div class="tw-body"><nav class="tw-nav" aria-label="Tweak groups"></nav><div class="tw-main"><div class="tw-scroll"></div><div class="tw-bar" role="status"><span class="bi">0</span><div class="bt"><b></b><span></span></div><span class="prog"></span></div></div></div></div>`);
-  root.appendChild(el);
-  const art = el.querySelector('.tw-art'), nav = el.querySelector('.tw-nav'), scroll = el.querySelector('.tw-scroll'), bar = el.querySelector('.tw-bar');
-  const paintArt = () => { art.innerHTML = S.art('tweaks', { state: 'idle', size: 64 }); };
-  paintArt();
-  const search = S.ui.search('Search all tweaks', v => { q = v.trim().toLowerCase(); renderNav(); renderPage(true); scroll.scrollTop = 0; });
-  const exWrap = S.h('<div class="tw-ex"><span>Expert mode<em></em></span></div>');
-  const exT = S.ui.toggle(expert, v => { expert = v; S.store.set('tweaks.expert', v); paintEx(); renderNav(); renderPage(false); if (v) S.ui.toast(`${rows.filter(r => r.risk === 'expert').length} Expert tweaks are now shown in red. Each one asks again before it changes anything.`, { kind: 'warn', ms: 3600 }); }, { label: 'Expert mode' });
-  exWrap.appendChild(exT);
-  const paintEx = () => { exWrap.classList.toggle('on', expert); exWrap.querySelector('em').textContent = expert ? 'Showing risky tweaks' : `${rows.filter(r => r.risk === 'expert').length} hidden`; };
-  paintEx();
-  el.querySelector('.tw-head').append(search, exWrap);
+  stage();
+  flow = S.flow(root, {
+    art: 'tweaks',
+    title: 'Tweaks',
+    landing: { title: 'Tweaks', sub: 'Set up Windows the way you like it. Every change can be undone.', feats: [[IC.taskbar, 'Taskbar and Start'], ['folder', 'File Explorer and menus'], ['undo', 'Undo any change']] },
+    scan: { ms: 2600, ticker: tickNames, steps: ['Taskbar and Start', 'File Explorer', 'Look and sound', 'System'] },
+    scanningTitle: 'Reading your settings…',
+    results: () => {
+      stage();
+      const total = rows.filter(visible).length;
+      return lastRes = recCount
+        ? { title: `${recCount} recommended changes`, sub: `Apply them now, or review all ${total} settings first.`, cards: cards(), total: `${recCount} changes` }
+        : { title: 'Windows is set up well', sub: `Nothing needs changing. Review all ${total} settings to make Windows yours.`, cards: cards() };
+    },
+    onReview: key => openReview(key),
+    runLabel: 'Apply', runningTitle: 'Applying changes…', runningLabel: '0%',
+    run: { perCardMs: 700, ticker: () => { const p = pending(); const r = p[(Math.random() * p.length) | 0]; return r ? `${r.on ? 'Turning on' : 'Turning off'}: ${r.t}` : 'Making a restore point'; } },
+    done: () => {
+      const ch = pending();
+      const restart = ch.some(r => r.needs === 'restart'), signout = ch.some(r => r.needs === 'signout');
+      ch.forEach(r => { r.orig = r.on; });
+      return {
+        sub: `${ch.length} setting${ch.length === 1 ? '' : 's'} changed. ${restart ? 'Restart your PC to finish.' : signout ? 'Sign out to finish.' : 'Each one is in Undo history.'}`,
+        stats: [{ value: String(ch.length), label: ch.length === 1 ? 'Setting changed' : 'Settings changed' }, (restart || signout) ? { value: restart ? 'Restart' : 'Sign out', label: 'To finish' } : { value: 'None', label: 'Restart needed' }, { value: 'Created', label: 'Restore point' }],
+        historyTitle: 'Tweaks', changes: ch.map(r => [r.t, r.on ? 'Turned on' : 'Turned off'])
+      };
+    },
+    onDone: () => { rows.forEach(r => { r.on = r.orig; }); }
+  });
+  /* Under the cards: review everything, for when no card is the place to start. */
+  const all = S.ui.button('Review all settings', { kind: 'secondary', size: 's', onClick: () => openReview(null) });
+  all.classList.add('tw-all');
+  flow.el.appendChild(all);
+  /* Apply with nothing pending opens the review instead of running an empty apply. */
+  flow.el.querySelector('.orb').addEventListener('click', e => {
+    if (flow.state === 'results' && !pending().length) { e.stopImmediatePropagation(); openReview(null); }
+  }, true);
+  S.setNavMeta('tweaks', '');
+}
 
-  const undoBtn = S.ui.button('Undo all', { kind: 'ghost', size: 's', icon: 'undo', onClick: () => undoAll() });
-  const applyBtn = S.ui.button('Apply', { kind: 'primary', onClick: () => apply() });
-  applyBtn.dataset.primary = '1'; applyBtn.style.minWidth = '96px';
-  bar.insertBefore(undoBtn, bar.querySelector('.prog')); bar.insertBefore(applyBtn, bar.querySelector('.prog'));
+/* ------------------------------------------------------------ review */
+function openReview(key) {
+  if (rv) return;
+  const area = AREAS.find(a => a[0] === key);
+  const hasRec = rows.some(r => visible(r) && r.rec !== null && (!area || areaOf(r) === area[0]));
+  let filter = hasRec ? 'rec' : 'all', q = '', group = null;
+  const inFilter = r => visible(r) && (filter === 'rec' ? r.rec !== null : filter === 'changed' ? r.on !== r.orig : true);
+  const groupsNow = () => GROUPS.filter(g => rows.some(r => r.g === g[0] && inFilter(r))).map(g => G[g[0]]);
+  const pickGroup = () => {
+    const gs = groupsNow();
+    const inArea = area ? gs.filter(g => g.area === area[0]) : gs;
+    group = (inArea.find(g => rows.some(r => r.g === g.id && r.on !== r.orig)) || inArea[0] || gs[0] || {}).id || null;
+  };
+  pickGroup();
 
-  const visible = r => expert || r.risk !== 'expert';
-  const changed = () => rows.filter(r => r.on !== r.orig);
-  const matches = r => !q || (r.t + ' ' + r.d + ' ' + GNAME[r.g] + ' ' + r.id).toLowerCase().includes(q);
+  const el = S.h(`<div class="rv tw-rv" role="region" aria-label="Tweaks">
+    <div class="rv-top"><button type="button" class="rv-back">${S.icon('chevL')}<span>Back</span></button><div class="rv-title">Tweaks</div></div>
+    <div class="rv-body"><div class="rv-cats"><div class="tw-cl" role="listbox" aria-label="Settings groups"></div></div><div class="rv-main">
+      <div class="rv-mh"><div class="rv-ht"><b></b><span></span></div></div>
+      <div class="rv-list"></div></div></div>
+    <div class="rv-foot"><div class="rv-sum"><div class="rv-sumt"></div><div class="tw-fd"></div></div>
+      <button type="button" class="rv-run" data-primary="1"><i>${S.icon('check')}</i><span>Apply</span></button></div></div>`);
+  const top = el.querySelector('.rv-top'), cats = el.querySelector('.tw-cl'), list = el.querySelector('.rv-list'), run = el.querySelector('.rv-run');
 
-  function renderNav() {
-    nav.innerHTML = '';
-    GROUPS.forEach(([id, name, icon], i) => {
-      if (i === 1) nav.appendChild(S.h('<div class="tw-nsep"></div>'));
-      const list = id === 'suggested' ? SUGGESTED.map(x => byId[x]) : rows.filter(r => r.g === id && visible(r));
-      const n = q ? list.filter(matches).length : list.length;
-      const dirty = list.some(r => r.on !== r.orig);
-      const b = S.h(`<button type="button" class="tw-ni${group === id && !q ? ' on' : ''}${q && !n ? ' dim' : ''}" data-id="${id}">${S.icon(icon)}<span>${S.esc(name)}</span>${dirty ? '<b title="Changes waiting"></b>' : ''}<i>${n}</i></button>`);
-      b.addEventListener('click', () => {
-        if (q) { search.input.value = ''; search.classList.remove('has'); q = ''; }
-        if (group === id) { renderNav(); renderPage(false); return; }
-        group = id; S.sfx.tock(); renderNav(); renderPage(true); scroll.scrollTop = 0;
-      });
-      nav.appendChild(b);
+  /* top right: Expert mode and the filter (the app's Segmented) */
+  const ex = S.h('<div class="tw-ex"><span>Expert mode</span></div>');
+  const exT = S.ui.toggle(expert, v => {
+    if (v) { exT.set(false); confirmMode(() => { expert = true; exT.set(true); S.store.set('tweaks.expert', true); repaint(); }); return; }
+    expert = false; S.store.set('tweaks.expert', false);
+    rows.forEach(r => { if (r.risk === 'expert') r.on = r.orig; });
+    repaint();
+  }, { label: 'Expert mode' });
+  ex.appendChild(exT);
+  const seg = S.ui.segmented([{ value: 'rec', label: 'Recommended' }, { value: 'all', label: 'All' }, { value: 'changed', label: 'Changed' }], filter, v => { filter = v; q = ''; search.input.value = ''; search.classList.remove('has'); if (!groupsNow().some(g => g.id === group)) pickGroup(); repaint(true); });
+  top.append(ex, seg);
+
+  const search = S.ui.search('Search tweaks', v => { q = v.trim().toLowerCase(); renderList(true); renderCats(); });
+  el.querySelector('.rv-mh').appendChild(search);
+
+  const discard = S.ui.button('Discard', { kind: 'ghost', onClick: () => { rows.forEach(r => { r.on = r.orig; }); S.sfx.close(); repaint(); } });
+  el.querySelector('.rv-foot').insertBefore(discard, run);
+
+  const matches = r => !q || (r.t + ' ' + r.d + ' ' + G[r.g].name).toLowerCase().includes(q);
+
+  function renderCats() {
+    cats.innerHTML = '';
+    groupsNow().forEach(g => {
+      const m = rows.filter(r => r.g === g.id && inFilter(r)).length, n = rows.filter(r => r.g === g.id && r.on !== r.orig).length;
+      const on = g.id === group && !q;
+      const row = S.h(`<div class="rv-cat${on ? ' on' : ''}${n ? '' : ' zero'}" role="option" tabindex="0" aria-selected="${on}"><span class="ci" style="background:linear-gradient(180deg,${S.mixHex(g.hue, '#ffffff', .18)},${S.mixHex(g.hue, '#000000', .12)})">${S.icon(g.icon)}</span><span class="cn"><b>${S.esc(g.name)}</b><span>${S.esc(g.sub)}</span></span><span class="cs">${n} of ${m}</span></div>`);
+      const go = () => { q = ''; search.input.value = ''; search.classList.remove('has'); if (group === g.id) { renderCats(); return; } group = g.id; S.sfx.tock(); renderCats(); renderList(true); };
+      row.addEventListener('click', go);
+      row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      cats.appendChild(row);
     });
+    const hid = expert ? 0 : rows.filter(r => r.risk === 'expert').length;
+    if (hid) {
+      const h = S.h(`<button type="button" class="tw-hid">${S.icon('lock')}<span>${hid} Expert tweaks are hidden. Turn on Expert mode to see them.</span></button>`);
+      h.addEventListener('click', () => exT.click());
+      el.querySelector('.rv-cats').querySelectorAll('.tw-hid').forEach(x => x.remove());
+      el.querySelector('.rv-cats').appendChild(h);
+    } else el.querySelectorAll('.tw-hid').forEach(x => x.remove());
   }
 
-  function row(r, showGroup) {
+  function row(r) {
     const needs = NEEDS[r.needs];
-    const el = S.h(`<div class="tw-row${r.risk === 'expert' ? ' expert' : ''}${r.on !== r.orig ? ' changed' : ''}" data-id="${r.id}">
-      <div class="tw-rt"><b>${S.esc(r.t)}${showGroup ? `<span class="grp">${S.esc(GNAME[r.g])}</span>` : ''}</b><p title="${S.esc(r.d)}">${S.esc(r.d)}</p></div></div>`);
-    if (needs) el.appendChild(S.h(`<span class="tw-chip" title="${S.esc(needs[2])} after you apply">${S.icon(needs[1])}${S.esc(needs[0])}</span>`));
-    el.appendChild(S.ui.badge(r.risk === 'safe' ? 'Safe' : r.risk === 'moderate' ? 'Moderate' : 'Expert', r.risk));
-    el.appendChild(S.h(`<span class="tw-state">${r.on ? 'On' : 'Off'}</span>`));
+    const it = S.h(`<div class="rv-row tw-r${r.on !== r.orig ? ' pend' : ''}${visible(r) ? '' : ' lock'}" data-id="${r.id}"><span class="ri line">${S.icon(G[r.g].icon)}</span>
+      <div class="rn"><b>${S.esc(r.t)}</b><span title="${S.esc(r.d)}">${S.esc(r.d)}</span>${r.risk === 'expert' && EXPERT_INFO[r.id] ? `<span class="wn">${S.esc(EXPERT_INFO[r.id][0])}</span>` : ''}</div><span class="tw-chips"></span></div>`);
+    const chips = it.querySelector('.tw-chips');
+    if (r.risk !== 'safe') chips.appendChild(S.ui.badge(r.risk === 'moderate' ? 'Moderate' : 'Expert', r.risk));
+    if (needs && r.needs !== 'explorer') chips.appendChild(S.ui.badge(needs[0], 'info'));
+    const pb = S.ui.badge('Pending', 'pend'); pb.style.display = r.on !== r.orig ? '' : 'none'; chips.appendChild(pb);
     const t = S.ui.toggle(r.on, v => {
-      if (r.risk === 'expert' && v && !r.orig) { t.set(false); confirmExpert(r, () => { set(r, true); }); return; }
+      if (r.risk === 'expert' && v !== r.orig) { t.set(r.on); confirmExpert(r, () => set(r, v)); return; }
       set(r, v);
     }, { label: r.t });
-    el.appendChild(t);
-    el._t = t;
-    return el;
+    it.appendChild(t);
+    it._t = t; it._pb = pb;
+    return it;
   }
   function set(r, v) {
     r.on = v;
-    const el = scroll.querySelector(`.tw-row[data-id="${r.id}"]`);
-    if (el) { el.classList.toggle('changed', r.on !== r.orig); el._t.set(v); el.querySelector('.tw-state').textContent = v ? 'On' : 'Off'; }
-    paintSug(); renderNav(); paintBar();
+    const it = list.querySelector(`.tw-r[data-id="${r.id}"]`);
+    if (it) { it.classList.toggle('pend', r.on !== r.orig); it._t.set(v); it._pb.style.display = r.on !== r.orig ? '' : 'none'; }
+    renderCats(); paintHead(); paintFoot();
   }
 
-  function sugCard() {
-    const card = S.h(`<div class="tw-sug"><div class="tw-sugh"><span class="ic"><svg viewBox="0 0 24 24"><path d="${GROUPS[0][2]}"/></svg></span><div><b>Suggested for this PC</b><span>The eight changes most people make first. All Safe, all undoable.</span></div></div><div class="tw-sgrid"></div></div>`);
-    const all = S.ui.button('Apply all', { kind: 'primary', size: 's', icon: 'check', onClick: () => { SUGGESTED.forEach(id => { const r = byId[id]; if (r.on !== r.rec) set(r, r.rec); }); S.sfx.select(); } });
-    card.querySelector('.tw-sugh').appendChild(all);
-    const grid = card.querySelector('.tw-sgrid');
-    SUGGESTED.forEach(id => {
-      const r = byId[id];
-      const tile = S.h(`<button type="button" class="tw-st" data-id="${id}"><span class="si">${S.icon(GROUPS.find(g => g[0] === r.g)[2])}</span><b>${S.esc(r.rec ? r.t : r.t.replace(/^(.)/, m => m))}</b><em></em><i class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></button>`);
-      tile.querySelector('b').textContent = sugLabel(r);
-      tile.addEventListener('click', () => { set(r, r.on === r.rec ? r.orig : r.rec); if (r.on === r.rec) S.sfx.select(); });
-      grid.appendChild(tile);
-    });
-    card._all = all;
-    return card;
+  function shown() {
+    if (q) return rows.filter(r => visible(r) && matches(r));
+    return rows.filter(r => r.g === group && inFilter(r));
   }
-  function sugLabel(r) {
-    return ({ ToggleExt: 'Show file extensions', DblRightClickMenu: 'Classic right-click menu', ToggleBingSearchMenu: 'No web results in Start', ToggleStartMenuRecommendations: 'Hide Start recommendations', DblExplorerAutoDiscovery: 'Faster big folders', ToggleEndTask: 'End task from the taskbar', NoTips: 'No tips and suggestions', DblConsumerFeatures: 'No apps installed for you' })[r.id] || r.t;
+  function paintHead() {
+    const s = shown(), p = s.filter(r => r.on !== r.orig).length;
+    el.querySelector('.rv-ht b').textContent = q ? 'Results' : group ? G[group].name : 'Nothing here';
+    el.querySelector('.rv-ht span').textContent = q ? `${s.length} setting${s.length === 1 ? '' : 's'} match “${q}”` : `${s.length} setting${s.length === 1 ? '' : 's'}${p ? `, ${p} to change` : ''}`;
   }
-  function paintSug() {
-    const card = scroll.querySelector('.tw-sug'); if (!card) return;
-    let n = 0;
-    card.querySelectorAll('.tw-st').forEach(t => { const r = byId[t.dataset.id]; const ok = r.on === r.rec; if (ok) n++; t.classList.toggle('done', ok); const em = t.querySelector('em'); em.textContent = ok ? (r.on !== r.orig ? 'Pending' : 'Done') : ''; em.style.display = ok ? '' : 'none'; });
-    card._all.disabled = n === SUGGESTED.length;
-    card._all.querySelector('span').textContent = n === SUGGESTED.length ? 'All set' : `Apply all ${SUGGESTED.length - n}`;
+  function renderList(anim) {
+    list.innerHTML = '';
+    const s = shown();
+    paintHead();
+    if (!s.length) { list.appendChild(S.h(`<div class="rv-none">${q ? 'No settings match “' + S.esc(q) + '”.' : filter === 'changed' ? 'No changes yet. Turn a switch to add one.' : 'No settings here.'}</div>`)); return; }
+    const frag = document.createDocumentFragment();
+    if (q) GROUPS.forEach(g => { const l = s.filter(r => r.g === g[0]); if (!l.length) return; frag.appendChild(S.h(`<div class="tw-gh">${S.esc(g[1])}</div>`)); l.forEach(r => frag.appendChild(row(r))); });
+    else s.forEach(r => frag.appendChild(row(r)));
+    list.appendChild(frag);
+    if (anim) list.scrollTop = 0;
   }
+  function paintFoot() {
+    const p = pending();
+    const need = p.some(r => r.needs === 'restart') ? 'A restart is needed to finish.' : p.some(r => r.needs === 'signout') ? 'Signing out is needed to finish.' : p.some(r => r.needs === 'explorer') ? 'File Explorer restarts when you apply.' : 'Nothing changes until you apply.';
+    el.querySelector('.rv-sumt').innerHTML = p.length ? `<b>${p.length}</b> change${p.length === 1 ? '' : 's'} to apply` : 'No changes';
+    el.querySelector('.tw-fd').textContent = need;
+    run.querySelector('span').textContent = p.length ? `Apply ${p.length}` : 'Apply';
+    run.disabled = !p.length;
+    discard.disabled = !p.length; discard.style.opacity = p.length ? '' : '.45';
+  }
+  function repaint(anim) { renderCats(); renderList(anim); paintFoot(); }
 
-  function renderPage(anim) {
-    scroll.innerHTML = '';
-    const page = S.h(`<div class="${anim && !S.state.reduceMotion ? 'tw-page' : ''}"></div>`);
-    if (q) {
-      const hits = rows.filter(r => visible(r) && matches(r));
-      const hiddenHits = expert ? 0 : rows.filter(r => r.risk === 'expert' && matches(r)).length;
-      page.appendChild(S.h(`<div class="tw-gh"><h2>Results</h2><span>${hits.length} tweak${hits.length === 1 ? '' : 's'} match “${S.esc(q)}”</span></div>`));
-      if (!hits.length) page.appendChild(S.h(`<div class="tw-none"><b>No tweaks match</b>Try a word like “taskbar”, “sound” or “privacy”.</div>`));
-      GROUPS.slice(1).forEach(([gid, gname]) => {
-        const list = hits.filter(r => r.g === gid); if (!list.length) return;
-        page.appendChild(S.h(`<div class="tw-gh"><span style="color:var(--t2);font-weight:600;font-size:12.5px">${S.esc(gname)}</span></div>`));
-        const box = S.h('<div class="tw-list"></div>'); list.forEach(r => box.appendChild(row(r))); page.appendChild(box);
-      });
-      if (hiddenHits) page.appendChild(hiddenNote(hiddenHits));
-    } else if (group === 'suggested') {
-      page.appendChild(sugCard());
-      page.appendChild(S.h(`<div class="tw-gh"><h2>Popular</h2><span>Other switches people change often</span></div>`));
-      const box = S.h('<div class="tw-list"></div>'); POPULAR.forEach(id => box.appendChild(row(byId[id], true))); page.appendChild(box);
-    } else {
-      const list = rows.filter(r => r.g === group && visible(r));
-      const hid = rows.filter(r => r.g === group && !visible(r)).length;
-      const gname = GNAME[group];
-      const head = S.h(`<div class="tw-gh"><h2>${S.esc(gname)}</h2><span>${list.length} settings${list.some(r => r.needs === 'explorer') ? ' · some restart Explorer when applied' : ''}</span></div>`);
-      head.appendChild(S.ui.button('Recommended', { kind: 'secondary', size: 's', onClick: () => { list.filter(r => r.risk !== 'expert').forEach(r => { if (r.on !== r.rec) set(r, r.rec); }); S.sfx.select(); } }));
-      page.appendChild(head);
-      const box = S.h('<div class="tw-list"></div>'); list.forEach(r => box.appendChild(row(r))); page.appendChild(box);
-      if (hid) page.appendChild(hiddenNote(hid));
-    }
-    scroll.appendChild(page);
-    paintSug();
-    if (S.state.holiday) { const c = scroll.querySelector('.tw-sug') || scroll.querySelector('.tw-list'); if (c) setTimeout(() => S.snowcap(c, 'flat'), 300); }
+  function confirmMode(ok) {
+    S.sfx.open();
+    S.ui.sheet({ title: 'Turn on Expert mode?', body: S.h('<p style="font-size:13px;color:rgba(255,255,255,.78);line-height:1.5">Expert items can break features of Windows or other apps. Turn this on only if you know what each change does. Every change can still be undone.</p>'), width: 440,
+      actions: [{ label: 'Cancel', kind: 'secondary' }, { label: 'Turn on Expert mode', kind: 'danger', onClick: () => ok() }] });
   }
-  function hiddenNote(n) {
-    const d = S.h(`<div class="tw-hidden">${S.icon('lock')}<span>${n} Expert tweak${n === 1 ? ' is' : 's are'} hidden here. They can weaken security or stop features working.</span><button type="button">Show</button></div>`);
-    d.querySelector('button').addEventListener('click', () => exT.click());
-    return d;
-  }
-
   function confirmExpert(r, ok) {
     const info = EXPERT_INFO[r.id] || [r.d, ''];
     const body = S.h(`<div class="tw-warn"><div class="wh"><span class="wi">${S.icon('warn')}</span><div><b>${S.esc(r.t)}</b><p>${S.esc(info[0])}</p></div></div>
@@ -450,53 +462,30 @@ function mount(root) {
     const go = sh.el.querySelector('.btn.danger'); go.disabled = true;
   }
 
-  let busy = false;
-  function paintBar() {
-    if (busy) return;
-    const ch = changed();
-    bar.classList.toggle('up', ch.length > 0);
-    if (!ch.length) return;
-    const need = ch.some(r => r.needs === 'restart') ? 'restart needed' : ch.some(r => r.needs === 'signout') ? 'sign out needed' : ch.some(r => r.needs === 'explorer') ? 'Explorer restarts' : 'no restart needed';
-    bar.querySelector('.bi').textContent = ch.length;
-    const al = applyBtn.querySelector('span'); if (al) al.textContent = `Apply ${ch.length}`; else applyBtn.textContent = `Apply ${ch.length}`;
-    bar.querySelector('.bt b').textContent = `${ch.length} change${ch.length === 1 ? '' : 's'}, ${need}`;
-    bar.querySelector('.bt span').textContent = ch.map(r => `${r.t}: ${r.on ? 'on' : 'off'}`).join(' · ');
-  }
-  function undoAll() {
-    rows.forEach(r => { r.on = r.orig; });
-    S.sfx.close(); renderNav(); renderPage(false); paintBar();
-  }
-  function apply() {
-    const ch = changed(); if (!ch.length || busy) return;
-    busy = true; bar.classList.add('busy'); S.sfx.sweep();
-    const prog = bar.querySelector('.prog'), tb = bar.querySelector('.bt b'), ts = bar.querySelector('.bt span');
-    const steps = ['Making a restore point'].concat(ch.map(r => `${r.on ? 'Turning on' : 'Turning off'}: ${r.t}`)).concat(ch.some(r => r.needs === 'explorer') ? ['Restarting Explorer'] : []);
-    let i = 0;
-    const per = S.state.reduceMotion ? 120 : Math.max(220, Math.min(520, 2600 / steps.length));
-    const tick = () => {
-      if (!el.isConnected) return;
-      if (i < steps.length) { tb.textContent = `Applying, step ${i + 1} of ${steps.length}`; ts.textContent = steps[i]; prog.style.transform = `scaleX(${(i + 1) / steps.length})`; S.sfx.tick(1.4); i++; ui.timer = setTimeout(tick, per); return; }
-      const restart = ch.some(r => r.needs === 'restart'), signout = ch.some(r => r.needs === 'signout');
-      ch.forEach(r => { r.orig = r.on; });
-      applied = applied.concat(ch.map(r => r.id));
-      busy = false; bar.classList.remove('busy', 'up'); prog.style.transform = 'scaleX(0)';
-      S.sfx.found();
-      if (S.recordRun) S.recordRun({ module: 'tweaks', title: 'Tweaks', stats: [{ value: String(ch.length), label: 'Settings changed' }], changes: ch.map(r => [r.t, r.on ? 'Turned on' : 'Turned off']) });
-      S.ui.toast(`${ch.length} change${ch.length === 1 ? '' : 's'} applied.${restart ? ' Restart to finish.' : signout ? ' Sign out to finish.' : ''}`, { kind: 'ok', action: restart || signout ? { label: restart ? 'Restart later' : 'Sign out later', onClick: () => {} } : { label: 'Undo', onClick: () => { ch.forEach(r => { r.on = !r.on; r.orig = r.on; }); renderNav(); renderPage(false); S.ui.toast('Changes undone.', { kind: 'info', ms: 2200 }); } } });
-      renderNav(); renderPage(false);
-    };
-    tick();
-  }
 
-  renderNav(); renderPage(false); paintBar();
-  const offTheme = S.on('theme', () => { if (!el.isConnected) { offTheme(); return; } paintArt(); });
-  ui = { el, timer: 0, offTheme, go: g => { group = g; renderNav(); renderPage(true); } };
-  S.setNavMeta('tweaks', '');
+  /* open / close like the shared review: the flow slides away, the panel slides in; Escape closes it */
+  const main = document.getElementById('main'), layer = document.getElementById('reviewLayer');
+  layer.innerHTML = ''; layer.appendChild(el); main.classList.add('reviewing'); S.sfx.open();
+  const item = { kind: 'review', close: () => close() };
+  S._stack.push(item);
+  let closed = false;
+  function close(then) {
+    if (closed) return; closed = true;
+    const i = S._stack.indexOf(item); if (i >= 0) S._stack.splice(i, 1);
+    main.classList.remove('reviewing'); el.classList.add('closing'); setTimeout(() => el.remove(), 300);
+    rv = null; refreshCards();
+    if (then) setTimeout(then, 160); else S.sfx.close();
+  }
+  el.querySelector('.rv-back').addEventListener('click', () => close());
+  run.addEventListener('click', () => { if (!pending().length) return; close(() => flow && flow.run()); });
+  rv = { el, close };
+  repaint(false);
+  setTimeout(() => el.querySelector('.rv-back').focus({ preventScroll: true }), 60);
 }
 
 S.register('tweaks', {
   mount,
-  unmount() { if (ui) { clearTimeout(ui.timer); ui.offTheme(); } ui = null; },
-  _go: g => ui && ui.go(g)
+  unmount() { timers.forEach(clearTimeout); timers = []; if (rv) rv.close(); flow = null; },
+  _review: key => openReview(key)
 });
 })();

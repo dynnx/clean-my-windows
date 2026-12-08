@@ -74,6 +74,15 @@ public static class Icons
         ["gift"] = "M4 9.5h16v4H4z M5.5 13.5v7h13v-7 M12 9.5v11 M12 9.5C10 9.5 7.5 8.5 7.5 6.5a2 2 0 0 1 4.5-.5c0 1.5 0 3.5 0 3.5z M12 9.5c2 0 4.5-1 4.5-3a2 2 0 0 0-4.5-.5",
         ["tree"] = "M12 2.5l5 6.5h-2.5l4 5.5h-3l4 5H4.5l4-5h-3l4-5.5H7z M12 20v2",
         ["search"] = "M4 10.5a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0 M15.2 15.2L20 20",
+        // Tweaks groups (TweakGroups): one glyph per settings group.
+        ["taskbar"] = "M3.5 4.5h17v15h-17z M3.5 15.5h17 M10 17.5h4",
+        ["start"] = "M4.5 4.5h6.5v6.5H4.5z M13 4.5h6.5v6.5H13z M4.5 13h6.5v6.5H4.5z M13 13h6.5v6.5H13z",
+        ["snap"] = "M4 5h7v14H4z M13 5h7v6.5h-7z M13 13.5h7V19h-7z",
+        ["windows"] = "M8 4.5h12v10H8z M4.5 8.5v11h12",
+        ["pointer"] = "M5.5 3.5l11 8.4-5 .7 3 6-2.2 1.1-3-6-3.8 3.4z",
+        ["palette"] = "M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.2-1.6-1.2-2.8 0-1 .8-1.7 1.9-1.7h2.2a3.8 3.8 0 0 0 3.8-3.8C20.5 6.6 16.7 3.5 12 3.5z M6.8 11.5a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M9 7.8a1 1 0 1 0 2 0a1 1 0 1 0-2 0 M13.5 7.3a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+        ["keyboard"] = "M3 6.5h18v11H3z M6.5 10h1 M10 10h1 M13.5 10h1 M17 10h1 M8 14h8",
+        ["more"] = "M4 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0 M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0 M17 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0",
     };
 
     /// <summary>Maps review/category icon keys from the services to a line icon name.</summary>
@@ -101,6 +110,9 @@ public static class Icons
             "privacy" => "eye",
             "threats" or "malware" => "shield",
             "startup" => "startup",
+            "layout" => "taskbar",
+            "explorer" => "folder",
+            "look" => "palette",
             "maintenance" or "tasks" or "task" => "gear",
             _ => null,
         };

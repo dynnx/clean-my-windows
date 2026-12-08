@@ -112,4 +112,16 @@ public class TweakHistoryTests
         var infos = ClientTweakService.ToInfos([def], new Dictionary<string, TweakStatus> { [def.Id] = TweakStatus.Partial });
         Assert.False(Assert.Single(infos).IsOn);
     }
+
+    [Fact]
+    public void Tweak_infos_suggest_the_gentle_and_balanced_preset_tweaks()
+    {
+        var tweaks = TestEnv.Catalog.Tweaks.Where(t => t.Module == Module.Tweaks).ToList();
+        var infos = ClientTweakService.ToInfos(tweaks, new Dictionary<string, TweakStatus>());
+        var suggested = infos.Where(i => i.Recommended == true).Select(i => i.Id).ToHashSet();
+        Assert.NotEmpty(suggested);
+        Assert.All(tweaks.Where(t => suggested.Contains(t.Id)), t => Assert.Contains(t.Presets, p => p is "gentle" or "balanced"));
+        Assert.DoesNotContain(infos, i => i.Recommended == false);
+        Assert.DoesNotContain(tweaks.Where(t => t.Risk == Risk.Expert), t => suggested.Contains(t.Id));
+    }
 }

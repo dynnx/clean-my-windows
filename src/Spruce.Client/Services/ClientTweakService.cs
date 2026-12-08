@@ -27,8 +27,16 @@ public sealed class ClientTweakService(ClientRuntime rt) : ITweakService
                 states.TryGetValue(d.Id, out var s) && TweakGateway.IsOn(s),
                 d.Restart != RestartNeed.None,
                 d.Warning,
-                d.Source?.Repo))
+                d.Source?.Repo,
+                Recommended(d)))
             .ToList();
+
+    /// <summary>What a Tweaks scan suggests: the tweaks in the Gentle or Balanced speed presets, applied. Thorough-only
+    /// and Expert ones are left for the user to choose.</summary>
+    public static bool? Recommended(TweakDefinition d) =>
+        d.Risk != Risk.Expert && d.Presets.Any(p => p.Equals("gentle", StringComparison.OrdinalIgnoreCase) || p.Equals("balanced", StringComparison.OrdinalIgnoreCase))
+            ? true
+            : null;
 
     public async Task<M.ApplyResult> ApplyAsync(IReadOnlyList<M.TweakChange> changes, IProgress<double>? progress, CancellationToken ct)
     {

@@ -24,6 +24,7 @@ public abstract partial class ModulePage : UserControl
     private readonly Dictionary<string, FrameworkElement> _tabs = [];
     private readonly Segmented? _segmented;
     private ModuleFlowControl? _flow;
+    private FrameworkElement? _flowView;
     private FrameworkElement? _visible;
 
     protected ModulePage(ShellViewModel shell, ModuleViewModelBase module, SheetHost sheets)
@@ -76,8 +77,12 @@ public abstract partial class ModulePage : UserControl
     protected virtual FrameworkElement CreateOverview()
     {
         _flow = new ModuleFlowControl(Module.Flow!, Shell, FlowOptions());
-        return _flow;
+        _flowView = WrapFlow(_flow);
+        return _flowView;
     }
+
+    /// <summary>Lets a module put its own layers around the standard flow (Tweaks: its review pane).</summary>
+    protected virtual FrameworkElement WrapFlow(ModuleFlowControl flow) => flow;
 
     protected virtual FlowOptions FlowOptions() => new() { ArtKey = Module.Descriptor.ArtKey };
 
@@ -87,7 +92,7 @@ public abstract partial class ModulePage : UserControl
     /// <summary>The module became visible.</summary>
     public virtual void OnShown()
     {
-        if (_visible == _flow) _flow?.OnShown();
+        if (_visible is not null && _visible == _flowView) _flow?.OnShown();
     }
 
     /// <summary>Tabs that share one view return the same key here (My Clutter's four review tabs).</summary>
@@ -100,7 +105,7 @@ public abstract partial class ModulePage : UserControl
         if (!_tabs.TryGetValue(viewKey, out var view))
         {
             view = key.Length == 0 ? CreateOverview() : CreateTab(key) ?? CreateOverview();
-            if (view != _flow && _segmented is not null) view.Margin = new Thickness(view.Margin.Left, view.Margin.Top + 44, view.Margin.Right, view.Margin.Bottom);
+            if (view != _flowView && _segmented is not null) view.Margin = new Thickness(view.Margin.Left, view.Margin.Top + 44, view.Margin.Right, view.Margin.Bottom);
             _tabs[viewKey] = view;
             _body.Children.Add(view);
         }
@@ -110,7 +115,7 @@ public abstract partial class ModulePage : UserControl
         bool first = _visible is null;
         _visible = view;
         if (!first) Motion.SlideIn(view, 8, 280);
-        if (view == _flow) _flow?.OnShown();
+        if (view == _flowView) _flow?.OnShown();
     }
 
     // ---------------- shared helpers for tool tabs ----------------

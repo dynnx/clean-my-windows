@@ -18,6 +18,7 @@ public class TweaksTests
         var shell = new ShellViewModel(services);
         var vm = (TweaksViewModel)shell.GetModule(ModuleId.Tweaks);
         await vm.ActivateAsync();
+        await vm.LoadAsync();
         sound.Played.Clear();
         return (vm, sound, shell);
     }
@@ -181,6 +182,143 @@ public class TweaksTests
         vm.SelectedGroup = "Taskbar";
         Assert.Equal(["Taskbar"], vm.Groups.Select(g => g.Name));
         Assert.Contains("Security", vm.GroupNames);
+    }
+
+    [Fact]
+    public async Task Activating_reads_nothing_until_the_scan()
+    {
+        TestEnv.NoSyncContext();
+        var services = DemoServices.Create(new DemoTiming(0), FakeClock.On(2026, 11, 20), new InMemorySettingsStore(new AppSettings(OnboardingSeen: true)), new RecordingSound());
+        var vm = (TweaksViewModel)new ShellViewModel(services).GetModule(ModuleId.Tweaks);
+        await vm.ActivateAsync();
+        Assert.Empty(vm.AllTweaks);
+        Assert.Equal(FlowState.Idle, vm.Flow!.State);
+        Assert.Equal("Scan", vm.Flow.PrimaryLabel);
+    }
+
+    [Fact]
+    public async Task Scan_stages_the_recommended_changes_and_shows_one_card_per_area()
+    {
+        var (vm, sound, _) = await Load();
+        var flow = vm.Flow!;
+        flow.PlayScanTicks = false;
+        await flow.ScanCommand.ExecuteAsync(null);
+
+        Assert.Equal(FlowState.Results, flow.State);
+        Assert.Equal(7, vm.RecommendedChangeCount);
+        Assert.Equal(7, vm.PendingCount);
+        Assert.Equal("7 recommended changes", flow.ResultTitle);
+        Assert.Equal(["layout", "explorer", "look", "system"], flow.Cards.Select(c => c.Key));
+        Assert.Equal(7, flow.Cards.Sum(c => c.Value));
+        Assert.True(Find(vm, "ex-ext").IsOn);
+        Assert.True(Find(vm, "ex-ext").IsPending);
+        Assert.False(Find(vm, "tb-widgets").IsOn);
+        Assert.False(Find(vm, "lk-transparency").IsPending); // already as suggested
+        Assert.DoesNotContain(vm.PendingChanges, t => t.IsExpert);
+        Assert.Equal([SoundEvent.Scan, SoundEvent.Found], sound.Meaningful);
+
+        // Untoggling one in the review takes it off its card.
+        Find(vm, "ex-ext").IsOn = false;
+        Assert.Equal(6, vm.PendingCount);
+        Assert.Equal(0, flow.Cards.Single(c => c.Key == "explorer").Value);
+    }
+
+    [Fact]
+    public async Task Review_lists_categories_with_counts_and_filters()
+    {
+        var (vm, _, _) = await Load();
+        await vm.Flow!.ScanCommand.ExecuteAsync(null);
+
+        vm.OpenReviewCommand.Execute("explorer");
+        Assert.True(vm.IsReviewOpen);
+        Assert.Equal(TweakFilter.Recommended, vm.Filter);
+        Assert.Equal("File Explorer", vm.SelectedGroup);
+        Assert.Equal("File Explorer", vm.ListTitle);
+        Assert.Equal(["ex-ext"], vm.Groups.SelectMany(g => g.Items).Select(t => t.Id));
+        var explorer = vm.Categories.Single(c => c.Name == "File Explorer");
+        Assert.Equal("1 of 1", explorer.CountText);
+        Assert.Equal("folder", explorer.IconKey);
+
+        vm.Filter = TweakFilter.All;
+        Assert.Equal("1 of 4", vm.Categories.Single(c => c.Name == "File Explorer").CountText);
+        Assert.Equal(4, vm.Groups.Single().Items.Count);
+        Assert.DoesNotContain(vm.Categories, c => c.Name == "Security"); // Expert only
+
+        vm.Filter = TweakFilter.Changed;
+        Assert.Equal(7, vm.Categories.Sum(c => c.Total));
+        Assert.Equal(7, vm.Categories.Sum(c => c.Pending));
+
+        // Search looks through every group.
+        vm.Filter = TweakFilter.All;
+        vm.SearchText = "search";
+        Assert.Equal("Results", vm.ListTitle);
+        Assert.Contains(vm.Groups, g => g.Name == "Taskbar");
+        Assert.Contains(vm.Groups, g => g.Name == "Start");
+
+        vm.CloseReviewCommand.Execute(null);
+        Assert.False(vm.IsReviewOpen);
+        Assert.Equal(FlowState.Results, vm.Flow.State);
+    }
+
+    [Fact]
+    public async Task Apply_from_the_results_runs_the_flow_to_done_and_start_over_discards()
+    {
+        var (vm, sound, shell) = await Load();
+        var flow = vm.Flow!;
+        flow.PlayScanTicks = false;
+        await flow.ScanCommand.ExecuteAsync(null);
+        vm.OpenReviewCommand.Execute(null);
+        sound.Played.Clear();
+
+        await vm.StartApplyCommand.ExecuteAsync(null);
+
+        Assert.False(vm.IsReviewOpen);
+        Assert.Equal(FlowState.Done, flow.State);
+        Assert.False(vm.HasPending);
+        Assert.True(Find(vm, "ex-ext").Model.IsOn);
+        Assert.Equal("7 settings changed. Each one is in Undo history.", flow.DoneSub);
+        Assert.Equal(["7", "Not needed"], flow.DoneStats.Select(s => s.Value));
+        Assert.Equal([SoundEvent.Sweep, SoundEvent.Done], sound.Meaningful);
+        await shell.Settings.LoadAsync();
+        Assert.Equal("Tweaks: 7 changes", shell.Settings.History[0].Title);
+
+        // Done → landing; a new scan finds nothing left to suggest.
+        await vm.FlowPrimaryCommand.ExecuteAsync(null);
+        Assert.Equal(FlowState.Idle, flow.State);
+        await vm.FlowPrimaryCommand.ExecuteAsync(null);
+        Assert.Equal(FlowState.Results, flow.State);
+        Assert.Equal(0, vm.RecommendedChangeCount);
+        Assert.Equal("Windows is set up well", flow.ResultTitle);
+
+        // Start over from results drops whatever was staged.
+        Find(vm, "lk-dark").IsOn = true;
+        flow.BackCommand.Execute(null);
+        Assert.Equal(FlowState.Idle, flow.State);
+        Assert.False(vm.HasPending);
+        Assert.False(Find(vm, "lk-dark").IsOn);
+    }
+
+    [Fact]
+    public async Task Apply_with_nothing_pending_opens_the_review_and_expert_changes_ask_first()
+    {
+        var (vm, _, _) = await Load(expert: true);
+        var flow = vm.Flow!;
+        await flow.ScanCommand.ExecuteAsync(null);
+        vm.DiscardCommand.Execute(null);
+
+        await vm.FlowPrimaryCommand.ExecuteAsync(null);
+        Assert.True(vm.IsReviewOpen);
+        Assert.Equal(FlowState.Results, flow.State);
+
+        Find(vm, "ex-uac").IsOn = false;
+        await vm.StartApplyCommand.ExecuteAsync(null);
+        Assert.True(vm.IsApplyConfirmOpen);
+        Assert.Equal(FlowState.Results, flow.State);
+
+        await vm.ConfirmApplyCommand.ExecuteAsync(null);
+        Assert.Equal(FlowState.Done, flow.State);
+        Assert.False(Find(vm, "ex-uac").Model.IsOn);
+        Assert.Equal("Needed", flow.DoneStats.Last().Value);
     }
 
     private sealed class PartlyFailingTweaks(string failId) : ITweakService

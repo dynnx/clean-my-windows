@@ -7,7 +7,6 @@
   <data name="AboutBody" xml:space="preserve"><value>Clean My Windows keeps your PC clean, safe and quick. It shows you everything before it changes anything, makes a restore point before each run, and keeps a record of every change.</value></data>
   <data name="AboutCredits" xml:space="preserve"><value>Tweak and preset data is adapted from Windows11-Optimizer-Debloater by vukilis, used under the MIT License.</value></data>
   <data name="AboutPrivacy" xml:space="preserve"><value>Clean My Windows sends nothing about you or your PC anywhere. Crash details stay in %LocalAppData%\Spruce\logs.</value></data>
-  <data name="AllTweaks" xml:space="preserve"><value>All tweaks</value></data>
   <data name="ApplyAnyway" xml:space="preserve"><value>Apply anyway</value></data>
   <data name="ApplyChanges" xml:space="preserve"><value>Apply changes</value></data>
   <data name="ApplyPreset" xml:space="preserve"><value>Apply preset</value></data>
@@ -103,7 +102,6 @@
   <data name="QuickScan" xml:space="preserve"><value>Quick scan</value></data>
   <data name="Quit" xml:space="preserve"><value>Quit</value></data>
   <data name="QuitSpruce" xml:space="preserve"><value>Quit Clean My Windows</value></data>
-  <data name="ReadingSettings" xml:space="preserve"><value>Reading your settings…</value></data>
   <data name="Recommendations" xml:space="preserve"><value>Recommendations</value></data>
   <data name="ReduceMotion" xml:space="preserve"><value>Reduce motion</value></data>
   <data name="ReduceMotionDetail" xml:space="preserve"><value>Swaps movement for simple fades and stops the snow.</value></data>
@@ -212,4 +210,12 @@
   <data name="FeatFolderMap" xml:space="preserve"><value>Folder map</value></data>
   <data name="FeatBiggest" xml:space="preserve"><value>Biggest items</value></data>
   <data name="FeatSafeRemoval" xml:space="preserve"><value>Safe removal</value></data>
+  <data name="FeatTaskbarStart" xml:space="preserve"><value>Taskbar and Start</value></data>
+  <data name="FeatExplorerMenus" xml:space="preserve"><value>File Explorer and menus</value></data>
+  <data name="FeatUndoAny" xml:space="preserve"><value>Undo any change</value></data>
+  <data name="FilterRecommended" xml:space="preserve"><value>Recommended</value></data>
+  <data name="FilterAll" xml:space="preserve"><value>All</value></data>
+  <data name="FilterChanged" xml:space="preserve"><value>Changed</value></data>
+  <data name="ReviewAllSettings" xml:space="preserve"><value>Review all settings</value></data>
+  <data name="NoTweaksMatch" xml:space="preserve"><value>No settings here</value></data>
 </root>

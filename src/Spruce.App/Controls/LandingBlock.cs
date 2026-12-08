@@ -95,6 +95,7 @@ public sealed class LandingBlock
         ModuleId.Applications => [("trash", Loc.T("FeatUninstaller")), ("download", Loc.T("FeatUpdater")), ("applications", Loc.T("FeatBuiltIn"))],
         ModuleId.Clutter => [("file", Loc.T("FeatLargeOld")), ("archive", Loc.T("FeatDuplicates")), ("photo", Loc.T("FeatSimilarPhotos"))],
         ModuleId.Lens => [("folder", Loc.T("FeatFolderMap")), ("sort", Loc.T("FeatBiggest")), ("check", Loc.T("FeatSafeRemoval"))],
+        ModuleId.Tweaks => [("taskbar", Loc.T("FeatTaskbarStart")), ("folder", Loc.T("FeatExplorerMenus")), ("undo", Loc.T("FeatUndoAny"))],
         _ => [],
     };
 }

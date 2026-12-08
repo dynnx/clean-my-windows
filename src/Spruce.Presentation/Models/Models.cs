@@ -72,6 +72,8 @@ public sealed record HeldCleanup(string Id, DateTimeOffset CleanedAt, long Bytes
 
 // ---------- Tweaks ----------
 
+/// <summary>One Tweaks switch. <paramref name="IsOn"/> is the state Windows is in now; <paramref name="Recommended"/> is the
+/// state we suggest (null = no suggestion), which a Tweaks scan stages as a pending change when they differ.</summary>
 public sealed record TweakInfo(
     string Id,
     string Name,
@@ -81,7 +83,8 @@ public sealed record TweakInfo(
     bool IsOn,
     bool RequiresRestart = false,
     string? Warning = null,
-    string? Source = null);
+    string? Source = null,
+    bool? Recommended = null);
 
 public sealed record TweakChange(string Id, bool TurnOn);
 

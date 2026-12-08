@@ -218,37 +218,45 @@ internal sealed class TourRunner(ShellViewModel shell, MainWindow window, TrayHo
         foreach (var n in lens.SelectedItems.ToList()) n.IsSelected = false;
     }
 
-    /// <summary>Tweaks: the list → reading settings → two pending changes (discarded afterwards).</summary>
+    /// <summary>Tweaks: the standard landing → scanning → results, then its own review (the staged recommended
+    /// changes in their group); the review is closed and the changes discarded afterwards (start over).</summary>
     private async Task TweaksAsync(TweaksViewModel tweaks)
     {
+        var flow = tweaks.Flow ?? throw new InvalidOperationException("Tweaks has no flow");
         var slug = TourPlan.Slug(tweaks.Id);
-        foreach (var state in TourPlan.StatesFor(tweaks.Id))
+        try
         {
-            switch (state)
+            foreach (var state in TourPlan.StatesFor(tweaks.Id))
             {
-                case "landing":
-                    await WaitFor("the tweak list", () => !tweaks.IsLoading && tweaks.AllTweaks.Count > 0, Short, tweaks);
-                    await Settle(400);
-                    break;
-                case "scanning":
+                switch (state)
                 {
-                    // Re-reading the settings is Tweaks' "scan"; capture while it is loading.
-                    var load = tweaks.LoadAsync();
-                    await WaitFor("reading settings", () => tweaks.IsLoading || load.IsCompleted, Short, tweaks);
-                    await ShotAsync(slug, state);
-                    await load;
-                    await Settle(400);
-                    continue;
+                    case "landing":
+                        await ResetFlowAsync(flow);
+                        await Settle(500);
+                        break;
+                    case "scanning":
+                        _ = flow.ScanCommand.ExecuteAsync(null);
+                        await WaitFor("scan under way", () => flow.State == FlowState.Scanning && flow.Progress >= 0.35, Short, flow);
+                        await Settle(250);
+                        break;
+                    case "results":
+                        await WaitFor("results", () => flow.State == FlowState.Results, Long, flow);
+                        await Settle(1400); // the cards slide up one after another
+                        break;
+                    case "review":
+                        tweaks.OpenReviewCommand.Execute(null);
+                        await WaitFor("the review pane", () => tweaks.IsReviewOpen, Short, tweaks);
+                        await Settle(800);
+                        break;
                 }
-                case "results":
-                    foreach (var t in tweaks.AllTweaks.Where(t => t.CanChange && !t.IsExpert).Take(2)) t.IsOn = !t.IsOn;
-                    await WaitFor("pending changes", () => tweaks.HasPending, Short, tweaks);
-                    await Settle(600);
-                    break;
+                await ShotAsync(slug, state);
             }
-            await ShotAsync(slug, state);
         }
-        if (tweaks.DiscardCommand.CanExecute(null)) tweaks.DiscardCommand.Execute(null);
+        finally
+        {
+            if (tweaks.IsReviewOpen) tweaks.CloseReviewCommand.Execute(null);
+            await ResetFlowAsync(flow);
+        }
     }
 
     private async Task SettingsAsync()

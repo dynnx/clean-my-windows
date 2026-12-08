@@ -134,19 +134,23 @@ async function walkTweaks(p, tag, q) {
   await open(p, q, 'tweaks');
   await snap(p, `tweaks-${tag}landing`);
   if (tag) return;
-  const groups = await p.evaluate(() => [...document.querySelectorAll('#screen .tw-ni')].map(b => b.dataset.id));
-  for (const g of groups.slice(1)) {
-    await p.evaluate(g => document.querySelector(`#screen .tw-ni[data-id="${g}"]`).click(), g); await wait(p, 600);
-    await snap(p, `tweaks-group-${g}`);
+  await p.evaluate(() => document.querySelector('#screen .orb').click()); await wait(p, 1200); await snap(p, 'tweaks-scanning');
+  await wait(p, 2600); await snap(p, 'tweaks-results');
+  await p.evaluate(() => document.querySelector('#screen .tw-all').click()); await wait(p, 900); await snap(p, 'tweaks-review');
+  const groups = await p.evaluate(() => [...document.querySelectorAll('#reviewLayer .rv-cat')].length);
+  for (let i = 1; i < groups; i++) {
+    await p.evaluate(i => document.querySelectorAll('#reviewLayer .rv-cat')[i].click(), i); await wait(p, 400);
+    await snap(p, `tweaks-group-${i}`);
   }
-  await p.evaluate(g => document.querySelector(`#screen .tw-ni[data-id="${g}"]`).click(), groups[1]); await wait(p, 400);
-  await p.evaluate(() => [...document.querySelectorAll('#screen .tw-scroll .tgl')].filter(x => x.offsetParent).slice(0, 3).forEach(x => x.click()));
-  await wait(p, 600); await snap(p, 'tweaks-pending');
-  await p.evaluate(() => { const b = [...document.querySelectorAll('#screen .tw-bar .btn.primary')][0]; b && b.click(); });
-  await wait(p, 900); await snap(p, 'tweaks-applying');
-  await wait(p, 3200); await snap(p, 'tweaks-applied');
-  await p.evaluate(() => { const t = document.querySelector('#screen .tw-ex .tgl'); t && t.click(); }); await wait(p, 700); await snap(p, 'tweaks-expert');
-  await p.evaluate(() => { const i = document.querySelector('#screen .tw-head input'); if (i) { i.value = 'taskbar'; i.dispatchEvent(new Event('input', { bubbles: true })); } }); await wait(p, 600); await snap(p, 'tweaks-search');
+  await p.evaluate(() => document.querySelectorAll('#reviewLayer .seg button')[1].click()); await wait(p, 500); await snap(p, 'tweaks-review-all');
+  await p.evaluate(() => [...document.querySelectorAll('#reviewLayer .tw-r .tgl')].filter(x => x.offsetParent).slice(0, 3).forEach(x => x.click()));
+  await wait(p, 500); await snap(p, 'tweaks-pending');
+  await p.evaluate(() => { const i = document.querySelector('#reviewLayer .search input'); if (i) { i.value = 'taskbar'; i.dispatchEvent(new Event('input', { bubbles: true })); } }); await wait(p, 600); await snap(p, 'tweaks-search');
+  await p.evaluate(() => { const t = document.querySelector('#reviewLayer .tw-ex .tgl'); t && t.click(); }); await wait(p, 700); await snap(p, 'tweaks-expert');
+  await closeTop(p); await wait(p, 300);
+  await p.evaluate(() => { const b = document.querySelector('#reviewLayer .rv-run'); b && b.click(); });
+  await wait(p, 1500); await snap(p, 'tweaks-applying');
+  await wait(p, 8000); await snap(p, 'tweaks-applied');
 }
 
 async function walkModule(p, id, tag, q) {
@@ -204,10 +208,6 @@ async function module_specific(p, id) {
     await wait(p, 400); await snap(p, 'lens-selected');
     await p.evaluate(() => { const b = [...document.querySelectorAll('#screen .fl-custom .btn.primary')].find(x => x.offsetParent); b && b.click(); });
     await wait(p, 900); await snap(p, 'lens-review');
-  }
-  if (id === 'tweaks') {
-    await p.evaluate(() => { const t = [...document.querySelectorAll('#screen .fl-custom .tgl')].filter(x => x.offsetParent).slice(0, 2); t.forEach(x => x.click()); });
-    await wait(p, 500); await snap(p, 'tweaks-toggled');
   }
   if (id === 'performance') {
     await p.evaluate(() => { const b = [...document.querySelectorAll('#screen .fl-custom button')].find(x => /Impact/.test(x.textContent)); b && b.click(); });

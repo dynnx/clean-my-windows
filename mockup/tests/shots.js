@@ -99,12 +99,14 @@ async function runToDone(p) { await orb(p); await until(p, 'done'); await wait(p
   await click(p, '#reviewLayer .rv-run'); await until(p, 'done'); await wait(p, 1800); await shot(p, 'lens-done');
 
   // Tweaks
-  await open(p, 'tweaks'); await shot(p, 'tweaks-suggested');
-  await click(p, '#screen .tw-ni[data-id="taskbar"]'); await wait(p, 600);
-  const tg = p.locator('#screen .tw-scroll .tgl').filter({ visible: true }); await tg.nth(0).click(); await tg.nth(4).click(); await wait(p, 600); await shot(p, 'tweaks-taskbar-pending');
-  await click(p, '#screen .tw-ni[data-id="privacy"]'); await wait(p, 600); await shot(p, 'tweaks-privacy');
-  await click(p, '#screen .tw-ni[data-id="taskbar"]'); await wait(p, 500);
-  await click(p, '#screen .tw-bar .btn.primary'); await wait(p, 4200); await shot(p, 'tweaks-applied');
+  await open(p, 'tweaks'); await shot(p, 'tweaks-landing');
+  await click(p, '#screen .orb'); await wait(p, 1200); await shot(p, 'tweaks-scanning');
+  await until(p, 'results'); await wait(p, 1200); await shot(p, 'tweaks-results');
+  await click(p, '#screen .tw-all'); await wait(p, 900); await shot(p, 'tweaks-review');
+  await click(p, '#reviewLayer .seg button:nth-of-type(2)'); await wait(p, 500); await shot(p, 'tweaks-review-all');
+  await p.locator('#reviewLayer .search input').fill('search'); await wait(p, 500); await shot(p, 'tweaks-search');
+  await p.locator('#reviewLayer .search input').fill(''); await wait(p, 300);
+  await click(p, '#reviewLayer .rv-run'); await until(p, 'done'); await wait(p, 1800); await shot(p, 'tweaks-applied');
 
   // Shell: settings, recommendations, tray, notification, onboarding
   await open(p, 'smart');

@@ -38,7 +38,11 @@ public abstract partial class ModuleViewModelBase : ObservableObject
     protected ISoundService Sound => Context.Sound;
 
     /// <summary>The standard scan → results → run flow, when this module has one.</summary>
-    public ModuleFlowViewModel? Flow { get; }
+    public ModuleFlowViewModel? Flow { get; private set; }
+
+    /// <summary>For a module whose scan and run are its own (Tweaks): the standard flow over <paramref name="scan"/>.</summary>
+    protected ModuleFlowViewModel UseFlow(IScanService scan) =>
+        Flow = new ModuleFlowViewModel(Descriptor, scan, Context.Sound, Context.Clock, Context.IsHoliday);
 
     /// <summary>Tabs shown in the module's top-right segmented control. Empty = no tabs.</summary>
     public virtual IReadOnlyList<TabItem> Tabs => [];

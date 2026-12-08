@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Spruce.Presentation.Infrastructure;
 using Spruce.Presentation.Models;
+using Spruce.Presentation.Services;
 
 namespace Spruce.Presentation.ViewModels;
 
@@ -33,6 +34,11 @@ public sealed partial class TweakItemViewModel : ObservableObject
     /// <summary>One-line red warning for Expert items.</summary>
     public string? Warning => Model.Warning;
     public bool RequiresRestart => Model.RequiresRestart;
+    /// <summary>The state a scan suggests (null = no suggestion).</summary>
+    public bool? Recommended => Model.Recommended;
+    public bool HasRecommendation => Model.Recommended is not null;
+    /// <summary>The group's line icon (TweakGroups).</summary>
+    public string IconKey => TweakGroups.StyleFor(Model.Group).IconKey;
 
     /// <summary>The switch. Differs from Model.IsOn while the change is pending.</summary>
     [ObservableProperty]
@@ -67,12 +73,46 @@ public sealed partial class TweakItemViewModel : ObservableObject
     internal void NotifyGate() => OnPropertyChanged(nameof(CanChange));
 }
 
+
 public sealed record TweakGroupViewModel(string Name, IReadOnlyList<TweakItemViewModel> Items);
 
+/// <summary>The review's segmented filter: what the scan suggests, every setting, or only the pending changes.</summary>
+public enum TweakFilter { Recommended, All, Changed }
+
+/// <summary>A row in the review's category list: icon tile, name, subtitle and "n of m" (changes of settings).</summary>
+public sealed partial class TweakCategoryViewModel : ObservableObject
+{
+    internal TweakCategoryViewModel(string name)
+    {
+        Name = name;
+        Style = TweakGroups.StyleFor(name);
+    }
+
+    public string Name { get; }
+    public TweakGroupStyle Style { get; }
+    public string IconKey => Style.IconKey;
+    public string Hue => Style.Hue;
+    public string Subtitle => Style.Subtitle;
+
+    /// <summary>Settings in this group under the current filter.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CountText))]
+    public partial int Total { get; set; }
+
+    /// <summary>Pending changes in this group.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CountText))]
+    public partial int Pending { get; set; }
+
+    public string CountText => $"{Pending} of {Total}";
+}
+
 /// <summary>
-/// Tweaks: switches grouped like Windows Settings. Changes are pending until Apply.
-/// Expert items stay hidden until Expert mode is on (which itself needs a confirmation),
-/// and applying any Expert change needs a second confirmation.
+/// Tweaks follows the standard module flow (DESIGN.md §1): landing → a scan that reads every setting's real state →
+/// results ("7 recommended changes", one card per area) → a two-column review (categories, switches) → apply →
+/// done. The scan stages the suggested changes as pending, as other modules pre-select their safe items; nothing
+/// changes until Apply. Expert items stay hidden until Expert mode is on (which itself needs a confirmation), and
+/// applying any Expert change needs a second confirmation.
 /// </summary>
 public sealed partial class TweaksViewModel : ModuleViewModelBase
 {
@@ -81,17 +121,25 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
     public TweaksViewModel(ModuleContext context) : base(ModuleId.Tweaks, context, withFlow: false)
     {
         context.Preferences.PropertyChanged += OnPreferencesChanged;
+        UseFlow(new TweakScan(this)).PropertyChanged += OnFlowChanged;
     }
 
     public ObservableCollection<TweakGroupViewModel> Groups { get; } = [];
     public ObservableCollection<TweakItemViewModel> PendingChanges { get; } = [];
-    /// <summary>Group names for the left list / jump bar (all groups, before search).</summary>
+    /// <summary>Group names in catalogue order (all groups, before search and filter).</summary>
     public ObservableCollection<string> GroupNames { get; } = [];
+    /// <summary>The review's left column: groups that have settings under the current filter, in area order.</summary>
+    public ObservableCollection<TweakCategoryViewModel> Categories { get; } = [];
 
     [ObservableProperty] public partial string SearchText { get; set; } = "";
-    /// <summary>null = show every group.</summary>
+    /// <summary>The group shown on the right; null = every group.</summary>
     [ObservableProperty] public partial string? SelectedGroup { get; set; }
+    [ObservableProperty] public partial TweakFilter Filter { get; set; } = TweakFilter.All;
     [ObservableProperty] public partial bool IsLoading { get; set; }
+    /// <summary>The review pane is over the results.</summary>
+    [ObservableProperty] public partial bool IsReviewOpen { get; set; }
+    /// <summary>Changes the last scan suggested (staged as pending).</summary>
+    [ObservableProperty] public partial int RecommendedChangeCount { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ConfirmApplyCommand), nameof(DiscardCommand))]
@@ -110,29 +158,61 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
     public bool HasPending => PendingChanges.Count > 0;
     public bool PendingHasExpert => PendingChanges.Any(p => p.IsExpert);
     public string PendingText => PendingCount == 0 ? "No changes" : Format.Plural(PendingCount, "change") + " to apply";
+    /// <summary>The review's action button: "Apply 3".</summary>
+    public string ApplyLabel => PendingCount == 0 ? "Apply" : $"Apply {PendingCount}";
     public int HiddenExpertCount => ExpertMode ? 0 : _all.Count(t => t.IsExpert);
     public IReadOnlyList<TweakItemViewModel> AllTweaks => _all;
+    /// <summary>Settings the review can show (Expert ones only in Expert mode).</summary>
+    public int VisibleCount => _all.Count(Visible);
+
+    /// <summary>Title over the review's switch list: the group, "Results" while searching, or "All settings".</summary>
+    public string ListTitle => SearchText.Trim().Length > 0 ? "Results" : SelectedGroup ?? "All settings";
+
+    /// <summary>One line under it: how many settings, and how many of them change.</summary>
+    public string ListNote
+    {
+        get
+        {
+            var shown = Groups.SelectMany(g => g.Items).ToList();
+            var s = SearchText.Trim();
+            if (s.Length > 0) return $"{Format.Plural(shown.Count, "setting")} match “{s}”";
+            int pending = shown.Count(t => t.IsPending);
+            return Format.Plural(shown.Count, "setting") + (pending > 0 ? $", {pending} to change" : "");
+        }
+    }
 
     partial void OnSearchTextChanged(string value) => Rebuild();
     partial void OnSelectedGroupChanged(string? value) => Rebuild();
 
-    protected override Task OnFirstActivateAsync() => LoadAsync();
+    partial void OnFilterChanged(TweakFilter value)
+    {
+        RebuildCategories();
+        Rebuild();
+    }
 
-    /// <summary>Reads every tweak's real current state.</summary>
+    /// <summary>Reads every tweak's real current state (no suggestions staged).</summary>
     public async Task LoadAsync()
     {
         IsLoading = true;
         try
         {
-            var list = await Context.Services.Tweaks.GetTweaksAsync(CancellationToken.None);
-            _all = list.Select(t => new TweakItemViewModel(t, this)).ToList();
-            PendingChanges.Clear();
-            GroupNames.Clear();
-            foreach (var g in _all.Select(t => t.Group).Distinct()) GroupNames.Add(g);
-            Rebuild();
+            Load(await Context.Services.Tweaks.GetTweaksAsync(CancellationToken.None));
         }
         catch (Exception e) { Message = e.Message; }
         finally { IsLoading = false; NotifyPending(); }
+    }
+
+    private void Load(IReadOnlyList<TweakInfo> list)
+    {
+        _all = list.Select(t => new TweakItemViewModel(t, this)).ToList();
+        PendingChanges.Clear();
+        GroupNames.Clear();
+        foreach (var g in _all.Select(t => t.Group).Distinct()) GroupNames.Add(g);
+        if (SelectedGroup is { } sel && !GroupNames.Contains(sel)) SelectedGroup = null;
+        RebuildCategories();
+        Rebuild();
+        OnPropertyChanged(nameof(HiddenExpertCount));
+        OnPropertyChanged(nameof(VisibleCount));
     }
 
     internal void OnItemChanged(TweakItemViewModel item)
@@ -141,6 +221,184 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         else PendingChanges.Remove(item);
         Sound.Play(SoundEvent.Toggle);
         NotifyPending();
+    }
+
+    // ---------- scan (the flow's IScanService) ----------
+
+    private async Task<ModuleScanResult> ScanAsync(IProgress<ScanProgress> progress, CancellationToken ct)
+    {
+        IsLoading = true;
+        try
+        {
+            var relay = new Relay<ScanProgress>(progress.Report);
+            var detect = Context.Services.Tweaks.DetectAsync(relay, ct);
+            // A service that can't say what it is checking still gets a ring that moves while Windows answers.
+            var t0 = Environment.TickCount64;
+            while (!detect.IsCompleted)
+            {
+                await Task.WhenAny(detect, Task.Delay(90, CancellationToken.None));
+                if (!detect.IsCompleted && !relay.Used)
+                    progress.Report(new ScanProgress(0.92 * (1 - Math.Exp(-(Environment.TickCount64 - t0) / 1600.0)), "Reading Windows settings"));
+            }
+            var list = await detect;
+            ct.ThrowIfCancellationRequested();
+            Load(list);
+            StageRecommendations();
+            return BuildResult();
+        }
+        finally
+        {
+            IsLoading = false;
+            NotifyPending();
+        }
+    }
+
+    /// <summary>Suggested states that differ from Windows become pending changes (Expert items never are).</summary>
+    private void StageRecommendations()
+    {
+        int n = 0;
+        foreach (var t in _all)
+        {
+            if (t.Recommended is not bool r || r == t.IsOn || t.IsExpert || !t.CanChange) continue;
+            t.Set(r);
+            PendingChanges.Add(t);
+            n++;
+        }
+        RecommendedChangeCount = n;
+        Rebuild();
+    }
+
+    private ModuleScanResult BuildResult()
+    {
+        var visible = _all.Where(Visible).ToList();
+        var cards = new List<ResultCard>();
+        foreach (var area in TweakGroups.Areas)
+        {
+            var inArea = visible.Count(t => AreaKey(t) == area.Key);
+            if (inArea == 0) continue;
+            cards.Add(new ResultCard(area.Key, area.Label, PendingIn(area.Key), "to change", null, "of " + Format.Plural(inArea, "setting")));
+        }
+        int n = RecommendedChangeCount;
+        var title = n > 0 ? Format.Plural(n, "recommended change") : "Windows is set up well";
+        var sub = n > 0
+            ? $"Apply them now, or review all {visible.Count} settings first."
+            : $"Nothing needs changing. Review all {visible.Count} settings to make Windows yours.";
+        return new ModuleScanResult(ModuleId.Tweaks, title, sub, cards, []);
+    }
+
+    private static string AreaKey(TweakItemViewModel t) => TweakGroups.AreaFor(t.Group).Key;
+    private int PendingIn(string areaKey) => PendingChanges.Count(p => AreaKey(p) == areaKey);
+
+    // ---------- run (the flow's apply) ----------
+
+    private async Task<RunSummary> RunAsync(IProgress<RunProgress> progress, CancellationToken ct)
+    {
+        var pending = PendingChanges.OrderBy(t => TweakGroups.AreaIndex(t.Group)).ToList();
+        if (pending.Count == 0) return new RunSummary("Nothing was changed.", [new DoneStat("0", "Settings changed")]);
+        // Each card counts down while its area's changes are applied, in card order.
+        var ranges = new List<(string Key, int Start, int Count)>();
+        foreach (var g in pending.Select((t, i) => (Key: AreaKey(t), Index: i)).GroupBy(x => x.Key))
+            ranges.Add((g.Key, g.First().Index, g.Count()));
+        var apply = new UiProgress<double>(f =>
+        {
+            Progress = f;
+            double done = Math.Clamp(f, 0, 1) * pending.Count;
+            var current = pending[Math.Clamp((int)done, 0, pending.Count - 1)];
+            var ticker = (current.IsOn ? "Turning on: " : "Turning off: ") + current.Name;
+            foreach (var (key, start, count) in ranges)
+                progress.Report(new RunProgress(key, Math.Clamp((done - start) / count, 0, 1), ticker));
+        });
+        var result = await ApplyCoreAsync(pending, apply, ct);
+        var changed = Format.Plural(result.Applied, "setting") + " changed";
+        var sub = result.Failed > 0
+            ? $"{changed}. {Format.Plural(result.Failed, "setting")} couldn't be changed and stayed as they were."
+            : RestartNeeded ? $"{changed}. Restart your PC to finish." : $"{changed}. Each one is in Undo history.";
+        var stats = new List<DoneStat> { new(Format.Num(result.Applied), result.Applied == 1 ? "Setting changed" : "Settings changed") };
+        if (result.Failed > 0) stats.Add(new(Format.Num(result.Failed), "Not changed"));
+        stats.Add(new(RestartNeeded ? "Needed" : "Not needed", "Restart"));
+        return new RunSummary(sub, stats, 0, result.HistoryEntryId);
+    }
+
+    /// <summary>The flow's round button: on the results it applies (asking first for Expert changes); a running apply
+    /// can't be stopped halfway, so the button does nothing then; otherwise Scan / Stop / Done as usual.</summary>
+    [RelayCommand]
+    private async Task FlowPrimaryAsync()
+    {
+        var flow = Flow!;
+        switch (flow.State)
+        {
+            case FlowState.Results: await StartApplyAsync(); break;
+            case FlowState.Running: break;
+            default: await flow.PrimaryCommand.ExecuteAsync(null); break;
+        }
+    }
+
+    /// <summary>Apply from the results or the review: runs the flow (running → done). With nothing pending it opens the
+    /// review instead; Expert changes open the second confirmation first.</summary>
+    [RelayCommand]
+    private async Task StartApplyAsync()
+    {
+        if (IsApplying) return;
+        if (!HasPending)
+        {
+            if (!IsReviewOpen) OpenReview(null);
+            return;
+        }
+        if (PendingHasExpert) { IsApplyConfirmOpen = true; Sound.Play(SoundEvent.Open); return; }
+        await RunFlowAsync();
+    }
+
+    private async Task RunFlowAsync()
+    {
+        IsReviewOpen = false;
+        if (Flow is { } flow && flow.RunCommand.CanExecute(null)) await flow.RunCommand.ExecuteAsync(null);
+        else await ApplyNowAsync();
+    }
+
+    private void OnFlowChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(ModuleFlowViewModel.State)) return;
+        switch (Flow!.State)
+        {
+            case FlowState.Idle:
+                // Start over / Done: back to the landing, nothing staged.
+                IsReviewOpen = false;
+                DiscardAll();
+                break;
+            case FlowState.Running:
+            case FlowState.Error:
+                IsReviewOpen = false;
+                break;
+        }
+    }
+
+    // ---------- review ----------
+
+    /// <summary>Opens the review over the results. <paramref name="key"/>: a result card's area, a group name, or null.</summary>
+    [RelayCommand]
+    private void OpenReview(string? key)
+    {
+        SearchText = "";
+        bool anyRecommended = _all.Any(t => Visible(t) && t.HasRecommendation);
+        var area = TweakGroups.Areas.FirstOrDefault(a => a.Key == key);
+        Filter = anyRecommended && (area is null || _all.Any(t => Visible(t) && t.HasRecommendation && AreaKey(t) == area.Key))
+            ? TweakFilter.Recommended
+            : TweakFilter.All;
+        TweakCategoryViewModel? pick =
+            key is not null && Categories.FirstOrDefault(c => c.Name == key) is { } byName ? byName
+            : area is not null ? Categories.Where(c => c.Style.AreaKey == area.Key).OrderByDescending(c => c.Pending > 0).FirstOrDefault()
+            : Categories.FirstOrDefault(c => c.Pending > 0) ?? Categories.FirstOrDefault();
+        SelectedGroup = pick?.Name;
+        IsReviewOpen = true;
+        Sound.Play(SoundEvent.Tock);
+    }
+
+    [RelayCommand]
+    private void CloseReview()
+    {
+        if (!IsReviewOpen) return;
+        IsReviewOpen = false;
+        Sound.Play(SoundEvent.Tock);
     }
 
     // ---------- expert mode ----------
@@ -179,6 +437,8 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         foreach (var t in _all) t.NotifyGate();
         OnPropertyChanged(nameof(ExpertMode));
         OnPropertyChanged(nameof(HiddenExpertCount));
+        OnPropertyChanged(nameof(VisibleCount));
+        RebuildCategories();
         Rebuild();
         NotifyPending();
     }
@@ -195,19 +455,24 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         await ApplyNowAsync();
     }
 
+    /// <summary>"Apply anyway" in the Expert confirmation: through the flow when it is on its results, else directly.</summary>
     [RelayCommand(CanExecute = nameof(CanApply))]
     private async Task ConfirmApplyAsync()
     {
         IsApplyConfirmOpen = false;
-        await ApplyNowAsync();
+        if (Flow?.State == FlowState.Results) await RunFlowAsync();
+        else await ApplyNowAsync();
     }
 
     [RelayCommand]
     private void CancelApply() => IsApplyConfirmOpen = false;
 
     [RelayCommand(CanExecute = nameof(CanApply))]
-    private void Discard()
+    private void Discard() => DiscardAll();
+
+    private void DiscardAll()
     {
+        if (PendingChanges.Count == 0) return;
         foreach (var t in PendingChanges.ToList()) t.Discard();
         PendingChanges.Clear();
         NotifyPending();
@@ -217,22 +482,10 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
     {
         var pending = PendingChanges.ToList();
         if (pending.Count == 0) return;
-        IsApplying = true;
-        Progress = 0;
         Sound.Play(SoundEvent.Sweep);
         try
         {
-            var result = await Context.Services.Tweaks.ApplyAsync(
-                pending.Select(t => new TweakChange(t.Id, t.IsOn)).ToList(),
-                new UiProgress<double>(p => Progress = p),
-                CancellationToken.None);
-            var failed = result.FailedIds.ToHashSet();
-            foreach (var t in pending)
-            {
-                if (failed.Contains(t.Id)) t.Discard(); else t.Commit();
-                PendingChanges.Remove(t);
-            }
-            RestartNeeded |= result.RestartNeeded || pending.Any(t => !failed.Contains(t.Id) && t.RequiresRestart);
+            var result = await ApplyCoreAsync(pending, new UiProgress<double>(p => Progress = p), CancellationToken.None);
             Message = result.Failed == 0
                 ? $"Applied {Format.Plural(result.Applied, "change")}." + (RestartNeeded ? " Restart to finish." : "")
                 : $"Applied {result.Applied}, {result.Failed} could not be changed.";
@@ -242,6 +495,26 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         {
             Message = e.Message;
             Sound.Play(SoundEvent.Error);
+        }
+    }
+
+    /// <summary>Applies <paramref name="pending"/> through the service (the helper journals each change and makes or
+    /// reuses a restore point first); failed ones go back to their old state.</summary>
+    private async Task<ApplyResult> ApplyCoreAsync(IReadOnlyList<TweakItemViewModel> pending, IProgress<double> progress, CancellationToken ct)
+    {
+        IsApplying = true;
+        Progress = 0;
+        try
+        {
+            var result = await Context.Services.Tweaks.ApplyAsync(pending.Select(t => new TweakChange(t.Id, t.IsOn)).ToList(), progress, ct);
+            var failed = result.FailedIds.ToHashSet();
+            foreach (var t in pending)
+            {
+                if (failed.Contains(t.Id)) t.Discard(); else t.Commit();
+                PendingChanges.Remove(t);
+            }
+            RestartNeeded |= result.RestartNeeded || pending.Any(t => !failed.Contains(t.Id) && t.RequiresRestart);
+            return result;
         }
         finally
         {
@@ -253,14 +526,47 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
 
     // ---------- helpers ----------
 
+    private bool Visible(TweakItemViewModel t) => !t.IsExpert || ExpertMode;
+
+    private bool InFilter(TweakItemViewModel t) => Filter switch
+    {
+        TweakFilter.Recommended => t.HasRecommendation,
+        TweakFilter.Changed => t.IsPending,
+        _ => true,
+    };
+
+    /// <summary>The switch list: the selected group (or all), under the filter; a search looks through every group.</summary>
     private void Rebuild()
     {
         var s = SearchText.Trim();
         Groups.Clear();
-        var q = _all.Where(t => !t.IsExpert || ExpertMode);
-        if (SelectedGroup is { } g) q = q.Where(t => t.Group == g);
-        if (s.Length > 0) q = q.Where(t => t.Name.Contains(s, StringComparison.OrdinalIgnoreCase) || t.Description.Contains(s, StringComparison.OrdinalIgnoreCase));
+        var q = _all.Where(t => Visible(t) && InFilter(t));
+        if (s.Length > 0) q = q.Where(t => t.Name.Contains(s, StringComparison.OrdinalIgnoreCase) || t.Description.Contains(s, StringComparison.OrdinalIgnoreCase) || t.Group.Contains(s, StringComparison.OrdinalIgnoreCase));
+        else if (SelectedGroup is { } g) q = q.Where(t => t.Group == g);
         foreach (var grp in q.GroupBy(t => t.Group)) Groups.Add(new TweakGroupViewModel(grp.Key, grp.ToList()));
+        OnPropertyChanged(nameof(ListTitle));
+        OnPropertyChanged(nameof(ListNote));
+    }
+
+    /// <summary>The category column for the current filter, in result-card (area) order.</summary>
+    private void RebuildCategories()
+    {
+        var shown = _all.Where(t => Visible(t) && InFilter(t)).ToList();
+        var names = GroupNames.Where(g => shown.Any(t => t.Group == g)).OrderBy(TweakGroups.AreaIndex).ToList();
+        if (Categories.Select(c => c.Name).SequenceEqual(names)) { UpdateCounts(); return; }
+        Categories.Clear();
+        foreach (var n in names) Categories.Add(new TweakCategoryViewModel(n));
+        UpdateCounts();
+        if (SelectedGroup is { } sel && !names.Contains(sel)) SelectedGroup = names.FirstOrDefault();
+    }
+
+    private void UpdateCounts()
+    {
+        foreach (var c in Categories)
+        {
+            c.Total = _all.Count(t => t.Group == c.Name && Visible(t) && InFilter(t));
+            c.Pending = PendingChanges.Count(p => p.Group == c.Name);
+        }
     }
 
     private void NotifyPending()
@@ -269,8 +575,35 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         OnPropertyChanged(nameof(HasPending));
         OnPropertyChanged(nameof(PendingHasExpert));
         OnPropertyChanged(nameof(PendingText));
+        OnPropertyChanged(nameof(ApplyLabel));
+        OnPropertyChanged(nameof(ListNote));
+        UpdateCounts();
+        if (Flow is { State: FlowState.Results } flow)
+            foreach (var card in flow.Cards) card.Value = PendingIn(card.Key);
         ApplyCommand.NotifyCanExecuteChanged();
         ConfirmApplyCommand.NotifyCanExecuteChanged();
         DiscardCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Synchronous IProgress that remembers whether anything was reported.</summary>
+    private sealed class Relay<T>(Action<T> report) : IProgress<T>
+    {
+        public bool Used { get; private set; }
+
+        public void Report(T value)
+        {
+            Used = true;
+            report(value);
+        }
+    }
+
+    /// <summary>The flow's scan and run are Tweaks' own: read every setting, then apply the pending changes.</summary>
+    private sealed class TweakScan(TweaksViewModel owner) : IScanService
+    {
+        public Task<ModuleScanResult> ScanAsync(ModuleId module, IProgress<ScanProgress> progress, CancellationToken ct) => owner.ScanAsync(progress, ct);
+
+        public Task<RunSummary> RunAsync(ModuleId module, IReadOnlyCollection<string> selectedItemIds, IProgress<RunProgress> progress, CancellationToken ct) => owner.RunAsync(progress, ct);
+
+        public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<Recommendation>>([]);
     }
 }

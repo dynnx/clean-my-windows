@@ -325,6 +325,18 @@ public sealed class DemoTweakService(DemoTiming t, IHistoryService history) : IT
         return DemoData.Tweaks.Select(x => _state[x.Id]).ToList();
     }
 
+    /// <summary>The scan walks the settings one by one (about two seconds in all), naming each in the ticker.</summary>
+    public async Task<IReadOnlyList<TweakInfo>> DetectAsync(IProgress<ScanProgress>? progress, CancellationToken ct)
+    {
+        var all = DemoData.Tweaks;
+        for (int i = 0; i < all.Count; i++)
+        {
+            await t.Delay(2200 / all.Count, ct);
+            progress?.Report(new ScanProgress((i + 1.0) / all.Count, $"{all[i].Group} › {all[i].Name}"));
+        }
+        return all.Select(x => _state[x.Id]).ToList();
+    }
+
     public async Task<ApplyResult> ApplyAsync(IReadOnlyList<TweakChange> changes, IProgress<double>? progress, CancellationToken ct)
     {
         var failed = new List<string>();

@@ -75,13 +75,13 @@ jobs:
           Get-Content "$env:LOCALAPPDATA/Spruce/logs/app.log" -ErrorAction SilentlyContinue
 
       # Spruce.exe --tour <dir> walks every module, Settings section, onboarding page and the tray flyout on demo
-      # data and saves <nn>-<module>-<state>.png (docs/APP.md). 42 shots are required per run (TourPlan, checked by
-      # Spruce.Presentation.Tests); the tray flyout is a 43rd when the session can show it.
+      # data and saves <nn>-<module>-<state>.png (docs/APP.md). 43 shots are required per run (TourPlan, checked by
+      # Spruce.Presentation.Tests); the tray flyout is a 44th when the session can show it.
       - name: Screenshot tour (holiday off, holiday on)
         shell: pwsh
         timeout-minutes: 12
         run: |
-          $required = 42
+          $required = 43
           $exe = (Resolve-Path 'publish/win-x64/Spruce.exe').Path
           $log = "$env:LOCALAPPDATA/Spruce/logs/app.log"
           $failed = @()

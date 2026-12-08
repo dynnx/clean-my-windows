@@ -90,11 +90,11 @@ public static class TourPlan
     public static readonly string[] SettingsSections = ["general", "appearance", "schedule", "undo", "about"];
 
     /// <summary>Shots per module. "review" is the review pane (My Clutter: its review tab; Space Lens: the
-    /// selection and the remove confirmation); "done" only where the run is part of the tour.</summary>
+    /// selection and the remove confirmation; Tweaks: its own review with the staged changes); "done" only where the
+    /// run is part of the tour.</summary>
     public static IReadOnlyList<string> StatesFor(ModuleId id) => id switch
     {
         ModuleId.Smart or ModuleId.Cleanup => ["landing", "scanning", "results", "review", "done"],
-        ModuleId.Tweaks => ["landing", "scanning", "results"],
         _ => ["landing", "scanning", "results", "review"],
     };
 

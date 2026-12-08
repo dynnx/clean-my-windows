@@ -20,6 +20,10 @@ public interface IScanService
 public interface ITweakService
 {
     Task<IReadOnlyList<TweakInfo>> GetTweaksAsync(CancellationToken ct);
+
+    /// <summary>The Tweaks scan: the same read, reporting which settings it is checking as it goes (when it can).</summary>
+    Task<IReadOnlyList<TweakInfo>> DetectAsync(IProgress<ScanProgress>? progress, CancellationToken ct) => GetTweaksAsync(ct);
+
     Task<ApplyResult> ApplyAsync(IReadOnlyList<TweakChange> changes, IProgress<double>? progress, CancellationToken ct);
 }
 

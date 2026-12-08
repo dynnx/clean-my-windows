@@ -19,6 +19,8 @@ public sealed class FlowOptions
     public FrameworkElement? LandingExtra { get; init; }
     /// <summary>Shown under the result cards (Results only), e.g. Smart Care's recommendation tiles.</summary>
     public FrameworkElement? ResultsExtra { get; init; }
+    /// <summary>The round button's command. Default: the flow's PrimaryCommand (Tweaks asks first for Expert changes).</summary>
+    public System.Windows.Input.ICommand? Primary { get; init; }
 }
 
 /// <summary>
@@ -87,7 +89,7 @@ public sealed partial class ModuleFlowControl : UserControl
         _middle.Children.Add(_error);
 
         _buttonHost.Children.Add(_button);
-        _button.Command = flow.PrimaryCommand;
+        _button.Command = options.Primary ?? flow.PrimaryCommand;
 
         _stage = new FlowStage(_art, _check, _texts, _middle, _buttonHost, _ticker, _landing.Root);
         _stage.SizeChanged += (_, e) => _landing.Fit(e.NewSize.Width, e.NewSize.Height);

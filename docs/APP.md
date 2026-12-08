@@ -122,9 +122,10 @@ Assets/                Spruce.ico, tray icons (light/dark taskbar, holiday); mak
 - Order (`TourPlan`): every module in sidebar order (smart, cleanup, protection, performance, applications,
   clutter, lens, tweaks) with `landing`, `scanning` (mid-scan), `results`, `review` (the review pane; My Clutter's
   Large & old tab; Space Lens's selection with the remove confirmation) and `done` for Smart Care and Cleanup.
-  Tweaks has `landing`, `scanning` (re-reading settings) and `results` (two pending changes, discarded after).
+  Tweaks has the same four: `landing`, `scanning` (reading every setting), `results` (the recommended changes,
+  one card per area) and `review` (its own two-column review with the staged changes, discarded after).
   Then Settings (`general`, `appearance`, `schedule`, `undo`, `about`), each onboarding page, and the tray flyout
-  when the session can show it. 42 shots are required; the tray flyout is extra.
+  when the session can show it. 43 shots are required; the tray flyout is extra.
 - Files: `<outDir>/<nn>-<module>-<state>.png`, e.g. `07-cleanup-scanning.png`, plus `tour.txt` (the list, any
   failures, the exit code). Each step and failure also goes to `%LocalAppData%\Spruce\logs\app.log`.
 - Capture: `RenderTargetBitmap` of the window's root element. The snow and confetti are Win2D swap chains, which
