@@ -243,4 +243,80 @@ public class HelperNoticeLiveTests
         }
         public Task<long> FreeRamAsync(CancellationToken ct) => Task.FromException<long>(new NeedsHelper(Offline));
     }
+
+    // ---------------- helper lost after it answered ----------------
+
+    private sealed class Gone() : HelperNeededException("Clean My Windows couldn't reach its helper.");
+
+    [Fact]
+    public void A_failed_call_after_the_helper_answered_only_asks_the_app_to_check()
+    {
+        var vm = new HelperNoticeViewModel(HelperIssue.None, realData: true);
+        var lost = 0;
+        vm.HelperLost += (_, _) => lost++;
+
+        var text = HelperNoticeViewModel.Fail(vm, new InvalidOperationException("wrapped", new Gone()), ModuleId.Tweaks);
+
+        Assert.False(string.IsNullOrWhiteSpace(text));   // the page shows its message
+        Assert.Equal(1, lost);
+        Assert.Equal(HelperIssue.None, vm.Issue);         // no strip, no sheet until the app's check says so
+        Assert.False(vm.ShowStrip);
+        Assert.False(vm.IsExplainOpen);
+    }
+
+    [Fact]
+    public void Helper_found_gone_brings_the_strip_back_and_the_next_change_opens_the_sheet()
+    {
+        var vm = new HelperNoticeViewModel(HelperIssue.None, realData: true);
+        var lost = 0;
+        vm.HelperLost += (_, _) => lost++;
+
+        vm.Lost(HelperIssue.Stopped);
+
+        Assert.Equal(HelperIssue.Stopped, vm.Issue);
+        Assert.True(vm.ShowStrip);
+        Assert.False(vm.IsExplainOpen);
+        Assert.True(vm.WantsRecheck);                      // the app's timer starts again
+        Assert.True(vm.OfferHelper(new Gone()));           // strip up: the sheet opens, no second "lost"
+        Assert.True(vm.IsExplainOpen);
+        Assert.Equal(0, lost);
+
+        // A later answer on the same (real) connection takes the strip away again.
+        Assert.False(vm.Recheck(HelperIssue.None, restartNeeded: false));
+        Assert.False(vm.ShowStrip);
+    }
+
+    [Fact]
+    public void Lost_is_ignored_when_the_strip_is_up_for_none_and_for_example_data()
+    {
+        var up = new HelperNoticeViewModel(HelperIssue.Starting, realData: true);
+        up.Lost(HelperIssue.Stopped);
+        Assert.Equal(HelperIssue.Starting, up.Issue);     // the re-check owns it
+
+        var fine = new HelperNoticeViewModel(HelperIssue.None, realData: true);
+        fine.Lost(HelperIssue.None);
+        Assert.False(fine.ShowStrip);
+
+        var demo = new HelperNoticeViewModel(HelperIssue.DemoRequested, realData: true);
+        demo.Lost(HelperIssue.Stopped);
+        Assert.Equal(HelperIssue.DemoRequested, demo.Issue);
+    }
+
+    [Fact]
+    public void Other_errors_and_example_data_never_mark_the_helper_lost()
+    {
+        var real = new HelperNoticeViewModel(HelperIssue.None, realData: true);
+        var demo = new HelperNoticeViewModel(HelperIssue.DemoRequested, realData: true);
+        var lost = 0;
+        real.HelperLost += (_, _) => lost++;
+        demo.HelperLost += (_, _) => lost++;
+
+        HelperNoticeViewModel.Fail(real, new IOException("disk"), null);
+        HelperNoticeViewModel.Fail(demo, new Gone(), null);
+
+        Assert.Equal(HelperIssue.None, real.Issue);
+        Assert.False(real.IsExplainOpen);
+        Assert.Equal(HelperIssue.DemoRequested, demo.Issue);
+        Assert.Equal(0, lost);
+    }
 }

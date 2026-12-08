@@ -198,13 +198,35 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
 
     public bool IsElevationOffer => ElevationReason is not null;
 
-    /// <summary>With the real services and no helper: when <paramref name="error"/> says the change needs the helper
-    /// (<see cref="HelperNeededException"/>), opens the sheet that explains how to get it and returns true.</summary>
+    /// <summary>A call failed for want of the helper after it had answered (stopped, crashed, a dropped pipe): the app
+    /// checks the helper itself and calls <see cref="Lost"/> only when it is really gone.</summary>
+    public event EventHandler? HelperLost;
+
+    /// <summary>With the real services: when <paramref name="error"/> says the change needs the helper
+    /// (<see cref="HelperNeededException"/>) and the strip is up, opens the sheet that explains how to get it and returns
+    /// true. With the strip down (the helper had answered) it raises <see cref="HelperLost"/> instead and returns false:
+    /// the caller shows its message, and the strip comes back only if the app's check finds the helper gone.</summary>
     public bool OfferHelper(Exception? error)
     {
-        if (!RealData || !IsLimited || Find<HelperNeededException>(error) is null) return false;
+        if (!RealData || Find<HelperNeededException>(error) is null) return false;
+        if (!IsLimited)
+        {
+            HelperLost?.Invoke(this, EventArgs.Empty);
+            return false;
+        }
         Explain();
         return true;
+    }
+
+    /// <summary>The app's check after <see cref="HelperLost"/> found the helper gone: the strip comes back with what it
+    /// found (the next change that needs the helper opens the sheet), and <see cref="WantsRecheck"/> asks for the 20 s
+    /// re-check again. Ignored unless the strip is down and <paramref name="issue"/> says the helper is missing.</summary>
+    public void Lost(HelperIssue issue)
+    {
+        if (!RealData || IsLimited || issue is HelperIssue.None or HelperIssue.DemoRequested) return;
+        Fixed = false;
+        Outcome = null;
+        Issue = issue;
     }
 
     /// <summary>When <paramref name="error"/> is the helper's "needs elevation" answer, opens the sheet that explains it and

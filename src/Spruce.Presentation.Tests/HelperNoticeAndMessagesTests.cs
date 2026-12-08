@@ -125,9 +125,12 @@ public class HelperNoticeAndMessagesTests
         Assert.False(example.IsExplainOpen);
         var demo = new HelperNoticeViewModel(HelperIssue.DemoRequested, realData: true);
         Assert.True(demo.IsExampleData); // --demo always means example data
+        Assert.False(demo.OfferHelper(new NeedsHelper()));
+        Assert.False(demo.IsExplainOpen);
         var real = new HelperNoticeViewModel(HelperIssue.None, realData: true);
         Assert.False(real.ShowStrip);
-        Assert.False(real.OfferHelper(new NeedsHelper()));
+        Assert.False(real.OfferHelper(new IOException("disk")));   // other errors never touch the notice
+        Assert.False(real.ShowStrip);
     }
 
     private sealed class NeedsHelper() : Spruce.Presentation.Services.HelperNeededException("This needs the helper.");

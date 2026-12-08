@@ -265,8 +265,8 @@ public sealed partial class SettingsSheet : UserControl
             SettingRow(Loc.T("WelcomeTitle"), Loc.T("WelcomeDetail"), welcome)));
 
         // "Example data" (demo services) or "helper limited" (real data, no helper): built always and shown while the
-        // notice says so, so the row goes away when the helper starts with Settings open. The app stops checking once
-        // the helper answers, so a helper that stops later doesn't bring the row (or the top strip) back.
+        // notice says so: the row goes away when the helper starts with Settings open, and comes back with the top strip
+        // when a call later fails and the app finds the helper gone (HelperNoticeViewModel.Lost).
         var notice = _shell.HelperNotice;
         var exampleFix = Ui.Pill(notice.ActionLabel, PillKind.White, notice.ExplainCommand, height: 32);
         var limitedFix = Ui.Pill(notice.ActionLabel, PillKind.White, notice.ExplainCommand, height: 32);

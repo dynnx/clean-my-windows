@@ -53,6 +53,8 @@ public sealed partial class App : Application, IXamlMetadataProvider
     private DispatcherQueueTimer? _clockTimer;
     private DispatcherQueueTimer? _updateTimer;
     private DispatcherQueueTimer? _helperTimer;
+    private bool _helperLostChecking;
+    private int _helperGeneration;
     private bool _helperChecking;
     private DateTimeOffset _helperLastCheck;
     /// <summary>This run uses the OfflineHelperConnection: a helper that comes up later needs a restart.</summary>
@@ -351,22 +353,55 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
     /// <summary>
     /// While this run is without the helper (real services, not --demo or the tour), checks it again every 20 s and when
-    /// the window comes back, until it answers. Then the strip goes away, or, on the offline connection, the sheet offers
+    /// the window comes back, until it answers; a helper that goes away later (a call fails for want of it) starts the
+    /// checks again. Then the strip goes away, or, on the offline connection, the sheet offers
     /// the restart that turns the changes on. The timer and Activated both run on the UI thread.
     /// </summary>
     private void WatchHelper(MainWindow window, HelperNoticeViewModel notice, ClientOptions options)
     {
-        if (!notice.WantsRecheck) return;
-        _helperTimer = window.DispatcherQueue.CreateTimer();
-        _helperTimer.Interval = HelperRecheckInterval;
-        _helperTimer.Tick += async (_, _) => await RecheckHelperAsync(window, notice, options);
-        _helperTimer.Start();
+        // A call failed for want of a helper that had answered: check it, and only when it is really gone bring the
+        // strip back and check again every 20 s (a dropped pipe or a back-off with the helper fine changes nothing).
+        notice.HelperLost += (_, _) => window.DispatcherQueue.TryEnqueue(async () => await HelperLostAsync(window, notice, options));
         window.Activated += async (_, e) =>
         {
             if (_helperTimer is null || e.WindowActivationState == WindowActivationState.Deactivated) return;
             if (DateTimeOffset.UtcNow - _helperLastCheck < TimeSpan.FromSeconds(5)) return;
             await RecheckHelperAsync(window, notice, options);
         };
+        StartHelperTimer(window, notice, options);
+    }
+
+    private async Task HelperLostAsync(MainWindow window, HelperNoticeViewModel notice, ClientOptions options)
+    {
+        if (_helperLostChecking) return;
+        _helperLostChecking = true;
+        try
+        {
+            var status = await HelperAvailability.DetectAsync(options);
+            if (status.IsAvailable)
+            {
+                await ForgetHelperFailureAsync();
+                return;
+            }
+            // A re-check that started before this one carries an older answer: Apply drops it.
+            _helperGeneration++;
+            notice.Lost(IssueFor(Options, status));
+            CrashLog.Info("helper", $"lost: {status.State}, notice {notice.Issue}");
+            StartHelperTimer(window, notice, options);
+        }
+        catch (Exception e) { CrashLog.Write("helper-lost", e); }
+        finally { _helperLostChecking = false; }
+    }
+
+    /// <summary>Starts the 20 s re-check when the notice wants one and it isn't running; true = it was started.</summary>
+    private bool StartHelperTimer(MainWindow window, HelperNoticeViewModel notice, ClientOptions options)
+    {
+        if (!notice.WantsRecheck || _helperTimer is not null) return false;
+        _helperTimer = window.DispatcherQueue.CreateTimer();
+        _helperTimer.Interval = HelperRecheckInterval;
+        _helperTimer.Tick += async (_, _) => await RecheckHelperAsync(window, notice, options);
+        _helperTimer.Start();
+        return true;
     }
 
     private async Task RecheckHelperAsync(MainWindow window, HelperNoticeViewModel notice, ClientOptions options)
@@ -374,6 +409,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
         if (_helperChecking || _helperTimer is null) return;
         _helperChecking = true;
         _helperLastCheck = DateTimeOffset.UtcNow;
+        var generation = _helperGeneration;
         try
         {
             var status = await HelperAvailability.DetectAsync(options);
@@ -381,7 +417,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
             if (status.IsAvailable) await ForgetHelperFailureAsync();
             void Apply()
             {
-                if (_helperTimer is null) return;
+                if (_helperTimer is null || generation != _helperGeneration) return;
                 if (status.IsAvailable) _helperStatus = status;
                 if (notice.Recheck(IssueFor(Options, status), restartNeeded: _helperOffline)) return;
                 _helperTimer.Stop();
