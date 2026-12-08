@@ -297,3 +297,17 @@ Known gaps:
 - Single instance and the quiet check are type-checked only; the redirect and `SetForegroundWindow` need a Windows
   run to confirm.
 - `assets\` is copied next to the app but not next to the helper.
+
+## Tweaks settings file
+
+The Tweaks review's footer has **Settings file**:
+
+- **Save these settings to a file…** writes every switch as it is shown, staged changes included (`TweakProfile`,
+  format `clean-my-windows-tweaks/1`).
+- **Load settings from a file…** stages the file's settings that differ from this PC as pending changes, for review
+  before Apply. Nothing changes on load. Expert settings stay out while Expert mode is off, and ids this version
+  doesn't know are counted and skipped.
+
+The files are picked with the Windows App SDK pickers (`Microsoft.Windows.Storage.Pickers`), which also work when Clean
+My Windows runs as administrator. Reading is strict: the format line must match, ids are catalogue-shaped, the values
+are true or false, and the file is at most 512 KB.

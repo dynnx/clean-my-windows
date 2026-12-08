@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -8,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Spruce.App.Infrastructure;
 using Spruce.Presentation.ViewModels;
+using Microsoft.Windows.Storage.Pickers;
 using Windows.Foundation;
 
 namespace Spruce.App.Controls;
@@ -205,6 +207,56 @@ public sealed partial class TweakReviewPane : UserControl
         return g;
     }
 
+    // ---------------- settings file ----------------
+
+    private async Task SaveProfileAsync()
+    {
+        try
+        {
+            var picker = new FileSavePicker(XamlRoot.ContentIslandEnvironment.AppWindowId)
+            {
+                SuggestedFileName = Loc.T("TweaksProfileSaveTitle"),
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            };
+            picker.FileTypeChoices.Add(Loc.T("TweaksProfileSaveTitle"), new List<string> { Spruce.Presentation.Infrastructure.TweakProfile.Extension });
+            var picked = await picker.PickSaveFileAsync();
+            if (picked is null || string.IsNullOrEmpty(picked.Path)) return;
+            var text = _vm.SaveProfile(Spruce.App.Diagnostics.AppInfo.Version);
+            await Task.Run(() => File.WriteAllText(picked.Path, text, new UTF8Encoding(false)));
+            _vm.ProfileSaved(System.IO.Path.GetFileName(picked.Path));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            CrashLog.Write("tweaks-profile-save", e);
+            _vm.ProfileFailed(saving: true);
+        }
+    }
+
+    private async Task LoadProfileAsync()
+    {
+        try
+        {
+            var picker = new FileOpenPicker(XamlRoot.ContentIslandEnvironment.AppWindowId)
+            {
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            };
+            picker.FileTypeFilter.Add(Spruce.Presentation.Infrastructure.TweakProfile.Extension);
+            var picked = await picker.PickSingleFileAsync();
+            if (picked is null || string.IsNullOrEmpty(picked.Path)) return;
+            var text = await Task.Run(() =>
+            {
+                var info = new FileInfo(picked.Path);
+                return info.Length > Spruce.Presentation.Infrastructure.TweakProfile.MaxBytes ? "" : File.ReadAllText(picked.Path);
+            });
+            _vm.LoadProfile(text);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            CrashLog.Write("tweaks-profile-load", e);
+            _vm.ProfileFailed(saving: false);
+        }
+    }
+
     // ---------------- footer ----------------
 
     private Grid BuildFooter()
@@ -216,15 +268,29 @@ public sealed partial class TweakReviewPane : UserControl
         info.Children.Add(detail);
         var discard = Ui.Pill(Loc.T("Discard"), PillKind.Ghost, _vm.DiscardCommand, height: 40);
         discard.VerticalAlignment = VerticalAlignment.Center;
+        // Settings file: save every switch to a file, or stage another PC's file for review.
+        var fileMenu = new MenuFlyout();
+        var saveItem = new MenuFlyoutItem { Text = Loc.T("TweaksProfileSave") };
+        saveItem.Click += async (_, _) => await SaveProfileAsync();
+        var loadItem = new MenuFlyoutItem { Text = Loc.T("TweaksProfileLoad") };
+        loadItem.Click += async (_, _) => await LoadProfileAsync();
+        fileMenu.Items.Add(saveItem);
+        fileMenu.Items.Add(loadItem);
+        var file = Ui.Pill(Loc.T("TweaksProfileMenu"), PillKind.Ghost, null, height: 40);
+        file.Flyout = fileMenu;
+        file.VerticalAlignment = VerticalAlignment.Center;
         var apply = Ui.Pill(_vm.ApplyLabel, PillKind.White, _vm.StartApplyCommand, "check", height: 44);
         apply.Padding = new Thickness(20, 0, 24, 0);
         apply.VerticalAlignment = VerticalAlignment.Center;
-        var footer = Ui.Columns(Ui.Star(), Ui.Auto, Ui.Auto);
+        var footer = Ui.Columns(Ui.Star(), Ui.Auto, Ui.Auto, Ui.Auto);
         footer.ColumnSpacing = 12;
         footer.MinHeight = 48;
         footer.Children.Add(info.At(0, 0));
-        footer.Children.Add(discard.At(0, 1));
-        footer.Children.Add(apply.At(0, 2));
+        footer.Children.Add(file.At(0, 1));
+        footer.Children.Add(discard.At(0, 2));
+        footer.Children.Add(apply.At(0, 3));
+        // The smallest window keeps Discard and Apply.
+        footer.SizeChanged += (_, e) => file.Visibility = Ui.Show(e.NewSize.Width >= 560);
 
         _binder.On(_vm, [nameof(TweaksViewModel.PendingCount), nameof(TweaksViewModel.ApplyLabel), nameof(TweaksViewModel.IsApplying)], () =>
         {

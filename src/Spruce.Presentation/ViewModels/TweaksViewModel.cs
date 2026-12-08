@@ -377,6 +377,67 @@ public sealed partial class TweaksViewModel : ModuleViewModelBase
         }
     }
 
+    // ---------- settings file (save on one PC, load on another) ----------
+
+    /// <summary>Every setting as the switches show it now (staged changes included), for Tweaks › Settings file › Save.</summary>
+    public string SaveProfile(string? appVersion = null) =>
+        TweakProfile.Write(_all.Select(t => (t.Id, t.IsOn)), Context.Clock.Now, appVersion);
+
+    /// <summary>A saved file was written: says so (the page wrote it to <paramref name="fileName"/>).</summary>
+    public void ProfileSaved(string fileName)
+    {
+        Message = UserMessages.Success(L.T("TweaksProfileSaved", _all.Count, fileName));
+        Sound.Play(SoundEvent.Done);
+    }
+
+    /// <summary>Stages the file's settings that differ from the switches as pending changes and shows them (filter
+    /// Changed). Nothing is applied. Expert settings stay out while Expert mode is off; ids this version doesn't know are
+    /// counted and skipped. Returns how many changes were staged.</summary>
+    public int LoadProfile(string json)
+    {
+        IReadOnlyDictionary<string, bool> wanted;
+        try { wanted = TweakProfile.Read(json); }
+        catch (FormatException e)
+        {
+            Message = UserMessages.Failure(e.Message);
+            Sound.Play(SoundEvent.Error);
+            return 0;
+        }
+        var known = _all.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        int unknown = wanted.Keys.Count(k => !known.Contains(k));
+        int staged = 0, expertLeft = 0;
+        foreach (var t in _all)
+        {
+            if (!wanted.TryGetValue(t.Id, out var on) || on == t.IsOn) continue;
+            if (!t.CanChange) { expertLeft++; continue; }
+            t.Set(on);
+            if (t.IsPending) { if (!PendingChanges.Contains(t)) PendingChanges.Add(t); }
+            else PendingChanges.Remove(t);
+            staged++;
+        }
+        var text = staged == 0 ? L.T("TweaksProfileNothing") : L.Plural("TweaksProfileStaged", staged);
+        if (expertLeft > 0) text += L.Plural("TweaksProfileExpertLeft", expertLeft);
+        if (unknown > 0) text += L.Plural("TweaksProfileUnknown", unknown);
+        Message = staged > 0 ? UserMessages.Success(text) : text;
+        if (staged > 0)
+        {
+            SearchText = "";
+            SelectedGroup = null;
+            Filter = TweakFilter.Changed;
+        }
+        Rebuild();
+        NotifyPending();
+        Sound.Play(staged > 0 ? SoundEvent.Done : SoundEvent.Tock);
+        return staged;
+    }
+
+    /// <summary>The page couldn't read or write the file.</summary>
+    public void ProfileFailed(bool saving)
+    {
+        Message = UserMessages.Failure(L.T(saving ? "TweaksProfileWriteFailed" : "TweaksProfileReadFailed"));
+        Sound.Play(SoundEvent.Error);
+    }
+
     // ---------- review ----------
 
     /// <summary>Opens the review over the results. <paramref name="key"/>: a result card's area, a group name, or null.</summary>

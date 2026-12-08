@@ -607,6 +607,21 @@
   <data name="HelperLimitedDetail" xml:space="preserve"><value>Off until the Clean My Windows helper runs. Scans, and cleaning your own files, work without it.</value></data>
   <data name="HelperErrNotInstalled" xml:space="preserve"><value>This needs the Clean My Windows helper, which isn't installed. Run the Clean My Windows installer to add it.</value></data>
   <data name="HelperErrStopped" xml:space="preserve"><value>This needs the Clean My Windows helper, which isn't running. Start the "Clean My Windows Helper" service, or run the Clean My Windows installer again.</value></data>
+  <data name="TweaksProfileMenu" xml:space="preserve"><value>Settings file</value></data>
+  <data name="TweaksProfileSave" xml:space="preserve"><value>Save these settings to a file…</value></data>
+  <data name="TweaksProfileLoad" xml:space="preserve"><value>Load settings from a file…</value></data>
+  <data name="TweaksProfileSaveTitle" xml:space="preserve"><value>Clean My Windows settings</value></data>
+  <data name="TweaksProfileSaved" xml:space="preserve"><value>Saved {0} settings to {1}.</value></data>
+  <data name="TweaksProfileBadFile" xml:space="preserve"><value>That file isn't a Clean My Windows settings file.</value></data>
+  <data name="TweaksProfileNothing" xml:space="preserve"><value>This PC already matches the settings in that file.</value></data>
+  <data name="TweaksProfileStaged_one" xml:space="preserve"><value>{0} change from the file is ready to review. Nothing changes until you apply it.</value></data>
+  <data name="TweaksProfileStaged_other" xml:space="preserve"><value>{0} changes from the file are ready to review. Nothing changes until you apply them.</value></data>
+  <data name="TweaksProfileExpertLeft_one" xml:space="preserve"><value> {0} Expert setting was left out: turn on Expert mode, then load the file again.</value></data>
+  <data name="TweaksProfileExpertLeft_other" xml:space="preserve"><value> {0} Expert settings were left out: turn on Expert mode, then load the file again.</value></data>
+  <data name="TweaksProfileUnknown_one" xml:space="preserve"><value> {0} setting in the file isn't in this version of Clean My Windows.</value></data>
+  <data name="TweaksProfileUnknown_other" xml:space="preserve"><value> {0} settings in the file aren't in this version of Clean My Windows.</value></data>
+  <data name="TweaksProfileReadFailed" xml:space="preserve"><value>Clean My Windows couldn't read that file.</value></data>
+  <data name="TweaksProfileWriteFailed" xml:space="preserve"><value>Clean My Windows couldn't save the file there. Choose another folder.</value></data>
   <data name="HelperRestartDeclined" xml:space="preserve"><value>Clean My Windows didn't restart as administrator, so nothing was changed. Try again, and choose Yes when Windows asks.</value></data>
   <data name="HolidayModeAuto" xml:space="preserve"><value>Automatic</value></data>
   <data name="HolidayModeOn" xml:space="preserve"><value>Always</value></data>
