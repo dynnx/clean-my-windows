@@ -15,3 +15,9 @@ public sealed class ElevationRequiredException(string reason, Exception? inner =
 /// <summary>A failure whose message is already a plain sentence written for the user (built by the client services
 /// from <see cref="Infrastructure.UserMessages"/>). <see cref="Infrastructure.UserMessages.Describe"/> shows it as it is.</summary>
 public sealed class UserMessageException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
+
+/// <summary>A change (or a read) that only the elevated helper can do, while the helper isn't installed, isn't running
+/// or refused this app. Spruce.Client's <c>HelperUnavailableException</c> is one. With the real services on and no
+/// helper, the view-models open the helper sheet for it (<see cref="ViewModels.HelperNoticeViewModel.OfferHelper"/>)
+/// instead of a bare error.</summary>
+public class HelperNeededException(string message, Exception? inner = null) : InvalidOperationException(message, inner);

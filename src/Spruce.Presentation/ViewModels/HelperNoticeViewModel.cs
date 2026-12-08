@@ -41,11 +41,15 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
 {
     private readonly ISoundService? _sound;
 
-    public HelperNoticeViewModel(HelperIssue issue, string? detail = null, ISoundService? sound = null)
+    /// <param name="realData">The services are the real ones even though the helper isn't there ("limited": this PC is
+    /// scanned and the user's own files are cleaned; what only the helper can do opens this sheet). False = the demo
+    /// services (--demo, the tour).</param>
+    public HelperNoticeViewModel(HelperIssue issue, string? detail = null, ISoundService? sound = null, bool realData = false)
     {
         Issue = issue;
         Detail = detail;
         _sound = sound;
+        RealData = realData && issue != HelperIssue.DemoRequested;
     }
 
     public HelperIssue Issue { get; }
@@ -53,8 +57,14 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
     /// <summary>The helper's own banner text (HelperStatus.BannerText), for the explanation sheet.</summary>
     public string? Detail { get; }
 
+    /// <summary>Real services without the helper: changes that need it open this sheet when they are tried.</summary>
+    public bool RealData { get; }
+
+    /// <summary>The helper isn't there (or answered nothing): real data with those changes off, or example data.</summary>
+    public bool IsLimited => Issue != HelperIssue.None;
+
     /// <summary>The services are the demo ones.</summary>
-    public bool IsExampleData => Issue != HelperIssue.None;
+    public bool IsExampleData => Issue != HelperIssue.None && !RealData;
 
     /// <summary>The screenshot tour hides the strip (it runs on demo data on purpose) and shows it for one extra shot.</summary>
     [ObservableProperty]
@@ -66,7 +76,7 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(BlocksActions))]
     public partial bool AllowExampleActions { get; set; }
 
-    public bool ShowStrip => IsExampleData && !IsHidden;
+    public bool ShowStrip => IsLimited && !IsHidden;
 
     /// <summary>Clean / Run / Apply open the repair instead of running on example data. Not with --demo (on purpose).</summary>
     public bool BlocksActions => IsExampleData && Issue != HelperIssue.DemoRequested && !AllowExampleActions;
@@ -142,6 +152,15 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
 
     public bool IsElevationOffer => ElevationReason is not null;
 
+    /// <summary>With the real services and no helper: when <paramref name="error"/> says the change needs the helper
+    /// (<see cref="HelperNeededException"/>), opens the sheet that explains how to get it and returns true.</summary>
+    public bool OfferHelper(Exception? error)
+    {
+        if (!RealData || !IsLimited || Find<HelperNeededException>(error) is null) return false;
+        Explain();
+        return true;
+    }
+
     /// <summary>When <paramref name="error"/> is the helper's "needs elevation" answer, opens the sheet that explains it and
     /// offers to restart as administrator on <paramref name="page"/>, and returns true. Anything else: false, nothing
     /// shown (the caller shows its own message).</summary>
@@ -164,16 +183,18 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
     /// <paramref name="error"/>, after opening the restart-as-administrator sheet when that is what it needs.</summary>
     public static string Fail(HelperNoticeViewModel? notice, Exception error, ModuleId? page)
     {
-        notice?.OfferElevation(error, page);
+        if (notice is not null && !notice.OfferElevation(error, page)) notice.OfferHelper(error);
         return UserMessages.Error(error);
     }
 
-    private static ElevationRequiredException? Unwrap(Exception? e)
+    private static ElevationRequiredException? Unwrap(Exception? e) => Find<ElevationRequiredException>(e);
+
+    private static T? Find<T>(Exception? e) where T : Exception
     {
         for (var x = e; x is not null; x = x.InnerException)
         {
-            if (x is ElevationRequiredException found) return found;
-            if (x is AggregateException { InnerExceptions.Count: 1 } agg) return Unwrap(agg.InnerExceptions[0]);
+            if (x is T found) return found;
+            if (x is AggregateException { InnerExceptions.Count: 1 } agg) return Find<T>(agg.InnerExceptions[0]);
         }
         return null;
     }

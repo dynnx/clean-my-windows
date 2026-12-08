@@ -579,7 +579,7 @@
   <data name="UpdateInstallDeclined" xml:space="preserve"><value>The installer didn't start because Windows didn't get permission. Try again and choose Yes when Windows asks.</value></data>
   <data name="UpdateInstallFailed" xml:space="preserve"><value>The update couldn't be downloaded or started. Check your connection and try again.</value></data>
   <data name="HelperStripDemo" xml:space="preserve"><value>Showing example data: Clean My Windows was started in demo mode</value></data>
-  <data name="HelperStripMissing" xml:space="preserve"><value>Showing example data: the Clean My Windows helper isn't running</value></data>
+  <data name="HelperStripMissing" xml:space="preserve"><value>The Clean My Windows helper isn't running: you see this PC, but changes that need administrator rights are off</value></data>
   <data name="HelperActionInstall" xml:space="preserve"><value>Install helper</value></data>
   <data name="HelperActionStart" xml:space="preserve"><value>Start helper</value></data>
   <data name="HelperActionCheckAgain" xml:space="preserve"><value>Check again</value></data>
@@ -596,13 +596,17 @@
   <data name="HelperTitleUnreachable" xml:space="preserve"><value>Clean My Windows can't reach its helper</value></data>
   <data name="HelperBodyElevationRestart" xml:space="preserve"><value> Restart Clean My Windows as administrator to do it: Windows asks you to confirm, and Clean My Windows opens again on this page.</value></data>
   <data name="HelperBodyElevationManual" xml:space="preserve"><value> To do it, close Clean My Windows, then right-click it and choose Run as administrator.</value></data>
-  <data name="HelperBodyFixed" xml:space="preserve"><value>Restart Clean My Windows to scan this PC with real data.</value></data>
-  <data name="HelperBodyNotInstalled" xml:space="preserve"><value>Clean My Windows uses a small helper service for the jobs that need administrator rights, such as cleaning system files and changing Windows settings. It's added by the Clean My Windows installer. Run the installer again to add it. Until then, every screen shows example data and nothing on this PC is changed.</value></data>
-  <data name="HelperBodyStopped" xml:space="preserve"><value>The helper service is installed but not running. Start it to scan and clean this PC; Windows will ask for permission. Until then, every screen shows example data and nothing on this PC is changed.</value></data>
-  <data name="HelperBodyStarting" xml:space="preserve"><value>Windows is starting the helper service. Check again in a moment. Until then, every screen shows example data.</value></data>
-  <data name="HelperBodyVersionMismatch" xml:space="preserve"><value>The helper and the app come from different versions, so they won't work together. Run the Clean My Windows installer again to bring them in line. Until then, every screen shows example data.</value></data>
+  <data name="HelperBodyFixed" xml:space="preserve"><value>Restart Clean My Windows to turn on the changes that need administrator rights.</value></data>
+  <data name="HelperBodyNotInstalled" xml:space="preserve"><value>Clean My Windows uses a small helper service for the jobs that need administrator rights, such as cleaning system files and changing Windows settings. The Clean My Windows installer adds it. Until it's there, Clean My Windows still scans this PC and cleans your own files, but it can't clean system files or change Windows settings. Run the installer to add the helper.</value></data>
+  <data name="HelperBodyStopped" xml:space="preserve"><value>The helper service is installed but not running. Start it to clean system files and change Windows settings; Windows will ask for permission. Until then, scans and cleaning your own files still work.</value></data>
+  <data name="HelperBodyStarting" xml:space="preserve"><value>Windows is starting the helper service. Check again in a moment. Until then, scans and cleaning your own files still work.</value></data>
+  <data name="HelperBodyVersionMismatch" xml:space="preserve"><value>The helper and the app come from different versions, so they won't work together. Run the Clean My Windows installer again to bring them in line. Until then, scans and cleaning your own files still work.</value></data>
   <data name="HelperBodyDemo" xml:space="preserve"><value>Clean My Windows was started with --demo, so every screen shows example data and nothing on this PC is changed. Start it normally to care for this PC.</value></data>
-  <data name="HelperBodyUnreachable" xml:space="preserve"><value>The helper service is running but didn't answer. Restarting your PC usually fixes this; if it doesn't, run the Clean My Windows installer again. Until then, every screen shows example data and nothing is changed.</value></data>
+  <data name="HelperBodyUnreachable" xml:space="preserve"><value>The helper service is running but didn't answer. Restarting your PC usually fixes this; if it doesn't, run the Clean My Windows installer again. Until then, scans and cleaning your own files still work.</value></data>
+  <data name="HelperLimitedTitle" xml:space="preserve"><value>Administrator changes</value></data>
+  <data name="HelperLimitedDetail" xml:space="preserve"><value>Off until the Clean My Windows helper runs. Scans, and cleaning your own files, work without it.</value></data>
+  <data name="HelperErrNotInstalled" xml:space="preserve"><value>This needs the Clean My Windows helper, which isn't installed. Run the Clean My Windows installer to add it.</value></data>
+  <data name="HelperErrStopped" xml:space="preserve"><value>This needs the Clean My Windows helper, which isn't running. Start the "Clean My Windows Helper" service, or run the Clean My Windows installer again.</value></data>
   <data name="HelperRestartDeclined" xml:space="preserve"><value>Clean My Windows didn't restart as administrator, so nothing was changed. Try again, and choose Yes when Windows asks.</value></data>
   <data name="HolidayModeAuto" xml:space="preserve"><value>Automatic</value></data>
   <data name="HolidayModeOn" xml:space="preserve"><value>Always</value></data>

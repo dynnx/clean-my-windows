@@ -24,7 +24,8 @@ public static partial class DiagnosticsExporter
     private const int MaxAppLogBytes = 4 * 1024 * 1024;
 
     /// <summary>Builds and saves the zip; returns its full path.</summary>
-    public static async Task<string> ExportAsync(IServiceProvider? services, bool isDemo, string? helperVersion, CancellationToken ct)
+    public static async Task<string> ExportAsync(IServiceProvider? services, bool isDemo, string? helperVersion, CancellationToken ct,
+        string? helperState = null)
     {
         byte[]? helperZip = null;
         string? helperNote = null;
@@ -45,10 +46,10 @@ public static partial class DiagnosticsExporter
         {
             helperNote = "The helper's part is missing: Clean My Windows is running on example data, so the helper isn't connected.";
         }
-        return await Task.Run(() => Write(isDemo, helperVersion, helperZip, helperNote), ct);
+        return await Task.Run(() => Write(isDemo, helperState, helperVersion, helperZip, helperNote), ct);
     }
 
-    private static string Write(bool isDemo, string? helperVersion, byte[]? helperZip, string? helperNote)
+    private static string Write(bool isDemo, string? helperState, string? helperVersion, byte[]? helperZip, string? helperNote)
     {
         var folder = DownloadsFolder() ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         Directory.CreateDirectory(folder);
@@ -56,7 +57,7 @@ public static partial class DiagnosticsExporter
         using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
         using (var zip = new ZipArchive(file, ZipArchiveMode.Create))
         {
-            Add(zip, "manifest.txt", Encoding.UTF8.GetBytes(Manifest(isDemo, helperVersion, helperNote)));
+            Add(zip, "manifest.txt", Encoding.UTF8.GetBytes(Manifest(isDemo, helperState, helperVersion, helperNote)));
             var left = MaxAppLogBytes;
             foreach (var name in new[] { "app.log", "app.1.log" })
             {
@@ -90,7 +91,7 @@ public static partial class DiagnosticsExporter
         return path;
     }
 
-    private static string Manifest(bool isDemo, string? helperVersion, string? helperNote)
+    private static string Manifest(bool isDemo, string? helperState, string? helperVersion, string? helperNote)
     {
         var sb = new StringBuilder();
         void Line(string k, object? v) => sb.Append(k).Append(": ").Append(Convert.ToString(v, CultureInfo.InvariantCulture)).Append('\n');
@@ -99,7 +100,8 @@ public static partial class DiagnosticsExporter
         Line("Windows", AppInfo.WindowsVersion);
         Line("Architecture", AppInfo.Architecture);
         Line(".NET", RuntimeInformation.FrameworkDescription);
-        Line("Mode", isDemo ? "example data (helper not connected)" : "helper connected");
+        Line("Mode", isDemo ? "example data (--demo)" : "this PC");
+        Line("Helper", helperState ?? "(not checked)");
         Line("Helper version", helperVersion ?? "(unknown)");
         Line("App catalog hash", CatalogHandshake.LocalHash ?? "(none)");
         Line("Catalog mismatch seen", CatalogHandshake.MismatchSeen);

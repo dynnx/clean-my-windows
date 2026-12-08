@@ -264,11 +264,13 @@ public sealed partial class SettingsSheet : UserControl
             SettingRow(Loc.T("LanguageTitle"), Loc.T("LanguageDetail"), language, stacked: true),
             SettingRow(Loc.T("WelcomeTitle"), Loc.T("WelcomeDetail"), welcome)));
 
-        if (_shell.HelperNotice.IsExampleData)
+        if (_shell.HelperNotice.IsLimited)
         {
             var notice = _shell.HelperNotice;
             var fix = Ui.Pill(notice.ActionLabel, PillKind.White, notice.ExplainCommand, height: 32);
-            s.Children.Add(Group(SettingRow(Loc.T("ExampleDataTitle"), Loc.T("ExampleDataDetail"), fix)));
+            s.Children.Add(Group(notice.IsExampleData
+                ? SettingRow(Loc.T("ExampleDataTitle"), Loc.T("ExampleDataDetail"), fix)
+                : SettingRow(Loc.T("HelperLimitedTitle"), Loc.T("HelperLimitedDetail"), fix)));
         }
         return Ui.Scroll(s);
     }

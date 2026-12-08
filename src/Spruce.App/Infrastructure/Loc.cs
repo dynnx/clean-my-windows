@@ -88,7 +88,11 @@ public static class AppLanguage
     {
         try
         {
-            Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language ?? "";
+            // "" clears an override. Writing "" when none is set fails in an unpackaged app ("The parameter is
+            // incorrect"), so it's only written when there is one to clear.
+            var languages = Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride;
+            if (!string.IsNullOrEmpty(language)) Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
+            else if (!string.IsNullOrEmpty(languages)) Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "";
         }
         catch (Exception e)
         {

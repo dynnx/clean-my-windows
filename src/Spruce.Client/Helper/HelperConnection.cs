@@ -19,7 +19,21 @@ public interface IHelperConnection : IAsyncDisposable
 }
 
 /// <summary>The helper isn't installed, isn't running, or refused this app.</summary>
-public sealed class HelperUnavailableException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
+public sealed class HelperUnavailableException(string message, Exception? inner = null) : HelperNeededException(message, inner);
+
+/// <summary>The helper is known to be missing (not installed, or stopped) for this run of the app: every call fails at
+/// once with <see cref="HelperUnavailableException"/> instead of waiting for a pipe that isn't there. Reads fall back to
+/// what this process can see; changes that need the helper open the helper sheet. A started helper is picked up by the
+/// restart that the sheet offers.</summary>
+public sealed class OfflineHelperConnection(string message) : IHelperConnection
+{
+    public Task<T> CallAsync<T>(Func<HelperClient, CancellationToken, Task<T>> call, CancellationToken ct) =>
+        Task.FromException<T>(new HelperUnavailableException(message));
+
+    public Task<HelloResult> HelloAsync(CancellationToken ct) => Task.FromException<HelloResult>(new HelperUnavailableException(message));
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
 
 public sealed class HelperConnection : IHelperConnection
 {

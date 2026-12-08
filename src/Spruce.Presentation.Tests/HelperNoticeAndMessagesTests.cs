@@ -84,7 +84,7 @@ public class HelperNoticeAndMessagesTests
         Assert.True(vm.ShowStrip);
         Assert.True(vm.BlocksActions);
         Assert.Equal(label, vm.ActionLabel);
-        Assert.Equal("Showing example data: the Clean My Windows helper isn't running", vm.StripText);
+        Assert.Equal("The Clean My Windows helper isn't running: you see this PC, but changes that need administrator rights are off", vm.StripText);
 
         // The screenshot tour hides it and lets the demo run.
         vm.IsHidden = true;
@@ -92,6 +92,45 @@ public class HelperNoticeAndMessagesTests
         Assert.False(vm.ShowStrip);
         Assert.False(vm.BlocksActions);
     }
+
+    [Theory]
+    [InlineData(HelperIssue.NotInstalled)]
+    [InlineData(HelperIssue.Stopped)]
+    [InlineData(HelperIssue.Unreachable)]
+    public void Without_the_helper_the_real_services_run_and_only_helper_changes_open_the_sheet(HelperIssue issue)
+    {
+        var vm = new HelperNoticeViewModel(issue, realData: true);
+        Assert.True(vm.ShowStrip);
+        Assert.True(vm.IsLimited);
+        Assert.False(vm.IsExampleData);
+        Assert.False(vm.BlocksActions); // Clean / Run work: the user's own files are cleaned without the helper
+
+        // Something else failing doesn't open the sheet.
+        Assert.False(vm.OfferHelper(new IOException("disk")));
+        Assert.False(vm.IsExplainOpen);
+
+        // A change that needs the helper opens it, with a plain sentence for the page.
+        var text = HelperNoticeViewModel.Fail(vm, new InvalidOperationException("wrapped", new NeedsHelper()), ModuleId.Tweaks);
+        Assert.True(vm.IsExplainOpen);
+        Assert.False(vm.IsElevationOffer);
+        Assert.False(string.IsNullOrWhiteSpace(text));
+    }
+
+    [Fact]
+    public void Example_data_never_offers_the_helper_sheet_for_errors_and_demo_stays_example_data()
+    {
+        var example = new HelperNoticeViewModel(HelperIssue.NotInstalled);
+        Assert.True(example.IsExampleData);
+        Assert.False(example.OfferHelper(new NeedsHelper()));
+        Assert.False(example.IsExplainOpen);
+        var demo = new HelperNoticeViewModel(HelperIssue.DemoRequested, realData: true);
+        Assert.True(demo.IsExampleData); // --demo always means example data
+        var real = new HelperNoticeViewModel(HelperIssue.None, realData: true);
+        Assert.False(real.ShowStrip);
+        Assert.False(real.OfferHelper(new NeedsHelper()));
+    }
+
+    private sealed class NeedsHelper() : Spruce.Presentation.Services.HelperNeededException("This needs the helper.");
 
     [Fact]
     public void Real_data_and_demo_mode()

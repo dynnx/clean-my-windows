@@ -11,6 +11,7 @@ using Spruce.App.Shell;
 using Spruce.App.Tour;
 using Spruce.App.Tray;
 using Spruce.Client;
+using Spruce.Client.Helper;
 using Spruce.Client.Update;
 using Spruce.Ipc;
 using Spruce.Presentation.Demo;
@@ -26,8 +27,10 @@ namespace Spruce.App;
 /// Composition root (docs/APP.md). Code-only WinUI: there is no App.xaml, so the app supplies WinUI's own XAML
 /// metadata provider and merges XamlControlsResources itself.
 ///
-/// Services: <c>--demo</c>, or no working helper (HelperAvailability), registers DemoServices with a banner;
-/// otherwise Spruce.Client's real services (AddSpruceClient). Sound (MediaPlayer pool), settings and clock are
+/// Services: <c>--demo</c> (and the tour) registers DemoServices with a banner; otherwise Spruce.Client's real services
+/// (AddSpruceClient), with or without a working helper (HelperAvailability). Without one, a strip says that changes
+/// needing administrator rights are off and those changes open the helper sheet; a helper that isn't installed or is
+/// stopped gets an OfflineHelperConnection so reads don't wait for its pipe. Sound (MediaPlayer pool), settings and clock are
 /// registered first so both paths share them.
 ///
 /// <c>--tour &lt;outDir&gt;</c> runs the screenshot tour (Tour/TourRunner) on demo data with in-memory settings
@@ -144,8 +147,9 @@ public sealed partial class App : Application, IXamlMetadataProvider
             try { status = await HelperAvailability.DetectAsync(options); }
             catch (Exception e) { CrashLog.Write("helper-detect", e); }
             if (CatalogHandshake.MismatchSeen && status is not null) status = status with { BannerText = Loc.T("CatalogRepairBanner") };
-            demo = status?.UseDemo ?? true;
         }
+        // Example data only on request (--demo, the tour). Without a working helper the real services still run: this PC
+        // is scanned and the user's own files are cleaned; what only the helper can do opens the helper sheet.
         IsDemo = demo;
         _helperStatus = status;
 
@@ -165,6 +169,13 @@ public sealed partial class App : Application, IXamlMetadataProvider
         }
         else
         {
+            // A helper that isn't installed or is stopped won't appear mid-run (the sheet's repair restarts the app):
+            // fail its calls at once instead of waiting for the pipe on every read.
+            if (status is null or { State: HelperState.NotInstalled or HelperState.Stopped })
+            {
+                var why = status?.State == HelperState.Stopped ? Loc.T("HelperErrStopped") : Loc.T("HelperErrNotInstalled");
+                sc.AddSingleton<IHelperConnection>(new OfflineHelperConnection(why));
+            }
             sc.AddSpruceClient(options);
         }
         _container = sc.BuildServiceProvider();
@@ -173,7 +184,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
         // Example data: say so on every page and make Clean / Run ask for the helper (POLISH_PLAN 0.13). The tour runs on
         // demo data on purpose, so it hides the strip and lets the demo clean (it shows the strip in one extra shot).
-        var notice = new HelperNoticeViewModel(IssueFor(launch, status), status?.BannerText, media)
+        var notice = new HelperNoticeViewModel(IssueFor(launch, status), status?.BannerText, media, realData: !demo)
         {
             IsHidden = launch.IsTour,
             AllowExampleActions = launch.IsTour,
@@ -385,7 +396,8 @@ public sealed partial class App : Application, IXamlMetadataProvider
 
     /// <summary>Settings › About › Export diagnostics: saves the zip and returns its path (Diagnostics/DiagnosticsExporter).</summary>
     public static Task<string> ExportDiagnosticsAsync(CancellationToken ct) =>
-        DiagnosticsExporter.ExportAsync(IsDemo ? null : _services, IsDemo, _helperStatus?.HelperVersion, ct);
+        DiagnosticsExporter.ExportAsync(IsDemo ? null : _services, IsDemo, _helperStatus?.HelperVersion, ct,
+            helperState: _helperStatus?.State.ToString());
 
     /// <summary>Why the app is on example data (HelperIssue.None when the helper answered).</summary>
     internal static HelperIssue IssueFor(LaunchOptions launch, HelperStatus? status)

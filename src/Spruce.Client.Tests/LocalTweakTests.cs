@@ -248,6 +248,31 @@ public class LocalTweakTests
     }
 
     [Fact]
+    public async Task Without_the_helper_its_tweaks_are_read_here_and_changing_them_needs_it()
+    {
+        await using var env = new TestEnv();
+        env.Helper.Down = true;
+        var helperOnly = TestEnv.Catalog.Tweaks.First(t => TweakRouting.Route(t) == TweakRoute.Helper && t.Risk != Risk.Expert
+            && t.Steps.Count > 0 && t.Steps.All(x => x is RegistryStep { OffDelete: true })).Id;
+
+        var states = await env.Rt.Tweaks.DetectAsync(["taskbar.align-left", helperOnly], default);
+
+        Assert.Equal(TweakStatus.Off, states[helperOnly]);          // read here: nothing set yet
+        Assert.True(states.ContainsKey("taskbar.align-left"));
+        await Assert.ThrowsAnyAsync<Spruce.Presentation.Services.HelperNeededException>(() =>
+            env.Rt.Tweaks.ApplyAsync([(helperOnly, true)], M.ModuleId.Tweaks, "t", "d", null, default));
+    }
+
+    [Fact]
+    public async Task Offline_connection_fails_at_once_with_its_sentence()
+    {
+        await using var offline = new OfflineHelperConnection("This needs the helper.");
+        var e = await Assert.ThrowsAsync<HelperUnavailableException>(() => offline.HelloAsync(default));
+        Assert.Equal("This needs the helper.", e.Message);
+        await Assert.ThrowsAsync<HelperUnavailableException>(() => offline.CallAsync((c, t) => c.ListRunsAsync(t), default));
+    }
+
+    [Fact]
     public async Task Expert_tweak_is_refused_before_either_side_starts()
     {
         await using var env = new TestEnv();

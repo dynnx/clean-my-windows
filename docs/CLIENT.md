@@ -10,15 +10,12 @@ Spruce.Client is the real implementation of every service interface in `src/Spru
 
 ```csharp
 var status = await HelperAvailability.DetectAsync();           // service query + real hello over the pipe
-if (status.UseDemo)
-{
-    services = DemoServices.Create(...);                       // show status.BannerText once
-}
-else
-{
-    var sc = new ServiceCollection().AddSpruceClient();        // or AddSpruceClient(new ClientOptions { ... })
-    services = sc.BuildServiceProvider().GetRequiredService<SpruceServices>();
-}
+var sc = new ServiceCollection();
+if (status.State is HelperState.NotInstalled or HelperState.Stopped)
+    sc.AddSingleton<IHelperConnection>(new OfflineHelperConnection(why));   // fail helper calls at once
+sc.AddSpruceClient();                                          // or AddSpruceClient(new ClientOptions { ... })
+services = sc.BuildServiceProvider().GetRequiredService<SpruceServices>();
+// DemoServices only for --demo and the screenshot tour.
 ```
 
 `AddSpruceClient` registers everything with `TryAdd`. If you register any of these first, your registration is used instead:
@@ -139,3 +136,16 @@ My Clutter and app leftovers default to the safe side: similar photos and AppDat
 - `applyTweaks` with `ContinueWithoutRestorePoint` isn't offered in the UI. A failed restore point surfaces as `RestorePointFailedException`.
 - Defender's `EngineVersion` is shown as the definitions version. The detection time of a threat isn't reported, so "now" is shown.
 - Explorer-restart tweaks report `RestartNeeded = true`.
+
+## Without the helper
+
+The real services run even when the helper is missing. Reads that go to the helper fall back or leave a part out:
+
+- tweak states: read in-process by `LocalTweaks` (`TweakGateway.DetectAsync` catches `HelperUnavailableException`);
+- admin junk rules: left out of the scan with a note (`ScanCleanupSubNoHelper`);
+- Undo history: the user's own journal and history file only;
+- Space Lens: the folder walk instead of the NTFS file table;
+- Defender status: read in-process.
+
+Changes that need the helper throw `HelperUnavailableException`, a `HelperNeededException` (Spruce.Presentation), and the
+view-models open the helper sheet for it.

@@ -76,8 +76,12 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
    Read by `App` itself: `--tray` (start in the notification area, no window: the "Start Clean My Windows when I sign
    in" Run value) and `--scheduled-care` (the Scheduled care task: tray only, then the reminder). The first run (no
    onboarding yet) always opens the window.
-   `--demo`, or no working helper (`HelperAvailability.DetectAsync`), registers
-   `DemoServices` and shows the helper's banner text as a toast. Otherwise `services.AddSpruceClient(options)`.
+   `--demo` (and the tour) registers `DemoServices`. Otherwise `services.AddSpruceClient(options)`, with or without a
+   working helper (`HelperAvailability.DetectAsync`). Without one the app still shows this PC: scans, lists and tweak
+   states are read in-process, and the user's own files are cleaned. A strip on every page says that changes needing
+   administrator rights are off, and those changes open the helper sheet (`HelperNoticeViewModel.OfferHelper`, for any
+   `HelperNeededException`). A helper that isn't installed or is stopped gets an `OfflineHelperConnection`, so reads
+   don't wait for its pipe.
 2. Sound (`MediaSoundService`), the settings store (`ClientOptions.SettingsPath`) and the clock are registered
    first, so demo and real mode share them.
 3. `ShellViewModel` gets `SystemReduceMotion` from `UISettings.AnimationsEnabled` (and follows changes on 19041+).
@@ -104,7 +108,7 @@ Assets/                Spruce.ico (the mark), tray icons (light/dark taskbar, ho
    starts and the app quits. A quiet check runs 2 minutes after start, then hourly, reaching GitHub at most once a day;
    each new version is announced once with a notification (**View update**, **Later**).
 9. Catalog check: `CatalogHash` of `catalog\` goes in the helper hello. If the helper loaded another catalog the hello
-   is refused and the app shows "Clean My Windows needs repairing … Reinstall" on example data.
+   is refused and the app shows "Clean My Windows needs repairing … Reinstall", with the helper's changes off.
 10. Crashes (`Diagnostics/CrashHandler`): `Application.UnhandledException` keeps the app running only for
     known-recoverable errors (helper, file, network, cancellation, update verification, a program Windows wouldn't
     start) with a one-line error; anything else hides the window and opens "Clean My Windows hit a problem" (Copy

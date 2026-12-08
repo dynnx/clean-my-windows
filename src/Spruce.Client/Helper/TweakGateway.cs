@@ -30,8 +30,18 @@ internal sealed class TweakGateway(ClientRuntime rt)
         var states = new Dictionary<string, TweakStatus>(StringComparer.Ordinal);
         if (helperIds.Count > 0)
         {
-            var r = await rt.Helper.CallAsync((c, t) => c.DetectTweaksAsync(helperIds, null, t), ct).ConfigureAwait(false);
-            foreach (var s in r.States) states.TryAdd(s.Id, s.Status);
+            try
+            {
+                var r = await rt.Helper.CallAsync((c, t) => c.DetectTweaksAsync(helperIds, null, t), ct).ConfigureAwait(false);
+                foreach (var s in r.States) states.TryAdd(s.Id, s.Status);
+            }
+            catch (HelperUnavailableException) when (!ct.IsCancellationRequested)
+            {
+                // No helper: read them here instead (reading needs no administrator rights; what can't be read is
+                // Unknown). Only changing them needs the helper, and that opens the helper sheet.
+                var defs = helperIds.Select(rt.Catalog.Tweak).OfType<TweakDefinition>().ToList();
+                foreach (var (id, s) in await rt.LocalTweaks.DetectAsync(defs, ct).ConfigureAwait(false)) states.TryAdd(id, s);
+            }
         }
         foreach (var (id, s) in await localTask.ConfigureAwait(false)) states[id] = s;
         return states;
