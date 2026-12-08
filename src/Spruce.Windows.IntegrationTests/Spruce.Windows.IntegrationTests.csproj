@@ -30,5 +30,6 @@
     <ProjectReference Include="..\Spruce.Ipc\Spruce.Ipc.csproj" />
     <ProjectReference Include="..\Spruce.Windows\Spruce.Windows.csproj" />
     <ProjectReference Include="..\Spruce.Helper\Spruce.Helper.csproj" />
+    <ProjectReference Include="..\Spruce.Presentation\Spruce.Presentation.csproj" />
   </ItemGroup>
 </Project>
