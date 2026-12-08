@@ -476,7 +476,7 @@ public sealed partial class InstallerPage(ShellViewModel shell, InstallerViewMod
             {
                 InstallerState.Installing => vm.ProgressText,
                 InstallerState.Finished => vm.ResultText ?? "",
-                _ => vm.HasSelection ? vm.SelectionSummary + Loc.T("ListSeparator") + Loc.T("InstallerUacNote") : vm.SelectionSummary,
+                _ => vm.HasSelection ? Loc.F("InstallerSelectedWithNote", vm.SelectionSummary, Loc.T("InstallerUacNote")) : vm.SelectionSummary,
             };
             meter.Visibility = Ui.Show(vm.IsInstalling);
             meter.Value = vm.OverallProgress;

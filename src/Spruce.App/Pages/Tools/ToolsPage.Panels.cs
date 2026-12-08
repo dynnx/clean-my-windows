@@ -64,9 +64,19 @@ public sealed partial class ToolsPage
             sliderText.Text = p.SliderText;
         });
         var applyMin = Ui.Pill(Loc.T("ToolsApply"), PillKind.Secondary, p.ApplyMinimumCommand, height: 32);
-        var minRow = ButtonRow(Ui.Text(Loc.T("ToolCpuMinimum"), 13, 0.85), slider, sliderText, applyMin);
-        foreach (var x in minRow.Children.OfType<FrameworkElement>()) x.VerticalAlignment = VerticalAlignment.Center;
-        minRow.Spacing = 14;
+        // Label | slider (takes the room left) | value | Apply: a grid, so Apply never runs past the card at 960 px.
+        slider.Width = double.NaN;
+        slider.MinWidth = 120;
+        slider.Margin = new Thickness(14, 0, 14, 0);
+        sliderText.Margin = new Thickness(0, 0, 14, 0);
+        var minLabel = Ui.Text(Loc.T("ToolCpuMinimum"), 13, 0.85);
+        minLabel.VerticalAlignment = VerticalAlignment.Center;
+        applyMin.VerticalAlignment = VerticalAlignment.Center;
+        var minRow = Ui.Columns(Ui.Auto, Ui.Star(), Ui.Auto, Ui.Auto);
+        minRow.Children.Add(minLabel.At(0, 0));
+        minRow.Children.Add(slider.At(0, 1));
+        minRow.Children.Add(sliderText.At(0, 2));
+        minRow.Children.Add(applyMin.At(0, 3));
 
         var coreStack = new StackPanel { Spacing = 12 };
         coreStack.Children.Add(Row2(new StackPanel { Spacing = 2, Children = { parked, limits } }, ButtonRow(BusyRing(p, () => p.IsBusy), def, unpark)));

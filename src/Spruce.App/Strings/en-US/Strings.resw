@@ -1374,4 +1374,5 @@
   <data name="ToolCpuSetAlready" xml:space="preserve"><value>Minimum cores when plugged in is already {0}%, so nothing changed.</value></data>
   <data name="ToolCpuMinMaxBattery" xml:space="preserve"><value>Plugged in: minimum cores kept awake {0}% · maximum {1}%. On battery: minimum {2}% (not changed here).</value></data>
   <data name="ToolRepairCantStop" xml:space="preserve"><value>{0} can't be stopped safely once it has started: stopping it part-way could leave Windows worse off. It finishes on its own.</value></data>
+  <data name="InstallerSelectedWithNote" xml:space="preserve"><value>{0}. {1}</value></data>
 </root>
