@@ -11,7 +11,8 @@ namespace Spruce.Client.Services;
 /// undone by the helper (undoRun) and take their "undone" state from the journal, so undoing from another session
 /// shows up here too. Journal runs this user never recorded (another account, an older install) are listed as
 /// Tweaks entries. Runs made here as the user (per-user tweaks, Store apps) are undone from the user's own journal; a
-/// change made on both sides is undone on both, this side first. Held cleanups are undone by moving the files back
+/// change made on both sides is undone on both, this side first, and only once the helper answers (so a missing helper
+/// leaves both halves as they were). Held cleanups are undone by moving the files back
 /// (from the user's own hold, the helper's, or both); startup changes by switching the item back.
 ///
 /// Interrupted runs (docs/HELPER.md §3.2: the helper or the PC stopped part-way, so the run has no end record) are
@@ -146,7 +147,9 @@ public sealed class ClientHistoryService : IHistoryService
             {
                 // Applied helper first, then here: undone the other way round.
                 var (helperRun, localRun) = SplitRun.Parse(rec.UndoArg);
-                var mine = await _rt.LocalTweaks.UndoAsync(localRun, ct).ConfigureAwait(false);
+                // Both halves or neither: without the helper, stop before the local half is put back.
+                await _rt.Helper.HelloAsync(ct).ConfigureAwait(false);
+                var mine =await _rt.LocalTweaks.UndoAsync(localRun, ct).ConfigureAwait(false);
                 var failures = Failures(mine.Failures).ToList();
                 var restored = mine.Restored;
                 var theirs = await _rt.Helper.CallAsync((c, t) => c.UndoRunAsync(helperRun, null, t), ct).ConfigureAwait(false);

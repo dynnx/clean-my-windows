@@ -89,7 +89,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             return new LargeOldFinder(rt.System.Core.Files, rt.Time).Find(roots, null, p, ct);
         }, ct);
         mix.Part(2).Report(new M.ScanProgress(0.5, L.T("ScanTickerMaintenance")));
-        var tasks = ClientPerformanceService.Tasks(rt).Where(t => t.Recommended).ToList();
+        var tasks = await RecommendedTasksAsync(ct).ConfigureAwait(false);
         mix.Part(2).Report(new M.ScanProgress(1, ""));
 
         // One part failing (helper down, winget missing) must not sink the whole scan.
@@ -100,9 +100,8 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         ct.ThrowIfCancellationRequested();
 
         var cats = CleanupEngine.Categories(snap, _ => CardCleanup).ToList();
-        if (tasks.Count > 0)
-            cats.Add(new M.ReviewCategory("tasks", L.T("ScanCatMaintenanceTasks"), CardPerformance,
-                tasks.Select(m => new M.ReviewItem("mt:" + m.Id, m.Name, m.Description, Date: m.LastRun)).ToList()));
+        if (tasks.Items.Count > 0)
+            cats.Add(new M.ReviewCategory("tasks", L.T("ScanCatMaintenanceTasks"), CardPerformance, tasks.Items, Note: tasks.Note));
         if (updates.Count > 0)
             cats.Add(new M.ReviewCategory("updates", L.T("ScanCatAppUpdates"), CardApplications,
                 updates.Select(u => new M.ReviewItem("up:" + u.Id, u.Name, L.T("ScanVersionChange", u.FromVersion, u.ToVersion))).ToList()));
@@ -113,12 +112,24 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         [
             new(CardCleanup, L.T("ScanCardCleanup"), junk, "bytes", null, L.T("ScanCardCleanupSub")),
             DefenderCard(CardProtection, L.T("ScanCardProtection"), defender),
-            new(CardPerformance, L.T("ScanCardPerformance"), tasks.Count, L.Plural("ScanUnitTask", tasks.Count), null, L.T("ScanCardPerformanceSub")),
+            new(CardPerformance, L.T("ScanCardPerformance"), tasks.Selected, L.Plural("ScanUnitTask", tasks.Selected), null,
+                tasks.Note is null ? L.T("ScanCardPerformanceSub") : L.T("ScanCardTasksNeedHelper")),
             new(CardApplications, L.T("ScanCardApplications"), updates.Count, L.Plural("ScanUnitUpdate", updates.Count), null,
                 rt.System.Winget.IsAvailable ? L.T("ScanCardApplicationsSub") : L.T("ScanWingetMissing")),
             new(CardClutter, L.T("ScanCardClutter"), largeBytes, "bytes", null,
                 large is null ? L.T("ScanCardClutterFailed") : L.Plural("ScanCardClutterSub", large.Items.Count), HasReview: false),
         ], cats);
+    }
+
+    /// <summary>The recommended maintenance tasks as review rows. While the helper can't be reached, the tasks that
+    /// need it are listed unticked with a note, so a run without the helper doesn't pick them.</summary>
+    private async Task<(List<M.ReviewItem> Items, int Selected, string? Note)> RecommendedTasksAsync(CancellationToken ct)
+    {
+        var tasks = ClientPerformanceService.Tasks(rt).Where(t => t.Recommended).ToList();
+        var helper = !tasks.Any(t => ClientPerformanceService.NeedsHelper(t.Id)) || await rt.HelperReachableAsync(ct).ConfigureAwait(false);
+        var items = tasks.Select(m => new M.ReviewItem("mt:" + m.Id, m.Name, m.Description, Date: m.LastRun,
+            Selected: helper || !ClientPerformanceService.NeedsHelper(m.Id))).ToList();
+        return (items, items.Count(i => i.Selected), helper ? null : L.T("ScanTasksNeedHelperNote"));
     }
 
     private static async Task<T?> Safe<T>(Task<T> task) where T : class
@@ -183,7 +194,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
     private async Task<M.ModuleScanResult> ScanPerformanceAsync(IProgress<M.ScanProgress> progress, CancellationToken ct)
     {
         progress.Report(new M.ScanProgress(0.2, L.T("ScanTickerMaintenance")));
-        var tasks = ClientPerformanceService.Tasks(rt).Where(t => t.Recommended).ToList();
+        var tasks = await RecommendedTasksAsync(ct).ConfigureAwait(false);
         progress.Report(new M.ScanProgress(0.5, L.T("ScanTickerStartup")));
         var startup = await Task.Run(() => rt.System.Startup.List(), ct).ConfigureAwait(false);
         progress.Report(new M.ScanProgress(1, ""));
@@ -192,7 +203,7 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         var heavy = switchable.Where(s => ClientPerformanceService.Impact(s.Impact) == M.StartupImpact.High).Select(s => s.Id).ToHashSet();
         var cats = new List<M.ReviewCategory>
         {
-            new("maint", L.T("ScanCatMaintenanceTasks"), "maintenance", tasks.Select(m => new M.ReviewItem("mt:" + m.Id, m.Name, m.Description, Date: m.LastRun)).ToList()),
+            new("maint", L.T("ScanCatMaintenanceTasks"), "maintenance", tasks.Items, Note: tasks.Note),
         };
         if (switchable.Count > 0)
             cats.Add(new M.ReviewCategory("startup", L.T("ScanCatStartup"), "startup",
@@ -201,7 +212,8 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
                 Note: L.T("ScanCatStartupNote")));
         return new M.ModuleScanResult(M.ModuleId.Performance, L.T("ScanPerfTitle"), L.T("ScanPerfSub"),
         [
-            new("maintenance", L.T("ScanCardMaintenance"), tasks.Count, L.Plural("ScanUnitTask", tasks.Count), null, L.T("ScanCardMaintenanceSub")),
+            new("maintenance", L.T("ScanCardMaintenance"), tasks.Selected, L.Plural("ScanUnitTask", tasks.Selected), null,
+                tasks.Note is null ? L.T("ScanCardMaintenanceSub") : L.T("ScanCardTasksNeedHelper")),
             new("startup", L.T("ScanCardStartup"), heavy.Count, L.T("ScanUnitItems"), null,
                 enabled.Count > Core.SmartCare.PerformanceScanner.StartupThreshold
                     ? L.Plural("ScanCardStartupSubMany", enabled.Count) : L.Plural("ScanCardStartupSub", enabled.Count)),
@@ -341,9 +353,10 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
         }
         progress.Report(new M.RunProgress(CardCleanup, 1));
 
+        // Tasks the helper must run are skipped with a note when it can't be reached; the run still finishes.
         var tasks = Strip(ids, "mt:");
         var taskResult = tasks.Count == 0 ? null
-            : await ClientPerformanceService.RunTasksAsync(rt, tasks, _ => CardPerformance, progress, record: true, ct).ConfigureAwait(false);
+            : (await ClientPerformanceService.RunTasksAsync(rt, tasks, _ => CardPerformance, progress, record: true, ct).ConfigureAwait(false)).Result;
         if (taskResult?.Message is { } tm) notes.Add(tm);
         progress.Report(new M.RunProgress(CardPerformance, 1));
 
@@ -381,9 +394,11 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
 
     private async Task<M.RunSummary> RunPerformanceAsync(IReadOnlyList<string> ids, IProgress<M.RunProgress> progress, CancellationToken ct)
     {
+        // Tasks the helper must run are skipped with a note when it can't be reached; startup items still switch off.
         var tasks = Strip(ids, "mt:");
-        var tr = tasks.Count == 0 ? new M.OperationResult(0, 0)
+        var run = tasks.Count == 0 ? new ClientPerformanceService.TaskRun(new M.OperationResult(0, 0), null)
             : await ClientPerformanceService.RunTasksAsync(rt, tasks, _ => "maintenance", progress, record: true, ct).ConfigureAwait(false);
+        var tr = run.Result;
         progress.Report(new M.RunProgress("maintenance", 1));
 
         var startup = Strip(ids, "st:");
@@ -396,7 +411,11 @@ public sealed class ClientScanService(ClientRuntime rt) : IScanService
             progress.Report(new M.RunProgress("startup", (i + 1) / (double)startup.Count));
         }
         if (tr.Succeeded + off == 0 && tr.Failed + failed > 0)
+        {
+            // Nothing ran and the helper was missing: the helper sheet says how to get it.
+            if (run.HelperMissing is { } missing) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(missing);
             throw new InvalidOperationException(tr.Message ?? notes.FirstOrDefault() ?? L.T("RunNothingRun"));
+        }
         var sub = L.T("RunPerfDone") + (off > 0 ? " " + L.T("RunPerfStartupOff") : "")
             + (tr.RestartNeeded ? " " + L.T("RunRestartToFinish") : "")
             + (tr.Message is { } m ? " " + m : "") + (notes.Count > 0 ? " " + notes[0] : "");

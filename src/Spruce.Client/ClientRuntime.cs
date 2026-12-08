@@ -90,6 +90,20 @@ public sealed class ClientRuntime
     /// <summary>Expert mode from Settings, read at the moment of each change (the helper checks it again).</summary>
     public bool ExpertMode => Settings.Load().ExpertMode;
 
+    /// <summary>True when the helper answers right now. Cheap: a missing helper (<see cref="OfflineHelperConnection"/>)
+    /// says no at once, a connected one answers from its stored hello, and one that just failed to connect says no at
+    /// once during the connection's back-off. Scans use it so they don't pick changes that need the helper.</summary>
+    public async Task<bool> HelperReachableAsync(CancellationToken ct)
+    {
+        if (Helper is OfflineHelperConnection) return false;
+        try
+        {
+            await Helper.HelloAsync(ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (InvalidOperationException) { return false; }   // HelperNeededException, a refused hello, a closed connection
+    }
+
     /// <summary>Raised whenever the undo history gains or changes an entry.</summary>
     public event EventHandler? HistoryChanged;
 

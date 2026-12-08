@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Spruce.Client.Helper;
 using Spruce.Client.State;
 using Spruce.Core.Abstractions;
@@ -109,11 +110,25 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
             .Select(m => new M.MaintenanceTask(m.Id, m.Name, m.Description, rt.MaintenanceDates.Get(m.Id), m.Restart, m.Recommended))
             .ToList();
 
-    public Task<M.OperationResult> RunMaintenanceAsync(IReadOnlyCollection<string> taskIds, IProgress<M.RunProgress>? progress, CancellationToken ct) =>
-        RunTasksAsync(rt, taskIds, id => id, progress, record: true, ct);
+    /// <summary>True for a task only the helper can run (all but the per-user icon cache rebuild). Unknown ids count
+    /// as needing it.</summary>
+    internal static bool NeedsHelper(string id) => Maintenance.FirstOrDefault(m => m.Id == id) is not { Kind: MaintKind.IconCache };
 
-    /// <summary>Runs tasks one after another; <paramref name="cardOf"/> names the progress key for each task id.</summary>
-    internal static async Task<M.OperationResult> RunTasksAsync(ClientRuntime rt, IReadOnlyCollection<string> taskIds, Func<string, string> cardOf,
+    public async Task<M.OperationResult> RunMaintenanceAsync(IReadOnlyCollection<string> taskIds, IProgress<M.RunProgress>? progress, CancellationToken ct)
+    {
+        var run = await RunTasksAsync(rt, taskIds, id => id, progress, record: true, ct).ConfigureAwait(false);
+        // Nothing ran because the helper is missing: say so with the helper sheet, as before.
+        if (run.HelperMissing is { } e && run.Result.Succeeded == 0) ExceptionDispatchInfo.Throw(e);
+        return run.Result;
+    }
+
+    /// <summary>What <see cref="RunTasksAsync"/> did. <paramref name="HelperMissing"/>: the first task skipped because the
+    /// helper couldn't be reached (the others still ran), or null.</summary>
+    internal sealed record TaskRun(M.OperationResult Result, HelperNeededException? HelperMissing);
+
+    /// <summary>Runs tasks one after another; <paramref name="cardOf"/> names the progress key for each task id. A task
+    /// that needs the helper while it can't be reached is skipped with a note; it never stops the other tasks.</summary>
+    internal static async Task<TaskRun> RunTasksAsync(ClientRuntime rt, IReadOnlyCollection<string> taskIds, Func<string, string> cardOf,
         IProgress<M.RunProgress>? progress, bool record, CancellationToken ct)
     {
         var wanted = taskIds.ToHashSet(StringComparer.Ordinal);
@@ -122,6 +137,8 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
         var restart = false;
         var notes = new List<string>();
         var done = new List<string>();
+        var needHelper = new List<string>();
+        HelperNeededException? helperMissing = null;
         for (var i = 0; i < list.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -136,17 +153,25 @@ public sealed class ClientPerformanceService(ClientRuntime rt) : IPerformanceSer
                 if (good) { ok++; done.Add(m.Name); rt.MaintenanceDates.Set(m.Id, rt.Now); restart |= needsRestart; }
                 else { failed++; if (note is not null) notes.Add(L.T("PerfTaskNote", m.Name, note)); }
             }
-            catch (InvalidOperationException e) when (e is not HelperUnavailableException)
+            catch (HelperNeededException e)
+            {
+                failed++;
+                needHelper.Add(m.Name);
+                helperMissing ??= e;
+            }
+            catch (InvalidOperationException e)
             {
                 failed++;
                 notes.Add(L.T("PerfTaskNote", m.Name, e.Message));
             }
             Report(1);
         }
+        if (needHelper.Count > 0)
+            notes.Add(L.Plural("PerfTasksNeedHelper", needHelper.Count, string.Join(L.T("ListSeparator"), needHelper)));
         string? historyId = null;
         if (record && ok > 0)
             historyId = rt.Record(M.ModuleId.Performance, L.Plural("HistoryMaintenance", ok), string.Join(L.T("ListSeparator"), done)).Id;
-        return new M.OperationResult(ok, failed, restart, historyId, notes.Count > 0 ? string.Join(" ", notes) : null);
+        return new TaskRun(new M.OperationResult(ok, failed, restart, historyId, notes.Count > 0 ? string.Join(" ", notes) : null), helperMissing);
     }
 
     private static async Task<(bool Ok, bool Restart, string? Note)> RunOneAsync(ClientRuntime rt, MaintDef m, Action<double> report, CancellationToken ct)

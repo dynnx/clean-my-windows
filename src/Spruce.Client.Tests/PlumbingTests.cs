@@ -5,6 +5,7 @@ using Spruce.Client.Services;
 using Spruce.Client.State;
 using Spruce.Core.Cleanup;
 using Spruce.Core.Abstractions;
+using Spruce.Core.Tests.Fakes;
 using Spruce.Ipc;
 using Spruce.Presentation.Services;
 using Spruce.Presentation.ViewModels;
@@ -48,16 +49,52 @@ public class PlumbingTests
     public async Task Connection_down_throws_unavailable_then_reconnects()
     {
         await using var helper = new FakeHelper { Down = true };
-        await using var conn = helper.Connection();
+        var clock = new FakeClock(DateTimeOffset.UnixEpoch);
+        await using var conn = helper.Connection(clock);
         var e = await Assert.ThrowsAsync<HelperUnavailableException>(() => conn.HelloAsync(default));
         Assert.Equal(HelperErrors.UnavailableText, e.Message);
 
         helper.Down = false;
+        clock.Advance(HelperConnection.RetryAfter);
         helper.Handle = (_, _) => Task.FromResult<HelperResult>(new RunListResult([]));
         var hello = await conn.HelloAsync(default);
         Assert.Equal("9.9.9", hello.HelperVersion);
         await conn.CallAsync((c, t) => c.ListRunsAsync(t), default);
         await conn.CallAsync((c, t) => c.ListRunsAsync(t), default);
+        Assert.Equal(1, helper.Connects);
+    }
+
+    [Fact]
+    public async Task Failed_connect_fails_at_once_until_the_back_off_ends()
+    {
+        await using var helper = new FakeHelper { Down = true };
+        var clock = new FakeClock(DateTimeOffset.UnixEpoch);
+        await using var conn = helper.Connection(clock);
+        var connects = 0;
+        var counting = new HelperConnection(_ =>
+        {
+            connects++;
+            return Task.FromException<(HelperClient, HelloResult)>(new IOException("pipe not found"));
+        }, clock);
+        await using (counting)
+        {
+            await Assert.ThrowsAsync<HelperUnavailableException>(() => counting.HelloAsync(default));
+            clock.Advance(HelperConnection.RetryAfter - TimeSpan.FromSeconds(1));
+            var again = await Assert.ThrowsAsync<HelperUnavailableException>(() => counting.CallAsync((c, t) => c.ListRunsAsync(t), default));
+            Assert.Equal(HelperErrors.UnavailableText, again.Message);
+            Assert.Equal(1, connects);                       // no second wait for the pipe
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await Assert.ThrowsAsync<HelperUnavailableException>(() => counting.HelloAsync(default));
+            Assert.Equal(2, connects);                       // tried again after the back-off
+        }
+
+        // A helper that comes up is picked up by the first call after the back-off.
+        await Assert.ThrowsAsync<HelperUnavailableException>(() => conn.HelloAsync(default));
+        helper.Down = false;
+        await Assert.ThrowsAsync<HelperUnavailableException>(() => conn.HelloAsync(default));
+        Assert.Equal(0, helper.Connects);
+        clock.Advance(HelperConnection.RetryAfter);
+        Assert.Equal("9.9.9", (await conn.HelloAsync(default)).HelperVersion);
         Assert.Equal(1, helper.Connects);
     }
 

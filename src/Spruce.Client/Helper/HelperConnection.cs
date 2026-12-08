@@ -35,27 +35,40 @@ public sealed class OfflineHelperConnection(string message) : IHelperConnection
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
 
+/// <summary>The live connection. After a failed connect it waits <see cref="RetryAfter"/> before trying again: calls in
+/// that time fail at once with the same <see cref="HelperUnavailableException"/> instead of each waiting for the pipe's
+/// timeout. The first call after it tries again, so a helper that comes up later is picked up without a restart.</summary>
 public sealed class HelperConnection : IHelperConnection
 {
+    /// <summary>How long calls fail at once after a failed connect.</summary>
+    public static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(20);
+
     private readonly Func<CancellationToken, Task<(HelperClient Client, HelloResult Hello)>> _connect;
+    private readonly TimeProvider _time;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private HelperClient? _client;
     private HelloResult? _hello;
+    private HelperUnavailableException? _lastFailure;
+    private DateTimeOffset _retryAt;
     private bool _disposed;
 
-    public HelperConnection(Func<CancellationToken, Task<(HelperClient Client, HelloResult Hello)>> connect) => _connect = connect;
+    public HelperConnection(Func<CancellationToken, Task<(HelperClient Client, HelloResult Hello)>> connect, TimeProvider? time = null)
+    {
+        _connect = connect;
+        _time = time ?? TimeProvider.System;
+    }
 
     /// <summary>The real named pipe (\\.\pipe\CleanMyWindows.Helper.v1), checked on Windows: owned by SYSTEM or Administrators
     /// and served by the CleanMyWindowsHelper service's process. Debug builds only: SPRUCE_DEV_HELPER=1 drops the second check
     /// for a helper run by hand (Helper/DevHelper.cs); Release builds have no such switch.</summary>
-    public static HelperConnection ForPipe(ClientOptions options) =>
+    public static HelperConnection ForPipe(ClientOptions options, TimeProvider? time = null) =>
         new(ct =>
         {
 #if DEBUG
             if (DevHelper.Enabled) return DevHelper.ConnectClientAsync(options, ct);
 #endif
             return NamedPipeTransport.ConnectClientAsync(options.ClientVersion, options.ConnectTimeout, ct, options.PipeName);
-        });
+        }, time);
 
     public async Task<HelloResult> HelloAsync(CancellationToken ct)
     {
@@ -93,17 +106,24 @@ public sealed class HelperConnection : IHelperConnection
                 _client = null;
                 await old.DisposeAsync().ConfigureAwait(false);
             }
+            // A connect failed a moment ago: fail at once rather than wait for the pipe again.
+            if (_lastFailure is { } last && _time.GetUtcNow() < _retryAt)
+                throw new HelperUnavailableException(last.Message, last.InnerException);
             try
             {
                 var (client, hello) = await _connect(ct).ConfigureAwait(false);
                 _client = client;
                 _hello = hello;
+                _lastFailure = null;
                 return client;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception e) when (e is HelperException or IOException or TimeoutException or UnauthorizedAccessException or OperationCanceledException)
             {
-                throw HelperErrors.Unavailable(e);
+                var failure = HelperErrors.Unavailable(e);
+                _lastFailure = failure;
+                _retryAt = _time.GetUtcNow() + RetryAfter;
+                throw failure;
             }
         }
         finally

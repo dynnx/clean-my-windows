@@ -61,7 +61,8 @@ internal sealed class FakeHelper : IHelperHandler, IAsyncDisposable
     /// <summary>What hello lists. Tests of the newer reply fields add "heldBytes", "runEnds" or "setOutside".</summary>
     public List<string> Capabilities { get; } = ["tweaks", "junk", "defender", "trimStandby"];
 
-    public HelperConnection Connection() => new(async ct =>
+    /// <summary>A connection to this fake. <paramref name="time"/> drives the connection's back-off after a failed connect.</summary>
+    public HelperConnection Connection(TimeProvider? time = null) => new(async ct =>
     {
         if (Down) throw new IOException("pipe not found");
         Connects++;
@@ -72,7 +73,7 @@ internal sealed class FakeHelper : IHelperHandler, IAsyncDisposable
         var c = new HelperClient(client);
         var hello = await c.HelloAsync("test", ct);
         return (c, hello);
-    });
+    }, time);
 
     public Task<HelperResult> HandleAsync(HelperRequest request, RequestContext context)
     {
@@ -144,12 +145,18 @@ internal sealed class TestEnv : IAsyncDisposable
     public TestEnv(CatalogBundle? catalog = null)
     {
         Fs = new HoldingRedirectFs(Sys.Files);
-        var access = Sys.Access with { Files = Fs };
-        var services = Sys.AllServices with { Core = access };
-        Rt = new ClientRuntime(services, Helper.Connection(), new ClientCatalog(catalog ?? RealCatalog.Value),
+        _catalog = catalog ?? RealCatalog.Value;
+        Rt = RuntimeWith(Helper.Connection(Sys.Clock));
+    }
+
+    private readonly CatalogBundle _catalog;
+
+    /// <summary>A second runtime over the same machine and data folder (history, journals, holds) with another helper
+    /// connection: the app started again, for example without the helper.</summary>
+    public ClientRuntime RuntimeWith(IHelperConnection helper) =>
+        new(Sys.AllServices with { Core = Sys.Access with { Files = Fs } }, helper, new ClientCatalog(_catalog),
             new ClientOptions { DataDirectory = DataDir, CatalogDirectory = "unused" }, Settings, Recycle, Sys.Clock,
             reparseProbe: Sys.Files, fileReader: Sys.Files);
-    }
 
     public static CatalogBundle Catalog => RealCatalog.Value;
 

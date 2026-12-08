@@ -941,6 +941,10 @@
   <data name="TweaksSetOutside" xml:space="preserve"><value>Set outside Clean My Windows, so it wasn't turned off.</value></data>
   <data name="HelperErrUnavailable" xml:space="preserve"><value>The Clean My Windows helper isn't running, so Clean My Windows can't make changes right now. Reinstall Clean My Windows or start the "Clean My Windows Helper" service.</value></data>
   <data name="HelperErrBusy" xml:space="preserve"><value>Clean My Windows is already making another change. Try again when it finishes.</value></data>
+  <data name="PerfTasksNeedHelper_one" xml:space="preserve"><value>{1} needs the helper, so it didn't run.</value></data>
+  <data name="PerfTasksNeedHelper_other" xml:space="preserve"><value>{1} need the helper, so they didn't run.</value></data>
+  <data name="ScanTasksNeedHelperNote" xml:space="preserve"><value>The helper isn't running, so the tasks that need it aren't ticked. Start the helper to run them.</value></data>
+  <data name="ScanCardTasksNeedHelper" xml:space="preserve"><value>the helper isn't running</value></data>
   <data name="HelperErrRestorePoint" xml:space="preserve"><value>Windows couldn't make a restore point, so nothing was changed. Turn on System Protection for your system drive and try again.</value></data>
   <data name="HelperErrRateLimited" xml:space="preserve"><value>Clean My Windows is busy. Try again in a moment.</value></data>
   <data name="HelperErrVersionMismatch" xml:space="preserve"><value>The Clean My Windows helper is a different version. Reinstall Clean My Windows to fix this.</value></data>
