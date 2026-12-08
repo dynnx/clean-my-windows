@@ -84,7 +84,7 @@ public class HelperNoticeAndMessagesTests
         Assert.True(vm.ShowStrip);
         Assert.True(vm.BlocksActions);
         Assert.Equal(label, vm.ActionLabel);
-        Assert.Equal("The Clean My Windows helper isn't running: you see this PC, but changes that need administrator rights are off", vm.StripText);
+        Assert.Equal("The helper isn't running: changes that need administrator rights are off", vm.StripText);
 
         // The screenshot tour hides it and lets the demo run.
         vm.IsHidden = true;

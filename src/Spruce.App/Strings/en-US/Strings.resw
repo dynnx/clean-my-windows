@@ -579,7 +579,7 @@
   <data name="UpdateInstallDeclined" xml:space="preserve"><value>The installer didn't start because Windows didn't get permission. Try again and choose Yes when Windows asks.</value></data>
   <data name="UpdateInstallFailed" xml:space="preserve"><value>The update couldn't be downloaded or started. Check your connection and try again.</value></data>
   <data name="HelperStripDemo" xml:space="preserve"><value>Showing example data: Clean My Windows was started in demo mode</value></data>
-  <data name="HelperStripMissing" xml:space="preserve"><value>The Clean My Windows helper isn't running: you see this PC, but changes that need administrator rights are off</value></data>
+  <data name="HelperStripMissing" xml:space="preserve"><value>The helper isn't running: changes that need administrator rights are off</value></data>
   <data name="HelperActionInstall" xml:space="preserve"><value>Install helper</value></data>
   <data name="HelperActionStart" xml:space="preserve"><value>Start helper</value></data>
   <data name="HelperActionCheckAgain" xml:space="preserve"><value>Check again</value></data>
