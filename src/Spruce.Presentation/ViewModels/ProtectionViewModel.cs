@@ -100,7 +100,8 @@ public sealed partial class MalwareViewModel(IProtectionService service, ISoundS
             Status = await service.GetDefenderStatusAsync(CancellationToken.None);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested) { ResultText = L.T("ProtScanStopped"); }
-        catch (Exception e) { Message = UserMessages.Error(e); sound.Play(SoundEvent.Error); }
+        // Quick and full scans run through the helper: without it, the helper sheet says what is needed.
+        catch (Exception e) { Message = HelperNoticeViewModel.Fail(helper, e, ModuleId.Protection); sound.Play(SoundEvent.Error); }
         finally
         {
             IsScanning = false;

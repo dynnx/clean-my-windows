@@ -6,7 +6,9 @@ using Spruce.Presentation.Services;
 
 namespace Spruce.Presentation.ViewModels;
 
-/// <summary>Why the app is showing example data (POLISH_PLAN 0.13). The app maps Spruce.Client's HelperStatus to this.</summary>
+/// <summary>Why the helper can't do its part right now (POLISH_PLAN 0.13): with the real services, changes that need
+/// administrator rights are off; with --demo, every screen is example data. The app maps Spruce.Client's HelperStatus
+/// to this.</summary>
 public enum HelperIssue
 {
     /// <summary>The helper answered: real data.</summary>
@@ -27,7 +29,7 @@ public enum HelperIssue
 public sealed record HelperRepairResult(bool Fixed, string? Message = null);
 
 /// <summary>
-/// The "Showing example data" strip at the top of every page, its Repair / Install helper button and the sheet that
+/// The "helper isn't running" strip at the top of every page (or "showing example data" with --demo), its Repair / Install helper button and the sheet that
 /// explains what is needed (POLISH_PLAN 0.13). While the helper is missing, the module flows' Clean / Run buttons say
 /// what is needed (<see cref="ActionLabel"/>) and open this repair instead of pretending to clean.
 /// The app supplies <see cref="RepairHandler"/> (start the service, re-check) and <see cref="RestartHandler"/>.
@@ -52,7 +54,13 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
         RealData = realData && issue != HelperIssue.DemoRequested;
     }
 
-    public HelperIssue Issue { get; }
+    /// <summary>What is wrong with the helper. The app re-checks while it isn't <see cref="HelperIssue.None"/> (a
+    /// delayed-start service comes up a minute or two after sign-in) and sets <see cref="HelperIssue.None"/> when the helper
+    /// answers: the strip goes away.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLimited), nameof(IsExampleData), nameof(ShowStrip), nameof(BlocksActions),
+        nameof(StripText), nameof(ActionLabel), nameof(ExplainTitle), nameof(ExplainBody), nameof(CanRepair))]
+    public partial HelperIssue Issue { get; set; }
 
     /// <summary>The helper's own banner text (HelperStatus.BannerText), for the explanation sheet.</summary>
     public string? Detail { get; }
@@ -83,11 +91,11 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
 
     public string StripText => Issue == HelperIssue.DemoRequested
         ? L.T("HelperStripDemo")
-        : L.T("HelperStripMissing");
+        : Fixed ? L.T("HelperStripRestart") : L.T("HelperStripMissing");
 
     /// <summary>The strip's button, and what the Clean / Run buttons say while <see cref="BlocksActions"/>. While an
     /// elevation offer is open: the sheet's restart button.</summary>
-    public string ActionLabel => IsElevationOffer ? RestartAsAdminLabel : Issue switch
+    public string ActionLabel => IsElevationOffer ? RestartAsAdminLabel : Fixed ? L.T("RestartApp") : Issue switch
     {
         HelperIssue.NotInstalled => L.T("HelperActionInstall"),
         HelperIssue.Stopped => L.T("HelperActionStart"),
@@ -123,6 +131,35 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
             HelperIssue.DemoRequested => L.T("HelperBodyDemo"),
             _ => L.T("HelperBodyUnreachable"),
         };
+
+    /// <summary>The app checks the helper again while this run is without it (real services, a helper that may still
+    /// come up), until <see cref="Recheck"/> says to stop.</summary>
+    public bool WantsRecheck => RealData && Issue is not (HelperIssue.None or HelperIssue.DemoRequested or HelperIssue.VersionMismatch);
+
+    /// <summary>What the app's re-check found; returns whether to keep checking. The helper answered
+    /// (<paramref name="issue"/> = None): with <paramref name="restartNeeded"/> (this run started on the offline connection
+    /// and can't use it) the strip stays and the sheet offers the restart (<see cref="Fixed"/>); otherwise the strip goes
+    /// away, and the sheet closes unless it is an elevation offer. Still missing: the strip and sheet follow the new state
+    /// (stopped, starting…).</summary>
+    public bool Recheck(HelperIssue issue, bool restartNeeded)
+    {
+        if (!WantsRecheck) return false;
+        if (issue is not HelperIssue.None)
+        {
+            if (issue is not HelperIssue.DemoRequested) Issue = issue;
+            return WantsRecheck;
+        }
+        if (restartNeeded)
+        {
+            Fixed = true;
+            return false;
+        }
+        Fixed = false;
+        Outcome = null;
+        if (IsExplainOpen && !IsElevationOffer) IsExplainOpen = false;
+        Issue = HelperIssue.None;
+        return false;
+    }
 
     /// <summary>Starts the helper or re-checks it; null = nothing can be done from the app (the sheet explains).</summary>
     public Func<HelperIssue, CancellationToken, Task<HelperRepairResult>>? RepairHandler { get; set; }
@@ -202,8 +239,10 @@ public sealed partial class HelperNoticeViewModel : ObservableObject
     /// <summary>The explanation sheet is open.</summary>
     [ObservableProperty] public partial bool IsExplainOpen { get; set; }
 
+    /// <summary>The helper answers now, but this run can't use it (it started on the offline connection, or a repair
+    /// just started it): the sheet offers to restart Clean My Windows.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ExplainTitle), nameof(ExplainBody), nameof(CanRestart))]
+    [NotifyPropertyChangedFor(nameof(ExplainTitle), nameof(ExplainBody), nameof(CanRestart), nameof(StripText), nameof(ActionLabel))]
     public partial bool Fixed { get; set; }
 
     [ObservableProperty] public partial bool IsRepairing { get; set; }

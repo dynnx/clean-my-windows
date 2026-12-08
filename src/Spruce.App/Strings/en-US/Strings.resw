@@ -29,7 +29,7 @@
   <data name="CountOfTotal" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="AppName" xml:space="preserve"><value>Clean My Windows</value></data>
   <data name="DemoData" xml:space="preserve"><value>Demo data</value></data>
-  <data name="DemoModeNote" xml:space="preserve"><value>Clean My Windows is showing example data because its helper is not installed. Nothing on this PC is changed.</value></data>
+  <data name="DemoModeNote" xml:space="preserve"><value>Clean My Windows was started in demo mode, so it shows example data. Nothing on this PC is changed.</value></data>
   <data name="DetailsTitle" xml:space="preserve"><value>{0}</value></data>
   <data name="Discard" xml:space="preserve"><value>Discard</value></data>
   <data name="Done" xml:space="preserve"><value>Done</value></data>
@@ -229,7 +229,7 @@
   <data name="CloseToTray" xml:space="preserve"><value>Keep running in the tray</value></data>
   <data name="CloseQuits" xml:space="preserve"><value>Quit</value></data>
   <data name="ExampleDataTitle" xml:space="preserve"><value>Example data</value></data>
-  <data name="ExampleDataDetail" xml:space="preserve"><value>Every screen shows example data until the Clean My Windows helper runs. Nothing on this PC is changed.</value></data>
+  <data name="ExampleDataDetail" xml:space="preserve"><value>Clean My Windows was started in demo mode, so every screen shows example data. Nothing on this PC is changed.</value></data>
   <data name="SettingsLicences" xml:space="preserve"><value>Licences</value></data>
   <data name="LicencesIntro" xml:space="preserve"><value>Clean My Windows is built with these components. Each is used under the MIT License, printed below. Thank you to their authors.</value></data>
   <data name="MitLicence" xml:space="preserve"><value>MIT</value></data>
@@ -271,7 +271,7 @@
   <data name="ExportDiagnosticsDetail" xml:space="preserve"><value>Saves a zip of the app's and the helper's logs, versions and the catalog fingerprint to your Downloads folder, for a bug report. The helper's part needs an administrator. Nothing is sent anywhere.</value></data>
   <data name="DiagnosticsSaved" xml:space="preserve"><value>Saved {0} in your Downloads folder.</value></data>
   <data name="DiagnosticsFailed" xml:space="preserve"><value>Clean My Windows couldn't save the diagnostics file. Check that your Downloads folder exists and try again.</value></data>
-  <data name="CatalogRepairBanner" xml:space="preserve"><value>Clean My Windows needs repairing: the app and its helper loaded different catalogs. Reinstall Clean My Windows to fix this. Until then this is example data.</value></data>
+  <data name="CatalogRepairBanner" xml:space="preserve"><value>Clean My Windows needs repairing: the app and its helper loaded different catalogs. Run the Clean My Windows installer again to fix this. Until then, changes that need administrator rights are off.</value></data>
   <data name="RecoverableError" xml:space="preserve"><value>Something didn't work, but Clean My Windows is still fine. Details are in the log (Settings › About).</value></data>
   <data name="CrashTitle" xml:space="preserve"><value>Clean My Windows hit a problem</value></data>
   <data name="CrashBody" xml:space="preserve"><value>Something went wrong that Clean My Windows can't recover from, so it needs to restart. Nothing was cleaned or changed because of this. The details below are saved in the log.</value></data>
@@ -603,6 +603,7 @@
   <data name="HelperBodyVersionMismatch" xml:space="preserve"><value>The helper and the app come from different versions, so they won't work together. Run the Clean My Windows installer again to bring them in line. Until then, scans and cleaning your own files still work.</value></data>
   <data name="HelperBodyDemo" xml:space="preserve"><value>Clean My Windows was started with --demo, so every screen shows example data and nothing on this PC is changed. Start it normally to care for this PC.</value></data>
   <data name="HelperBodyUnreachable" xml:space="preserve"><value>The helper service is running but didn't answer. Restarting your PC usually fixes this; if it doesn't, run the Clean My Windows installer again. Until then, scans and cleaning your own files still work.</value></data>
+  <data name="HelperStripRestart" xml:space="preserve"><value>The helper is running now: restart Clean My Windows to turn on changes that need administrator rights</value></data>
   <data name="HelperLimitedTitle" xml:space="preserve"><value>Administrator changes</value></data>
   <data name="HelperLimitedDetail" xml:space="preserve"><value>Off until the Clean My Windows helper runs. Scans, and cleaning your own files, work without it.</value></data>
   <data name="HelperErrNotInstalled" xml:space="preserve"><value>This needs the Clean My Windows helper, which isn't installed. Run the Clean My Windows installer to add it.</value></data>
@@ -919,11 +920,11 @@
   <data name="HistoryTweaks_one" xml:space="preserve"><value>Tweaks: {0} change</value></data>
   <data name="HistoryTweaks_other" xml:space="preserve"><value>Tweaks: {0} changes</value></data>
   <data name="StatusFreeRamFailed" xml:space="preserve"><value>Windows didn't free any memory.</value></data>
-  <data name="DemoModeNotInstalled" xml:space="preserve"><value>Demo mode: the Clean My Windows helper isn't installed, so this is example data. Reinstall Clean My Windows to care for this PC.</value></data>
-  <data name="DemoModeStopped" xml:space="preserve"><value>Demo mode: the Clean My Windows helper service is stopped, so this is example data. Start it in Services, or reinstall Clean My Windows.</value></data>
-  <data name="DemoModePending" xml:space="preserve"><value>Demo mode: the Clean My Windows helper is starting. Reopen Clean My Windows in a moment.</value></data>
-  <data name="DemoModeVersionMismatch" xml:space="preserve"><value>Demo mode: the Clean My Windows helper is a different version. Reinstall Clean My Windows to fix this.</value></data>
-  <data name="DemoModeUnreachable" xml:space="preserve"><value>Demo mode: Clean My Windows couldn't reach its helper, so this is example data. Reinstall Clean My Windows if this keeps happening.</value></data>
+  <data name="DemoModeNotInstalled" xml:space="preserve"><value>The Clean My Windows helper isn't installed, so changes that need administrator rights are off. Run the Clean My Windows installer to add it.</value></data>
+  <data name="DemoModeStopped" xml:space="preserve"><value>The Clean My Windows helper service is stopped, so changes that need administrator rights are off. Start it, or run the Clean My Windows installer again.</value></data>
+  <data name="DemoModePending" xml:space="preserve"><value>The Clean My Windows helper is starting. Changes that need administrator rights turn on when it's ready.</value></data>
+  <data name="DemoModeVersionMismatch" xml:space="preserve"><value>The Clean My Windows helper is a different version, so changes that need administrator rights are off. Run the Clean My Windows installer again to fix this.</value></data>
+  <data name="DemoModeUnreachable" xml:space="preserve"><value>Clean My Windows couldn't reach its helper, so changes that need administrator rights are off. If this keeps happening, restart your PC or run the Clean My Windows installer again.</value></data>
   <data name="HoldRestoreElevated" xml:space="preserve"><value>Clean My Windows is running as administrator. Put held files back from a Clean My Windows window that isn't run as administrator.</value></data>
   <data name="HoldRestoreNotPlainPath" xml:space="preserve"><value>Not a plain path.</value></data>
   <data name="HoldRestoreNotRuleFolder" xml:space="preserve"><value>Clean My Windows only puts files back into the folders its cleanup rules clean.</value></data>
@@ -939,7 +940,7 @@
   <data name="HistoryNotApplied_other" xml:space="preserve"><value>({0} didn't apply)</value></data>
   <data name="TweaksRefused" xml:space="preserve"><value>Clean My Windows refused that change.</value></data>
   <data name="TweaksSetOutside" xml:space="preserve"><value>Set outside Clean My Windows, so it wasn't turned off.</value></data>
-  <data name="HelperErrUnavailable" xml:space="preserve"><value>The Clean My Windows helper isn't running, so Clean My Windows can't make changes right now. Reinstall Clean My Windows or start the "Clean My Windows Helper" service.</value></data>
+  <data name="HelperErrUnavailable" xml:space="preserve"><value>Clean My Windows couldn't reach its helper, so it can't make this change right now. If this keeps happening, restart your PC or run the Clean My Windows installer again.</value></data>
   <data name="HelperErrBusy" xml:space="preserve"><value>Clean My Windows is already making another change. Try again when it finishes.</value></data>
   <data name="HelperErrRestorePoint" xml:space="preserve"><value>Windows couldn't make a restore point, so nothing was changed. Turn on System Protection for your system drive and try again.</value></data>
   <data name="HelperErrRateLimited" xml:space="preserve"><value>Clean My Windows is busy. Try again in a moment.</value></data>

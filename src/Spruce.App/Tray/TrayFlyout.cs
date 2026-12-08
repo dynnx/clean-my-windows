@@ -152,6 +152,14 @@ public sealed partial class TrayFlyout : Window
             message.Visibility = Ui.Show(!string.IsNullOrEmpty(_vm.Message));
         });
         body.Children.Add(message);
+        // Free up RAM needs the helper: when it opens the helper sheet (or the restart-as-administrator offer), that sheet
+        // is in the main window, so show the window rather than leave the sheet behind a hidden one.
+        _binder.On(_shell.HelperNotice, nameof(HelperNoticeViewModel.IsExplainOpen), () =>
+        {
+            if (!_shell.HelperNotice.IsExplainOpen || !IsShown) return;
+            HideFlyout();
+            _main.ShowFromTray();
+        });
 
         // Quick actions.
         var smart = Ui.Pill(Loc.T("SmartCare"), PillKind.White, height: 34, icon: "smart");

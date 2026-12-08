@@ -8,9 +8,10 @@ using Spruce.Presentation.ViewModels;
 namespace Spruce.App.Shell;
 
 /// <summary>
-/// "Showing example data: the Clean My Windows helper isn't running" (POLISH_PLAN 0.13): a quiet glass strip across
-/// the top of every page while the app runs on demo data, with the button that says what's needed (Install helper,
-/// Start helper, Repair helper). It takes its own row, so pages move down under it rather than being covered.
+/// "The helper isn't running: changes that need administrator rights are off" (POLISH_PLAN 0.13; with --demo, "Showing
+/// example data"): a quiet glass strip across the top of every page while the helper is missing, with the button that
+/// says what's needed (Install helper, Start helper, Repair helper; Restart Clean My Windows once the helper answers but
+/// this run can't use it). It follows the notice live and goes away when the helper comes up. It takes its own row, so pages move down under it rather than being covered.
 /// The screenshot tour hides it (HelperNoticeViewModel.IsHidden).
 /// </summary>
 public sealed partial class HelperStrip : UserControl
@@ -66,7 +67,15 @@ public sealed partial class HelperStrip : UserControl
         AutomationProperties.SetName(this, vm.StripText);
         AutomationProperties.SetLandmarkType(this, Microsoft.UI.Xaml.Automation.Peers.AutomationLandmarkType.Custom);
 
-        _binder.On(vm, nameof(HelperNoticeViewModel.ShowStrip), () => Visibility = Ui.Show(vm.ShowStrip));
+        // The notice is live: the app re-checks the helper, so the issue (and with it the text) can change mid-run.
+        _binder.On(vm, [nameof(HelperNoticeViewModel.ShowStrip), nameof(HelperNoticeViewModel.StripText), nameof(HelperNoticeViewModel.ActionLabel)], () =>
+        {
+            Visibility = Ui.Show(vm.ShowStrip);
+            text.Text = vm.StripText;
+            ToolTipService.SetToolTip(text, vm.StripText);
+            AutomationProperties.SetName(this, vm.StripText);
+            Ui.SetPillLabel(action, vm.ActionLabel);
+        });
     }
 }
 
@@ -112,9 +121,12 @@ public static class HelperSheet
         buttons.Children.Add(restart);
         stack.Children.Add(buttons);
 
-        binder.On(vm, [nameof(HelperNoticeViewModel.Fixed), nameof(HelperNoticeViewModel.IsRepairing), nameof(HelperNoticeViewModel.Outcome), nameof(HelperNoticeViewModel.CanRestart)], () =>
+        binder.On(vm, [nameof(HelperNoticeViewModel.Fixed), nameof(HelperNoticeViewModel.IsRepairing), nameof(HelperNoticeViewModel.Outcome),
+            nameof(HelperNoticeViewModel.CanRestart), nameof(HelperNoticeViewModel.ExplainTitle), nameof(HelperNoticeViewModel.ExplainBody),
+            nameof(HelperNoticeViewModel.CanRepair), nameof(HelperNoticeViewModel.ActionLabel)], () =>
         {
             title.Text = vm.ExplainTitle;
+            Ui.SetPillLabel(repair, vm.ActionLabel);
             body.Text = vm.ExplainBody;
             outcome.Text = vm.Outcome ?? "";
             outcomeBox.Visibility = Ui.Show(!string.IsNullOrEmpty(vm.Outcome) && !vm.Fixed);

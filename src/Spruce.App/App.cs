@@ -29,9 +29,11 @@ namespace Spruce.App;
 ///
 /// Services: <c>--demo</c> (and the tour) registers DemoServices with a banner; otherwise Spruce.Client's real services
 /// (AddSpruceClient), with or without a working helper (HelperAvailability). Without one, a strip says that changes
-/// needing administrator rights are off and those changes open the helper sheet; a helper that isn't installed or is
-/// stopped gets an OfflineHelperConnection so reads don't wait for its pipe. Sound (MediaPlayer pool), settings and clock are
-/// registered first so both paths share them.
+/// needing administrator rights are off and those changes open the helper sheet. Only a helper that can't come up by
+/// itself (not installed, or stopped with a manual or disabled start) gets an OfflineHelperConnection, so reads don't wait
+/// for its pipe; a stopped delayed-automatic service (just after sign-in) keeps the real connection. While the helper is
+/// missing the app checks it again every 20 s and when the window comes back (WatchHelper), and the strip follows.
+/// Sound (MediaPlayer pool), settings and clock are registered first so both paths share them.
 ///
 /// <c>--tour &lt;outDir&gt;</c> runs the screenshot tour (Tour/TourRunner) on demo data with in-memory settings
 /// and exits; <c>--holiday on|off</c> forces the theme for the run (LaunchOptions).
@@ -50,6 +52,14 @@ public sealed partial class App : Application, IXamlMetadataProvider
     private static readonly QuietCheck Quiet = WindowsQuiet.Create();
     private DispatcherQueueTimer? _clockTimer;
     private DispatcherQueueTimer? _updateTimer;
+    private DispatcherQueueTimer? _helperTimer;
+    private bool _helperChecking;
+    private DateTimeOffset _helperLastCheck;
+    /// <summary>This run uses the OfflineHelperConnection: a helper that comes up later needs a restart.</summary>
+    private static bool _helperOffline;
+
+    /// <summary>How often a missing helper is checked again (a delayed-automatic service starts a minute or two after sign-in).</summary>
+    private static readonly TimeSpan HelperRecheckInterval = TimeSpan.FromSeconds(20);
     private ServiceProvider? _container;
     private static ServiceProvider? _services;
     private static HelperStatus? _helperStatus;
@@ -169,21 +179,27 @@ public sealed partial class App : Application, IXamlMetadataProvider
         }
         else
         {
-            // A helper that isn't installed or is stopped won't appear mid-run (the sheet's repair restarts the app):
-            // fail its calls at once instead of waiting for the pipe on every read.
-            if (status is null or { State: HelperState.NotInstalled or HelperState.Stopped })
+            // A helper that can't come up by itself (not installed; stopped with a manual or disabled start) won't appear
+            // mid-run unless someone starts it (the sheet then offers a restart): fail its calls at once instead of waiting
+            // for the pipe on every read. A stopped automatic service is usually a delayed start right after sign-in:
+            // it keeps the real connection, which picks the helper up when it starts.
+            var startType = status?.State == HelperState.Stopped ? HelperAvailability.QueryStartType() : HelperStartType.Unknown;
+            if (status is not null && HelperAvailability.StaysOffline(status.State, startType))
             {
-                var why = status?.State == HelperState.Stopped ? Loc.T("HelperErrStopped") : Loc.T("HelperErrNotInstalled");
+                var why = status.State == HelperState.Stopped ? Loc.T("HelperErrStopped") : Loc.T("HelperErrNotInstalled");
                 sc.AddSingleton<IHelperConnection>(new OfflineHelperConnection(why));
+                _helperOffline = true;
             }
+            CrashLog.Info("helper", $"{status?.State.ToString() ?? "check failed"}, start type {startType}, offline: {_helperOffline}");
             sc.AddSpruceClient(options);
         }
         _container = sc.BuildServiceProvider();
         _services = _container;
         var services = _container.GetRequiredService<SpruceServices>();
 
-        // Example data: say so on every page and make Clean / Run ask for the helper (POLISH_PLAN 0.13). The tour runs on
-        // demo data on purpose, so it hides the strip and lets the demo clean (it shows the strip in one extra shot).
+        // Without the helper: say so on every page and open the helper sheet for changes that need it (POLISH_PLAN 0.13).
+        // The tour runs on demo data on purpose, so it hides the strip and lets the demo clean (it shows the strip in one
+        // extra shot).
         var notice = new HelperNoticeViewModel(IssueFor(launch, status), status?.BannerText, media, realData: !demo)
         {
             IsHidden = launch.IsTour,
@@ -246,7 +262,11 @@ public sealed partial class App : Application, IXamlMetadataProvider
         if (notificationAction is { } act && act != AppNotifier.ActionLater) HandleNotificationAction(act);
         CrashHandler.ShowPreviousCrashIfAny();
 
-        if (!launch.Demo) WireStartupAndSchedule(shell);
+        if (!launch.Demo)
+        {
+            WireStartupAndSchedule(shell);
+            WatchHelper(window, notice, options);
+        }
         StartQuietUpdateChecks(window, updates);
 
         // The holiday window (1 Dec – 6 Jan) is re-checked every half hour and whenever the window comes back.
@@ -327,6 +347,50 @@ public sealed partial class App : Application, IXamlMetadataProvider
                     break;
             }
         };
+    }
+
+    /// <summary>
+    /// While this run is without the helper (real services, not --demo or the tour), checks it again every 20 s and when
+    /// the window comes back, until it answers. Then the strip goes away, or, on the offline connection, the sheet offers
+    /// the restart that turns the changes on. The timer and Activated both run on the UI thread.
+    /// </summary>
+    private void WatchHelper(MainWindow window, HelperNoticeViewModel notice, ClientOptions options)
+    {
+        if (!notice.WantsRecheck) return;
+        _helperTimer = window.DispatcherQueue.CreateTimer();
+        _helperTimer.Interval = HelperRecheckInterval;
+        _helperTimer.Tick += async (_, _) => await RecheckHelperAsync(window, notice, options);
+        _helperTimer.Start();
+        window.Activated += async (_, e) =>
+        {
+            if (_helperTimer is null || e.WindowActivationState == WindowActivationState.Deactivated) return;
+            if (DateTimeOffset.UtcNow - _helperLastCheck < TimeSpan.FromSeconds(5)) return;
+            await RecheckHelperAsync(window, notice, options);
+        };
+    }
+
+    private async Task RecheckHelperAsync(MainWindow window, HelperNoticeViewModel notice, ClientOptions options)
+    {
+        if (_helperChecking || _helperTimer is null) return;
+        _helperChecking = true;
+        _helperLastCheck = DateTimeOffset.UtcNow;
+        try
+        {
+            var status = await HelperAvailability.DetectAsync(options);
+            void Apply()
+            {
+                if (_helperTimer is null) return;
+                if (status.IsAvailable) _helperStatus = status;
+                if (notice.Recheck(IssueFor(Options, status), restartNeeded: _helperOffline)) return;
+                _helperTimer.Stop();
+                _helperTimer = null;
+                CrashLog.Info("helper", $"re-check: {status.State}, notice {notice.Issue}{(notice.Fixed ? " (restart offered)" : "")}");
+            }
+            if (window.DispatcherQueue.HasThreadAccess) Apply();
+            else window.DispatcherQueue.TryEnqueue(Apply);
+        }
+        catch (Exception e) { CrashLog.Write("helper-recheck", e); }
+        finally { _helperChecking = false; }
     }
 
     /// <summary>The quiet update check: two minutes after start, then hourly; the view-model itself reaches the feed at
