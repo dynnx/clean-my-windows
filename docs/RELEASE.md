@@ -35,7 +35,7 @@ What the workflow does, in order (job `build` on windows-latest, then `publish`)
    signature (SHA-256, RFC 3161 timestamp). Microsoft's runtime files keep Microsoft's signatures.
 4. Inno Setup (installed with Chocolatey) builds `CleanMyWindows-<version>-<arch>-setup.exe` for each architecture and
    signs the setup and its uninstaller.
-5. On the runner: the x64 installer is installed silently; `tools/release/smoke-helper.ps1` checks the service
+5. On the runner: the x64 installer is installed silently (with `/NORELAUNCH`, here and on the upgrade below); `tools/release/smoke-helper.ps1` checks the service
    (running, LocalSystem, delayed auto start, quoted path, restart-on-failure, unrestricted SID, protected
    `%ProgramData%\Clean My Windows`, install folder not user-writable) and the pipe: a release-signed `Spruce.SmokeClient.exe`
    inside the install folder gets `hello` and `listRuns` answered by the real service (client-side checks on: pipe
@@ -99,8 +99,11 @@ Later). A feed that can't be reached isn't counted as that day's check.
 3. **Run.** The still-locked installer is started with `/SP- /SILENT /NOCANCEL /NORESTART /CLOSEAPPLICATIONS
    /RESTARTAPPLICATIONS /RELAUNCH` (UAC asks for approval; declining is a cancellation) and the app quits. The installer
    upgrades in place and starts the app again: its `[Run]` entry with `Check: ShouldRelaunch` runs on any silent
-   install that is an upgrade (the AppId's uninstall key exists) or that was given `/RELAUNCH`; the upgrade rule is
-   what covers updaters from 0.2.0, which don't pass `/RELAUNCH`. `/NORELAUNCH` turns it off for scripted installs.
+   install that was given `/RELAUNCH`, or that is an upgrade (the AppId's uninstall key exists) not run as SYSTEM; the
+   upgrade rule is what covers updaters from 0.2.0, which don't pass `/RELAUNCH`. Deployment tools (Intune, SCCM, PDQ)
+   run setup as SYSTEM, so their silent upgrades don't start the app in a session nobody sees. `/NORELAUNCH` turns it
+   off for scripted installs; the release workflow passes it, because an app left running would keep
+   `Start-Process -Wait` waiting.
    Restart Manager alone isn't enough: the app has closed itself before setup gets to it, so there is nothing for it
    to restart. Interactive installs keep the "Launch" box instead.
 

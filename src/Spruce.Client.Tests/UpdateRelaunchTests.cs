@@ -35,10 +35,12 @@ public sealed class UpdateRelaunchTests
         Assert.DoesNotContain("postinstall", relaunch);
         Assert.DoesNotContain("skipifsilent", relaunch);
 
-        // The check: silent, and either an upgrade of an existing install (0.2.0 updaters don't pass the switch) or /RELAUNCH.
+        // The check: silent, and either /RELAUNCH or an upgrade of an existing install (0.2.0 updaters don't pass the
+        // switch) that isn't run as SYSTEM.
         var code = Section(iss, "Code");
         Assert.Contains("function ShouldRelaunch(): Boolean;", code);
-        Assert.Contains("WizardSilent() and (not HasSwitch('/NORELAUNCH')) and (IsUpgrade or HasSwitch('" + UpdateOptions.RelaunchSwitch + "'))", code);
+        Assert.Matches(@"WizardSilent\(\) and \(not HasSwitch\('/NORELAUNCH'\)\) and\s+\(HasSwitch\('" + Regex.Escape(UpdateOptions.RelaunchSwitch) +
+            @"'\) or \(IsUpgrade and \(not RunningAsSystem\(\)\)\)\)", code);
         Assert.Contains("function InitializeSetup(): Boolean;", code);
         Assert.Contains("IsUpgrade := FindExistingInstall();", code);
         Assert.Contains(@"Uninstall\{#SetupSetting(""AppId"")}_is1", code);
@@ -46,7 +48,31 @@ public sealed class UpdateRelaunchTests
         // Pascal Script needs every function declared before it is used.
         Assert.True(code.IndexOf("function HasSwitch", StringComparison.Ordinal) < code.IndexOf("function ShouldRelaunch", StringComparison.Ordinal));
         Assert.True(code.IndexOf("function FindExistingInstall", StringComparison.Ordinal) < code.IndexOf("function InitializeSetup", StringComparison.Ordinal));
+        Assert.True(code.IndexOf("function RunningAsSystem", StringComparison.Ordinal) < code.IndexOf("function ShouldRelaunch", StringComparison.Ordinal));
         Assert.Single(Regex.Matches(code, @"^function HasSwitch\(", RegexOptions.Multiline));
+    }
+
+    [Fact]
+    public void A_silent_upgrade_run_as_SYSTEM_does_not_start_the_app()
+    {
+        // Intune, SCCM and PDQ run setup as LocalSystem; runasoriginaluser would then start the app as SYSTEM in
+        // session 0, where nobody sees it. Both the account name and the (untranslated) profile path are checked.
+        var code = Section(Iss(), "Code");
+        var start = code.IndexOf("function RunningAsSystem(): Boolean;", StringComparison.Ordinal);
+        Assert.True(start >= 0, "RunningAsSystem missing");
+        var body = code[start..code.IndexOf("end;", start, StringComparison.Ordinal)];
+        Assert.Contains("CompareText(GetUserNameString(), 'SYSTEM') = 0", body);
+        Assert.Contains(@"Pos('\config\systemprofile', Lowercase(ExpandConstant('{userappdata}'))) > 0", body);
+    }
+
+    [Fact]
+    public void The_release_workflow_installs_without_starting_the_app()
+    {
+        // Start-Process -Wait waits for every process setup starts; an app left running in the tray would hang the job.
+        var yml = File.ReadAllText(Path.Combine(RepoRoot(), ".github", "workflows", "release.yml"));
+        var setupRuns = yml.Split('\n').Where(l => l.Contains("Start-Process $setup", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, setupRuns.Count);
+        Assert.All(setupRuns, l => Assert.Contains("'/NORELAUNCH'", l));
     }
 
     [Fact]

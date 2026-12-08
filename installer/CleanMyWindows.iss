@@ -11,7 +11,7 @@
 ;  * Start menu and desktop shortcuts with the app icon; the Start-menu one carries the app's AppUserModelID
 ;    (dynnx.CleanMyWindows, Tray/AppNotifier.cs), so Windows notifications show under Clean My Windows;
 ;  * upgrades in place (same AppId): stops the service and closes the app first, replaces the files, starts both again
-;    (a silent upgrade, or any silent install run with /RELAUNCH as the in-app updater does, starts the app afterwards:
+;    (a silent upgrade not run as SYSTEM, or any silent install run with /RELAUNCH as the in-app updater does, starts the app afterwards:
 ;    the updater closes the app itself before setup gets there, so Restart Manager has nothing to restart;
 ;    /NORELAUNCH turns that off);
 ;  * uninstall stops and removes the service and offers "Undo all changes Clean My Windows made" plus a choice for
@@ -205,13 +205,23 @@ begin
   Result := True;
 end;
 
+{ True when setup runs as LocalSystem, as deployment tools (Intune, SCCM, PDQ) run it. The account name is checked,
+  and the profile path too, since the name can be translated on some Windows languages but the path is not. }
+function RunningAsSystem(): Boolean;
+begin
+  Result := (CompareText(GetUserNameString(), 'SYSTEM') = 0) or
+    (Pos('\config\systemprofile', Lowercase(ExpandConstant('{userappdata}'))) > 0);
+end;
+
 { [Run] Check for the silent relaunch. The in-app updater closes the app before it starts setup, so Restart Manager
   has nothing to restart; this starts it again. Updaters from 0.3.0 on pass /RELAUNCH; older ones (0.2.0) don't, so
-  any silent upgrade of an existing install relaunches too. /NORELAUNCH turns it off (scripted installs, CI).
-  Interactive installs use the postinstall box instead. }
+  a silent upgrade of an existing install relaunches too, unless setup runs as SYSTEM: a fleet upgrade from a
+  deployment tool would otherwise start the app in session 0 as SYSTEM, where nobody sees it. /NORELAUNCH turns it
+  off (scripted installs, CI). Interactive installs use the postinstall box instead. }
 function ShouldRelaunch(): Boolean;
 begin
-  Result := WizardSilent() and (not HasSwitch('/NORELAUNCH')) and (IsUpgrade or HasSwitch('/RELAUNCH'));
+  Result := WizardSilent() and (not HasSwitch('/NORELAUNCH')) and
+    (HasSwitch('/RELAUNCH') or (IsUpgrade and (not RunningAsSystem())));
   if Result then Log('starting the app again after a silent install');
 end;
 
