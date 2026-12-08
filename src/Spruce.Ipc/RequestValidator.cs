@@ -50,6 +50,7 @@ public static partial class RequestValidator
             RemoveAppxRequest r => Packages(r.Names),
             ReinstallAppxRequest r => Packages(r.Names),
             ListHoldingsRequest or ExportDiagnosticsRequest => null,
+            LensVolumeRequest r => r.Drive is { Length: 1 } d && char.IsAsciiLetter(d[0]) ? null : "Invalid drive.",
             RestoreHoldingRequest r => !IsValidId(r.RunId) ? "Invalid runId."
                 : r.ItemIds is null ? null
                 : Ids(r.ItemIds, "itemIds", allowEmpty: true),

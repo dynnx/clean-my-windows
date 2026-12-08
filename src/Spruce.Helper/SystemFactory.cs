@@ -1,17 +1,20 @@
 using Spruce.Core.Abstractions;
 using Spruce.Core.IO;
+using Spruce.Core.SpaceLens;
 using Spruce.Windows;
 
 namespace Spruce.Helper;
 
-/// <summary>What the helper uses from the machine. Machine is nullable so tests can leave "Free up RAM" unsupported.</summary>
+/// <summary>What the helper uses from the machine. Machine is nullable so tests can leave "Free up RAM" unsupported.
+/// VolumeLens: Space Lens' file-table reader for a whole drive (lensVolume), given a progress sink; null = unsupported.</summary>
 internal sealed record HelperSystem(
     SystemAccess Access,
     IDefender Defender,
     IRecycleBin RecycleBin,
     IRunningApps RunningApps,
     IMachineState? Machine,
-    IReparsePointProbe ReparseProbe);
+    IReparsePointProbe ReparseProbe,
+    Func<IProgress<double>?, ISpaceLensSource>? VolumeLens = null);
 
 /// <summary>
 /// The only place the helper names Spruce.Windows types. Built once per connection, for the connected user:
@@ -33,6 +36,7 @@ internal static class SystemFactory
             RecycleBin: new WinRecycleBin(),
             RunningApps: new WinRunningApps(),
             Machine: new WinMachineState(),
-            ReparseProbe: PhysicalReparsePointProbe.Instance);
+            ReparseProbe: PhysicalReparsePointProbe.Instance,
+            VolumeLens: progress => new WinMftLensSource(progress));
     }
 }

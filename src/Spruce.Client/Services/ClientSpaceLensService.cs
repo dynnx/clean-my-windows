@@ -3,6 +3,7 @@ using Spruce.Core.Abstractions;
 using Spruce.Core.Cleanup;
 using Spruce.Core.IO;
 using Spruce.Core.SpaceLens;
+using Spruce.Ipc;
 using Spruce.Presentation.Infrastructure;
 using M = Spruce.Presentation.Models;
 using Spruce.Presentation.Services;
@@ -30,9 +31,43 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
         return new M.DriveSummary(root, $"{label} ({letter})", d.TotalBytes, d.FreeBytes);
     }
 
-    public Task<M.SpaceNode> ScanAsync(string root, IProgress<M.ScanProgress>? progress, CancellationToken ct) => Task.Run(() =>
+    public async Task<M.SpaceNode> ScanAsync(string root, IProgress<M.ScanProgress>? progress, CancellationToken ct)
     {
         var norm = WinPath.Normalize(rt.System.Core.Files.ExpandEnvironment(root)) ?? throw new InvalidOperationException("That isn't a folder Clean My Windows can map.");
+        if (await FromFileTableAsync(norm, progress, ct).ConfigureAwait(false) is { } fast)
+        {
+            progress?.Report(new M.ScanProgress(1, ""));
+            return ToSpaceNode(fast, rt.LensListed, rt.DeleteGuard());
+        }
+        return await Task.Run(() => Walk(norm, progress, ct), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>A whole drive, for an elevated Clean My Windows: the helper reads the drive's NTFS file table (seconds
+    /// instead of minutes). Null whenever that isn't possible (a folder rather than a drive, not elevated, no helper or
+    /// an older one, not NTFS, any failure), and Space Lens walks the folders as before. Not elevated, the helper
+    /// refuses anyway: the table names every account's files, which this account couldn't list itself.</summary>
+    internal async Task<DirectoryNode?> FromFileTableAsync(string norm, IProgress<M.ScanProgress>? progress, CancellationToken ct)
+    {
+        if (!WinPath.IsDriveRoot(norm) || !rt.System.Core.Info.IsElevated) return null;
+        try
+        {
+            var hello = await rt.Helper.HelloAsync(ct).ConfigureAwait(false);
+            if (!hello.Capabilities.Contains("lensVolume")) return null;
+            var ticker = progress is null ? null : new Spruce.Core.SmartCare.SyncProgress<ProgressMessage>(p =>
+                progress.Report(new M.ScanProgress(Math.Clamp(p.Fraction ?? 0, 0, 0.99), "Reading the drive's file table")));
+            var result = await rt.Helper.CallAsync((c, t) => c.LensVolumeAsync(norm[..1], ticker, t), ct).ConfigureAwait(false);
+            return LensTreeCodec.Decode(result.Tree, norm);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e) when (e is InvalidOperationException or InvalidDataException or HelperException or IOException
+                                      or OperationCanceledException or TimeoutException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private M.SpaceNode Walk(string norm, IProgress<M.ScanProgress>? progress, CancellationToken ct)
+    {
         long used = 0;
         try
         {
@@ -49,7 +84,7 @@ public sealed class ClientSpaceLensService(ClientRuntime rt) : ISpaceLensService
         var tree = new DirectoryTreeBuilder(watched).Build(norm, new SpaceLensOptions { TopN = 12, MaxDepth = 8 }, null, ct);
         progress?.Report(new M.ScanProgress(1, ""));
         return ToSpaceNode(tree, rt.LensListed, rt.DeleteGuard());
-    }, ct);
+    }
 
     /// <summary>The map for the UI. With a <paramref name="guard"/>, nodes it refuses carry the reason (shown as not
     /// removable); "other items" buckets always do, since they aren't one item.</summary>

@@ -28,6 +28,8 @@ internal sealed class HelperState
     /// <summary>Held while hold folders are purged (start, daily, before a clean) or restored, so a hold is never deleted
     /// part-way through its restore. Taken on its own, never while waiting for another gate.</summary>
     public SemaphoreSlim HoldGate { get; } = new(1, 1);
+    /// <summary>One whole-drive Space Lens read at a time (it holds the drive's file table in memory while it builds).</summary>
+    public SemaphoreSlim LensGate { get; } = new(1, 1);
     public JunkScanStore Scans { get; }
     public TimeProvider Time { get; }
 

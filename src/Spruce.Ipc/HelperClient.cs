@@ -117,6 +117,10 @@ public sealed class HelperClient : IAsyncDisposable
     public Task<DiagnosticsResult> ExportDiagnosticsAsync(CancellationToken ct = default) =>
         SendAsync<DiagnosticsResult>(new ExportDiagnosticsRequest(), null, ct);
 
+    /// <summary>Elevated administrators only: the Space Lens tree of a whole drive ("C"), from its NTFS file table.</summary>
+    public Task<LensTreeResult> LensVolumeAsync(string drive, IProgress<ProgressMessage>? progress = null, CancellationToken ct = default) =>
+        SendAsync<LensTreeResult>(new LensVolumeRequest(drive), progress, ct);
+
     // ---- Core ----
 
     /// <summary>Sends a request (its Id is assigned here) and waits for its result.

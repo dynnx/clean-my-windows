@@ -39,6 +39,8 @@ public static class OpInfo
         ExportDiagnosticsRequest => OpAccess.AdminOnly,
         // Removes files from every account's profile as SYSTEM (polish plan 0.7).
         RemoveThreatsRequest => OpAccess.ElevatedAdminOnly,
+        // Lists every file name on the drive, other accounts' included (read as SYSTEM from the raw volume).
+        LensVolumeRequest => OpAccess.ElevatedAdminOnly,
         _ => OpAccess.AnyCaller,
     };
 

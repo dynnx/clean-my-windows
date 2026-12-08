@@ -70,6 +70,7 @@ the helper's.
 | `listHoldings` | (none) | `holdingList`: `holdings[]` of `{runId, heldUtc, expiresUtc, itemCount, totalBytes, items[], itemsTruncated}`; `items[]` of `{itemId, originalPath, sizeBytes}` (at most 200 per hold; `originalPath` is `null` for callers who are not administrators) | no |
 | `restoreHolding` | `runId`, `itemIds[]` (optional; absent, `null` or empty = the whole hold) | `holdingRestore`: `runId`, `restored`, `occupied`, `failed`, `remaining`, `problems[]` of `{itemId, error}` | yes |
 | `exportDiagnostics` | (none) | `diagnostics`: `zip` (base64; at most about 2.5 MB): `manifest.txt` (helper version, protocol, catalog hash and counts, Windows, .NET), `helper/helper*.log` and `audit/audit*.log`, the newest part of each. Administrators only. The helper never writes the zip anywhere; the app saves it in the user's Downloads as the user | no |
+| `lensVolume` | `drive` (one letter, e.g. `C`; never a path) | `lensTree`: `tree` (base64; `LensTreeCodec` bytes: Brotli over the Space Lens tree, names only, at most about 2.5 MB, deepest levels dropped to fit), `files`, `elapsedMs`. The helper reads the drive's NTFS file table (`$MFT`) from the raw volume, read-only (`WinMftReader`). `unsupported` when the drive isn't a local fixed NTFS disk or the table can't be read; the app then walks the folders itself. Elevated administrators only (§2.2) | no |
 | `cancel` | `targetId` | `ok` (`ok:false` when no such request is in flight) | no |
 
 Example:
@@ -96,7 +97,7 @@ Error codes: `badRequest`, `unknownOp`, `malformedJson`, `frameTooLarge`, `malfo
 `hello` lists the capability `holdings` when the helper answers `listHoldings` and `restoreHolding`. Older helpers answer
 them with `unknownOp`. It also lists `heldBytes` (`clean.freedBytes` excludes held bytes and `heldBytes`/`holdExpiresUtc`
 are sent; older helpers counted held bytes in `freedBytes`), `runEnds` (`listRuns` sends `interrupted`) and `setOutside`
-(`outcomes[].code` is sent), and `diagnostics` (`exportDiagnostics` is answered).
+(`outcomes[].code` is sent), `diagnostics` (`exportDiagnostics` is answered), and `lensVolume` (`lensVolume` is answered).
 
 ### 2.2 Who may call what (`OpInfo.Access`)
 
@@ -105,7 +106,7 @@ are sent; older helpers counted held bytes in `freedBytes`), `runEnds` (`listRun
 | Any verified caller | everything not listed below (per-item rules still apply: tweak risk and HKCU-only steps, scan tokens bound to the scanning account) |
 | Own or admin | `listRuns`, `undoRun`, `undoTweak`, `listHoldings`, `restoreHolding`: a caller reaches what their own account made; an administrator reaches everyone's. Someone else's run or hold answers `notFound`, exactly like a missing one |
 | Admin only | `runMaintenance` (most jobs also need an elevated client, §3); `exportDiagnostics` (the audit log names every account's requests and programs) |
-| Elevated admin only | `removeThreats`: removal acts on every account's files, so an unelevated administrator's Clean My Windows (drivable by any program at its integrity level) gets `notAllowed` |
+| Elevated admin only | `removeThreats`: removal acts on every account's files, so an unelevated administrator's Clean My Windows (drivable by any program at its integrity level) gets `notAllowed`; `lensVolume`: the tree names every account's files, read as SYSTEM, so only a caller who could read the raw volume itself may ask |
 
 ### 2.3 Maintenance ids
 

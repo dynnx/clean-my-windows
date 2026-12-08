@@ -27,6 +27,7 @@ namespace Spruce.Ipc;
 [JsonDerivedType(typeof(ListHoldingsRequest), "listHoldings")]
 [JsonDerivedType(typeof(RestoreHoldingRequest), "restoreHolding")]
 [JsonDerivedType(typeof(ExportDiagnosticsRequest), "exportDiagnostics")]
+[JsonDerivedType(typeof(LensVolumeRequest), "lensVolume")]
 [JsonDerivedType(typeof(CancelRequest), "cancel")]
 [JsonDerivedType(typeof(ResultMessage), "result")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
@@ -110,6 +111,13 @@ public sealed record RestoreHoldingRequest(string RunId, IReadOnlyList<string>? 
 /// user's folders.</summary>
 public sealed record ExportDiagnosticsRequest : HelperRequest;
 
+/// <summary>Elevated administrators only: Space Lens for a whole drive, read from the drive's NTFS file table ($MFT)
+/// instead of folder by folder. <paramref name="Drive"/> is one letter ("C"), never a path. The helper answers
+/// <see cref="LensTreeResult"/>, or Unsupported when the drive isn't a local NTFS disk or its table can't be read (the
+/// app then walks the folders itself). Every file name on the drive is in the reply, which is why a standard user or an
+/// unelevated administrator can't ask for it: they couldn't list other accounts' folders themselves.</summary>
+public sealed record LensVolumeRequest(string Drive) : HelperRequest;
+
 /// <summary>Cancels an in-flight request on the same connection. Always answered with an OkResult;
 /// the target then ends with error "cancelled" (or its normal result if it finished first).</summary>
 public sealed record CancelRequest(long TargetId) : HelperRequest;
@@ -144,6 +152,7 @@ public sealed record ProgressMessage(double? Fraction, string? Stage, string? De
 [JsonDerivedType(typeof(HoldingListResult), "holdingList")]
 [JsonDerivedType(typeof(HoldingRestoreResult), "holdingRestore")]
 [JsonDerivedType(typeof(DiagnosticsResult), "diagnostics")]
+[JsonDerivedType(typeof(LensTreeResult), "lensTree")]
 [JsonDerivedType(typeof(OkResult), "ok")]
 public abstract record HelperResult;
 
@@ -238,5 +247,10 @@ public sealed record HoldingRestoreResult(string RunId, int Restored, int Occupi
 /// <summary>exportDiagnostics: a zip (at most about 2.5 MB, so it fits one frame) whose entries are the helper's log
 /// files (the newest part of each), its audit log and a manifest with versions and the catalog hash.</summary>
 public sealed record DiagnosticsResult(byte[] Zip) : HelperResult;
+
+/// <summary>lensVolume: the drive's Space Lens tree (Spruce.Core.SpaceLens.LensTreeCodec bytes, Brotli, at most about
+/// 2.5 MB: the deepest levels are left out when a full tree would not fit one frame). Files: files counted;
+/// ElapsedMs: how long reading the table and building the tree took.</summary>
+public sealed record LensTreeResult(byte[] Tree, long Files, long ElapsedMs) : HelperResult;
 
 public sealed record OkResult(bool Ok, string? Detail) : HelperResult;

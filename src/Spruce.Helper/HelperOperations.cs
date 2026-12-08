@@ -40,6 +40,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         ListHoldingsRequest => Task.Run<HelperResult>(() => _holdings.List(ctx.Client), ctx.CancellationToken),
         RestoreHoldingRequest r => RestoreHoldingAsync(r, ctx),
         ExportDiagnosticsRequest => ExportDiagnosticsAsync(ctx),
+        LensVolumeRequest r => LensVolumeAsync(r, ctx),
         _ => throw new HelperException(IpcErrorCode.Unsupported, "This helper cannot do that."),
     };
 
@@ -70,6 +71,7 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         var caps = new List<string> { "tweaks", "runs", "junk", "holdings", "maintenance", "restorePoint", "defender", "appx",
             "heldBytes", "runEnds", "setOutside", "diagnostics" };
         if (sys.Machine is not null) caps.Add("trimStandby");
+        if (sys.VolumeLens is not null) caps.Add("lensVolume");
         return new HelloResult(IpcConstants.ProtocolVersion, state.Version, caps, sys.Access.Info.IsElevated, state.CatalogHash);
     }
 
@@ -86,6 +88,52 @@ internal sealed class HelperOperations(HelperState state, HelperSystem sys, IHel
         var audit = AuditLogPath ?? Path.Combine(HelperPaths.AuditDir, "audit.log");
         return Task.Run<HelperResult>(() => new DiagnosticsResult(DiagnosticsExport.Build(state, HelperLogPath, audit, state.Time.GetUtcNow())),
             ctx.CancellationToken);
+    }
+
+    // ---- Space Lens ----
+
+    /// <summary>The largest tree sent back (lensVolume); the frame limit is 4 MB and the bytes go as base64.</summary>
+    internal const int LensTreeMaxBytes = 2_500_000;
+
+    internal const string NeedsElevationLens =
+        "Reading the whole drive at once needs Clean My Windows to run as administrator. Space Lens reads it folder by folder instead.";
+
+    /// <summary>Space Lens for a whole drive from its file table. Elevated administrators only (OpInfo): the tree names
+    /// every account's files, read as SYSTEM, which only someone who could read the raw volume themselves may see. Any
+    /// failure of the table reader is Unsupported, and the app walks the folders itself, as the user.</summary>
+    private async Task<HelperResult> LensVolumeAsync(LensVolumeRequest r, RequestContext ctx)
+    {
+        if (!ctx.Client.IsAdmin) throw new HelperException(IpcErrorCode.NotAllowed, HelperPolicy.NeedsAdmin);
+        if (!ctx.Client.IsElevated) throw new HelperException(IpcErrorCode.NotAllowed, NeedsElevationLens);
+        var factory = sys.VolumeLens ?? throw new HelperException(IpcErrorCode.Unsupported, "This helper can't read a drive's file table.");
+        if (!state.LensGate.Wait(0)) throw new HelperException(IpcErrorCode.Busy, "Space Lens is already reading a drive. Try again when it finishes.");
+        try
+        {
+            var root = char.ToUpperInvariant(r.Drive[0]) + @":";
+            var ct = ctx.CancellationToken;
+            return await Task.Run<HelperResult>(() =>
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                ctx.Progress.Report(new OperationProgress(0, "reading", "Reading the drive's file table"));
+                var source = factory(new SyncProgress<double>(f => ctx.Progress.Report(new OperationProgress(0.85 * f, "reading"))));
+                try
+                {
+                    var tree = new Spruce.Core.SpaceLens.DirectoryTreeBuilder(sys.Access.Files, source)
+                        .Build(root, new Spruce.Core.SpaceLens.SpaceLensOptions { TopN = 12, MaxDepth = 8 }, null, ct);
+                    ctx.Progress.Report(new OperationProgress(0.95, "packing"));
+                    var bytes = Spruce.Core.SpaceLens.LensTreeCodec.Encode(tree, LensTreeMaxBytes);
+                    return new LensTreeResult(bytes, tree.FileCount, watch.ElapsedMilliseconds);
+                }
+                catch (Spruce.Core.SpaceLens.Ntfs.MftException e)
+                {
+                    throw new HelperException(IpcErrorCode.Unsupported, "The drive's file table can't be read: " + e.Message);
+                }
+            }, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            state.LensGate.Release();
+        }
     }
 
     // ---- catalog lookups ----
